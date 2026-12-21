@@ -67,6 +67,94 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 $srcClean = (Resolve-Path $Source).Path.TrimEnd('\')
 $dstClean = $Destination.TrimEnd('\')
 
+$localSqlConfigRelPaths = @(
+    "1. DataServer\config.ini",
+    "1. DataServer_BattleCore\config.ini",
+    "7. ChatServer\config.ini"
+)
+$localSqlKeys = @("User", "Pass", "Password", "SQLServerName", "Address")
+$sqlPlaceholders = @("DB_USER", "DB_PASSWD", "SQL_INSTANCE\IP", "SQL_INSTANCE")
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Test-IsLocalSqlConfig {
+    param([string]$RelPath)
+    foreach ($p in $localSqlConfigRelPaths) {
+        if ($RelPath -ieq $p) { return $true }
+    }
+    return $false
+}
+
+function Get-LocalSqlOverrides {
+    param([string]$Path)
+    $overrides = @{}
+    if (-not (Test-Path -LiteralPath $Path)) { return $overrides }
+    $text = [System.IO.File]::ReadAllText($Path, $utf8NoBom)
+    foreach ($k in $localSqlKeys) {
+        $pattern = "(?m)^[ \t]*" + [regex]::Escape($k) + "[ \t]*=[ \t]*([^\r\n]*)"
+        $m = [regex]::Match($text, $pattern)
+        if ($m.Success) {
+            $val = $m.Groups[1].Value.Trim()
+            if ($val -ne "" -and ($sqlPlaceholders -notcontains $val)) {
+                $overrides[$k] = $m.Groups[1].Value
+            }
+        }
+    }
+    return $overrides
+}
+
+function Set-LocalSqlOverrides {
+    param([string]$Path, [hashtable]$Overrides)
+    if ($Overrides.Count -eq 0 -or -not (Test-Path -LiteralPath $Path)) { return $false }
+    $text = [System.IO.File]::ReadAllText($Path, $utf8NoBom)
+    $changed = $false
+    foreach ($k in $Overrides.Keys) {
+        $pattern = "(?m)^([ \t]*" + [regex]::Escape($k) + "[ \t]*=[ \t]*)([^\r\n]*)"
+        if ($text -match $pattern) {
+            $targetVal = $Overrides[$k]
+            $newText = [regex]::Replace($text, $pattern, {
+                param($match)
+                return $match.Groups[1].Value + $targetVal
+            })
+            if ($newText -ne $text) {
+                $text = $newText
+                $changed = $true
+            }
+        }
+    }
+    if ($changed) {
+        [System.IO.File]::WriteAllText($Path, $text, $utf8NoBom)
+    }
+    return $changed
+}
+
+function Get-NormalizedIniHash {
+    param([string]$Path)
+    $text = [System.IO.File]::ReadAllText($Path, $utf8NoBom)
+    foreach ($k in $localSqlKeys) {
+        $pattern = "(?m)^([ \t]*" + [regex]::Escape($k) + "[ \t]*=[ \t]*)[^\r\n]*"
+        $text = [regex]::Replace($text, $pattern, {
+            param($match)
+            return $match.Groups[1].Value + "__LOCAL_SQL__"
+        })
+    }
+    $bytes = $utf8NoBom.GetBytes($text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return [System.BitConverter]::ToString($sha.ComputeHash($bytes)).Replace("-", "")
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+$savedSqlOverrides = @{}
+foreach ($relCfg in $localSqlConfigRelPaths) {
+    $dstCfg = Join-Path $dstClean $relCfg
+    $ov = Get-LocalSqlOverrides -Path $dstCfg
+    if ($ov.Count -gt 0) {
+        $savedSqlOverrides[$relCfg] = $ov
+    }
+}
+
 if (-not (Test-Path $srcClean)) {
     Write-Error "Pasta de origem nao encontrada: $srcClean"
     exit 1
@@ -112,6 +200,14 @@ if (-not $VerifyOnly) {
         exit 1
     }
     Write-Host "Robocopy concluido (codigo $rcExit)."
+
+    foreach ($relCfg in $savedSqlOverrides.Keys) {
+        $dstCfg = Join-Path $dstClean $relCfg
+        $applied = Set-LocalSqlOverrides -Path $dstCfg -Overrides $savedSqlOverrides[$relCfg]
+        if ($applied) {
+            Write-Host "  [SQL LOCAL PRESERVADO] $relCfg"
+        }
+    }
 }
 
 # Garantir espelhos dos .exe primarios em C:\MuServer
@@ -159,12 +255,26 @@ foreach ($srcFile in $srcFiles) {
         continue
     }
 
-    $srcHash = (Get-FileHash -LiteralPath $srcFile.FullName -Algorithm SHA256).Hash
-    $dstHash = (Get-FileHash -LiteralPath $dstFile -Algorithm SHA256).Hash
+    $isLocalSql = Test-IsLocalSqlConfig -RelPath $relPath
+    if ($isLocalSql) {
+        $srcHash = Get-NormalizedIniHash -Path $srcFile.FullName
+        $dstHash = Get-NormalizedIniHash -Path $dstFile
+    } else {
+        $srcHash = (Get-FileHash -LiteralPath $srcFile.FullName -Algorithm SHA256).Hash
+        $dstHash = (Get-FileHash -LiteralPath $dstFile -Algorithm SHA256).Hash
+    }
 
     if ($srcHash -ne $dstHash -and -not $VerifyOnly) {
         Copy-Item -LiteralPath $srcFile.FullName -Destination $dstFile -Force
-        $dstHash = (Get-FileHash -LiteralPath $dstFile -Algorithm SHA256).Hash
+        if ($isLocalSql -and $savedSqlOverrides.ContainsKey($relPath)) {
+            [void](Set-LocalSqlOverrides -Path $dstFile -Overrides $savedSqlOverrides[$relPath])
+            Write-Host "  [SQL LOCAL PRESERVADO] $relPath"
+        }
+        if ($isLocalSql) {
+            $dstHash = Get-NormalizedIniHash -Path $dstFile
+        } else {
+            $dstHash = (Get-FileHash -LiteralPath $dstFile -Algorithm SHA256).Hash
+        }
         if ($srcHash -eq $dstHash) {
             $repairedCount++
         }

@@ -63,15 +63,22 @@ BOOL CQuery::Connect(TCHAR * lpszDNS, TCHAR * lpszUser, TCHAR * lpszPassword, TC
 
 	if ( Result == SQL_ERROR )
 	{
-		SQLSMALLINT sRecord = 1, MsgLen;
-		SQLTCHAR SqlState[6], SQLMsgError[SQL_MAX_MESSAGE_LENGTH];
-		SQLINTEGER NativeError;
-
-		while ( SQLGetDiagRec(SQL_HANDLE_DBC, this->m_hConnection, sRecord, SqlState, &NativeError, SQLMsgError, sizeof(SQLMsgError), &MsgLen) != SQL_NO_DATA )
+		if ( this->m_hConnection != SQL_NULL_HDBC )
 		{
-			g_Log.AddC(LOG_MAIN, SQL_ERROR_COLOR, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
-			g_Log.AddFile(LOG_SQL, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
-			sRecord++;
+			SQLSMALLINT sRecord = 1, MsgLen = 0;
+			SQLTCHAR SqlState[6] = {0}, SQLMsgError[SQL_MAX_MESSAGE_LENGTH] = {0};
+			SQLINTEGER NativeError = 0;
+
+			while ( SQL_SUCCEEDED(SQLGetDiagRec(SQL_HANDLE_DBC, this->m_hConnection, sRecord, SqlState, &NativeError, SQLMsgError, sizeof(SQLMsgError), &MsgLen)) )
+			{
+				g_Log.AddC(LOG_MAIN, SQL_ERROR_COLOR, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
+				g_Log.AddFile(LOG_SQL, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
+				SqlState[0] = 0;
+				SQLMsgError[0] = 0;
+				MsgLen = 0;
+				NativeError = 0;
+				sRecord++;
+			}
 		}
 
 		return FALSE;
@@ -325,25 +332,44 @@ float CQuery::GetAsFloat(int iIndex)
 // 1400664D0: on "08S01" (communication link failure) reconnects and asks the caller to repeat
 void CQuery::Diagnosis(bool &bReconnect)
 {
-	SQLSMALLINT sRecord = 1, MsgLen;
-	SQLTCHAR SqlState[6] = {0}, SQLMsgError[SQL_MAX_MESSAGE_LENGTH];
-	SQLINTEGER NativeError;
+	bReconnect = false;
 
-	while ( SQLGetDiagRec(SQL_HANDLE_STMT, this->m_hStmt, sRecord, SqlState, &NativeError, SQLMsgError, sizeof(SQLMsgError), &MsgLen) != SQL_NO_DATA )
+	if ( this->m_hStmt == SQL_NULL_HSTMT )
+	{
+		g_Log.AddC(LOG_MAIN, SQL_ERROR_COLOR, "SQLSTATE: 08003, Diagnosis: Statement handle is NULL (not connected to SQL Server)");
+		g_Log.AddFile(LOG_SQL, "SQLSTATE: 08003, Diagnosis: Statement handle is NULL (not connected to SQL Server)");
+		return;
+	}
+
+	SQLSMALLINT sRecord = 1, MsgLen = 0;
+	SQLTCHAR SqlState[6] = {0}, SQLMsgError[SQL_MAX_MESSAGE_LENGTH] = {0};
+	SQLINTEGER NativeError = 0;
+	bool bCommLinkFailure = false;
+
+	while ( SQL_SUCCEEDED(SQLGetDiagRec(SQL_HANDLE_STMT, this->m_hStmt, sRecord, SqlState, &NativeError, SQLMsgError, sizeof(SQLMsgError), &MsgLen)) )
 	{
 		g_Log.AddC(LOG_MAIN, SQL_ERROR_COLOR, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
 		g_Log.AddFile(LOG_SQL, "SQLSTATE: %s, Diagnosis: %s", SqlState, SQLMsgError);
+
+		if ( !lstrcmp((TCHAR *)SqlState, "08S01") )	// Communication Link Failure
+		{
+			bCommLinkFailure = true;
+		}
+
+		SqlState[0] = 0;
+		SQLMsgError[0] = 0;
+		MsgLen = 0;
+		NativeError = 0;
 		sRecord++;
 	}
 
-	if ( !lstrcmp((TCHAR *)SqlState, "08S01") )	// Communication Link Failure
+	if ( bCommLinkFailure )
 	{
 		if ( this->ReConnect() == TRUE )
 		{
 			g_DelayHandler.IncreaseQuerySessionId();
+			bReconnect = true;
 		}
-
-		bReconnect = true;
 	}
 }
 
