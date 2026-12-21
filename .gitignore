@@ -59,6 +59,10 @@ Desktop.ini
 .DS_Store
 /Tools/ServerInfoEditorCpp/obj
 /Tools/ServerInfoEditorCpp/bin
+/Tools/MuEditor/obj/
+/Tools/MuEditor/bin/
+/Tools/STARTUP/obj/
+/Tools/STARTUP/bin/
 /Part
 MuClient/Data/launcher/Log.txt
 MuClient/IGCLauncherOption.ini

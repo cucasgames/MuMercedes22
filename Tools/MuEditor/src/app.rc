@@ -1,0 +1,22 @@
+#include <winver.h>
+1 ICON "MuEditor.ico"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604b0"
+    BEGIN
+      VALUE "FileDescription", "MuEditor"
+      VALUE "FileVersion", "1.0.0.0"
+      VALUE "ProductName", "MuEditor"
+      VALUE "OriginalFilename", "MuEditor.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x416, 1200
+  END
+END
