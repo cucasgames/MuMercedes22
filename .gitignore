@@ -12,13 +12,15 @@ zSources/**/*.ncb
 zSources/**/*.ipch
 zSources/**/ipch/
 
-# --- Saídas intermediárias de build dos 4 projetos (NÃO afeta zSources/Library/) ---
+# --- Saídas intermediárias de build dos 5 projetos (NÃO afeta zSources/Library/) ---
 zSources/GameServer/Debug/
 zSources/GameServer/Release/
 zSources/DataServer/Debug/
 zSources/DataServer/Release/
 zSources/ConnectServer/Debug/
 zSources/ConnectServer/Release/
+zSources/ChatServer/Debug/
+zSources/ChatServer/Release/
 zSources/ClientDLL/Debug/
 zSources/ClientDLL/Release/
 
