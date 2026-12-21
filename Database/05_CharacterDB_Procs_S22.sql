@@ -1725,3 +1725,137 @@ BEGIN
     RETURN 0;
 END
 GO
+
+IF OBJECT_ID(N'dbo.IGC_SkinShop_Load', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_SkinShop_Load];
+GO
+CREATE PROCEDURE dbo.[IGC_SkinShop_Load]
+    @CharId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        SkinId,
+        CAST(Permanent AS INT) AS Permanent,
+        CASE
+            WHEN Permanent = 1 THEN 0
+            WHEN ExpireAt IS NULL OR ExpireAt <= GETDATE() THEN 0
+            ELSE DATEDIFF(SECOND, GETDATE(), ExpireAt)
+        END AS SecondsLeft,
+        CAST(Active AS INT) AS Active
+    FROM dbo.IGC_SkinShop
+    WHERE CharId = @CharId;
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_SkinShop_SetActive', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_SkinShop_SetActive];
+GO
+CREATE PROCEDURE dbo.[IGC_SkinShop_SetActive]
+    @CharId INT,
+    @SkinId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.IGC_SkinShop
+    SET Active = CASE WHEN SkinId = @SkinId THEN 1 ELSE 0 END
+    WHERE CharId = @CharId;
+    RETURN 0;
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_SkinShop_Grant', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_SkinShop_Grant];
+GO
+CREATE PROCEDURE dbo.[IGC_SkinShop_Grant]
+    @CharId   INT,
+    @SkinId   INT,
+    @Seconds  INT,
+    @OptIndex INT,
+    @Price    INT,
+    @Coin     INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Now DATETIME2 = GETDATE();
+
+    IF EXISTS (SELECT 1 FROM dbo.IGC_SkinShop WHERE CharId = @CharId AND SkinId = @SkinId)
+    BEGIN
+        UPDATE dbo.IGC_SkinShop
+        SET
+            Permanent   = CASE WHEN @Seconds <= 0 THEN 1 ELSE Permanent END,
+            ExpireAt    = CASE
+                              WHEN @Seconds <= 0 OR Permanent = 1 THEN NULL
+                              ELSE DATEADD(SECOND, @Seconds, CASE WHEN ExpireAt > @Now THEN ExpireAt ELSE @Now END)
+                          END,
+            OptionIndex = @OptIndex,
+            LastPrice   = @Price,
+            LastCoin    = @Coin
+        WHERE CharId = @CharId AND SkinId = @SkinId;
+    END
+    ELSE
+    BEGIN
+        INSERT INTO dbo.IGC_SkinShop (CharId, SkinId, Permanent, ExpireAt, Active, OptionIndex, LastPrice, LastCoin)
+        VALUES (
+            @CharId,
+            @SkinId,
+            CASE WHEN @Seconds <= 0 THEN 1 ELSE 0 END,
+            CASE WHEN @Seconds <= 0 THEN NULL ELSE DATEADD(SECOND, @Seconds, @Now) END,
+            0,
+            @OptIndex,
+            @Price,
+            @Coin
+        );
+    END
+    RETURN 0;
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_CoinExchange_LoadDaily', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_CoinExchange_LoadDaily];
+GO
+CREATE PROCEDURE dbo.[IGC_CoinExchange_LoadDaily]
+    @CharId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT ISNULL(SUM(SpentWCoin), 0) AS UsedWCoin
+    FROM dbo.IGC_CoinExchangeHistory
+    WHERE CharId = @CharId AND CreatedAt >= CAST(GETDATE() AS DATE);
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_CoinExchange_LoadHistory', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_CoinExchange_LoadHistory];
+GO
+CREATE PROCEDURE dbo.[IGC_CoinExchange_LoadHistory]
+    @CharId  INT,
+    @MaxRows INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (@MaxRows)
+        CONVERT(VARCHAR(16), CreatedAt, 120) AS ConvertLabel,
+        SpentWCoin,
+        GainedRuud
+    FROM dbo.IGC_CoinExchangeHistory
+    WHERE CharId = @CharId
+    ORDER BY Id DESC;
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_CoinExchange_AddConversion', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.[IGC_CoinExchange_AddConversion];
+GO
+CREATE PROCEDURE dbo.[IGC_CoinExchange_AddConversion]
+    @CharId INT,
+    @Amount INT,
+    @Gained INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.IGC_CoinExchangeHistory (CharId, SpentWCoin, GainedRuud)
+    VALUES (@CharId, @Amount, @Gained);
+    RETURN 0;
+END
+GO

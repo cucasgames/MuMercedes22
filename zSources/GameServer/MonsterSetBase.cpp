@@ -209,6 +209,36 @@ BOOL CMonsterSetBase::GetPosition(int TableNum, short MapNumber, short& x, short
 			return TRUE;
 		}
 	}
+
+	// Some S22 spawns in MonsterSpawn.xml sit entirely inside walls (Maps 122, 136, etc.): every random try above
+	// failed and the monster was never created. Only then: take a free cell of the closest ring around the position.
+	for (int iRange = 4; iRange <= 24; iRange++)
+	{
+		int iFreeX[200], iFreeY[200], iFree = 0;
+
+		for (int dy = -iRange; dy <= iRange; dy++)
+		{
+			for (int dx = -iRange; dx <= iRange; dx++)
+			{
+				if (abs(dx) != iRange && abs(dy) != iRange) continue;	// border of the ring only
+
+				int tx = lpPos->m_X + dx;
+				int ty = lpPos->m_Y + dy;
+
+				if (tx < 0 || ty < 0 || tx > 255 || ty > 255 || (MapC[MapNumber].GetAttr(tx, ty) & 0x0D) != 0) continue;
+
+				if (iFree < 200) { iFreeX[iFree] = tx; iFreeY[iFree] = ty; iFree++; }
+			}
+		}
+
+		if (iFree > 0)
+		{
+			int n = rand() % iFree;
+			x = iFreeX[n];
+			y = iFreeY[n];
+			return TRUE;
+		}
+	}
 	#endif
 
 	return FALSE;

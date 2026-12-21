@@ -1781,6 +1781,8 @@ void GameProtocol::PChatProc(PMSG_CHATDATA * lpChat, short aIndex)
 	}
 
 	memcpy(lpChat->chatid, szId, MAX_ACCOUNT_LEN);
+	// S22 chat fix: incoming C2S_CHAT has headcode 0x53, while main.exe 1.21.28.0 ReceiveChat (0x00FECFCF) expects S2C 0x00
+	lpChat->h.headcode = 0x00;
 	int szTargetNameCount = 0;
 
 	if ( gWriteChatLog )
@@ -15511,10 +15513,18 @@ void GameProtocol::CGUseItemRecv(PMSG_USEITEM* lpMsg, int aIndex)
 		{
 			if (g_LuckyItemManager.LuckyItemRepaire(&gObj[aIndex], lpMsg->inventoryPos, lpMsg->invenrotyTarget))
 			{
-				gObjInventoryItemSet(aIndex, pos, -1);
-				gObj[aIndex].pInventory[pos].Clear();
+				if (gObj[aIndex].pInventory[pos].m_Durability > 1.0f)
+				{
+					gObj[aIndex].pInventory[pos].m_Durability -= 1.0f;
+					GCInventoryItemOneSend(aIndex, pos);
+				}
+				else
+				{
+					gObjInventoryItemSet(aIndex, pos, -1);
+					gObj[aIndex].pInventory[pos].Clear();
+					GCInventoryItemDeleteSend(aIndex, pos, 1);
+				}
 				GCInventoryItemOneSend(aIndex, lpMsg->invenrotyTarget);
-				GCInventoryItemDeleteSend(aIndex, pos, 1);
 			}
 			else
 			{

@@ -1475,3 +1475,34 @@ BEGIN
     );
 END
 GO
+
+IF OBJECT_ID(N'dbo.IGC_SkinShop', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.IGC_SkinShop
+    (
+        CharId      INT      NOT NULL,
+        SkinId      INT      NOT NULL,
+        Permanent   BIT      NOT NULL DEFAULT 0,
+        ExpireAt    DATETIME2 NULL,
+        Active      BIT      NOT NULL DEFAULT 0,
+        OptionIndex INT      NOT NULL DEFAULT 0,
+        LastPrice   INT      NOT NULL DEFAULT 0,
+        LastCoin    TINYINT  NOT NULL DEFAULT 0,
+        CONSTRAINT PK_IGC_SkinShop PRIMARY KEY (CharId, SkinId)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.IGC_CoinExchangeHistory', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.IGC_CoinExchangeHistory
+    (
+        Id         INT       IDENTITY(1,1) NOT NULL,
+        CharId     INT       NOT NULL,
+        SpentWCoin INT       NOT NULL,
+        GainedRuud INT       NOT NULL,
+        CreatedAt  DATETIME2 NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT PK_IGC_CoinExchangeHistory PRIMARY KEY (Id)
+    );
+END
+GO

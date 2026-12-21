@@ -1641,16 +1641,89 @@ static const luaL_Reg LuaTrackerFuncs[] =
 #define LUA_QUERY_ROW_DS	"LuaQueryResultDS"
 #define LUA_QUERY_ROW_JS	"LuaQueryResultJS"
 
-// S22 IGC.GameServer_R_dump.exe sub_1403D0600 (DataServer C2 FD:00) / sub_14063FC60 (JoinServer C2 FC:00): the Lua query
-static void LuaDB_Send(lua_State * L, bool bJoinServer)
+static bool LuaDB_AppendSqlArg(lua_State * L, int idx, std::string & out)
+{
+	int t = lua_type(L, idx);
+
+	if (t == LUA_TNIL || t == LUA_TNONE)
+	{
+		out += "NULL";
+		return true;
+	}
+
+	if (t == LUA_TBOOLEAN)
+	{
+		out += lua_toboolean(L, idx) ? "1" : "0";
+		return true;
+	}
+
+	if (t == LUA_TNUMBER)
+	{
+		char szNum[64];
+
+		if (lua_isinteger(L, idx))
+		{
+			_snprintf_s(szNum, sizeof(szNum), _TRUNCATE, "%lld", (long long)lua_tointeger(L, idx));
+		}
+		else
+		{
+			_snprintf_s(szNum, sizeof(szNum), _TRUNCATE, "%.6g", lua_tonumber(L, idx));
+		}
+
+		out += szNum;
+		return true;
+	}
+
+	if (t == LUA_TSTRING)
+	{
+		size_t nLen = 0;
+		const char * szVal = lua_tolstring(L, idx, &nLen);
+
+		if (nLen > 256)
+		{
+			nLen = 256;
+		}
+
+		out.push_back('\'');
+
+		for (size_t i = 0; i < nLen; i++)
+		{
+			if (szVal[i] == '\0')
+			{
+				break;
+			}
+
+			if (szVal[i] == '\'')
+			{
+				out.push_back('\'');
+			}
+
+			out.push_back(szVal[i]);
+		}
+
+		out.push_back('\'');
+		return true;
+	}
+
+	return false;
+}
+
+static bool LuaDB_DispatchPacket(bool bJoinServer, int iUserIndex, int iQueryNumber, const std::string & sQuery)
 {
 	PMSG_REQ_LUA_QUERY pMsg;
 
+	if (sQuery.empty() || sQuery.size() >= sizeof(pMsg.szQuery))
+	{
+		g_Log.Add("[Lua][DB] Query rejected (empty or exceeds %d bytes)", (int)sizeof(pMsg.szQuery) - 1);
+		return false;
+	}
+
 	memset(&pMsg, 0, sizeof(pMsg));
 	PHeadSubSetW((LPBYTE)&pMsg, bJoinServer ? 0xFC : 0xFD, 0x00, sizeof(pMsg));
-	pMsg.iUserIndex = (int)luaL_checkinteger(L, 1);
-	pMsg.iQueryNumber = (int)luaL_checkinteger(L, 2);
-	strncpy(pMsg.szQuery, luaL_checkstring(L, 3), sizeof(pMsg.szQuery) - 1);
+	pMsg.iUserIndex = iUserIndex;
+	pMsg.iQueryNumber = iQueryNumber;
+	memcpy(pMsg.szQuery, sQuery.c_str(), sQuery.size());
+	pMsg.szQuery[sQuery.size()] = '\0';
 
 	if (bJoinServer == true)
 	{
@@ -1660,26 +1733,126 @@ static void LuaDB_Send(lua_State * L, bool bJoinServer)
 	{
 		wsDataCli.DataSend((char *)&pMsg, sizeof(pMsg));
 	}
+
+	return true;
 }
 
-// S22 IGC.GameServer_R_dump.exe sub_1400C45C0: DB.QueryDS(playerIndex, queryNumber, query)
+// S22 IGC.GameServer_R_dump.exe sub_1403D0600 (DataServer C2 FD:00) / sub_14063FC60 (JoinServer C2 FC:00): the Lua query
+static bool LuaDB_Send(lua_State * L, bool bJoinServer)
+{
+	int iUserIndex = (int)luaL_checkinteger(L, 1);
+	int iQueryNumber = (int)luaL_checkinteger(L, 2);
+	const char * szRaw = luaL_checkstring(L, 3);
+	int iTop = lua_gettop(L);
+
+	if (iTop <= 3)
+	{
+		return LuaDB_DispatchPacket(bJoinServer, iUserIndex, iQueryNumber, std::string(szRaw));
+	}
+
+	int iArgIdx = 4;
+	int iMaxArg = (iTop < 19) ? iTop : 19; // up to 16 arguments
+	bool bInQuote = false;
+	std::string sQuery;
+	sQuery.reserve(strlen(szRaw) + 128);
+
+	for (const char * p = szRaw; *p != '\0'; p++)
+	{
+		if (*p == '\'')
+		{
+			bInQuote = !bInQuote;
+			sQuery.push_back(*p);
+		}
+		else if (*p == '?' && !bInQuote && iArgIdx <= iMaxArg)
+		{
+			if (!LuaDB_AppendSqlArg(L, iArgIdx++, sQuery))
+			{
+				sQuery += "NULL";
+			}
+		}
+		else
+		{
+			sQuery.push_back(*p);
+		}
+	}
+
+	return LuaDB_DispatchPacket(bJoinServer, iUserIndex, iQueryNumber, sQuery);
+}
+
+static bool LuaDB_Call(lua_State * L, bool bJoinServer)
+{
+	int iUserIndex = (int)luaL_checkinteger(L, 1);
+	int iQueryNumber = (int)luaL_checkinteger(L, 2);
+	const char * szProc = luaL_checkstring(L, 3);
+
+	if (szProc[0] == '\0')
+	{
+		return false;
+	}
+
+	for (const char * p = szProc; *p != '\0'; p++)
+	{
+		if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_'))
+		{
+			g_Log.Add("[Lua][DB] Invalid procedure name: %s", szProc);
+			return false;
+		}
+	}
+
+	std::string sQuery = "EXEC dbo.";
+	sQuery += szProc;
+
+	int iTop = lua_gettop(L);
+	int iMaxArg = (iTop < 19) ? iTop : 19; // up to 16 arguments
+
+	for (int i = 4; i <= iMaxArg; i++)
+	{
+		sQuery += (i == 4) ? " " : ", ";
+
+		if (!LuaDB_AppendSqlArg(L, i, sQuery))
+		{
+			g_Log.Add("[Lua][DB] Unsupported argument type for %s (arg %d)", szProc, i - 3);
+			return false;
+		}
+	}
+
+	return LuaDB_DispatchPacket(bJoinServer, iUserIndex, iQueryNumber, sQuery);
+}
+
+// S22 IGC.GameServer_R_dump.exe sub_1400C45C0: DB.QueryDS(playerIndex, queryNumber, query, ...)
 static int LuaDB_QueryDS(lua_State * L)
 {
-	LuaDB_Send(L, false);
-	return 0;
+	lua_pushboolean(L, LuaDB_Send(L, false) ? 1 : 0);
+	return 1;
 }
 
-// S22 IGC.GameServer_R_dump.exe sub_1400C4610: DB.QueryJS(playerIndex, queryNumber, query)
+// S22 IGC.GameServer_R_dump.exe sub_1400C4610: DB.QueryJS(playerIndex, queryNumber, query, ...)
 static int LuaDB_QueryJS(lua_State * L)
 {
-	LuaDB_Send(L, true);
-	return 0;
+	lua_pushboolean(L, LuaDB_Send(L, true) ? 1 : 0);
+	return 1;
+}
+
+// DB.CallDS(playerIndex, queryNumber, procName, ...)
+static int LuaDB_CallDS(lua_State * L)
+{
+	lua_pushboolean(L, LuaDB_Call(L, false) ? 1 : 0);
+	return 1;
+}
+
+// DB.CallJS(playerIndex, queryNumber, procName, ...)
+static int LuaDB_CallJS(lua_State * L)
+{
+	lua_pushboolean(L, LuaDB_Call(L, true) ? 1 : 0);
+	return 1;
 }
 
 static const luaL_Reg LuaDBFuncs[] =
 {
 	{ "QueryDS",	LuaDB_QueryDS },
 	{ "QueryJS",	LuaDB_QueryJS },
+	{ "CallDS",		LuaDB_CallDS },
+	{ "CallJS",		LuaDB_CallJS },
 	{ NULL,			NULL },
 };
 
