@@ -270,6 +270,11 @@ public:
 	UINT64 LevelUp(int iIndex, UINT64 iAddExp);
 	void CheckUsersOnConnect(int iBridgeIndex);	// dump 1402F6010: frees left users and expired reservations
 	int GetCurrentState(int iBridgeIndex);
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_listBloodCastleOpenTime.empty() == false && EventScheduleFindNext(m_listBloodCastleOpenTime, &BLOODCASTLE_START_TIME::m_iHour, &BLOODCASTLE_START_TIME::m_iMinute, 0, iSec, iHour, iMin);
+	}
 	int GetRemainTime(int iBridgeIndex);
 	LONGLONG GetCurrentRemainSec(int iBridgeIndex);
 	//int __thiscall GetExcelItemDropRate();

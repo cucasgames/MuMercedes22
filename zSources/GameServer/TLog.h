@@ -28,6 +28,15 @@ typedef struct
     COLORREF				StandByText;
 } STUATS_COLORS_INFO;
 
+// true at most once per dwMsec: used to silence per second heartbeat lines
+inline bool LogEvery(DWORD & dwLast, DWORD dwMsec)
+{
+	DWORD dwNow = GetTickCount();
+	if (dwLast != 0 && dwNow - dwLast < dwMsec) return false;
+	dwLast = dwNow ? dwNow : 1;
+	return true;
+}
+
 class TLog
 {
 private:

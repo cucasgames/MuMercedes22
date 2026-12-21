@@ -101,6 +101,26 @@ void TServerInfoDisplayer::Run(HWND hWnd, HDC hDC)
 	this->PaintAllInfo(hWnd, hDC, 0, 20);
 }
 
+void TServerInfoDisplayer::UpdateStatus()
+{
+	this->CheckDSConnection();
+	this->CheckJSConnection();
+	this->CheckEXDSConnection();
+	this->CheckASConnection();
+	this->CheckLogFileSize();
+
+	if (this->m_bValidJSConnection == FALSE || this->m_bValidDSConnection == FALSE || this->m_bValidEXDSConnection == FALSE)
+	{
+		static DWORD s_dwLog = 0;
+		if (GetTickCount() - s_dwLog >= 10000)
+		{
+			s_dwLog = GetTickCount();
+			SERVER_CONN_STATE_LOG->Output("Server Interconnection Check - [JS/%d] [DS/%d] [EX/%d] [AUTH/%d]",
+				this->m_bValidJSConnection, this->m_bValidDSConnection, this->m_bValidEXDSConnection, this->m_bValidASConnection);
+		}
+	}
+}
+
 void TServerInfoDisplayer::CheckLogFileSize()
 {
 	if(SERVER_CONN_STATE_LOG == NULL)

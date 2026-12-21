@@ -105,6 +105,7 @@
 #include "Sprotocol.h"
 #include "DSProtocol.h"
 #include "EDSProtocol.h"
+#include "GsPanel.h"
 #include "Mercenary.h"
 #include "ItemSocketOptionSystem.h"
 #include "Guardian.h"
@@ -1722,6 +1723,16 @@ void GameProtocol::PChatProc(PMSG_CHATDATA * lpChat, short aIndex)
 	}
 
 	lpObj->m_ChatFloodTime = GetTickCount();
+
+	// show what players write in the server window (commands are not shown, except /post)
+	if (lpChat->chatmsg[0] != '/' || _strnicmp(lpChat->chatmsg, "/post ", 6) == 0)
+	{
+		char szLine[160];
+		SYSTEMTIME stChat;
+		GetLocalTime(&stChat);
+		_snprintf_s(szLine, sizeof(szLine), _TRUNCATE, "%02d:%02d %.10s: %.62s", stChat.wHour, stChat.wMinute, lpObj->Name, lpChat->chatmsg);
+		GspChatAdd(szLine);
+	}
 
 	char szId[MAX_ACCOUNT_LEN+1];
 	szId[MAX_ACCOUNT_LEN] = 0;

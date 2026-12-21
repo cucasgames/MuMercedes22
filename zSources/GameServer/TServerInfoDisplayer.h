@@ -17,6 +17,7 @@ public:
 	TServerInfoDisplayer();
 	virtual ~TServerInfoDisplayer();
 
+	void UpdateStatus();	// checks the server connections and logs them (new window)
 	void Run(HWND hWnd, HDC hDC);	// paints into the double buffer DC of WM_LOG_PAINT
 	void CheckLogFileSize();
 	//void __thiscall CheckPerformance();

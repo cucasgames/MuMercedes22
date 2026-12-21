@@ -184,6 +184,14 @@ void CEventManagement::Init()
 
 void CEventManagement::Run()
 {
+	// "Soltar agora" of the server window: started here, the same thread and path as a scheduled start
+	LONG lAsked = InterlockedExchange(&this->m_lPanelStart, 0);
+
+	for (int iKind = 0; lAsked != 0 && iKind <= EVENT_ID_XMASSANTA; iKind++)
+	{
+		if (lAsked & (1 << iKind)) this->StartEvent(iKind);
+	}
+
 	if ( this->m_bEventStart == false || this->m_bHasData == false || this->m_vtEventTime.empty() != FALSE )
 	{
 		return;

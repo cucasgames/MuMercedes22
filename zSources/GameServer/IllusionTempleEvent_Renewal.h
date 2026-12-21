@@ -96,6 +96,12 @@ public:
 	void Load_ITR_Monster_Position(char * filename);	// dump: [ ITR ] IllusionTemple_Renewal_Monster.xml
 	void SetEventEnable(BOOL bEnable) { this->m_bITR_Event = bEnable; }
 	bool IsEventEnable() { return this->m_bITR_Event; }
+	BYTE PanelState() { return this->m_cITR_Proc[0].GetIllusionTempleState(); }
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_lstALLITR_TIME.empty() == false && EventScheduleFindNext(m_lstALLITR_TIME, &_ITR_STARTTIME::nHour, &_ITR_STARTTIME::nMin, 0, iSec, iHour, iMin);
+	}
 
 	int m_nITROpenTime;
 	int m_nITRReadyTime;

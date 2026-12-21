@@ -58,6 +58,7 @@
 #include "BonusEvent.h"
 #include "LastManStanding.h"
 #include "EDSProtocol.h"
+#include "GsPanel.h"
 
 int gCloseMsg;
 int gCloseMsgTime;
@@ -188,6 +189,7 @@ BOOL GameServerStart(void)
 	g_Log.Add("Server version: %s Compiled at: %s %s", GAMESERVER_VERSION, __DATE__, __TIME__);
 	g_Log.Add("Created and developed by IGC-Network: Wizzy, drakelv, Dudas, Supron");
 
+	GspServerStarted();
 	SetTimer(ghWnd, WM_LOG_PAINT, 1000, NULL);
 	
 	g_MuTimer.SetMuTimer();
@@ -257,8 +259,8 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
         0,
         szWindowClass,
         szTitle,
-        WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, 0, CW_USEDEFAULT,0,
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, 0, 1600, 900,
         NULL, NULL, hInstance, NULL);
 
 	if(hWnd == NULL) return FALSE;
@@ -276,6 +278,15 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 	// dump 1404023A0: 9 parts, widths from 140A75220 + 1785
 	int iQueueBarWidths[] = {160, 260, 505, 615, 795, 965, 1135, 1485, 1785};
 	SendMessage(StatusBar, SB_SETPARTS, 9, (LPARAM)iQueueBarWidths);
+
+	// never bigger than the screen of the machine it runs on
+	RECT rcWork;
+	if (SystemParametersInfo(SPI_GETWORKAREA, 0, &rcWork, 0))
+	{
+		int iWide = min(1600, (int)(rcWork.right - rcWork.left));
+		int iHigh = min(900, (int)(rcWork.bottom - rcWork.top));
+		SetWindowPos(hWnd, NULL, rcWork.left, rcWork.top, iWide, iHigh, SWP_NOZORDER);
+	}
 
 	ShowWindow(hWnd, nCmdShow);
 	UpdateWindow(hWnd);
@@ -318,7 +329,27 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			return 0;
 		case WM_SIZE:
 			SendMessage(ghStatusBar, WM_SIZE, 0, 0);
+			GspRepaint(hWnd, ghStatusBar);
 			break;
+		case WM_GETMINMAXINFO:
+			((MINMAXINFO *)lParam)->ptMinTrackSize.x = 960;
+			((MINMAXINFO *)lParam)->ptMinTrackSize.y = 620;
+			break;
+		case WM_ERASEBKGND:
+			if (GspClassic()) return DefWindowProc(hWnd, message, wParam, lParam);
+			return 1;	// the whole client area is drawn from the frame buffer
+		case WM_PAINT:
+			GspOnPaint(hWnd);
+			break;
+		case WM_LBUTTONDOWN:
+			SetFocus(hWnd);
+			GspOnClick(hWnd, ghStatusBar, (short)LOWORD(lParam), (short)HIWORD(lParam));
+			break;
+		case WM_KEYDOWN:
+			if (wParam == VK_F2) GspToggleClassic(hWnd);
+			break;
+		case WM_CTLCOLOREDIT:
+			return (LRESULT)GspOnEditColor((HDC)wParam);
 		case WM_COMMAND:
 			wmId    = wParam & 0xFFFF & 0xFFFF; 
 			wmEvent = (wParam >> 16) & 0xFFFF; 
@@ -566,7 +597,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 						int iWidth = rect.right - rect.left;
 						int iHeight = (rect.bottom - rect.top) - (rectStatus.bottom - rectStatus.top);
 
-						if ( iWidth > 0 && iHeight > 0 )
+						gObjCountTotals();	// server data, needed with any screen (and with the window minimized)
+
+						if ( GspClassic() == false )
+						{
+							GspPaint(hWnd, ghStatusBar);
+						}
+						else if ( iWidth > 0 && iHeight > 0 )
 						{
 							HDC hdc = GetDC(hWnd);
 							HDC hMemDC = CreateCompatibleDC(hdc);
@@ -640,6 +677,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			#endif
 			IOCP.DestroyGIocp();
 
+			GspShutdown();
 			GameMainFree();
 			IOCP.GiocpDelete();
 			PostQuitMessage(0);

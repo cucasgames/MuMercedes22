@@ -30,11 +30,35 @@ public:
 	bool Load(LPSTR lpszFileName);
 	void Run();
 	void StartEvent(int eEventKind);
+	void PanelRequest(int eEventKind) { InterlockedOr(&this->m_lPanelStart, 1 << eEventKind); }	// started by Run(), on its own thread
 	void RegEvent(int eEventKind, void* lpEventObj);
 	int GetInvasionRemainMinutes();	// dump 1403E8430
+	int PanelNextMinutes(int eEventKind) const	// window only: minutes to the next start, -1 = none scheduled
+	{
+		SYSTEMTIME st;
+		GetLocalTime(&st);
+		int iNow = st.wHour * 60 + st.wMinute, iBest = -1;
+
+		for (size_t i = 0; i < this->m_vtEventTime.size(); i++)
+		{
+			const EVENT_ID_TIME & t = this->m_vtEventTime[i];
+			if (t.m_eEventKind != eEventKind) continue;
+
+			for (int iDay = 0; iDay <= 7; iDay++)
+			{
+				if (t.m_iDayOfWeek != -1 && t.m_iDayOfWeek != (st.wDayOfWeek + iDay) % 7) continue;
+				int iDiff = iDay * 1440 + t.m_iHour * 60 + t.m_iMinute - iNow;
+				if (iDiff < 0) continue;
+				if (iBest < 0 || iDiff < iBest) iBest = iDiff;
+				break;
+			}
+		}
+		return iBest;
+	}
 
 private:
 
+	volatile LONG m_lPanelStart = 0;	// invasions asked for in the server window, one bit per kind
 	BOOL m_bEventStart;	// 4
 	BOOL m_bHasData;	// 8
 	std::vector<EVENT_ID_TIME> m_vtEventTime;	// C

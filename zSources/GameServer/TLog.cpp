@@ -5,6 +5,7 @@
 #include "winutil.h"
 #include "GameMain.h"
 #include "configread.h"
+#include "GsPanel.h"
 
 TLog g_Log;
 
@@ -128,6 +129,14 @@ void TLog::LogDataSet_Check()
 
 	if ((iDay == this->m_CurDate.Day) && (iMonth == this->m_CurDate.Month) && (iYear == this->m_CurDate.Year))
 	{
+		// opening the file to measure it on every line was wasted work: once every 5 s is enough
+		static DWORD s_dwSizeCheck = 0;
+		if (LogEvery(s_dwSizeCheck, 5000) == false)
+		{
+			LeaveCriticalSection(&this->m_LogFileCriticalSection);
+			return;
+		}
+
 		DWORD dwFileSize = CalcFileSize(this->m_szLogFileName);
 
 		if (dwFileSize < this->m_dwMaxLogFileSize)
@@ -239,6 +248,8 @@ void TLog::LogTextAdd(TColor::T tColor, char * szMsg, size_t iLen)
     m_LogStr[m_iCurrentLine].Text[iLen]	= '\0';
     m_LogStr[m_iCurrentLine].Lenght		= iLen;
     m_LogStr[m_iCurrentLine].Color		= tColor; // Phew;
+
+	GspLogAdd((COLORREF)tColor, m_LogStr[m_iCurrentLine].Text);
 
 	LeaveCriticalSection(&this->m_LogViewCriticalSection);
 }

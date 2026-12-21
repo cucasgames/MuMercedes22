@@ -2886,6 +2886,7 @@ int gObjGetSpiritPetType(int iItemCode);
 int gObjGetDarkRavenPos(LPOBJ lpObj);
 void gObjSetDarkHorsePos(LPOBJ lpObj);
 BYTE gObjGetDarkSpiritViewType(LPOBJ lpObj);
+void gObjCountTotals();	// refreshes gObjTotalUser / gObjTotalMonster
 void gObjViewportPaint(HWND hWnd, HDC hdc);	// into the double buffer DC of WM_LOG_PAINT
 void InitFrustrumEx(); // 1.01.10B GS KOR, changed values
 void CreateFrustrum(int x, int y, int aIndex);

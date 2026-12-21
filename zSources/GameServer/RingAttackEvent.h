@@ -54,6 +54,12 @@ class CRingAttackEvent
 
 public:
 
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_vtEventTime.empty() == false && EventScheduleFindNext(m_vtEventTime, &RINGMONSTER_EVENT_TIME::m_iHour, &RINGMONSTER_EVENT_TIME::m_iMinute, 0, iSec, iHour, iMin);
+	}
+
 	CRingAttackEvent();
 	virtual ~CRingAttackEvent();
 

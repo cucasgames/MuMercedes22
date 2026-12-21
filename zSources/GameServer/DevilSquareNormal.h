@@ -473,6 +473,23 @@ public:
 	BYTE EnterDSNCheckUser(int nIndex, int nRoomIndex);
 
 	bool IsEnable() { return this->m_bEnable; }
+	bool PanelNextOpen(int & iSec)	// window only
+	{
+		SYSTEMTIME st;
+		GetLocalTime(&st);
+		int iNow = st.wHour * 3600 + st.wMinute * 60 + st.wSecond, iBest = -1;
+
+		for (int i = 0; i < MAX_DSN_OPEN_SCHEDULE_INFO; i++)
+		{
+			if (this->m_DSNOpenSchedule[i].nHour == -1 || this->m_DSNOpenSchedule[i].nMinute == -1) continue;
+			int iDiff = (this->m_DSNOpenSchedule[i].nHour) * 3600 + (this->m_DSNOpenSchedule[i].nMinute) * 60 - iNow;
+			if (iDiff <= 0) iDiff += 86400;
+			if (iBest < 0 || iDiff < iBest) iBest = iDiff;
+		}
+		if (iBest < 0) return false;
+		iSec = iBest;
+		return true;
+	}
 	BYTE GetState(int nRoomIndex) { return this->m_DSRoomInfo[nRoomIndex].btState; }
 
 private:

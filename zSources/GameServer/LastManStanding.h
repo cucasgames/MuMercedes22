@@ -85,6 +85,23 @@ struct PMSG_REQ_LMS_RANKING_SAVE	// C1 BD:04, 48 bytes to the ExDataServer (dump
 class CLastManStanding
 {
 public:
+	bool PanelEnabled() { return this->m_bEnable; }
+	bool PanelNextOpen(int & iSec)	// window only
+	{
+		SYSTEMTIME st;
+		GetLocalTime(&st);
+		int iNow = st.wHour * 3600 + st.wMinute * 60 + st.wSecond, iBest = -1;
+
+		for (size_t i = 0; i < this->m_vtStartTime.size(); i++)
+		{
+			int iDiff = (this->m_vtStartTime[i].first) * 3600 + (this->m_vtStartTime[i].second) * 60 - iNow;
+			if (iDiff <= 0) iDiff += 86400;
+			if (iBest < 0 || iDiff < iBest) iBest = iDiff;
+		}
+		if (iBest < 0) return false;
+		iSec = iBest;
+		return true;
+	}
 	CLastManStanding();
 	virtual ~CLastManStanding();
 

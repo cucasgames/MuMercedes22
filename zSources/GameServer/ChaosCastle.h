@@ -337,6 +337,15 @@ public:
 	void SendFailMessage(int iChaosCastleIndex, int iLoserIndex);
 	void SendAllLoserFailMessage(int iChaosCastleIndex, int iWinnerIndex);
 	int GetCurrentState(int iChaosCastleIndex);
+	void PanelOpenSoon(int iRemainMsec)	// window button: same field the GM command 410 sets
+	{
+		for (int i = 0; i < MAX_CHAOSCASTLE_LEVEL; i++) this->m_stChaosCastleData[i].m_iCC_REMAIN_MSEC = iRemainMsec;
+	}
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_vtChaosCastleOpenTime.empty() == false && EventScheduleFindNext(m_vtChaosCastleOpenTime, &CHAOSCASTLE_START_TIME::m_iHour, &CHAOSCASTLE_START_TIME::m_iMinute, 0, iSec, iHour, iMin);
+	}
 	int GetCurEnteredUser(int iChaosCastleIndex);
 	int GetCurPlayUser(int iChaosCastleIndex);
 	int GetRemainTime(int iChaosCastleIndex);

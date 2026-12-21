@@ -122,6 +122,15 @@ public:
 	void Init();
 	void Run();
 	int GetState() { return this->m_iState; }	// BOSSBATTLE_STATE
+	bool PanelEnabled() { return this->m_bEnable; }
+	bool PanelNextOpen(int & iSec)	// window only
+	{
+		time_t tNow = time(NULL);
+		time_t tNext = this->GetNextStartTime(tNow);
+		if (tNext <= tNow) return false;
+		iSec = (int)(tNext - tNow);
+		return true;
+	}
 
 	void CGReqEnter(int aIndex);
 	// gObjLifeCheck supplies signed 64-bit damage; the event score and ranking packet stay capped int32.

@@ -11,6 +11,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IGC.ConnectServer", "Connec
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IGC.DLL", "ClientDLL\IGC_DLL.vcxproj", "{C39B5C65-82F2-4877-BBA1-A856A8F1D087}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IGC.ChatServer", "ChatServer\ChatServer.vcxproj", "{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Mixed Platforms = Debug|Mixed Platforms
@@ -79,6 +81,16 @@ Global
 		{C39B5C65-82F2-4877-BBA1-A856A8F1D087}.Release|x64.Build.0 = Release|Win32
 		{C39B5C65-82F2-4877-BBA1-A856A8F1D087}.Release|x86.ActiveCfg = Release|Win32
 		{C39B5C65-82F2-4877-BBA1-A856A8F1D087}.Release|x86.Build.0 = Release|Win32
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Debug|Mixed Platforms.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Debug|Win32.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Debug|x64.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Debug|x86.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|Mixed Platforms.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|Mixed Platforms.Build.0 = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|Win32.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|x64.ActiveCfg = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|x64.Build.0 = Release|x64
+		{7C9A2E41-5B0D-4F6B-9E57-2D1C8A4B3F10}.Release|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

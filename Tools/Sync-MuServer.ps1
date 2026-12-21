@@ -173,6 +173,7 @@ if ($Build) {
     $projects = @(
         "zSources\DataServer\DataServer.vcxproj",
         "zSources\ConnectServer\ConnectServer.vcxproj",
+        "zSources\ChatServer\ChatServer.vcxproj",
         "zSources\GameServer\GameServer.vcxproj"
     )
 
@@ -297,6 +298,7 @@ $expectedExes = @(
     @{ Rel = "4. GameServer_Arca\IGC.GameServer_R.exe"; Group = "GameServer" },
     @{ Rel = "5. GameServer_Siege\IGC.GameServer_R.exe"; Group = "GameServer" },
     @{ Rel = "6. GameServer_Market\IGC.GameServer_R.exe"; Group = "GameServer" },
+    @{ Rel = "7. ChatServer\IGC.ChatServer.exe"; Group = "ChatServer" },
     @{ Rel = "8. GameServer_Instance\IGC.GameServer_R.exe"; Group = "GameServer" },
     @{ Rel = "9. GameServer_BattleCore\IGC.GameServer_R.exe"; Group = "GameServer" }
 )

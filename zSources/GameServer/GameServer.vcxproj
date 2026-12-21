@@ -484,6 +484,10 @@ copy /Y "$(TargetPath)" "C:\MuServer\9. GameServer_BattleCore\$(TargetFileName)"
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">GAMESERVER_UPDATE=2201;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="GameSecurity.cpp" />
+    <ClCompile Include="GsPanelData.cpp" />
+    <ClCompile Include="GsPanelDraw.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="GameServer.cpp">
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">GAMESERVER_UPDATE=2201;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">GAMESERVER_UPDATE=2201;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -1063,6 +1067,7 @@ copy /Y "$(TargetPath)" "C:\MuServer\9. GameServer_BattleCore\$(TargetFileName)"
     <ClInclude Include="EventMapPoint.h" />
     <ClInclude Include="GameMain.h" />
     <ClInclude Include="GameSecurity.h" />
+    <ClInclude Include="GsPanel.h" />
     <ClInclude Include="GameServer.h" />
     <ClInclude Include="Gate.h" />
     <ClInclude Include="GensSystem.h" />

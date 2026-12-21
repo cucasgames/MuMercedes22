@@ -54,6 +54,7 @@ class CGodOfDarkness
 public:
 	int GetRegenRemainTime() { return this->m_iRegenRemainTime; }	// ms, LimitedUseCommand /eventinfo
 	int GetState() { return this->m_iState; }	// dump 14198C07C (event panel 140622404)
+	bool PanelEnabled() { return this->m_bEnable; }
 	bool IsEnterable() { return this->m_bEnterable; }	// dump 14198C084 (event panel 1406223F2)
 	CGodOfDarkness();
 	virtual ~CGodOfDarkness();

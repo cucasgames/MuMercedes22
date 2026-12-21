@@ -179,6 +179,11 @@ public:
 	void SetPlayStart(BYTE btAE_PLAY_START) { this->m_bAE_PLAY_START = btAE_PLAY_START; }
 	int IsPlayStart() { return this->m_bAE_PLAY_START; }
 	int GetProcState() { return this->m_iState; }
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_vtAcheronEventTime.empty() == false && EventScheduleFindNext(m_vtAcheronEventTime, &_tagAcheronEventTime::m_iHour, &_tagAcheronEventTime::m_iMinute, 0, iSec, iHour, iMin);
+	}
 	int IsInitAEProcMultiCast() { return this->m_bAEInitState; }
 	int IsAcheronGuardianDay();
 

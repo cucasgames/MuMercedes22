@@ -18440,6 +18440,27 @@ void gObjConvertCharSet(LPOBJ lpObj, const BYTE* lpOldCharSet)
 
 // hdc: the memory DC of the WM_LOG_PAINT double buffer (GameServer.cpp). The port took a window DC here and a second one
 // in the map view (gCurPaintType 1) but released only one: a DC leaked every second while the map view was shown
+void gObjCountTotals()
+{
+	int count = 0;
+	int totalplayer = 0;
+
+	for (int n = 0; n < g_ConfigRead.server.GetObjectMax(); n++)
+	{
+		if (gObj[n].Type == OBJ_USER && gObj[n].Connected != PLAYER_EMPTY && gObj[n].m_PlayerData->ISBOT == false)
+		{
+			totalplayer++;
+		}
+		else if (gObj[n].Connected != PLAYER_EMPTY)
+		{
+			count++;
+		}
+	}
+
+	gObjTotalUser = totalplayer;
+	gObjTotalMonster = count;
+}
+
 void gObjViewportPaint(HWND hWnd, HDC hdc)
 {
 

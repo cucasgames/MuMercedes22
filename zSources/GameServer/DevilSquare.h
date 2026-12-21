@@ -86,6 +86,11 @@ public:
 	BOOL ReserveEnter(BYTE cSquareNumber, char * szAccountID, char * szName);	// dump 14039B720
 
 	bool IsEventEnable() { return this->m_bEventEnable; }
+	bool PanelNextOpen(int & iSec)	// window only: seconds to the next scheduled start
+	{
+		int iHour = 0, iMin = 0;
+		return m_vtDevilSquareTime.empty() == false && EventScheduleFindNext(m_vtDevilSquareTime, &DEVILSQUARE_TIME::m_iHOUR, &DEVILSQUARE_TIME::m_iMINUTE, 0, iSec, iHour, iMin);
+	}
 	void SetEventEnable(bool bEnable) { this->m_bEventEnable = bEnable; }
 	int GetMaxUserInSquare() { return this->m_nMaxUserInSquare; }
 	void SetMaxUserInSquare(int nVal) { this->m_nMaxUserInSquare = nVal; }
@@ -98,6 +103,14 @@ public:
 	int GetPlayTime() { return this->m_iPlaytime; }
 
 	DEVILSQUARE_MONSTER_POSITION * GetMonsterPosData(int iPosNum, int iSquareNumber);
+
+	void PanelOpenSoon()	// window button: entry in 60 s. Unlike SetCheatOpenTime it also restarts the reference time
+	{
+		this->m_iRemainTime = 1;
+		this->m_iremainTimeSec = 60;
+		this->m_iTime = GetTickCount64();
+		this->m_bSendTimeCount = FALSE;
+	}
 
 	void SetCheatOpenTime(int nMin)
 	{
