@@ -6416,7 +6416,14 @@ void GameProtocol::CGTalkRequestRecv(PMSG_TALKREQUEST * lpMsg, int aIndex)
 			return;
 		}
 
-		if (g_ConfigRead.server.GetServerType() == SERVER_MARKET || gObj[aIndex].MapNumber == MAP_INDEX_LORENMARKET)
+		// Warehouse Market Fix V5: allow warehouse on Market Server in Loren Market
+		const bool bIsMarketEventSquare =
+			g_ConfigRead.server.GetServerType() == SERVER_MARKET &&
+			gObj[aIndex].MapNumber == MAP_INDEX_LORENMARKET;
+
+		if (!bIsMarketEventSquare &&
+			(g_ConfigRead.server.GetServerType() == SERVER_MARKET ||
+			 gObj[aIndex].MapNumber == MAP_INDEX_LORENMARKET))
 		{
 			g_Log.Add("[Error][%s][%s] Try open Warehouse in Market Server or lorenmarket map.",
 				lpObj->AccountID, lpObj->Name);
@@ -6566,13 +6573,16 @@ void GameProtocol::GCUserWarehouseSend(LPOBJ lpObj)
 		return;
 	}
 
-	PMSG_SHOPITEMCOUNT pMsg;
-	BYTE SendByte[4096];
+	// S22 C2:31 uses a 7-byte header (PMSG_SHOP_ITEM_LIST), confirmed in main.exe 1.21.28.0 VA 0x0104ED8D (Offset = 7)
+	PMSG_SHOP_ITEM_LIST pMsg = {};
+	static_assert(sizeof(PMSG_SHOP_ITEM_LIST) == 7, "Warehouse list header size");
+	BYTE SendByte[sizeof(PMSG_SHOP_ITEM_LIST) + WAREHOUSE_SIZE * (1 + MAX_ITEM_INFO)] = {};
 	int lOfs = sizeof(pMsg);
 
 	PHeadSetW((LPBYTE)&pMsg, 0x31, 0);
-	pMsg.count = 0;
-	pMsg.Type = 0;
+	pMsg.btCount = 0;
+	pMsg.btType = 0;
+	pMsg.btTab = 0;
 
 	for ( int n=0;n<WAREHOUSE_SIZE;n++)
 	{
@@ -6582,7 +6592,7 @@ void GameProtocol::GCUserWarehouseSend(LPOBJ lpObj)
 			lOfs++;
 			ItemByteConvert(&SendByte[lOfs], lpObj->pWarehouse[n] );
 			lOfs += MAX_ITEM_INFO;
-			pMsg.count ++;
+			pMsg.btCount++;
 		}
 	}
 
@@ -11139,19 +11149,22 @@ void GameProtocol::GCUserChaosBoxSend(LPOBJ lpObj, int iChaosBoxType)
 		}
 	}
 
-	PMSG_SHOPITEMCOUNT pMsg;
-	BYTE SendByte[2048];
+	// S22 C2:31 uses a 7-byte header (PMSG_SHOP_ITEM_LIST), confirmed in main.exe 1.21.28.0 VA 0x0104ED8D (Offset = 7)
+	PMSG_SHOP_ITEM_LIST pMsg = {};
+	static_assert(sizeof(PMSG_SHOP_ITEM_LIST) == 7, "ChaosBox list header size");
+	BYTE SendByte[sizeof(PMSG_SHOP_ITEM_LIST) + CHAOS_BOX_SIZE * (1 + MAX_ITEM_INFO)] = {};
 	int lOfs = sizeof(pMsg);
 	PHeadSetW((LPBYTE)&pMsg, 0x31, 0);
-	pMsg.count = 0;
+	pMsg.btCount = 0;
+	pMsg.btTab = 0;
 
 	if ( iChaosBoxType == 1 )
 	{
-		pMsg.Type = 5;
+		pMsg.btType = 5;
 	}
 	else
 	{
-		pMsg.Type = 3;
+		pMsg.btType = 3;
 	}
 
 	for ( int n=0;n<CHAOS_BOX_SIZE;n++)
@@ -11162,7 +11175,7 @@ void GameProtocol::GCUserChaosBoxSend(LPOBJ lpObj, int iChaosBoxType)
 			lOfs++;
 			ItemByteConvert(&SendByte[lOfs], lpObj->pChaosBox[n] );
 			lOfs += MAX_ITEM_INFO;
-			pMsg.count ++;
+			pMsg.btCount++;
 		}
 	}
 
@@ -15448,10 +15461,18 @@ void GameProtocol::CGUseItemRecv(PMSG_USEITEM* lpMsg, int aIndex)
 		{
 			if (gObjItemLevelUp(&gObj[aIndex], lpMsg->inventoryPos, lpMsg->invenrotyTarget) == TRUE)
 			{
-				gObjInventoryItemSet(aIndex, pos, -1);
-				gObj[aIndex].pInventory[pos].Clear();
+				if (gObj[aIndex].pInventory[pos].m_Durability > 1.0f)
+				{
+					gObj[aIndex].pInventory[pos].m_Durability -= 1.0f;
+					GCInventoryItemOneSend(aIndex, pos);
+				}
+				else
+				{
+					gObjInventoryItemSet(aIndex, pos, -1);
+					gObj[aIndex].pInventory[pos].Clear();
+					GCInventoryItemDeleteSend(aIndex, pos, 1);
+				}
 				GCInventoryItemOneSend(aIndex, lpMsg->invenrotyTarget);
-				GCInventoryItemDeleteSend(aIndex, pos, 1);
 			}
 		}
 		else if (citem->m_Type == ITEMGET(12, 30))
@@ -15472,10 +15493,18 @@ void GameProtocol::CGUseItemRecv(PMSG_USEITEM* lpMsg, int aIndex)
 		{
 			if (gObjItemRandomLevelUp(&gObj[aIndex], lpMsg->inventoryPos, lpMsg->invenrotyTarget) == TRUE)
 			{
-				gObjInventoryItemSet(aIndex, pos, -1);
-				gObj[aIndex].pInventory[pos].Clear();
+				if (gObj[aIndex].pInventory[pos].m_Durability > 1.0f)
+				{
+					gObj[aIndex].pInventory[pos].m_Durability -= 1.0f;
+					GCInventoryItemOneSend(aIndex, pos);
+				}
+				else
+				{
+					gObjInventoryItemSet(aIndex, pos, -1);
+					gObj[aIndex].pInventory[pos].Clear();
+					GCInventoryItemDeleteSend(aIndex, pos, 1);
+				}
 				GCInventoryItemOneSend(aIndex, lpMsg->invenrotyTarget);
-				GCInventoryItemDeleteSend(aIndex, pos, 1);
 			}
 		}
 		else if (citem->m_Type == ITEMGET(14, 160))	//1.01.00 update
@@ -15567,10 +15596,18 @@ void GameProtocol::CGUseItemRecv(PMSG_USEITEM* lpMsg, int aIndex)
 		{
 			if (gObjItemRandomOption3Up(&gObj[aIndex], lpMsg->inventoryPos, lpMsg->invenrotyTarget) == TRUE)
 			{
-				gObjInventoryItemSet(aIndex, pos, -1);
-				gObj[aIndex].pInventory[pos].Clear();
+				if (gObj[aIndex].pInventory[pos].m_Durability > 1.0f)
+				{
+					gObj[aIndex].pInventory[pos].m_Durability -= 1.0f;
+					GCInventoryItemOneSend(aIndex, pos);
+				}
+				else
+				{
+					gObjInventoryItemSet(aIndex, pos, -1);
+					gObj[aIndex].pInventory[pos].Clear();
+					GCInventoryItemDeleteSend(aIndex, pos, 1);
+				}
 				GCInventoryItemOneSend(aIndex, lpMsg->invenrotyTarget);
-				GCInventoryItemDeleteSend(aIndex, pos, 1);
 			}
 			else
 			{

@@ -195,7 +195,7 @@ void SERVER_CONFIG::ReadServerInfo(bool bObjInit)
 
 		this->iServerType = ReadServerInfo.ReadInt("GameServerInfo", "ServerType", SERVER_NORMAL);
 
-		if (this->iServerType < SERVER_NORMAL || this->iServerType > SERVER_BATTLECORE)
+		if (this->iServerType < SERVER_NORMAL || this->iServerType > SERVER_INSTANCE)
 		{
 			g_Log.MsgBox("Error - wrong ServerType. Please set correct value and run GameServer again.");
 			ExitProcess(0);

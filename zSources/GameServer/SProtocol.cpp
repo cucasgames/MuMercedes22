@@ -855,6 +855,8 @@ void JGAnsMapSvrAuth(PMSG_ANS_MAPSVRAUTH * lpMsg)
 		return;
 	}
 
+	// The reply matched the pending request; clear the retained name now.
+	memset(lpObj->m_MapServerAuthInfo.szCharName, 0, sizeof(lpObj->m_MapServerAuthInfo.szCharName));
 	memcpy(lpObj->Name, lpMsg->szCharName, MAX_ACCOUNT_LEN);
 	lpObj->Name[MAX_ACCOUNT_LEN] = 0;
 

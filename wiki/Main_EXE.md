@@ -150,3 +150,11 @@ Confirmados em `MuClient/unpacked_main.exe` apontando para wrappers `.text` que 
 | **Crash / Minidump** | `CrashLog.txt` `0x01D67C14` (xref `0x00FABD9D`); `CrashLog_%d.txt` `0x01D67C24`; `crash_%04d%02d%02d_%02d%02d%02d.dmp` `0x01D66EC8`; RTTI `.?AVCCallStackDump@leaf@@` | Grava minidump e call stack em crashes. O uploader SFTP Webzen associado já é ignorado por `UploaderSkip` (`0x00FAC452` em `MainPatch.cpp`). |
 | **EventPipe (`.\EventPipe.Log`)** | String `0x01DCF438` (xref `0x0061A01A`), objeto global `0x0C13E83C`, init `0x006222A0` | Log auxiliar interno do cliente para eventos de pipe. |
 | **RTTI e classes internas** | `.?AVCHtmlLog@leaf@@`, `.?AVCMuRGReport@@` / `.?AVIRGReportObj@ResourceGuard@@`, `.?AVLogBase@@` / `.?AVLogContextExitor@@` / `.?AVLogNull@@`, `ConsoleWindowClass` `0x01D68530` (xref `0x00FB0CAB`) | Classes auxiliares de log HTML, ResourceGuard e logging nulo/desabilitado em Release; `ConsoleWindowClass` é apenas verificação de janela. |
+
+---
+
+## Confirmação de Protocolo — `unpacked_main.exe 1.21.28.0`
+
+| Opcode / Handler | Endereço (VA) | Evidência Estática | Impacto no Servidor (`zSources/GameServer/`) |
+| :--- | :--- | :--- | :--- |
+| **S2C `0x31` (`ReceiveShopItemList`)** | `ProtocolCore` case `0x010559F5` → call `0x0104ED8D`..`0x0104F559` | `0x0104EDC5: mov dword ptr [ebp - 0x14ac], 7` (cabeçalho fixo de **7 bytes**); `byte [eax+4]` = `btType` (`0` = Shop/Warehouse, `3`/`5` = ChaosBox), `byte [eax+5]` = `btCount`, `byte [eax+6]` = `btTab` | `GCUserWarehouseSend` e `GCUserChaosBoxSend` em `protocol.cpp` atualizados de `PMSG_SHOPITEMCOUNT` (6 bytes) para `PMSG_SHOP_ITEM_LIST` (7 bytes). |

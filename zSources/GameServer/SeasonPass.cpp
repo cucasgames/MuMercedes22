@@ -82,14 +82,23 @@ struct SEASONPASS_MISSION_ROW	// 8 bytes, IGC_SeasonPassMission
 	int iAmount;
 };
 
-struct SDHP_SEASONPASS_MISSION_LIST	// C2 78:03 answer / 78:04 save, 16 + count * 8
+struct SDHP_SEASONPASS_MISSION_LIST	// C2 78:03 answer, 16 + count * 8
 {
 	PWMSG_HEAD2 h;
 	BYTE unk5[3];
-	int iValue;	// 8 - answer: user index, save: character number
-	BYTE btResult;	// C - answer
+	int iValue;	// 8 - user index
+	BYTE btResult;	// C
 	BYTE btCount;	// D
 	BYTE unkE[2];
+};
+
+struct SDHP_REQ_SEASONPASS_MISSION_SAVE	// C2 78:04, 16 + count * 8: DataServer 14002C370 reads btCount at +0x0C
+{
+	PWMSG_HEAD2 h;
+	BYTE unk5[3];
+	int iCharacterNumber;	// 8
+	BYTE btCount;	// C
+	BYTE unkD[3];
 };
 
 // client 0x34
@@ -263,6 +272,7 @@ static_assert(sizeof(PMSG_SEASONPASS_MISSION_PROGRESS) == 12, "PMSG_SEASONPASS_M
 static_assert(sizeof(PMSG_SEASONPASS_INFO) == 28, "PMSG_SEASONPASS_INFO size");
 static_assert(sizeof(PMSG_SEASONPASS_LEVEL_INFO) == 24, "PMSG_SEASONPASS_LEVEL_INFO size");
 static_assert(sizeof(PMSG_SEASONPASS_TICKET_INFO) == 16, "PMSG_SEASONPASS_TICKET_INFO size");
+static_assert(sizeof(SDHP_REQ_SEASONPASS_MISSION_SAVE) == 16, "SDHP_REQ_SEASONPASS_MISSION_SAVE size");
 static_assert(sizeof(PMSG_SEASONPASS_STATE) == 16, "PMSG_SEASONPASS_STATE size");
 
 // dump 140483530 (g_SeasonPassMng): disabled, no current pass, the 10 Mastery Horn Crystals of the drop table (140A75380 /
@@ -1068,9 +1078,9 @@ void CSeasonPassMng::GDReqMissionSave(int aIndex)
 
 	g_Log.Add("[SeasonPass][%s][%s] Request to Save SeasonPass Mission Info. [Count:%d]", gObj[aIndex].AccountID, gObj[aIndex].Name, lpUser->mapMission.size());
 
-	BYTE btBuff[sizeof(SDHP_SEASONPASS_MISSION_LIST) + 255 * sizeof(SEASONPASS_MISSION_ROW)];
-	SDHP_SEASONPASS_MISSION_LIST * lpMsg = (SDHP_SEASONPASS_MISSION_LIST *)btBuff;
-	SEASONPASS_MISSION_ROW * lpRow = (SEASONPASS_MISSION_ROW *)(btBuff + sizeof(SDHP_SEASONPASS_MISSION_LIST));
+	BYTE btBuff[sizeof(SDHP_REQ_SEASONPASS_MISSION_SAVE) + 255 * sizeof(SEASONPASS_MISSION_ROW)];
+	SDHP_REQ_SEASONPASS_MISSION_SAVE * lpMsg = (SDHP_REQ_SEASONPASS_MISSION_SAVE *)btBuff;
+	SEASONPASS_MISSION_ROW * lpRow = (SEASONPASS_MISSION_ROW *)(btBuff + sizeof(SDHP_REQ_SEASONPASS_MISSION_SAVE));
 	int iCount = 0;
 
 	memset(btBuff, 0, sizeof(btBuff));
@@ -1091,10 +1101,10 @@ void CSeasonPassMng::GDReqMissionSave(int aIndex)
 		iCount++;
 	}
 
-	int iSize = sizeof(SDHP_SEASONPASS_MISSION_LIST) + iCount * sizeof(SEASONPASS_MISSION_ROW);
+	int iSize = sizeof(SDHP_REQ_SEASONPASS_MISSION_SAVE) + iCount * sizeof(SEASONPASS_MISSION_ROW);
 
 	PHeadSubSetW((LPBYTE)lpMsg, 0x78, 0x04, iSize);
-	lpMsg->iValue = gObj[aIndex].m_PlayerData->m_iCharacterDbNumber;
+	lpMsg->iCharacterNumber = gObj[aIndex].m_PlayerData->m_iCharacterDbNumber;
 	lpMsg->btCount = iCount;
 
 	wsDataCli.DataSend((char *)btBuff, iSize);
@@ -1694,6 +1704,7 @@ void CSeasonPassMng::SetPassType(int aIndex, BYTE btType)
 		(btType == SEASONPASS_TYPE_GOLD) ? "Gold" : ((btType == SEASONPASS_TYPE_PREMIUM) ? "Premium" : "MU"));
 
 	this->GCSendPassType(aIndex, (btType == SEASONPASS_TYPE_GOLD || btType == SEASONPASS_TYPE_PREMIUM) ? 1 : 0);
+	this->GCSendPassInfo(aIndex);	// client tells Gold from Premium by btGold / btPremium bytes in 34:13
 }
 
 // S22 IGC.GameServer_R_dump.exe sub_1404889E0: called by gObjMonsterStateProc (140428B8D) with the dead monster; with the

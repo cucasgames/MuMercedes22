@@ -23394,6 +23394,10 @@ BOOL gObjMoveGate(int aIndex, int gt)
 
 	result = gGateC.GetGate(gt,(short &)x,(short &)y,(BYTE &)mapNumber,(BYTE &)dir,(short &)level);
 
+	bool bCastleOwnerGuildMaster = g_ConfigRead.server.GetServerType() == SERVER_CASTLE && result == 97 &&
+		lpObj->Type == OBJ_USER && lpObj->m_PlayerData != NULL &&
+		g_CastleSiege.CheckCastleOwnerMember(aIndex) == TRUE && lpObj->m_PlayerData->GuildStatus == GUILD_MASTER;
+
 	// dump 14068C6F5..14068C724: a destination from map 147 up only from an instance area of the instance server (the flag 141E7CCB2
 	// that would allow it has no writer and is 0 in the dump); refused with no answer
 	if (mapNumber >= 147 && (g_ConfigRead.server.GetServerType() != SERVER_INSTANCE || IS_INSTANCE_MAP(lpObj->MapNumber) == false))
@@ -23568,7 +23572,7 @@ BOOL gObjMoveGate(int aIndex, int gt)
 					return gObjMoveGateStay(lpObj, gt);
 				}
 			}
-			else if (g_CastleSiege.CheckCastleOwnerUnionMember(lpObj->m_Index, false) == FALSE)	// S22 dump 14068D056: LiftAllyRequirement inside (9.5 TowerEntryWithoutAlliance let anyone in)
+			else if (bCastleOwnerGuildMaster == false && g_CastleSiege.CheckCastleOwnerUnionMember(lpObj->m_Index, false) == FALSE)	// S22 dump 14068D056: LiftAllyRequirement inside (9.5 TowerEntryWithoutAlliance let anyone in)
 			{
 				GSProtocol.GCServerMsgStringSend(Lang.GetText(lpObj->m_iLangID,169), lpObj->m_Index, 1);
 				return gObjMoveGateStay(lpObj, gt);
@@ -23645,7 +23649,7 @@ BOOL gObjMoveGate(int aIndex, int gt)
 	}
 
 	// dump 14068D575..14068D5A4: the VIP level of the map against the VIP level of the player (1404B65F0, -1 without a VipSystem entry)
-	if(lpObj->Type == OBJ_USER && g_MapAttr.CheckVIP(mapNumber) > g_VipSystem.GetVipLevel(lpObj->m_PlayerData->VipType))
+	if(lpObj->Type == OBJ_USER && bCastleOwnerGuildMaster == false && g_MapAttr.CheckVIP(mapNumber) > g_VipSystem.GetVipLevel(lpObj->m_PlayerData->VipType))
 	{
 		MsgOutput(aIndex, Lang.GetText(lpObj->m_iLangID,415));
 		return gObjMoveGateStayOwnView(lpObj, gt);
@@ -28931,7 +28935,7 @@ void gObjReqMapSvrAuth(LPOBJ lpObj)
 	g_Log.Add("[MapServerMng] Map Server Join Send : [%s][%s](%d)",
 		lpObj->AccountID, lpObj->m_MapServerAuthInfo.szCharName, lpObj->m_Index);
 
-	memset(lpObj->m_MapServerAuthInfo.szCharName, 0x00, MAX_ACCOUNT_LEN+2);
+	// Keep the pending character name until JGAnsMapSvrAuth validates the reply.
 	lpObj->m_MapServerAuthInfo.iJA1 = 0;
 	lpObj->m_MapServerAuthInfo.iJA2 = 0;
 	lpObj->m_MapServerAuthInfo.iJA3 = 0;
