@@ -171,3 +171,23 @@ Confirmados em `MuClient/unpacked_main.exe` apontando para wrappers `.text` que 
 | **S2C `0x53:20` (`ReceiveSkillKey`)** | `ProtocolCore[0x53]` `0x01055240` case `0x20` (`0x0105559D`) → call `0x01039641` | Lê `SkillKey` (`+0x04..+0x17`, 10×2B), `GameOption` (`+0x18`), `WORD SwitchModeTime/ScreenRefreshTime` (`+0x19..+0x1A`), `Q/W/E/R` (`+0x1B..+0x1E`), `ChatWindow` (`+0x1F`), `QWERLevel` (`+0x20..+0x23`) e `MenuOrder` (`+0x24..+0x28`, total **41 bytes**). | `PMSG_SKILLKEY` (41 bytes) e `S2C_41_13_TO_53_20` confirmados em paridade com `OptionData` SQL. |
 | **S2C `0x3C:54` (`ReceiveChannelList`)** | `ProtocolCore[0x3C]` `0x0105A65E` case `0x54` (`0x0105AB34`) → call `0x0104710C` | Lê `btCount` (`+5`), `btVip` (`+6`) e entradas de **8 bytes** (`+7 + i*8`: `wServerCode`, `wMaxUserCount`, `wUserCount`, `btType`, `btVip`). | `PMSG_CHANNEL_LIST` (167 bytes, `0xC5:25 -> 0x3C:54`) confirmado em paridade. |
 | **S2C `0x7E` (4th Skill Tree)** | `ProtocolCore[0x7E]` `0x0105BB61` | Subcodes despachados: `01` `0x01017DA0` (`AddSkillAns`, 19B), `02` `0x0104B82B` (`TreeList`, header `+0x0B`), `03` `0x0104B96B` (`Point`, 6B), `05` `0x00FE3A7D` (`SideAns`, 18B), `06` (`SideList`), `07` (`StatDist`). | Structs em `SkillTree4th.h` (`PMSG_ANS_SKILLTREE4TH_*`) confirmadas em paridade. |
+
+---
+
+## Protocolo ChatServer (Friend Chat Room) — `unpacked_main.exe 1.21.28.0`
+
+| Direção / Opcode | Endereço (VA) | Evidência Estática / Layout | Impacto (`IGC.ChatServer.exe` / `IGC.dll`) |
+| :--- | :--- | :--- | :--- |
+| **S2C `0xA9` (`ReceiveFriendRoomCreateResult`)** | `0x00FEE7B8` | Recebe do GS `0xB2` → `0xA9`: `ServerIp` (`+0x03`, 15B), `RoomNumber` (`+0x12`), `Ticket` (`+0x14`), `Type` (`+0x18`), `Name` (`+0x19`, 10B), `Result` (`+0x23`), `wPort` (`+0x24`). | `IGC.dll` (`GameProtocol.cpp:310-317`) faz patch do `wPort` em `MAIN_B2_VALUE = 0x00FACD1E`. |
+| **`ChatSocket::Connect`** | `0x00FACC6F` (`0x00FACD1D`) | `mov eax, 0xdaac` (porta hardcoded `55980`, operando em `0x00FACD1E`). | Patch dinâmico pela `IGC.dll` garante conexão na porta configurada (`56980`). |
+| **C2S `0xC1:00` (Join Room)** | `0x0070D1FC` | `AddNullData(1)` (`+3`), `AddWord(room)` (`+4..+5`), `AddData(Xor3(ticketStr, 10), 10)` (`+6..+15`), **16 bytes**, com **XOR32** via `CStreamPacketEngine::AddData`. | `ChatServer.cpp` testa modo com e sem XOR32 e valida `ticket` (`1..0xFFFFFFFF`). |
+| **C2S `0xC1:01` (Leave Room)** | `0x0070D37A` | 3 bytes (`C1 03 01`). | `OnClientPacket` encerra sessão e notifica saída (`S2C 0x01:01`). |
+| **C2S `0xC1:05` (KeepAlive)** | `0x0070D9CF` | 3 bytes (`C1 03 05`). | Atualiza `lastSeen` para evitar `IDLE_TIMEOUT_MS`. |
+| **C2S `0xC1:04` (Chat Message)** | `0x0070DAF5` | `AddByte(0)` (`+3`), `AddByte(len)` (`+4`), `AddData(Xor3(msg, len), len)` (`+5..`). | `ChatServer.cpp` aplica `FilterWords`, limita `1..100` e faz log SQL assíncrono. |
+| **`CStreamPacketEngine::XorData`** | `0x00AD3302` | Confirma a chave `g_xor32[32]` usada em `Unxor32`. | Paridade confirmada com `ChatServer.cpp`. |
+| **S2C Dispatch (`ChatRoomProtocolCore`)** | `0x00FE335A` → `0x01054FE8` | Despacha S2C `0x00`, `0x01`, `0x02`, `0x04`, `0x0D`. | Ver linhas abaixo. |
+| **S2C `0xC1:00` (Join Result)** | `0x00FED147` | Se `pkt[3] == 0`, exibe mensagem localizada `0x422`. | `OnClientPacket` envia `{ 0xC1, 0x04, 0x00, 0x00 }` ao recusar entrada. |
+| **S2C `0xC1:01` (Member Event)** | `0x00FED51F` | `pkt[3]` sub (`0` entrou / `1` saiu), `pkt[4]` index, `pkt[5..14]` nome (15B total). | `SendMemberEvent` em paridade. |
+| **S2C `0xC2:02` (Member List)** | `0x008CF1DA` | Header 8B (`pkt[6]` count), stride `0x0B` (1B index + 10B nome). | `SendMemberList` limita `count < 255` e `size <= 65535`. |
+| **S2C `0xC1:04` (Chat Message)** | `0x008CFC33` (`0x008CFC63`) | `pkt[3]` index, `pkt[4]` len (`cmp eax, 0x64` → **máximo 100 bytes**), `pkt[5..]` texto com `Xor3`. | `OnChatMessage` rejeita `length == 0 || length > 100` e define `out[4] = (BYTE)length`. |
+| **S2C `0xC1:0D` (Notice)** | `0x00FED45A` | Mensagem de aviso (`pkt[5]`, terminador em `pkt[0x68] = 0`). | Documentado para referência. |

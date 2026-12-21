@@ -15,6 +15,7 @@ Base de conhecimento persistente com endereços, RVAs, structs, offsets, hooks, 
 | `IGC.GameServer(_R).exe` | `22.1.1.0` / `2201` (`x64`) *(dados `MuServer/` em Part 1-3)* | `0x140000000` *(dump `0x140...`)* | `zSources/GameServer.sln` (`GameServer/`) | [GameServer_EXE.md](GameServer_EXE.md) | Inicial (referências principais do código) |
 | `IGC.DataServer.exe` | `22.1.1.0` (`x64`) *(dados `MuServer/` em Part 1-3)* | `0x140000000` *(padrão x64)* | `zSources/DataServer.sln` (`DataServer/`) | [DataServer_EXE.md](DataServer_EXE.md) | Esqueleto pronto |
 | `IGC.ConnectServer.exe` | `21.2.3.4 S` (`x64` / `Win32`) | `0x140000000` *(dump `0x140...`)* | `zSources/ConnectServer.sln` (`ConnectServer/`) | [ConnectServer_EXE.md](ConnectServer_EXE.md) | Inicial (entrada e timers mapeados) |
+| `IGC.ChatServer.exe` | `Season 22` (`x64`) | `0x140000000` *(padrão x64)* | `zSources/ChatServer/ChatServer.vcxproj` | [ChatServer_EXE.md](ChatServer_EXE.md) | **Validado (`1.21.28.0`):** protocolo ExDB/cliente, filtro XML, log SQL ODBC assíncrono |
 
 ---
 

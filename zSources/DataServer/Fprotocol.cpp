@@ -879,6 +879,14 @@ void CExDBProtocol::FriendChatRoomInvitationReq(int aIndex, FHP_FRIEND_INVITATIO
 	memcpy(pResult.Name, szName, 10);
 	pResult.WindowGuid = aRecv->WindowGuid;
 
+	if ( this->GetChatServer() == -1 )
+	{
+		g_Log.Add(LOG_MAIN, "[ExDB] Error: Friend Invitation Request Fail: ChatServer not found");
+		pResult.Result = 0;
+		DataSend(aIndex, (LPBYTE)&pResult, sizeof(pResult));
+		return;
+	}
+
 	FRIEND_MASTER * lpFriend = g_FriendClass.SearchUser(szFriendName);
 
 	if ( lpFriend == NULL )

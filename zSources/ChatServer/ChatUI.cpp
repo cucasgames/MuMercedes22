@@ -42,9 +42,18 @@ namespace
 	std::wstring Wide(const std::string& s)
 	{
 		if (s.empty()) return L"";
-		int n = MultiByteToWideChar(1252, 0, s.c_str(), (int)s.size(), NULL, 0);
+		int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), (int)s.size(), NULL, 0);
+		UINT cp = CP_UTF8;
+		DWORD flags = MB_ERR_INVALID_CHARS;
+		if (n <= 0)
+		{
+			cp = 1252;
+			flags = 0;
+			n = MultiByteToWideChar(cp, flags, s.c_str(), (int)s.size(), NULL, 0);
+		}
+		if (n <= 0) return L"";
 		std::wstring w(n, L'\0');
-		MultiByteToWideChar(1252, 0, s.c_str(), (int)s.size(), &w[0], n);
+		MultiByteToWideChar(cp, flags, s.c_str(), (int)s.size(), &w[0], n);
 		return w;
 	}
 
@@ -214,7 +223,7 @@ namespace
 			switch (hit.id)
 			{
 			case BTN_FILTER: ChatCommandReloadWords(); break;
-			case BTN_LOGDIR: ShellExecuteW(hWnd, L"open", L"LOG", NULL, NULL, SW_SHOWNORMAL); break;
+			case BTN_LOGDIR: CreateDirectoryW(L"LOG", NULL); ShellExecuteW(hWnd, L"open", L"LOG", NULL, NULL, SW_SHOWNORMAL); break;
 			case BTN_CONFIG: ShellExecuteW(hWnd, L"open", L"notepad.exe", L"config.ini", NULL, SW_SHOWNORMAL); break;
 			case BTN_CLEAR: g_lines.clear(); g_logScroll = 0; break;
 			default:
@@ -287,11 +296,17 @@ namespace
 			g_mouse.x = GET_X_LPARAM(lParam);
 			g_mouse.y = GET_Y_LPARAM(lParam);
 			{
-				bool hand = false;
-				for (const Hit& hit : g_hits) if (Over(hit.rect)) hand = true;
-				SetCursor(LoadCursorW(NULL, hand ? IDC_HAND : IDC_ARROW));
+				static int lastHover = -1;
+				int hover = -1;
+				for (size_t i = 0; i < g_hits.size(); i++)
+					if (Over(g_hits[i].rect)) { hover = (int)i; break; }
+				SetCursor(LoadCursorW(NULL, hover >= 0 ? IDC_HAND : IDC_ARROW));
+				if (hover != lastHover)
+				{
+					lastHover = hover;
+					InvalidateRect(hWnd, NULL, FALSE);
+				}
 			}
-			InvalidateRect(hWnd, NULL, FALSE);
 			return 0;
 
 		case WM_SETCURSOR:
@@ -329,6 +344,7 @@ namespace
 			return 0;
 
 		case WM_DESTROY:
+			KillTimer(hWnd, 1);
 			PostQuitMessage(0);
 			return 0;
 		}
@@ -360,6 +376,11 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
 
 	HWND hWnd = CreateWindowExW(0, wc.lpszClassName, L"IGC ChatServer", WS_OVERLAPPEDWINDOW,
 		CW_USEDEFAULT, CW_USEDEFAULT, 1040, 660, NULL, NULL, instance, NULL);
+	if (!hWnd)
+	{
+		GdiplusShutdown(token);
+		return 1;
+	}
 	ShowWindow(hWnd, show);
 
 	std::thread server(ChatServerRun);
