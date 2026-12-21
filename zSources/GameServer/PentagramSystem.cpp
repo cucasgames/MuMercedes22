@@ -1109,6 +1109,24 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 		{
 			if (lpSourceItem->m_SocketOption[i] < 0xFE)
 			{
+				bool bFound = false;
+				iOriginJewelIndex = 0xFF;
+				iItemType = 0xFF;
+				iItemIndex = 0xFFFF;
+				iMainAttribute = -1;
+				iJewelLevel = -1;
+				iRank1OptionNum = -1;
+				iRank1Level = -1;
+				iRank2OptionNum = -1;
+				iRank2Level = -1;
+				iRank3OptionNum = -1;
+				iRank3Level = -1;
+				iRank4OptionNum = -1;
+				iRank4Level = -1;
+				iRank5OptionNum = -1;
+				iRank5Level = -1;
+				btSetOption = 0xFF;
+
 				for (int j = 0; j < 250; j++)
 				{
 					if (lpObj->m_PlayerData->m_PentagramJewelInfo_Inven[j].btJewelIndex == lpSourceItem->m_SocketOption[i])
@@ -1129,9 +1147,17 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 						iRank5OptionNum = lpObj->m_PlayerData->m_PentagramJewelInfo_Inven[j].btRank5OptionNum;
 						iRank5Level = lpObj->m_PlayerData->m_PentagramJewelInfo_Inven[j].btRank5Level;
 						btSetOption = lpObj->m_PlayerData->m_PentagramJewelInfo_Inven[j].btSetOption;
+						bFound = true;
 						break;
 					}
 				}
+
+				if (!bFound)
+				{
+					continue;
+				}
+
+				bool bAllocated = false;
 
 				for (int iJewelIndex = 0; iJewelIndex < 250; iJewelIndex++)
 				{
@@ -1148,20 +1174,25 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 
 					if (!bIndexExist)
 					{
-						lpSourceItem->m_BonusSocketOption = iMainAttribute;
+						if (lpSourceItem->m_BonusSocketOption == 0 || lpSourceItem->m_BonusSocketOption == 0xFF)
+						{
+							lpSourceItem->m_BonusSocketOption = iMainAttribute & 0x0F;
+						}
+
 						lpSourceItem->m_SocketOption[i] = iJewelIndex;
 						this->AddPentagramJewelInfo(aIndex, 1, iJewelIndex, iItemType, iItemIndex, iMainAttribute, iJewelLevel,
 							iRank1OptionNum, iRank1Level, iRank2OptionNum, iRank2Level, iRank3OptionNum, iRank3Level,
 							iRank4OptionNum, iRank4Level, iRank5OptionNum, iRank5Level, btSetOption);
 						this->DelPentagramJewelInfo(aIndex, 0, iOriginJewelIndex);
+						bAllocated = true;
 						break;
 					}
+				}
 
-					if (iJewelIndex == 250)
-					{
-						bReturnValue = FALSE;
-						break;
-					}
+				if (!bAllocated)
+				{
+					bReturnValue = false;
+					break;
 				}
 			}
 		}
@@ -1173,6 +1204,24 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 		{
 			if (lpSourceItem->m_SocketOption[i] < 0xFE)
 			{
+				bool bFound = false;
+				iOriginJewelIndex = 0xFF;
+				iItemType = 0xFF;
+				iItemIndex = 0xFFFF;
+				iMainAttribute = -1;
+				iJewelLevel = -1;
+				iRank1OptionNum = -1;
+				iRank1Level = -1;
+				iRank2OptionNum = -1;
+				iRank2Level = -1;
+				iRank3OptionNum = -1;
+				iRank3Level = -1;
+				iRank4OptionNum = -1;
+				iRank4Level = -1;
+				iRank5OptionNum = -1;
+				iRank5Level = -1;
+				btSetOption = 0xFF;
+
 				for (int j = 0; j < 250; j++)
 				{
 					if (lpObj->m_PlayerData->m_PentagramJewelInfo_Warehouse[j].btJewelIndex == lpSourceItem->m_SocketOption[i])
@@ -1193,9 +1242,17 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 						iRank5OptionNum = lpObj->m_PlayerData->m_PentagramJewelInfo_Warehouse[j].btRank5OptionNum;
 						iRank5Level = lpObj->m_PlayerData->m_PentagramJewelInfo_Warehouse[j].btRank5Level;
 						btSetOption = lpObj->m_PlayerData->m_PentagramJewelInfo_Warehouse[j].btSetOption;
+						bFound = true;
 						break;
 					}
 				}
+
+				if (!bFound)
+				{
+					continue;
+				}
+
+				bool bAllocated = false;
 
 				for (int iJewelIndex = 0; iJewelIndex < 250; iJewelIndex++)
 				{
@@ -1212,20 +1269,25 @@ bool CPentagramSystem::SwitchPentagramJewel(int aIndex, CItem *lpSourceItem, int
 
 					if (!bIndexExist)
 					{
-						lpSourceItem->m_BonusSocketOption = iMainAttribute;
+						if (lpSourceItem->m_BonusSocketOption == 0 || lpSourceItem->m_BonusSocketOption == 0xFF)
+						{
+							lpSourceItem->m_BonusSocketOption = iMainAttribute & 0x0F;
+						}
+
 						lpSourceItem->m_SocketOption[i] = iJewelIndex;
 						this->AddPentagramJewelInfo(aIndex, 0, iJewelIndex, iItemType, iItemIndex, iMainAttribute, iJewelLevel,
 							iRank1OptionNum, iRank1Level, iRank2OptionNum, iRank2Level, iRank3OptionNum, iRank3Level,
 							iRank4OptionNum, iRank4Level, iRank5OptionNum, iRank5Level, btSetOption);
 						this->DelPentagramJewelInfo(aIndex, 1, iOriginJewelIndex);
+						bAllocated = true;
 						break;
 					}
+				}
 
-					if (iJewelIndex == 250)
-					{
-						bReturnValue = FALSE;
-						break;
-					}
+				if (!bAllocated)
+				{
+					bReturnValue = false;
+					break;
 				}
 			}
 		}

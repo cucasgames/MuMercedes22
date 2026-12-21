@@ -16910,9 +16910,11 @@ struct PMSG_SETQUEST_PRIZE	// C1 A3, 10 bytes (dump 1405FEDA0)
 	BYTE NumberL;	// 4
 	BYTE Type;	// 5
 	BYTE Count;	// 6: the class (DbClass >> 4) for 201 / 204 / 206 / 207
-	BYTE ChangeUp;	// 7: the change-up bits (DbClass & 0x0F) for 201 / 204 / 206 / 207
-	BYTE btReserved[2];	// 8
+	BYTE btPad7;	// 7
+	WORD wChangeUp;	// 8..9: the change-up bitmask (DbClass & 0x0F) for 201 / 204 / 206 / 207, read as WORD [pkt+8] by main.exe
 };
+
+static_assert(sizeof(PMSG_SETQUEST_PRIZE) == 10 && offsetof(PMSG_SETQUEST_PRIZE, wChangeUp) == 8, "S22 PMSG_SETQUEST_PRIZE must be 10 bytes with wChangeUp at +8");
 
 
 void GameProtocol::GCSendQuestPrize(int aIndex, BYTE Type, BYTE Count)
@@ -16932,7 +16934,7 @@ void GameProtocol::GCSendQuestPrize(int aIndex, BYTE Type, BYTE Count)
 	if ( Type == 201 || Type == 204 || Type == 206 || Type == 207 )	// class changes
 	{
 		pMsg.Count = lpObj->m_PlayerData->DbClass >> 4;
-		pMsg.ChangeUp = lpObj->m_PlayerData->DbClass & 0x0F;
+		pMsg.wChangeUp = lpObj->m_PlayerData->DbClass & 0x0F;
 	}
 
 	IOCP.DataSend(aIndex, (LPBYTE)&pMsg, sizeof(pMsg));

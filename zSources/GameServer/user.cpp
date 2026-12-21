@@ -22067,7 +22067,7 @@ void gObjViewportListProtocolCreate(LPOBJ lpObj)
 	{
 		count = 0;
 
-		if ((lpObj->m_RecallMon >= 0 && (lpObj->Class < 678 || lpObj->Class > 680)) || g_EvoMonRenewal.IsCallMonViewport(lpObj) == true)
+		if ((lpObj->m_RecallMon >= 0 && (lpObj->Class < 678 || lpObj->Class > 680) && lpObj->Class != CONFUSION_STONE_CLASS) || g_EvoMonRenewal.IsCallMonViewport(lpObj) == true)
 		{
 			pMsgSummon.NumberH = HIBYTE(lpObj->m_Index);
 			pMsgSummon.NumberL = LOBYTE(lpObj->m_Index);
@@ -22711,7 +22711,7 @@ void gObjViewportListProtocol(short aIndex)
 						case 3:
 							if (lpObj->Type == OBJ_USER)
 							{
-								if ((lpTarget->m_RecallMon >= 0 && (lpTarget->Class < 678 || lpTarget->Class > 680)) || g_EvoMonRenewal.IsCallMonViewport(lpTarget) == true)
+								if ((lpTarget->m_RecallMon >= 0 && (lpTarget->Class < 678 || lpTarget->Class > 680) && lpTarget->Class != CONFUSION_STONE_CLASS) || g_EvoMonRenewal.IsCallMonViewport(lpTarget) == true)
 								{
 									pMsgSummon.NumberH = SET_NUMBERH(tObjNum);
 									pMsgSummon.NumberL = SET_NUMBERL(tObjNum);

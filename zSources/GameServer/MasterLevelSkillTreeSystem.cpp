@@ -872,10 +872,11 @@ BOOL CMasterLevelSkillTreeSystem::CheckCompleteBrandOfSkill(LPOBJ lpObj, int iML
 	if ( MagicDamageC.GetSkillUseType(iMLSkill) == 4 )
 	{
 		int iBrandOfSkill = MagicDamageC.GetBrandOfSkill(iMLSkill);
-		BOOL iCompleteSkill = FALSE;
 
 		if ( iBrandOfSkill > 0 )
 		{
+			BOOL iCompleteSkill = FALSE;
+
 			for ( int iCount = 0; iCount < lpObj->m_iMagicSize; iCount++ )
 			{
 				if ( lpObj->Magic[iCount].IsMagic() == TRUE && lpObj->Magic[iCount].m_Skill == iBrandOfSkill )
@@ -884,11 +885,11 @@ BOOL CMasterLevelSkillTreeSystem::CheckCompleteBrandOfSkill(LPOBJ lpObj, int iML
 					break;
 				}
 			}
-		}
 
-		if ( iCompleteSkill == FALSE )
-		{
-			return FALSE;
+			if ( iCompleteSkill == FALSE )
+			{
+				return FALSE;
+			}
 		}
 	}
 
@@ -5248,7 +5249,7 @@ int CMasterLevelSkillTreeSystem::GetRequireMLPoint(int iClass, int iSkill)
 		return -1;
 	}
 
-	if ( iSkill < 0 || iSkill > 700 )
+	if ( iSkill < 0 || iSkill > MAX_SKILL - 1 )
 	{
 		g_Log.Add("[MasterLevelSkillTreeSystem] GetRequireMLPoint - Invalid Skill Code  : %d", iSkill);
 		return -1;
@@ -5304,7 +5305,7 @@ int CMasterLevelSkillTreeSystem::GetMaxPointOfMasterSkill(int iClass, int iSkill
 		return -1;
 	}
 
-	if ( iSkill < 0 || iSkill > 700 )
+	if ( iSkill < 0 || iSkill > MAX_SKILL - 1 )
 	{
 		g_Log.Add("[MasterLevelSkillTreeSystem] GetMaxPointOfMasterSkill - Invalid Skill Code  : %d", iSkill);
 		return -1;
@@ -5392,7 +5393,7 @@ float CMasterLevelSkillTreeSystem::GetBrandOfMasterSkillValue(LPOBJ lpObj, int i
 
 int CMasterLevelSkillTreeSystem::CheckPreviousRankSkill(LPOBJ lpObj, int iSkill, int iLevel)
 {
-	if ( iSkill < 0 || iSkill > 700 )
+	if ( iSkill < 0 || iSkill > MAX_SKILL - 1 )
 	{
 		g_Log.Add("[MasterLevelSkillTreeSystem] CheckPreviousRankSkill - Invalid Skill Code  : %d", iSkill);
 		return -1;
@@ -5465,7 +5466,7 @@ int CMasterLevelSkillTreeSystem::GetMasterSkillUIIndex(int iClass, int iSkill)
 		return -1;
 	}
 
-	if ( iSkill < 0 || iSkill > 700 )
+	if ( iSkill < 0 || iSkill > MAX_SKILL - 1 )
 	{
 		g_Log.Add("[MasterLevelSkillTreeSystem] GetMasterSkillUIIndex - Invalid Skill Code  : %d", iSkill);
 		return -1;
