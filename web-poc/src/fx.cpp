@@ -1,0 +1,180 @@
+// Regras lidas de unpacked_main.exe (Season 22). Endereços em wiki/Main_EXE.md, seção "Efeitos de Lorencia".
+#include "fx.h"
+#include "gl_util.h"
+#include "mu_math.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <emscripten/emscripten.h>
+#define API extern "C" EMSCRIPTEN_KEEPALIVE
+using namespace mu; using world::terrain;
+
+namespace fx {
+std::vector<Boid> boids;
+namespace {
+constexpr int MAX_LIGHTS = 24, LEAVES = 200; // 200 folhas: 0x0132A114
+constexpr float REACH = 2600;                 // emissores mais longe que isso do herói ficam parados. ESTIMADO
+enum { FIRE, SMOKE, THICK };
+struct Source { float pos[3], m[3][4]; int kind, light; }; // kind -1: só luz (90 lampião, 150 vela)
+struct Particle { int kind, sub, life, frame; float pos[3], vel[3], gravity, scale, turn, light[3]; };
+struct Leaf { bool live = false; float pos[3], from[3], vel[3], angle[3], turn[3], light; };
+std::vector<Source> sources; std::vector<Particle> parts; std::vector<Leaf> leaves;
+std::vector<float> lightPlace, lightColor; GLuint prog = 0, vao = 0, vbo = 0, texFire = 0, texSmoke = 0, texLeaf = 0; bool on = false; float rest = 0; double ticks = 0;
+float glow52 = 1, glowHouse = 1;
+int R(int n) { return std::rand() % n; }
+
+void Emit(int type, const MapObject& o, std::initializer_list<std::array<float, 3>> at, int kind) {
+    for (auto& a : at) { Source s; s.kind = kind; s.light = type; AngleMatrix(o.angle, s.m); for (int i = 0; i < 3; i++) s.pos[i] = o.pos[i] + s.m[i][0] * a[0] + s.m[i][1] * a[1] + s.m[i][2] * a[2]; sources.push_back(s); }
+}
+void Light(float x, float y, float range, float r, float g, float b) { for (float f : {x / 100, y / 100, range, 0.f}) lightPlace.push_back(f); for (float f : {r, g, b}) lightColor.push_back(f); }
+
+// CreateFire, 0x01413272, e os casos de criação das partículas 32572 e 32602.
+void Fire(const Source& s) {
+    float p[3]; for (int i = 0; i < 3; i++) p[i] = s.pos[i] + R(16) - 8;
+    if (s.kind == FIRE) { float l = (R(6) + 6) * .1f; Light(p[0], p[1], 4, l, l * .6f, l * .4f);
+        if (R(2)) return;
+        Particle q{}; q.kind = FIRE; q.sub = R(4); q.life = 24; q.turn = (float)R(360); q.light[0] = l; q.light[1] = l * .6f; q.light[2] = l * .4f; std::memcpy(q.pos, p, 12); q.scale = 1;
+        float v = q.sub < 2 ? -(R(16) + 32) * .1f : -(R(32) - 16) * .1f; for (int i = 0; i < 3; i++) q.vel[i] = s.m[i][1] * v;
+        if (q.sub == 0) q.scale = (R(64) + 128) * .01f; else if (q.sub == 1) q.scale = (R(4) + 10) * .01f;
+        parts.push_back(q); return; }
+    if (R(2)) return;
+    Particle q{}; q.kind = s.kind; q.turn = (float)R(360); std::memcpy(q.pos, p, 12); q.light[0] = q.light[1] = q.light[2] = 1;
+    if (s.kind == SMOKE) { q.life = 16; q.scale = (R(32) + 48) * .01f; } else { q.life = 50; q.scale = (R(64) + 64) * .01f; q.gravity = (R(32) + 60) * .1f; }
+    parts.push_back(q);
+}
+// MoveParticles, 0x01425058 (fogo), 0x0143026A e 0x01431EA9 (fumaça).
+void Move(Particle& q) {
+    for (int i = 0; i < 3; i++) q.pos[i] += q.vel[i];
+    if (q.kind == FIRE) { q.gravity += .004f; q.frame = (23 - q.life) / 6; q.pos[2] += q.gravity * 10; if (q.sub == 0) q.scale -= .04f; else { q.scale += q.gravity; for (float& v : q.vel) v *= .98f; } }
+    else if (q.kind == SMOKE) { float l = q.life / 8.f; for (float& c : q.light) c = l; q.gravity += .2f; q.pos[2] += q.gravity; q.scale += .05f; }
+    else { float l = q.life / 50.f; for (float& c : q.light) c = l; q.gravity -= .1f; q.pos[0] -= q.gravity * .2f; q.pos[2] += q.gravity; q.scale -= .01f; }
+    q.life--;
+}
+
+// Folhas de Lorencia, 0x0132B3F1 (criação) e 0x0132C6CE (movimento).
+void Leaves(const float* hero) {
+    for (auto& f : leaves) {
+        if (!f.live) {
+            f.live = true; f.light = 1; const float at[] = {hero[0] + R(1600) - 800, hero[1] + R(1400) - 500, hero[2] + R(300) + 50};
+            for (int i = 0; i < 3; i++) { f.pos[i] = f.from[i] = at[i]; f.angle[i] = 0; f.turn[i] = (R(16) - 8) * .1f; f.vel[i] = (R(32) - 16) * .1f; } f.vel[0] = -(R(64) + 64) * .1f; continue;
+        }
+        float ground = terrain.HeightAt(f.pos[0], f.pos[1]);
+        if (f.pos[2] <= ground) { f.pos[2] = ground; f.light -= .05f; if (f.light <= 0) f.live = false; continue; }
+        float d = 0; for (int i = 0; i < 3; i++) { f.vel[i] += (R(16) - 8) * .1f; f.pos[i] += f.vel[i]; f.turn[i] += (R(8) - 4) * .02f; f.angle[i] += f.turn[i]; d += (f.pos[i] - f.from[i]) * (f.pos[i] - f.from[i]); }
+        if (d >= 200000) f.live = false;
+    }
+}
+
+float Toward(float from, float to, float step) { float d = std::fmod(to - from + 540, 360.f) - 180; return from + std::clamp(d, -step, step); }
+// MoveBoid, 0x0107E42A: cada um gira para onde o bando vai, e se afasta de quem está a menos de 80.
+void Flock(Boid& b, const float* before, int bird, float step) {
+    float tx = 0, ty = 0; int n = 0;
+    for (size_t j = 0; j < boids.size(); j++) { Boid& o = boids[j]; if (&o == &b || !o.live || o.bird != bird) continue;
+        float dx = o.pos[0] - b.pos[0], dy = o.pos[1] - b.pos[1], d = std::sqrt(dx * dx + dy * dy); if (d >= 400) continue;
+        float fx = o.pos[0] - before[j * 2], fy = o.pos[1] - before[j * 2 + 1]; if (d < 80) { fx -= dx; fy -= dy; } else { fx += dx; fy += dy; }
+        float l = std::sqrt(fx * fx + fy * fy); if (l > 0) { tx += fx / l; ty += fy / l; } n++; }
+    if (n) b.angle = Toward(b.angle, std::atan2(ty / n, tx / n) * 57.2957795f + 90, step);
+}
+int Cell(const float* p) { return std::clamp((int)(p[1] / 100), 0, 255) * MAP + std::clamp((int)(p[0] / 100), 0, 255); }
+
+// Pássaros 0x00A0A990 e 0x00A0E781; peixes 0x00A0BF80 e 0x00A0CF78.
+void Animals(const float* hero, int standing) {
+    static float before[64]; for (size_t i = 0; i < boids.size(); i++) { before[i * 2] = boids[i].pos[0]; before[i * 2 + 1] = boids[i].pos[1]; }
+    static float last[64]; // posição de dois passos atrás, para saber o rumo de cada um
+    for (size_t i = 0; i < boids.size(); i++) { Boid& b = boids[i];
+        if (!b.live) {
+            b.pos[0] = hero[0] + R(1024) - 512; b.pos[1] = hero[1] + R(1024) - 512; b.angle = 0; b.ai = b.blocked = 0;
+            if (b.bird) { b.live = true; b.scale = .8f; b.speed = 1; b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]) + R(200) + 150; }
+            else if (terrain.layer1[Cell(b.pos)] == 5) { b.live = true; b.scale = (R(4) + 4) * .1f; b.speed = .6f / b.scale; b.timer = R(128); b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]); }
+            last[i * 2] = b.pos[0]; last[i * 2 + 1] = b.pos[1]; continue;
+        }
+        b.anim += b.bird ? (b.ai == 2 ? .25f : 1) : b.speed * .5f; // ritmo do pássaro ESTIMADO; o do peixe é metade da velocidade
+        const float dx = b.pos[0] - hero[0], dy = b.pos[1] - hero[1], range = std::sqrt(dx * dx + dy * dy);
+        if (b.bird) {
+            if (b.ai == 0) { b.speed = 1; if (standing >= 25 * 3 && range >= 200 && range <= 400) b.ai = 1; // o herói parado chama os pássaros para o chão; o tempo é ESTIMADO
+                b.pos[2] += R(16) - 8; float h = terrain.HeightAt(b.pos[0], b.pos[1]); b.pos[2] = std::clamp(b.pos[2], h + 100, h + 600); }
+            else if (b.ai == 1) { b.pos[2] -= 20; float h = terrain.HeightAt(b.pos[0], b.pos[1]); if (b.pos[2] < h) { b.pos[2] = h; b.ai = 2; } }
+            else if (b.ai == 2 && (standing == 0 || !R(256))) { b.ai = 3; b.speed = 1.1f; b.pos[2] += 20; }
+            else if (b.ai == 3) { b.pos[2] += 20 + R(16) - 8; b.speed -= .005f; if (b.speed <= 1) b.ai = 0; }
+            if (b.ai == 2) continue;
+            Flock(b, last, 1, 13); float a = (b.angle - 90) * .0174532925f; b.pos[0] += std::cos(a) * 25 * b.speed; b.pos[1] += std::sin(a) * 25 * b.speed;
+            if (range > 600 + 900) b.live = false; // longe da tela
+        } else {
+            Flock(b, last, 0, 13); float a = (b.angle - 90) * .0174532925f, v = R(4) * b.speed; b.pos[0] += std::cos(a) * v; b.pos[1] += std::sin(a) * v; b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]);
+            if (terrain.layer1[Cell(b.pos)] != 5) { b.angle = std::fmod(b.angle + 180, 360.f); b.pos[0] -= std::cos(a) * 3 * v; b.pos[1] -= std::sin(a) * 3 * v; if (++b.blocked >= 2) b.live = false; } else if (b.blocked > 0) b.blocked--;
+            if (range >= 1500) b.live = false;
+        }
+    }
+    std::memcpy(last, before, sizeof last);
+}
+const char* VS = R"(#version 300 es
+precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 t; layout(location=2) in vec3 c; uniform mat4 pv; out vec2 uv; out vec3 col; void main(){ uv=t; col=c; gl_Position=pv*vec4(p,1.); })";
+const char* FS = R"(#version 300 es
+precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform float cut; out vec4 o; void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*col,1.); })";
+std::vector<float> buf;
+void Quad(const float (*c)[3], const float* uv, const float* rgb) { for (int k : {0, 1, 2, 0, 2, 3}) { for (int i = 0; i < 3; i++) buf.push_back(c[k][i]); buf.push_back(uv[(k == 1 || k == 2) ? 2 : 0]); buf.push_back(uv[k > 1 ? 1 : 3]); for (int i = 0; i < 3; i++) buf.push_back(rgb[i]); } }
+void Flush(GLuint tex) { if (buf.empty()) return; glBufferData(GL_ARRAY_BUFFER, buf.size() * 4, buf.data(), GL_STREAM_DRAW); glBindTexture(GL_TEXTURE_2D, tex); glDrawArrays(GL_TRIANGLES, 0, (int)buf.size() / 8); statDraws++; statTris += (int)buf.size() / 24; buf.clear(); }
+} // namespace
+
+bool Init() {
+    prog = Program(VS, FS); glGenVertexArrays(1, &vao); glBindVertexArray(vao); glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    const int n[] = {3, 2, 3}, at[] = {0, 12, 20}; for (int i = 0; i < 3; i++) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, n[i], GL_FLOAT, 0, 32, (void*)(intptr_t)at[i]); } glBindVertexArray(0); return prog;
+}
+void Reset() { on = false; rest = 0; sources.clear(); parts.clear(); leaves.clear(); boids.clear(); lightPlace.clear(); lightColor.clear(); glow52 = glowHouse = 1; }
+int Particles() { return (int)parts.size(); }
+float Glow(int type) { return type == 52 ? glow52 : type == 117 || type == 122 ? glowHouse : 1; }
+float Scroll(int type) { return type == 118 || type == 119 ? -(float)std::fmod(ticks * .04, 1.) : 0; }
+int Lights(const float** p, const float** c) { *p = lightPlace.data(); *c = lightColor.data(); return (int)lightPlace.size() / 4; }
+// AddTerrainLight, 0x014CCB85: cai em linha reta até o alcance, medido em casas.
+void AddLight(float x, float y, float* rgb) {
+    for (size_t i = 0; i < lightPlace.size() / 4; i++) { float dx = lightPlace[i * 4] - x / 100, dy = lightPlace[i * 4 + 1] - y / 100, r = lightPlace[i * 4 + 2], f = (r - std::sqrt(dx * dx + dy * dy)) / r; if (f > 0) for (int k = 0; k < 3; k++) rgb[k] += lightColor[i * 3 + k] * f; }
+}
+
+void Step(float dt, const float* hero, int standing) {
+    if (!on) return; rest = std::min(rest + dt * 25, 5.f);
+    for (; rest >= 1; rest -= 1) {
+        ticks++; lightPlace.clear(); lightColor.clear(); glow52 = (R(6) + 4) * .1f; glowHouse = (R(4) + 4) * .1f;
+        for (auto& q : parts) Move(q); std::erase_if(parts, [](auto& q) { return q.life <= 0 || q.scale <= 0; });
+        // Os mais próximos primeiro, para o limite de luzes nunca apagar um fogo ao lado do herói.
+        auto far = [&](const Source& s) { return (s.pos[0] - hero[0]) * (s.pos[0] - hero[0]) + (s.pos[1] - hero[1]) * (s.pos[1] - hero[1]); };
+        std::sort(sources.begin(), sources.end(), [&](auto& a, auto& b) { return far(a) < far(b); });
+        for (auto& s : sources) { if (far(s) > REACH * REACH) break;
+            if (s.kind >= 0) Fire(s); else if (s.light == 90) { float l = (R(4) + 6) * .1f; Light(s.pos[0], s.pos[1], 3, l, l * .8f, l * .6f); } else { float l = (R(4) + 3) * .1f; Light(s.pos[0], s.pos[1], 3, l, l * .6f, l * .2f); } }
+        if (lightPlace.size() > MAX_LIGHTS * 4) { lightPlace.resize(MAX_LIGHTS * 4); lightColor.resize(MAX_LIGHTS * 3); }
+        if (standing >= 0) { Leaves(hero); Animals(hero, standing); }
+    }
+}
+
+void Draw(const world::View& v, const float* right, const float* up) {
+    if (!on) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
+    // Folhas: placas de 3x3 no chão da própria folha, 0x0132AA4C.
+    glUniform1f(cut, .25f); for (auto& f : leaves) if (f.live) { float m[3][4], c[4][3]; AngleMatrix(f.angle, m); const float q[4][2] = {{-3, -3}, {3, -3}, {3, 3}, {-3, 3}}, uv[] = {0, 0, 1, 1}, rgb[] = {f.light, f.light, f.light};
+        for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) c[k][i] = f.pos[i] + m[i][0] * q[k][0] + m[i][1] * q[k][1]; Quad(c, uv, rgb); }
+    Flush(texLeaf);
+    glUniform1f(cut, 0); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE);
+    for (int pass = 0; pass < 2; pass++) { for (auto& q : parts) { if ((q.kind == FIRE) != (pass == 0)) continue;
+        // Fire01 tem quatro quadros de 64x64 lado a lado: 0x0138F3D5.
+        const float h = 32 * q.scale, a = q.turn * .0174532925f, s = std::sin(a) * h, k = std::cos(a) * h, u = q.kind == FIRE ? (q.frame % 4) * .25f : 0, uv[] = {u, 0, u + (q.kind == FIRE ? .25f : 1), 1}; float c[4][3];
+        const float at[4][2] = {{-k + s, -s - k}, {k + s, s - k}, {k - s, s + k}, {-k - s, -s + k}}; for (int n = 0; n < 4; n++) for (int i = 0; i < 3; i++) c[n][i] = q.pos[i] + right[i] * at[n][0] + up[i] * at[n][1];
+        Quad(c, uv, q.light); }
+        Flush(pass ? texSmoke : texFire); }
+    glDisable(GL_BLEND); glDepthMask(1);
+}
+} // namespace fx
+
+using namespace fx;
+// Liga os efeitos do mapa 1 com as texturas de fogo, fumaça e folha. Posições: 0x0160E265 a 0x0160E5AB.
+API void fx_start(int fire, int smoke, int leaf) {
+    Reset(); texFire = textures[fire]; texSmoke = textures[smoke]; texLeaf = textures[leaf]; leaves.resize(LEAVES); boids.resize(8); for (int i = 0; i < 5; i++) boids[i].bird = 1; // até 5 pássaros e 3 peixes: 0x00A0BF6C
+    for (auto& o : terrain.objects) switch (o.type) {
+        case 50: Emit(50, o, {{0, 0, 200}}, FIRE); break; case 51: Emit(51, o, {{0, -30, 60}}, FIRE); break; case 52: Emit(52, o, {{0, 0, 60}}, FIRE); break;
+        case 55: Emit(55, o, {{-150, -150, 140}, {150, -150, 140}}, FIRE); break; case 80: Emit(80, o, {{90, -200, 30}, {90, 200, 30}}, FIRE); break;
+        case 130: Emit(130, o, {{0, 0, 0}}, FIRE); break; case 131: Emit(131, o, {{0, 0, 0}}, SMOKE); break; case 132: Emit(132, o, {{0, 0, 0}}, THICK); break;
+        case 90: case 150: Emit(o.type, o, {{0, 0, 0}}, -1); break;
+    }
+    on = true;
+}
+API void fx_stop() { Reset(); }
+API int fx_count(int i) { int n = 0; if (i == 0) return (int)parts.size(); if (i == 1) return (int)lightPlace.size() / 4; for (auto& b : boids) n += b.live && b.bird == (i == 2); return n; }

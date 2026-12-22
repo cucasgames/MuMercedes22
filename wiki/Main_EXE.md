@@ -222,3 +222,36 @@ Implementação e validação: `web-poc/src/decrypt.cpp` e `docs/WEB_POC_RESULTA
 | `CCharMakeWin` / `CCharSelMainWin` | posição `0x006E0AE4` / `0x006E2E66` | Observado (RTTI) | Janelas clássicas; a versão atual das telas está em `CharacterSelect.ozg` |
 | Desenho do logotipo | `0x01669B3F`..`0x01669EE4` | Observado | Texturas `0x7B1E` e `0x7B1F`, centrado, topo em 5% da altura em unidades de 640x480 |
 | `Camera_Angle_Position.bmd` | arquivos em `World94` e `World95` | Observado | "MAP" + versão, `ModulusDecrypt` a partir do byte 4; o conteúdo é texto INI com câmera, personagem e campo de visão (35) |
+
+## Personagens, NPCs e monstros (`unpacked_main.exe`)
+
+Análise estática do desmonte, base `0x400000`. Resultado conferido por fotos na PoC web; não comparado com o cliente original em execução.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01D7EAA4` | vtable de `CGMCharacterScene_Ex`; pedestal é o objeto tipo 14 de `EncTerrain94.obj`, giro em `0x00B37E16` |
+| `0x0163A9E0`, `0x0089F727`, `0x0089FA8D` | busto da criação (`Logo/NewFaceNN.bmd`): carga, desenho e tabela por classe |
+| `0x0115D4F3`, `0x0115FE37` | `CreateCharacterPointer` (escala padrão 0,9) e criação de NPC/monstro por número |
+| `0x01176938` | escala por classe: .90 .90 .88 .95 .92 .90 1.03 .90 .90 .90 .90 .99 .90 .90 .80 1.10 |
+| `0x0115EB4E` | ossos das armas por monstro |
+| `0x01617468`, `0x01619DEC` | `OpenNpc` e `OpenMonsterModel` (`Monster%02d` = índice + 1) |
+| `0x01173A47`, `0x011726A5` | `SetPlayerStop` e `SetPlayerWalk`: ação por arma |
+| `0x0108D134`, `0x0117F7AB` | `RenderLinkObject`; asa no osso 47, deslocamento (0, 0, 15), velocidade 0,25 |
+| `0x0164369A` | tipo 1058 = `Skill/Skeleton01.bmd` |
+
+Velocidade das ações: jogador 0,28; NPC 0,25; monstro parado 0,25 e 0,2, andando 0,34, ataque 0,33, dano 0,5, morte 0,55. `Data/Local/item.bmd`: 4 bytes de contagem e registros de 708 bytes com XOR `FC CF AB`; grupo u16 em 4 e índice u16 em 6. A tabela por número está em `web-poc/web/mobs.js`.
+
+## Efeitos de Lorencia (`unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x0160E14D` | `MoveObject` do mapa: 50, 51, 52, 55 e 80 criam fogo; 90 e 150 só luz; 130, 131 e 132 são marcadores de fogo e fumaça; 117 e 122 piscam; 118 e 119 deslizam a textura |
+| `0x01413272` | `CreateFire(tipo, objeto, x, y, z)` |
+| `0x014CCB85` | `AddTerrainLight`: queda linear até o alcance, em casas |
+| `0x014DAE00`, `0x014DB35A` | velocidade dos objetos (0,16; 0,3 nos tipos 90, 96, 97 e 150) e malha somada como luz: 52, 90, 150 = 1; 98, 119 = 2; 105 = 3; 117, 122 = 4; 118 = 8 |
+| `0x0148E133`, `0x013A94A2` | `CreateParticle`; 32572 = `Effect/Fire01`, 32602 = `Effect/smoke01` |
+| `0x0132B3F1`, `0x0132C6CE` | folhas: criação e movimento (até 200) |
+| `0x00A0A990`, `0x00A0E781` | pássaros (até 5) |
+| `0x00A0BF80`, `0x00A0CF78` | peixes (até 3; 10 nos mapas 8 e 34), só onde a primeira camada do chão é 5 |
+| `0x0107E42A` | `MoveBoid`: alcance 400, separação 80, giro máximo de 13 graus |
+| `0x00F9D720`, `0x0166CB40` | tela de carregamento: arte `lo_back_s5_im01` a `06` (1280x735), faixa `lo_back_s5_03` e `04`, barra `lo_lo` em (72, 540) com 656x15, em 800x600 |

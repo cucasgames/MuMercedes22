@@ -16,6 +16,8 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     npm start         # http://localhost:8090, só neste computador
     npm test          # regras do servidor, contas e criação
     node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
+    node tests/mobs.mjs      # fotos dos NPCs e monstros de Lorencia
+    node tests/effects.mjs fogueira 63.3 123 700 -.785 .6   # foto de um lugar com os efeitos
     node dist/core_test.cjs ../MuClient/Data    # todos os modelos; 8 falhas conhecidas
     node dist/terrain_test.cjs ../MuClient/Data ../MuServer/Data/Map/Terrains/00_Lorencia.att
     node dist/info.cjs arquivo.bmd    # malhas, ossos e ações

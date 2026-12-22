@@ -11,7 +11,7 @@ export const post = async (name, body = {}) => {
   if (!r.ok) throw Object.assign(new Error(o.error), { status: r.status }); return o;
 };
 
-export async function screens(cli, root, { castReady, play }) {
+export async function screens(cli, root, { play, loading }) {
   const { m } = cli, files = ['Interface/GFx/ServerSelect_I1.ozd', 'Interface/GFx/winLoginSceneBottomUI_I1.ozd', 'Interface/GFx/CharacterSelect_I1.ozd', 'Interface/GFx/CharacterSelect_IA1.ozd', 'Interface/server_b2_all.OZT', 'Logo/MU-logo.OZT', 'Logo/MU-logo_g.OZT'];
   const [srv, bottom, sel, list, sb, logo, glow] = await Promise.all(files.map(f => sheet(cli, f)));
   const four = async (s, ...r) => Object.fromEntries(await Promise.all(['up', 'over', 'down', 'off'].map(async (k, i) => [k, await s.cut(...r[i])])));
@@ -42,7 +42,8 @@ export async function screens(cli, root, { castReady, play }) {
   const show = (layout, ...kids) => { root.replaceChildren(...kids); place = layout; fit(); };
   const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
   const view = v => m._poc_view(...v);
-  const actor = cls => (cli.bust(0, null),  m._poc_scene_actor(cls, HERO[0], HERO[1], HERO_ANGLE));
+  // O modelo de cada classe só é baixado quando é escolhido pela primeira vez.
+  let shown = -1; const actor = async cls => { cli.bust(0, null); if (cls === shown && cls >= 0) return; shown = cls; m._poc_scene_actor(-1, 0, 0, 0); if (cls < 0) return; const id = await cli.type(cls); if (shown === cls) m._poc_scene_actor(id, ...HERO, HERO_ANGLE); };
 
   // Janela com título, campos e dois botões; serve ao login e à exclusão.
   function form({ title, sub, fields, onOk, onClose }) {
@@ -74,24 +75,23 @@ export async function screens(cli, root, { castReady, play }) {
   }
 
   async function select(data, name) {
-    if (cli.world !== 94 || !cli.castDone) show(() => {}, el('div', { className: 'aviso', textContent: 'Carregando…', css: 'inset:45% 0 auto;text-align:center' }));
-    if (cli.world !== 94) await cli.loadWorld(94);
-    await castReady; cli.castDone = true; view(SELECT_VIEW);
     let cur = data.characters.find(c => c.name === name) ?? data.characters[0];
+    if (cli.world !== 94) { shown = -1; show(() => {}); await loading('Personagens', async () => { await Promise.all([cli.loadWorld(94), cur && cli.type(cur.cls)]); view(SELECT_VIEW); }); }
+    view(SELECT_VIEW);
     const rows = el('div', { className: 'lista' }), msg = msgBox('width:600px'), low = el('div', { className: 'baixo' });
-    const enter = button('low', 'Entrar', '', async () => { enter.disabled = true; const c = cur; try { await play(() => post('enter', { name: c.name }), c.name); } catch (e) { enter.disabled = false; say(msg, e.message); } });
+    const enter = button('low', 'Entrar', '', async () => { enter.disabled = true; const c = cur; try { await play(() => post('enter', { name: c.name }), c); } catch (e) { enter.disabled = false; say(msg, e.message); } });
     const del = button('low', 'Apagar', '', () => remove(data, cur)), make = button('low', 'Criar', '', () => create(data));
-    low.append(make, del, enter, button('low', 'Trocar conta', '', async () => { await post('logout'); actor(-1); await cli.loadWorld(95); login(); }));
+    low.append(make, del, enter, button('low', 'Trocar conta', '', async () => { await post('logout'); await api.login(); }));
     const draw = () => {
       rows.replaceChildren(...Array.from({ length: data.slots }, (_, i) => {
         const c = data.characters[i], b = button('slot', '', '', () => { cur = c; draw(); }, { disabled: !c, ariaLabel: c ? c.name : 'Vaga livre' }); if (!c) return b;
         b.style.setProperty('--sel', art.slotOver); b.setAttribute('aria-pressed', c === cur);
         b.append(el('span', { textContent: data.classes[c.cls].name, css: at(19, 12) + 'color:#ccc' }), el('span', { textContent: c.name, css: at(19, 30) + 'color:#fff' }), el('span', { textContent: 'Nível ' + c.level, css: 'right:19px;top:30px;color:#ccc' })); return b;
       }));
-      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? cur.cls : -1);
+      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? cur.cls : -1).catch(() => say(msg, 'Não foi possível abrir este personagem.'));
       say(msg, cur ? '' : 'Esta conta ainda não tem personagem. Clique em Criar.', false);
     };
-    show((w, h) => { put(rows, w - 245, Math.max(8, (h - 580) / 2 - 40)); put(low, (w - 536) / 2, h - 62); put(msg, (w - 600) / 2, h - 100); }, rows, low, msg); draw();
+    show((w, h) => { put(rows, w - 245, Math.max(8, (h - 580) / 2 - 40)); put(low, (w - 536) / 2, h - 62); put(msg, (w - 600) / 2, h - 100); }, rows, low, msg); draw(); cli.warm();
   }
 
   function remove(data, c) {
@@ -126,5 +126,6 @@ export async function screens(cli, root, { castReady, play }) {
     show((w, h) => { left = (w - 692) / 2; top = (h - 712) / 2; k = innerHeight / h; put(p, left, top); cli.bust(cur, rect).catch(() => {}); }, p); pick(cur); name.focus();
   }
 
-  return { select, login: async note => { actor(-1); if (cli.world !== 95) await cli.loadWorld(95); await login(note); }, hide: () => show(() => {}) };
+  const api = { select, login: async note => { actor(-1); show(() => {}); if (cli.world !== 95) await loading('MU Online', () => cli.loadWorld(95)); await login(note); }, hide: () => { shown = -1; show(() => {}); } };
+  return api;
 }

@@ -6,6 +6,7 @@ export function loadWorld(dataDir) {
   const att = fs.readFileSync(path.join(dataDir, 'Map/Terrains/00_Lorencia.att'));
   if (att.length !== 3 + 65536) throw new Error('00_Lorencia.att com tamanho inesperado');
   // MapClass.cpp: índice y*256+x; bits 4 e 8 impedem a passagem.
+  const attr_ = (x, y) => att[3 + y * 256 + x];
   const walkable = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && (att[3 + y * 256 + x] & 12) === 0;
 
   const attr = (tag, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
@@ -14,7 +15,7 @@ export function loadWorld(dataDir) {
   const gate = find(path.join(dataDir, gateFile), /<Gate Index="17"[^>]*>/);
   const n = k => Number(attr(gate, k));
   return {
-    att, walkable, 
+    att, attr: attr_, walkable,
     spawn: { x0: n('StartX'), y0: n('StartY'), x1: n('EndX'), y1: n('EndY') },
   };
 }
@@ -43,4 +44,5 @@ export function findPath(world, sx, sy, tx, ty, maxNodes = 20000) {
 
 // PathSystem.cpp, gObjPathStepTime e gObjPathPlayerSpeed: jogador a pé, sem montaria, asa, efeito ou bota +5.
 const WALK_SPEED = 12;
-export const stepTime = (dx, dy) => Math.trunc((dx && dy ? 141.42136 : 100) * 40 / WALK_SPEED + 0.5);
+export const stepMs = (dx, dy, speed) => Math.trunc((dx && dy ? 141.42136 : 100) * 40 / speed + 0.5);
+export const stepTime = (dx, dy) => stepMs(dx, dy, WALK_SPEED);

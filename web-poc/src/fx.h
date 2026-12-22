@@ -1,0 +1,18 @@
+// Efeitos do mapa: fogo, fumaça, folhas, luzes que piscam, pássaros e peixes.
+#pragma once
+#include "world.h"
+#include <vector>
+namespace fx {
+struct Boid { bool live = false; int bird = 0, ai = 0, blocked = 0, timer = 0; float pos[3], angle = 0, scale = 1, speed = 1, anim = 0; };
+extern std::vector<Boid> boids;
+bool Init();
+void Reset();
+// Um passo por quadro do jogo original (25 por segundo). standing: há quantos passos o herói está parado, ou -1 sem herói.
+void Step(float dt, const float* hero, int standing);
+void Draw(const world::View& v, const float* right, const float* up);
+// Soma a luz dos fogos e lampiões no ponto.
+void AddLight(float x, float y, float* rgb);
+int Lights(const float** place, const float** color); // vec4 (x, y, alcance em casas) e vec3, para o chão
+float Glow(int type); float Scroll(int type);           // brilho e deslize da malha de luz de cada objeto
+int Particles();
+}

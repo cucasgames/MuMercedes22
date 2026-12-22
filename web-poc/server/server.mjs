@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
+import { dirOf, loadMobs } from './mobs.mjs';
 import { findPath, loadWorld, stepTime } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,14 +14,15 @@ const REPO = path.resolve(ROOT, '..');
 const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELINE); // pasta "motor" da versão anterior, só leitura
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
+const VIEW = 15; // ViewRange de Lorencia em MapAttribute.xml: cada um só recebe o que está a até 15 casas
 const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
 
 export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
   const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
-  const world = loadWorld(dataDir);
+  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0);
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
 
-  const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1;
+  const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1; for (const m of mobs.list) m.id = nextId++;
   const local = host => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
   const inWorld = a => [...players.values()].some(p => p.account === a) || [...tickets.values()].some(t => t.account === a && t.until > Date.now());
   const list = a => ({ account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
@@ -86,14 +88,24 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     verifyClient: ({ origin, req }) => local(req.headers.host) && players.size < MAX_CLIENTS && (!origin || new URL(origin).host === req.headers.host),
   });
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
-  const all = b => { for (const p of players.values()) p.ws.send(b); };
+  const near = (p, e) => Math.abs(p.x - e.x) <= VIEW && Math.abs(p.y - e.y) <= VIEW;
+  const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
+  // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
+  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
+  function walk(e, x, y, ms) {
+    const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8]), from = [...players.values()].filter(p => p.seen.has(e.id));
+    for (const p of from) p.ws.send(b); e.dir = dirOf(x - e.x, y - e.y); e.x = x; e.y = y;
+    for (const p of players.values()) if (p !== e) sight(p, e);
+    if (e.ws) { for (const o of players.values()) sight(e, o); for (const m of mobs.list) sight(e, m); }
+  }
+  // Sem ninguém no mundo não há para quem andar.
+  const clock = setInterval(() => { if (players.size) mobs.tick(Date.now(), walk); }, 50);
 
   function step(p) {
     p.timer = null;
     const next = p.path.shift(); if (!next) return;
     const [x, y] = next, ms = stepTime(x - p.x, y - p.y);
-    all(msg(2, p.id, [p.x, p.y, x, y, ms & 255, ms >> 8]));
-    p.x = x; p.y = y; p.timer = setTimeout(step, ms, p);
+    walk(p, x, y, ms); p.timer = setTimeout(step, ms, p);
   }
 
   wss.on('connection', (ws, req) => {
@@ -104,10 +116,9 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
     let { x, y } = char; const s = world.spawn;
     if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, account, cls, x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    const p = { id: nextId++, ws, account, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
-    for (const o of players.values()) ws.send(msg(3, o.id, [o.x, o.y, o.cls]));
-    players.set(p.id, p); all(msg(3, p.id, [x, y, cls]));
+    players.set(p.id, p); for (const o of players.values()) { sight(p, o); if (o !== p) sight(o, p); } for (const m of mobs.list) sight(p, m);
 
     ws.on('message', (d, binary) => {
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
@@ -119,9 +130,9 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
     });
     ws.on('error', () => {});
-    ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); all(msg(4, p.id)); });
+    ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, players, accounts, rules, port: server.address().port, close: () => { for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, mobs, players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

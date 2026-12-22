@@ -47,7 +47,7 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash: o caminh
 
 1. `Logo`, `World95` e `World94` para login e seleção: **feito**.
 2. `Interface` para o HUD.
-3. `NPC` e `Monster` de Lorencia.
+3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`, começando por armas e conjuntos iniciais, e o restante de `Player`.
 5. `Skill`, `Effect`, `Sound` e `Music`.
 6. Demais mapas, um por um, com colisão e portões no servidor.

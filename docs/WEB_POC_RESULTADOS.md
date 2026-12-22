@@ -57,7 +57,7 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 - Telhado que some: objetos 125 e 126 quando o herói está no piso 4.
 - Escurecimento ao longe: escolha da PoC, não é do jogo.
 
-**Falta em Lorencia:** partículas de fogo e fumaça, sombras, pássaros e peixes, música, NPCs e monstros. Algumas texturas de `Object1`, como as da fonte, parecem trocadas por um pack; foram usadas como estão neste cliente.
+**Falta em Lorencia:** sombras, música do mapa e combate. NPCs, monstros e efeitos estão na seção 10. Algumas texturas de `Object1`, como as da fonte, parecem trocadas por um pack; foram usadas como estão neste cliente.
 
 Vêm dos arquivos e do código: colisão (`00_Lorencia.att`), área de nascimento (`GateSettings.xml`, portão 17) e tempo do passo (`PathSystem.cpp`: `distância × 40 / velocidade`, velocidade 12 a pé; 333 ms reto e 471 ms na diagonal). Corrida, montarias, asas e efeitos ainda não entram.
 
@@ -106,7 +106,7 @@ A LEA foi conferida com o vetor de teste oficial. A chave não aparece por exten
 ## 8. Ordem definida pelo proprietário
 
 1. Personagem (`player.bmd`): **feito** para as 16 classes, sem arma nem equipamento.
-2. Lorencia: **feito** o cenário; faltam os itens listados na seção 4.
+2. Lorencia: **feito** o cenário; NPCs, monstros e efeitos (seção 10).
 3. Tela de login: **feita**, com contas de teste (seção 9).
 4. Escolha, criação e exclusão de personagem: **feita**, com contas de teste (seção 9).
 5. HUD.
@@ -144,3 +144,31 @@ Fluxo: servidor, conta e senha, escolha ou criação do personagem, Lorencia. Fo
 - São escolhas da versão web: textos em português, disposição da lista de personagens e dos botões, lista de servidores dentro da moldura do login, aproximação da câmera na criação, luz cheia no personagem e nome com no mínimo 4 letras.
 - A exclusão pede a senha da conta. No jogo é o código pessoal, que a conta de teste não tem.
 - Faltam no cliente `Object95/Object01.bmd`, `Object95/Object16.bmd` e o piso `TileRock06` de `World94`.
+
+## 10. Lorencia: NPCs, monstros, efeitos e telas de carregamento
+
+Fotos em `web-poc/results/`: `moradores-1.png` a `moradores-3.png`, `praca.png`, `campo.png`, `efeitos.png` e `carregando.png`.
+
+**NPCs e monstros.** O servidor lê `MonsterSpawn.xml`, `ShopList.xml` e `MonsterList.xml` e decide onde cada um nasce, para onde olha e quando anda, pelas regras de `gObjMonster.cpp` e `MonsterSetBase.cpp`. O mundo só se move quando há jogador. Cada jogador recebe apenas o que está a até 15 casas. São 24 modelos: 8 monstros e 16 NPCs, com escala, arma, asa e velocidade lidas do `main.exe`.
+
+**Efeitos.** Fogo das tochas, fogueiras e pontes, fumaça, luz que oscila no chão, no capim, nos objetos e nos personagens, brilho das velas e janelas, água que desliza, folhas ao vento, até 5 pássaros e até 3 peixes.
+
+**Telas de carregamento.** Há três cargas, com a arte e a barra do próprio cliente: login, personagens e entrada no mapa. A barra segue os arquivos que realmente terminaram. O login baixa só a cena dele; cada classe só é baixada quando aparece; os NPCs e monstros de Lorencia começam a vir em segundo plano na escolha do personagem. A mesma tela serve à troca de mapa, que ainda não existe no jogo.
+
+**Medição** (servidor no mesmo computador, sem cache): login em 1,0 s; entrada em Lorencia em 1,0 s, ou 0,7 s se o jogador fica quatro segundos na escolha. Pela internet será mais lento, e isso **não foi medido**. 60 quadros por segundo com 900 figurantes e 3,4 ms de CPU; cerca de 60 MB de vídeo estimados.
+
+**Estimado, não comprovado:**
+
+- Base de 25 quadros por segundo do cliente original, usada em todas as velocidades.
+- Ritmo do bater de asas, tempo parado que atrai os pássaros e distância em que somem.
+- Giro inicial das folhas.
+- Distância de 2.600 unidades em que fogos param de ser calculados, e limite de 24 luzes por vez.
+- Pose do Shadow Phantom Soldier (ação 32, voando), escolhida pela altura de 70 unidades.
+
+**Não feito:**
+
+- Combate: monstros não atacam nem perseguem, e não morrem. Depende de vida, dano e HUD.
+- Conversa e loja dos NPCs.
+- Brilho de nível e aura do Shadow Phantom Soldier.
+- A luz dos fogos ilumina cada objeto por igual, pelo centro dele; no chão ela é por ponto.
+- O busto animado aparece na criação, como no `main.exe`; na escolha o personagem fica no pedestal.

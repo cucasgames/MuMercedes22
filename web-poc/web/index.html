@@ -18,16 +18,27 @@
  #ui .criar{width:692px;height:712px;pointer-events:none} #ui .criar :is(button,input){pointer-events:auto}
  #ui .aviso{text-align:center;color:#ddd;font-size:13px} #ui .aviso.erro{color:#ff8d6b} #ui .criar .aviso{text-align:left}
  #som{position:fixed;right:10px;bottom:10px;background:#101217aa;color:#c6c6c6;border:1px solid #3a3d47;border-radius:4px;font:12px system-ui;padding:4px 8px;cursor:pointer}
- #espera{position:fixed;inset:0;display:grid;place-items:center;background:#000;color:#c6c6c6} [hidden]{display:none!important}
+ #espera{position:fixed;inset:0;background:#000;color:#c6c6c6;text-shadow:0 1px 2px #000} #espera>*{position:absolute}
+ #arte{inset:0 0 auto;width:100%;height:83.4%;object-fit:cover;object-position:top} #faixa{inset:auto 0 0;height:16.7%;background-size:50% 100%;background-repeat:no-repeat;background-position:0 0,100% 0}
+ #trilho{position:absolute;left:9%;top:40%;width:82%;height:15%} #barra{height:100%;width:0;background:#8d8a90 0 0/100% 100%} #aviso{position:absolute;left:9%;right:9%;top:66%;text-align:center} [hidden]{display:none!important}
 </style>
-<canvas id="tela"></canvas><div id="ui"></div><button id="som" type="button" hidden>Som ligado</button><div id="espera">Carregando…</div>
+<canvas id="tela"></canvas><div id="ui"></div><button id="som" type="button" hidden>Som ligado</button><div id="espera"><canvas id="arte" width="1280" height="735"></canvas><div id="faixa"><div id="trilho"><div id="barra" role="progressbar" aria-label="Carregando"></div></div><div id="aviso" role="status">Carregando…</div></div></div>
 <div id="hud" hidden><h1>PoC C++/WebAssembly</h1><pre id="dados">Carregando…</pre>
 <label>Figurantes <select id="turba"><option>0<option>50<option>200<option>500<option>900</select></label><br>
 <small>Clique anda. Botão direito gira. Roda aproxima. </small><br><label>Mapa <input type="number" id="mundo" min="1" max="200" style="width:4.5em"></label> <label><input type="checkbox" id="colisao"> Mostrar colisão</label></div>
 <script type="module">
-import { boot, CAST } from './client.js';
+import { boot, CAST, CLASSES } from './client.js';
 import { post, screens } from './screens.js';
-const $ = i => document.getElementById(i), c = $('tela'), q = new URLSearchParams(location.search), wait = on => { $('espera').hidden = !on; };
+const $ = i => document.getElementById(i), c = $('tela'), q = new URLSearchParams(location.search);
+// Tela de carregamento do cliente (0x00F9D720): seis pedaços de 1280x735 e a faixa com a barra. As imagens chegam enquanto a barra já anda.
+let shown = 0, title = 'MU Online';
+const paint = f => { shown = Math.max(shown, Math.min(1, f)); $('barra').style.width = shown * 100 + '%'; $('barra').ariaValueNow = Math.round(shown * 100); $('aviso').textContent = `${title}  ${Math.round(shown * 100)}%`; };
+const wait = (on, text) => { if (on) { if (text) title = text; shown = 0; paint(0); } $('espera').hidden = !on; };
+const fail = text => { wait(true); $('aviso').textContent = text; };
+const jpeg = async n => new Blob([new Uint8Array(await (await fetch(`/assets/Interface/${n}.OZJ`)).arrayBuffer()).subarray(24)], { type: 'image/jpeg' });
+const picture = async n => `url(${URL.createObjectURL(await jpeg(n))})`;
+[[0, 0], [512, 0], [1024, 0], [0, 512], [512, 512], [1024, 512]].forEach(async ([x, y], i) => { try { $('arte').getContext('2d').drawImage(await createImageBitmap(await jpeg('lo_back_s5_im0' + (i + 1))), x, y); } catch { /* sem a arte a barra continua valendo */ } });
+Promise.all(['lo_back_s5_03', 'lo_back_s5_04', 'lo_lo'].map(picture)).then(([a, b, bar]) => { $('faixa').style.backgroundImage = `${a},${b}`; $('barra').style.backgroundImage = bar; }).catch(() => {});
 // ?medir=1 mostra as medições. ?mundo=N visita um mapa sem entrar no jogo.
 const visit = Math.max(0, +q.get('mundo') || 0); $('hud').hidden = !q.has('medir') && !visit; $('mundo').value = visit || 1; $('mundo').onchange = () => { location.search = '?mundo=' + $('mundo').value; };
 // O navegador só deixa tocar música depois do primeiro clique.
@@ -52,9 +63,9 @@ function draw(m, cli) {
 }
 
 try {
-  const cli = window.cli = await boot(c, visit ? CAST : [], visit || 95), m = cli.m; let ui, playing = false, drag = null;
+  const cli = window.cli = await boot(c, visit ? CAST : [], visit || 95, paint), m = cli.m; let ui, playing = false, drag = null;
   draw(m, cli);
-  $('turba').onchange = () => m._poc_crowd(+$('turba').value);
+  $('turba').onchange = async () => { await crowdReady(); m._poc_crowd(+$('turba').value); };
   $('colisao').onchange = () => m._world_show_wall($('colisao').checked ? 1 : 0);
   const free = () => playing || visit;
   c.oncontextmenu = e => e.preventDefault();
@@ -64,25 +75,29 @@ try {
   c.addEventListener('wheel', e => { e.preventDefault(); if (free()) m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
   setInterval(() => m._poc_ping(), 1000);
 
+  // Os figurantes da medição usam as 16 classes, que o jogo só baixa quando aparecem.
+  const crowdReady = window.crowdReady = async () => { if (!visit) await Promise.all(CLASSES.map((_, i) => cli.type(i))); };
+  const loading = async (text, run) => { wait(true, text); try { return await run(); } finally { wait(false); } };
+
   if (visit) m._poc_look(...cli.busy(), 2500, -.785, .724);
   else {
-    const castReady = cli.loadCast(CAST); castReady.catch(() => {});
-    // Entra no mundo: troca o mapa, pede o bilhete e só então liga a conexão.
-    const play = async (getTicket, name) => {
-      wait(true);
+    // Entra no mundo: traz o mapa com os moradores dele, pede o bilhete e só então liga a conexão.
+    const play = async (getTicket, { name, cls }) => {
       try {
-        await cli.loadWorld(1); const { ticket } = await getTicket(); m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
-        m.ccall('poc_connect', 'number', ['string'], [location.origin.replace(/^http/, 'ws') + '/world?ticket=' + ticket]);
-        for (let i = 0; i < 100 && m._poc_stat(9) < 0; i++) await new Promise(r => setTimeout(r, 50));
-        if (m._poc_stat(9) < 0) throw new Error('O servidor não respondeu.');
-        ui.hide(); scene = false; sound(); playing = true;
-        const watch = setInterval(async () => { if (m._poc_stat(7)) return; clearInterval(watch); playing = false; wait(true); scene = true; try { await ui.login('A conexão com o servidor caiu.'); wait(false); sound(); } catch { $('espera').textContent = 'O servidor não responde. Recarregue a página.'; } }, 500);
-      } catch (e) { await ui.select(await post('characters'), name); const box = document.querySelector('#ui .aviso'); if (box) box.textContent = e.message; } finally { wait(false); }
+        await loading('Lorencia', async () => {
+          await cli.enterWorld(1, [cls]); const { ticket } = await getTicket(); m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
+          m.ccall('poc_connect', 'number', ['string'], [location.origin.replace(/^http/, 'ws') + '/world?ticket=' + ticket]);
+          for (let i = 0; i < 100 && m._poc_stat(9) < 0; i++) await new Promise(r => setTimeout(r, 50));
+          if (m._poc_stat(9) < 0) throw new Error('O servidor não respondeu.');
+          ui.hide(); scene = false; sound(); playing = true;
+        });
+        const watch = setInterval(async () => { if (m._poc_stat(7)) return; clearInterval(watch); playing = false; scene = true; try { await ui.login('A conexão com o servidor caiu.'); sound(); } catch { fail('O servidor não responde. Recarregue a página.'); } }, 500);
+      } catch (e) { await ui.select(await post('characters'), name); const box = document.querySelector('#ui .aviso'); if (box) box.textContent = e.message; }
     };
-    ui = await screens(cli, $('ui'), { castReady, play }); scene = true; sound();
+    ui = await screens(cli, $('ui'), { play, loading }); scene = true; sound();
     let data = null; try { data = await post('characters'); } catch (e) { if (e.status !== 401) throw e; } // recarregar a página mantém a sessão
     if (data) await ui.select(data); else await ui.login();
   }
   wait(false); window.pronto = true;
-} catch (e) { wait(true); $('espera').textContent = 'Falha: ' + e.message; throw e; }
+} catch (e) { fail('Falha: ' + e.message); throw e; }
 </script></html>

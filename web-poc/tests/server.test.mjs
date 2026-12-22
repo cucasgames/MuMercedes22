@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start } from '../server/server.mjs';
-import { findPath, stepTime } from '../server/world.mjs';
+import { dirOf } from '../server/mobs.mjs';
+import { findPath, stepMs, stepTime } from '../server/world.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-contas-')), file = path.join(tmp, 'contas.json');
 const s = await start({ port: 0, accountsFile: file }), w = s.world, url = `ws://127.0.0.1:${s.port}/world`;
@@ -35,14 +36,23 @@ s.accounts.data.conta1.chars[1].level = 250; assert.equal((await call('character
 assert.equal((await call('delete', { name: 'Tres1', password: PASS }, C)).status, 409); // acima do nível 40
 assert.equal(stepTime(1, 0), 333); assert.equal(stepTime(1, 1), 471);
 
+// NPCs e monstros: quantidade, casas e direção vêm dos XML do servidor.
+const M = s.mobs.list, kinds = n => M.filter(m => m.type === 256 + n);
+assert.equal(s.mobs.lost, 0); assert.ok(M.length > 300); assert.equal(kinds(249).length, 5); assert.equal(new Set(M.map(m => m.id)).size, M.length);
+assert.ok(kinds(254).some(m => m.x === 118 && m.y === 113 && m.dir === 3)); for (const m of M) if (m.type - 256 < 200) assert.ok(!(w.attr(m.x, m.y) & 13), `monstro ${m.type - 256} em casa proibida`);
+assert.deepEqual([dirOf(0, -1), dirOf(1, 0), dirOf(0, 1), dirOf(-1, 0)], [1, 3, 5, 7]); assert.deepEqual([stepMs(1, 0, 10), stepMs(1, 1, 10)], [400, 566]);
+{ const home = M.map(m => [m.x, m.y]); let now = Date.now() + 2000, steps = 0; for (let i = 0; i < 2400; i++) s.mobs.tick(now += 50, (m, x, y) => { assert.ok(!(w.attr(x, y) & 2) || m.guard, 'passo em casa proibida'); assert.ok(Math.max(Math.abs(x - m.x), Math.abs(y - m.y)) === 1); m.x = x; m.y = y; steps++; });
+  assert.ok(steps > 500, 'monstros parados: ' + steps); M.forEach((m, i) => { if (m.type - 256 >= 200 && !m.guard) assert.deepEqual([m.x, m.y], home[i]); m.next = Date.now(); }); }
+
+const spot = { x: 135, y: 128 }; // todos nascem na praça para se enxergarem
 let seq = 0;
 async function newTicket() { const n = 'jog' + ++seq; await s.accounts.add('acc' + n, PASS); const c = (await call('login', { account: 'acc' + n, password: PASS, server: 0 })).cookie; await call('create', { name: 'P' + n, cls: 1 }, c); return { c, name: 'P' + n, ticket: (await call('enter', { name: 'P' + n }, c)).ticket }; }
-const connect = async (t) => { t ??= await newTicket(); return new Promise(ok => {
-  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), steps: [], rejects: 0, closed: 0, t };
+const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assign(s.accounts.data['acc' + t.name.slice(1).toLowerCase()].chars[0], spot); return new Promise(ok => {
+  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), types: new Map(), steps: [], rejects: 0, closed: 0, t };
   ws.on('close', code => { c.closed = code; });
   ws.on('message', d => {
     if (d[0] === 1) c.id = d.readUInt32LE(1);
-    if (d[0] === 3) { c.pos.set(d.readUInt32LE(1), [d[5], d[6]]); if (d.readUInt32LE(1) === c.id) ok(c); }
+    if (d[0] === 3) { assert.equal(d.length, 10); c.types.set(d.readUInt32LE(1), d.readUInt16LE(7)); c.pos.set(d.readUInt32LE(1), [d[5], d[6]]); if (d.readUInt32LE(1) === c.id) ok(c); }
     if (d[0] === 4) c.pos.delete(d.readUInt32LE(1));
     if (d[0] === 2) { const id = d.readUInt32LE(1); c.steps.push({ id, from: [d[5], d[6]], to: [d[7], d[8]], ms: d.readUInt16LE(9), at: performance.now() }); c.pos.set(id, [d[7], d[8]]); }
     if (d[0] === 6) c.rejects++;
@@ -53,21 +63,23 @@ for (const u of [url, url + '?ticket=' + '0'.repeat(48)]) assert.equal(await new
 const a = await connect(), b = await connect();
 assert.equal(await new Promise(ok => new WebSocket(url + '?ticket=' + a.t.ticket).on('close', ok)), 1008); // o bilhete vale uma vez
 assert.equal((await call('enter', { name: a.t.name }, a.t.c)).status, 409); // já está no jogo
-assert.equal((await call('enter', { name: 'Guerreiro' }, a.t.c)).status, 404); // personagem de outra conta await wait(50);
-assert.deepEqual(a.pos, b.pos);
+assert.equal((await call('enter', { name: 'Guerreiro' }, a.t.c)).status, 404); // personagem de outra conta
+await wait(50); const people = c => [...c.pos].filter(([id]) => c.types.get(id) < 256).sort((p, q) => p[0] - q[0]); assert.equal(people(a).length, 2); assert.deepEqual(people(a), people(b));
+assert.ok([...a.types.values()].some(t => t >= 256 + 200), 'nenhum NPC à vista'); for (const p of a.pos.values()) assert.ok(Math.abs(p[0] - spot.x) <= 16 && Math.abs(p[1] - spot.y) <= 16);
 
+const mine = c => c.steps.filter(q => q.id === a.id);
 // Destino a exatamente 4 passos.
 const [x, y] = a.pos.get(a.id); let goal;
 for (let dy = -4; dy <= 4 && !goal; dy++) for (let dx = -4; dx <= 4; dx++) if (findPath(w, x, y, x + dx, y + dy)?.length === 4) { goal = [x + dx, y + dy]; break; }
 a.ws.send(Buffer.from([1, ...goal])); await wait(2400);
 assert.deepEqual(a.pos.get(a.id), goal); assert.deepEqual(b.pos.get(a.id), goal);
-assert.deepEqual(a.steps.map(q => q.to), b.steps.map(q => q.to));
-for (const q of a.steps) assert.ok(w.walkable(...q.to));
+assert.deepEqual(mine(a).map(q => q.to), mine(b).map(q => q.to));
+for (const q of mine(a)) assert.ok(w.walkable(...q.to));
 
 // Mandar pedidos repetidos não acelera.
-const n = a.steps.length; for (let i = 0; i < 10; i++) a.ws.send(Buffer.from([1, x, y])); await wait(700);
-assert.ok(a.steps.length > n, 'nao voltou a andar');
-for (let i = 1; i < a.steps.length; i++) assert.ok(a.steps[i].at - a.steps[i - 1].at >= a.steps[i - 1].ms - 25, 'passo adiantado'); // inclui os passos dos pedidos repetidos
+const n = mine(a).length; for (let i = 0; i < 10; i++) a.ws.send(Buffer.from([1, x, y])); await wait(700);
+assert.ok(mine(a).length > n, 'nao voltou a andar');
+for (let i = 1; i < mine(a).length; i++) assert.ok(mine(a)[i].at - mine(a)[i - 1].at >= mine(a)[i - 1].ms - 25, 'passo adiantado'); // inclui os passos dos pedidos repetidos
 
 let blocked; for (let i = 0; i < 65536 && !blocked; i++) if (!w.walkable(i & 255, i >> 8)) blocked = [i & 255, i >> 8];
 b.ws.send(Buffer.from([1, ...blocked])); await wait(50); assert.equal(b.rejects, 1);
@@ -76,6 +88,6 @@ const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); asse
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
-const again = await connect({ ...a.t, ticket: (await call('enter', { name: a.t.name }, a.t.c)).ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${a.steps.length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados`);
+const again = await connect({ ...a.t, kept: true, ticket: (await call('enter', { name: a.t.name }, a.t.c)).ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);

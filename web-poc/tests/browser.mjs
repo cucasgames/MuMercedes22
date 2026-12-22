@@ -19,7 +19,7 @@ const code = await withChrome(async open => {
   const R = { data: new Date().toISOString(), cpu: os.cpus()[0].model, sistema: os.release() };
 
   const f = await open(URL0); await f.until('window.pronto', 60000); R.loginFrioMs = await f.ev('Math.round(performance.now())'); await f.close();
-  const a = await join(open, 'medira'), b = await join(open, 'medirb'); await b.until('cli.m._poc_stat(11) === 2'); await a.until('cli.m._poc_stat(11) === 2');
+  const a = await join(open, 'medira'), b = await join(open, 'medirb'); await b.until('cli.m._poc_stat(14) === 2'); await a.until('cli.m._poc_stat(14) === 2');
   await a.front(); const from = await a.ev('[cli.m._poc_stat(9),cli.m._poc_stat(10)]');
   // O nascimento é sorteado: tenta outros pontos se o servidor recusar o destino.
   for (const p of ['.35,.3', '-.4,-.3', '.3,-.4', '-.3,.35', '.15,.15']) { const n = await a.ev('cli.m._poc_stat(13)'); await a.ev(`cli.m._poc_click(${p})`); await wait(300); if (await a.ev('cli.m._poc_stat(13)') === n) break; }
@@ -27,10 +27,10 @@ const code = await withChrome(async open => {
   const to = await a.ev('[cli.m._poc_stat(9),cli.m._poc_stat(10)]'); R.movimento = { de: from, para: to, passos: await a.ev('cli.m._poc_stat(12)'), recusas: await a.ev('cli.m._poc_stat(13)'), rttMs: await a.ev('cli.m._poc_stat(8)') };
   if (from[0] === to[0] && from[1] === to[1]) throw new Error('o personagem não andou');
   await a.ev('cli.m._poc_camera(0,-.35,.42)'); await wait(400); await a.shot('personagem.png'); await a.ev('cli.m._poc_camera(0,.35,1/.42)');
-  await b.close(); await a.until('cli.m._poc_stat(11) === 1');
+  await b.close(); await a.until('cli.m._poc_stat(14) === 1');
 
   R.unidadesPorQuadro = await a.ev('[0,1,2,3].map(k => cli.m._poc_kind_stride(k))');
-  R.fps = {};
+  R.fps = {}; await a.ev('crowdReady().then(() => 1)');
   for (const n of [0, 200, 500, 900]) { await a.ev(`cli.m._poc_crowd(${n})`); await wait(2500); R.fps[n] = await a.ev('({...medida, triangulos: cli.m._poc_stat(2), wasmMB: cli.m._poc_stat(4)/1048576, wasmEmUsoMB: cli.m._poc_stat(5)/1048576, gpuMB: cli.m._poc_stat(6)/1048576})'); if (n === 200) { await a.ev('cli.m._poc_camera(0,0,2)'); await wait(600); await a.shot('multidao.png'); await wait(600); } }
   await a.close();
   const c = await open(URL0 + '/?mundo=1'); await c.until('window.pronto', 60000); R.lorenciaEClassesCacheMs = await c.ev('Math.round(cli.info.modelReady)'); await c.close();
