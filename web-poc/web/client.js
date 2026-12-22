@@ -1,15 +1,16 @@
 // Cola fina entre o navegador e o WebAssembly.
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
+import { bare, glow, outfit, place, skin } from './outfit.js';
 
-const FEMALE = new Set([2]);
-const PLAYER = '/assets/Player/', PARTS = ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'];
+const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', // as texturas dos itens vêm de Item/texture (0x01637F3F); as que não estão lá, do lado do modelo
+  PARTS = ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'];
 // Escala de cada classe no mundo: 0x01176938 no main.exe.
 const SCALE = [.9, .9, .88, .95, .92, .9, 1.03, .9, .9, .9, .9, .99, .9, .9, .8, 1.1];
 const cls = (n, idle, walk) => ({ scale: SCALE[n - 1], skeleton: PLAYER + 'player.bmd', idle, walk, parts: PARTS.map(p => `${PLAYER}${p}Class${n}.bmd`) });
 export const BULL = MOBS[0];
 // As 16 classes, na ordem de ClassNumber (classdef.h).
-export const CLASSES = Array.from({ length: 16 }, (_, i) => cls(String(i + 1).padStart(2, '0'), ...(FEMALE.has(i) ? [2, 51] : [1, 50])));
+export const CLASSES = Array.from({ length: 16 }, (_, i) => cls(String(i + 1).padStart(2, '0'), ...bare(i)));
 export const CAST = [...CLASSES, BULL];
 
 // Busto de cada classe na criação: giro Z e X, deslocamento da câmera e escala, da tabela em 0x0089FA8D do main.exe.
@@ -30,24 +31,27 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
 
   const skeletons = new Map(), missing = [], check = n => { if (n < 0) throw new Error(m.UTF8ToString(m._poc_error())); return n; };
 
+  // Texturas de personagens e itens ficam guardadas: a mesma peça aparece na mochila, no corpo e em vários jogadores.
+  const textures = new Map(), texture = key => {
+    if (!textures.has(key)) textures.set(key, (async () => { const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga'), ext = tga ? '.OZT' : '.OZJ', own = () => load(base + ext, !tga), r = await (base.startsWith(ITEM) ? load(base.replace(ITEM, ITEM + 'texture/') + ext, !tga).catch(own) : own()), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw new Error(key); return t; })());
+    return textures.get(key);
+  };
   async function loadCast(cast) {
     const files_ = new Map(), get = url => { if (!files_.has(url)) files_.set(url, load(url)); return files_.get(url); };
     const urls = [...new Set(cast.flatMap(k => [k.skeleton, ...k.parts, ...(k.attach ?? []).map(a => a.file)]))], bytes = new Map((await Promise.all(urls.map(get))).map((r, i) => [urls[i], r.bytes]));
-    const dirs = [], base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
+    const dirs = [], shine = new Set(), base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
     const skeleton = url => { if (!skeletons.has(url)) skeletons.set(url, withBytes(bytes.get(url), (p, n) => check(m._poc_skeleton(p, n)))); return skeletons.get(url); };
     for (const k of cast) {
       const id = check(m._poc_kind(skeleton(k.skeleton), k.idle, k.walk, k.scale ?? 1, k.idleKeys ?? 0, k.walkKeys ?? 0, k.z ?? 0)); ids.push(id);
-      for (const [part, base] of [...k.parts.map(p => [p, 0]), ...(k.attach ?? []).map(a => [a.file, check(m._poc_attach(id, skeleton(a.file), a.bone, a.z ?? 0, a.keys ?? 1))])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) dirs.push(part.slice(0, part.lastIndexOf('/') + 1)); }
+      for (const [part, base, light = -1] of [...k.parts.map(p => [p, 0, k.glow]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) shine.add(base0 + dirs.length); dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } }
+      if (k.armed) m._poc_kind_armed(id, ...k.armed);
     }
     files_.clear();
     const byTexture = new Map();
-    dirs.forEach((dir, i) => { const name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
+    dirs.forEach(([dir, cls], i) => { const name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = (cls !== undefined && skin(cls, name)) || dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
-      try {
-        const r = await load(base + (tga ? '.OZT' : '.OZJ'), !tga), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h));
-        if (t < 0) missing.push(key); else for (const i of meshes) m._poc_mesh_use(i, t, BRIGHT.test(base) ? 2 : tga ? 1 : 0);
-      } catch { missing.push(key); }
+      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, shine.has(i) || BRIGHT.test(base) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
     return ids;
   }
@@ -59,6 +63,33 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     return types.get(t);
   };
   setInterval(() => { const t = m._poc_need(); if (t >= 0) type(t).catch(() => {}); }, 100);
+  // Roupa: cada combinação de classe e peças vira um tipo próprio. As mais antigas que ninguém usa são soltas.
+  const looks = new Map(), worn = new Map(); let items = null;
+  const dressed = (cls, ids) => {
+    const key = cls + ':' + ids; let l = looks.get(key); if (l) { looks.delete(key); looks.set(key, l); return l; }
+    l = (async () => { items ??= fetch('/api/outfits').then(r => { if (!r.ok) throw new Error('/api/outfits'); return r.json(); }).catch(e => { items = null; throw e; }); const [id] = await loadCast([outfit(cls, CLASSES[cls], ids, await items)]); l.id = id; return id; })();
+    looks.set(key, l); l.catch(e => { missing.push('roupa ' + key + ': ' + e.message); looks.delete(key); });
+    if (looks.size > 40) for (const [k, o] of looks) { if (looks.size <= 32) break; if (o.id === undefined || [...worn.values()].includes(k)) continue; looks.delete(k); m._poc_kind_drop(o.id); }
+    return l;
+  };
+  // Veste um personagem que está à vista. Até a roupa chegar ele continua com a anterior.
+  const dress = async (actor, ids) => {
+    const cls = m._poc_type_of(actor); if (cls < 0 || cls > 15) return; const key = cls + ':' + ids; worn.set(actor, key);
+    try { const [id] = await Promise.all([dressed(cls, ids), type(cls)]); await new Promise(requestAnimationFrame); if (worn.get(actor) === key) m._poc_dress(actor, id); } catch { /* fica com a roupa anterior */ }
+  };
+  const look = items => Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF); // casas 0 a 7, como a mensagem 9 do servidor
+  const strip = actor => worn.delete(actor);
+  // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.
+  const HEIGHT = { 7: -160, 8: -100, 9: -50, 10: -70, 11: 0 }, goods = new Map();
+  const good = (it, cls) => {
+    const key = it.model.toLowerCase() + ':' + cls; if (!goods.has(key)) { const f = ITEM + it.model, g = it.id >> 9; goods.set(key, loadCast([{ skeleton: g >= 7 && g <= 11 ? PLAYER + 'player.bmd' : f, idle: 0, walk: 0, parts: [f], cls, glow: glow(it.id) }]).then(([id]) => id)); goods.get(key).catch(() => goods.delete(key)); }
+    return goods.get(key);
+  };
+  // Devolve os pixels do item num retângulo de w x h pontos, com folga em volta; k são pixels por ponto e turn, o giro sob o ponteiro.
+  const icon = (kind, it, w, h, pad, k, turn = null) => {
+    const [px, py, ax, ay, az, scale] = it.pose ?? [.5, .5, 270, -10, 0, .5], W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k), at = m._poc_icon(kind, W, H, (pad + w * px) * k, (pad + h * py) * k, scale * k, ax, turn ?? ay, az, HEIGHT[it.id >> 9] ?? 0);
+    return new ImageData(new Uint8ClampedArray(m.HEAPU8.slice(at, at + W * H * 4).buffer), W, H);
+  };
   let animals; // pássaros e peixes de Lorencia
 
   // Mapa: World{n} traz o chão, Object{n} traz os modelos. O mapa anterior é solto.
@@ -111,5 +142,5 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, withBytes, loadCast, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, withBytes, loadCast, look, dressed, dress, strip, worn, good, icon, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }

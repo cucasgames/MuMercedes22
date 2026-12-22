@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
+import { loadItems } from './items.mjs';
 import { dirOf, loadMobs } from './mobs.mjs';
 import { loadStatus } from './status.mjs';
 import { findPath, loadWorld, stepTime } from './world.mjs';
@@ -21,13 +22,14 @@ const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000
 
 export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
   const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
-  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0), hud = loadStatus(dataDir, 0);
+  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0), hud = loadStatus(dataDir, 0), items = loadItems(dataDir, clientData);
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
 
   const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1; for (const m of mobs.list) m.id = nextId++;
   const local = host => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
   const inWorld = a => [...players.values()].some(p => p.account === a) || [...tickets.values()].some(t => t.account === a && t.until > Date.now());
-  const list = a => ({ account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
+  const outfit = a => { const bare = a.chars.filter(c => !c.items); bare.forEach(items.equip); if (bare.length) accounts.save(); }; // conjunto de teste, uma vez por personagem
+  const list = a => (outfit(a), { account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
 
   // Tudo que muda algo é POST com JSON, da própria página.
   const api = {
@@ -55,7 +57,8 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       const char = a.chars.find(c => c.name === b.name); if (!char) return [404, { error: 'Personagem não encontrado.' }];
       if (inWorld(a)) return [409, { error: 'Esta conta já está no jogo.' }];
       for (const [k, t] of tickets) if (t.until < Date.now()) tickets.delete(k);
-      const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket, status: hud.status(char), names: mobs.names, marks: hud.marks(n => mobs.list.find(m => m.type === 256 + n)) }];
+      outfit(a);
+      const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket, status: hud.status(char), who: { cls: char.cls, str: char.str, agi: char.agi, vit: char.vit, ene: char.ene, cmd: char.cmd, level: char.level }, classes: rules.classes.map(c => c.name), items: items.bag(char), zen: char.zen, ruud: char.ruud, names: mobs.names, marks: hud.marks(n => mobs.list.find(m => m.type === 256 + n)) }];
     },
   };
   async function callApi(name, req, res, send) {
@@ -69,6 +72,9 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     json(...await api[name](body, s?.account, req, res));
   }
 
+  // Modelo de cada item que aparece no corpo: a página monta com ele os outros jogadores.
+  const OUTFITS = JSON.stringify(Object.fromEntries([...items.defs.values()].filter(d => d.part >= 0 && d.part < 8).map(d => [d.id, [d.model, d.kb, d.two ? 1 : 0]])));
+
   const server = http.createServer((req, res) => {
     const send = (code, body, type = 'text/plain') => res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).end(body);
     let url; try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(400, 'pedido invalido'); }
@@ -76,6 +82,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (req.method === 'POST' && url.startsWith('/api/')) return callApi(url.slice(5), req, res, send).catch(e => { console.error(e); if (!res.headersSent) send(500, '{"error":"Erro no servidor."}', 'application/json'); });
     if (req.method !== 'GET') return send(405, 'somente GET');
     if (url === '/api/servers') return send(200, JSON.stringify(rules.servers.map(s => ({ ...s, open: s.code === 0 }))), 'application/json; charset=utf-8');
+    if (url === '/api/outfits') return send(200, OUTFITS, 'application/json; charset=utf-8');
     if (url === '/world.att') return send(200, world.att, 'application/octet-stream');
     if (url === '/') url = '/index.html';
     const [prefix, dir] = mounts.find(([p]) => url.startsWith(p));
@@ -92,9 +99,10 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const near = (p, e) => Math.abs(p.x - e.x) <= VIEW && Math.abs(p.y - e.y) <= VIEW;
   const text = (type, id, t) => msg(type, id, Buffer.from(t, 'utf8'));
+  const looks = p => { const b = Buffer.alloc(16); items.look(p.char).forEach((v, i) => b.writeUInt16LE(v, i * 2)); return msg(9, p.id, b); };
   const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
-  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) p.ws.send(text(8, e.id, e.name)); } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
+  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); } } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
   function walk(e, x, y, ms) {
     const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8]), from = [...players.values()].filter(p => p.seen.has(e.id));
     for (const p of from) p.ws.send(b); e.dir = dirOf(x - e.x, y - e.y); e.x = x; e.y = y;
@@ -119,7 +127,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
     let { x, y } = char; const s = world.spawn;
     if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, account, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    const p = { id: nextId++, ws, account, char, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
     players.set(p.id, p); for (const o of players.values()) { sight(p, o); if (o !== p) sight(o, p); } for (const m of mobs.list) sight(p, m);
 
@@ -131,6 +139,10 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
         const t = d.toString('utf8', 1).replace(/[\u0000-\u001f\u007f\ufffd]/g, '').trim(); if ([...t].length > MAX_CHAT) return ws.close(1003, 'mensagem invalida');
         if (t) for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(text(7, p.id, t)); return;
       }
+      if (binary && d[0] === 4 && d.length === 3) { // muda um item de casa: quem decide é o servidor
+        const [, from, to] = d, why = items.move(char, from, to); ws.send(msg(10, p.id, [why ? 1 : 0, from, to])); if (!why) accounts.save();
+        if (!why && (from < 8 || to < 8)) { const b = looks(p); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); } return;
+      }
       if (!binary || d[0] !== 1 || d.length !== 3) return ws.close(1003, 'mensagem invalida');
       const route = findPath(world, p.x, p.y, d[1], d[2]);
       if (!route) return ws.send(Buffer.from([6, 1]));
@@ -139,7 +151,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     ws.on('error', () => {});
     ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, mobs, players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, items, mobs, players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

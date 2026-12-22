@@ -9,7 +9,7 @@ Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhec
 | `Player` | 1.318 | Sim | Corpo inicial das 16 classes |
 | `Monster` | 2.243 | Sim | 1 monstro |
 | `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Não |
-| `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Não |
+| `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Armas, escudos, armaduras, asas e poções do conjunto de teste; os demais abrem pelo mesmo caminho, sem conferência um a um |
 | `Skill` | 652 | Sim, menos `CW_Bow_Skill.bmd` | Não |
 | `Effect` | 1.598 | Modelos e texturas; 415 `.ein` não | Não |
 | `Interface` | 2.266 | Imagens `.ozd` (DDS) e telas `.ozg` (GFx) abrem | Não |
@@ -46,8 +46,8 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 ## Ordem sugerida
 
 1. `Logo`, `World95` e `World94` para login e seleção: **feito**.
-2. `Interface` para o HUD: **feito**. Faltam as janelas (inventário, loja e outras).
+2. `Interface` para o HUD: **feito**, com a janela do inventário. Faltam loja e outras.
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
-4. `Item`, começando por armas e conjuntos iniciais, e o restante de `Player`.
+4. `Item`: **feito** para o inventário e o corpo. Faltam brilho por nível, animais de estimação e itens no chão.
 5. `Skill`, `Effect`, `Sound` e `Music`.
 6. Demais mapas, um por um, com colisão e portões no servidor.

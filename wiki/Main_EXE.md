@@ -278,3 +278,25 @@ Análise estática do desmonte, base `0x400000`. Usado na PoC web e conferido po
 | `0x00D96E5E`, `0x01D8A19C` | leitura do `Data/Lang.mpr` e texto da senha: ZIP com senha coberto por XOR `20 13 77` (`web-poc/tools/lang.mjs`) |
 
 `Data/Local/minimap.bmd` e `World*/Minimap.bmd` são do formato antigo e não alimentam este minimapa.
+
+## Inventário, dica e itens no corpo (`unpacked_main.exe`)
+
+Leitura estática por desmontagem; ids de modelo = id do item (grupo * 512 + índice) + `0xAED`.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x008EB39B` (vtable `0x01D667B4`), `0x008107A2` | `CGFxInventoryFrame` e a criação: grade 8x8, uma página, alinhamento 11 (direita) |
+| `0x008EB4D1` | `InitText`: textos 3453, 1102, 3451, 1559, 4753, 5233, 5823 e 6083 |
+| `0x00CA4B01`, `0x00CA46CC` | `RenderItemInfo` (tela `InfoPopup`, não `Tooltip`) e cor do nome |
+| `0x007FED02`, `0x007FF19A` | linha da dica em HTML e tabela de 22 cores |
+| `0x014C2726` | `RenderItem3D`: posição e giro do `itemtrsdata.txt`, projeção reta em pixels; sob o ponteiro gira ms * 0,2 |
+| `0x014C3FB6` | `RenderObjectScreen`: armaduras usam `player.bmd` com altura -160, -100, -50, -70 e 0 (elmo, armadura, calça, luva, bota) |
+| `0x0108D134` (chamada em `0x0117FFEA`) | `RenderLinkObject`: arma na mão (ossos 33 e 42) ou nas costas (osso 47); valores em `web-poc/web/outfit.js` |
+| `0x0117EE46` | ação parado e andando por classe e arma |
+| `0x00A440DF`–`0x00A4443D` | troca de `skin_`, `level`, `HQskin`, `hair_` e `HQhair_` pela textura da classe (em `Player/`) |
+| `0x00A44965` | testa o KindB de um item |
+| `0x014DC9CB` | `ItemObjectAttribute`: malha de luz do item em `+0x74` (BlendMesh; -2 = todas) |
+| `0x01637F3F` | carga de modelo de item: malhas em `Data\Item\`, texturas em `Item\texture\` |
+| `0x00AAA797`, `0x00AAA816`, `0x00AAA914` | desenho próprio das luvas do Rage Fighter (não portado) |
+
+`itemtooltip.bmd` e `itemtooltiptext.bmd`: registros de 136 e 260 bytes, XOR `FC CF AB` seguido do XOR com `F1` conforme lido; textos em coreano.

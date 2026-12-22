@@ -17,6 +17,7 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     npm test          # regras do servidor, contas e criação
     node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
     node tests/hud.mjs       # HUD, minimapa e conversa entre dois jogadores
+    node tests/items.mjs     # inventário, dica, troca de lugar e roupa das 16 classes
     node tools/lang.mjs ../MuClient "Text(kor).txt"   # textos do cliente (sem o nome, lista os arquivos)
     node tests/mobs.mjs      # fotos dos NPCs e monstros de Lorencia
     node tests/effects.mjs fogueira 63.3 123 700 -.785 .6   # foto de um lugar com os efeitos

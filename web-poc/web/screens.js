@@ -43,7 +43,7 @@ export async function screens(cli, root, { play, loading }) {
   const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
   const view = v => m._poc_view(...v);
   // O modelo de cada classe só é baixado quando é escolhido pela primeira vez.
-  let shown = -1; const actor = async cls => { cli.bust(0, null); if (cls === shown && cls >= 0) return; shown = cls; m._poc_scene_actor(-1, 0, 0, 0); if (cls < 0) return; const id = await cli.type(cls); if (shown === cls) m._poc_scene_actor(id, ...HERO, HERO_ANGLE); };
+  let shown = -1; const actor = async (cls, items) => { cli.bust(0, null); const now = cls < 0 ? -1 : `${cls}:${items ? cli.look(items) : ''}`; if (now === shown && cls >= 0) return; shown = now; m._poc_scene_actor(-1, 0, 0, 0); if (cls < 0) return; const id = await (items ? cli.dressed(cls, cli.look(items)).catch(() => cli.type(cls)) : cli.type(cls)); if (shown === now) m._poc_scene_actor(id, ...HERO, HERO_ANGLE); };
 
   // Janela com título, campos e dois botões; serve ao login e à exclusão.
   function form({ title, sub, fields, onOk, onClose }) {
@@ -88,7 +88,7 @@ export async function screens(cli, root, { play, loading }) {
         b.style.setProperty('--sel', art.slotOver); b.setAttribute('aria-pressed', c === cur);
         b.append(el('span', { textContent: data.classes[c.cls].name, css: at(19, 12) + 'color:#ccc' }), el('span', { textContent: c.name, css: at(19, 30) + 'color:#fff' }), el('span', { textContent: 'Nível ' + c.level, css: 'right:19px;top:30px;color:#ccc' })); return b;
       }));
-      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? cur.cls : -1).catch(() => say(msg, 'Não foi possível abrir este personagem.'));
+      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? cur.cls : -1, cur?.items).catch(() => say(msg, 'Não foi possível abrir este personagem.'));
       say(msg, cur ? '' : 'Esta conta ainda não tem personagem. Clique em Criar.', false);
     };
     show((w, h) => { put(rows, w - 245, Math.max(8, (h - 580) / 2 - 40)); put(low, (w - 536) / 2, h - 62); put(msg, (w - 600) / 2, h - 100); }, rows, low, msg); draw(); cli.warm();

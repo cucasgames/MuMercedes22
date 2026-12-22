@@ -30,12 +30,14 @@ struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 // Arma ou asa: modelo próprio preso a um osso; os ossos dela vêm depois dos do corpo.
-struct Extra { int skeleton, bone, base; float z, keys; };
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; }; // walkKeys 0: pelo passo do pé
+// Cada uma tem dois lugares: [0] em uso, fora da cidade; [1] guardada, na área segura. Osso -1 esconde.
+struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; };
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; }; // walkKeys 0: pelo passo do pé
 struct Actor {
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
+    bool scene = false, town = true; // town: na área segura, com as armas guardadas
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
 
@@ -112,12 +114,13 @@ void BuildCamera(float cx, float cy, float cz, float aspect, float* PV) {
 
 const Model& ModelOf(const Actor& a) { return skeletons[kinds[a.kind].skeleton].model; }
 
-void PoseExtras(const Kind& k, float (*out)[3][4]) {
-    static float own[MAX_BONES][3][4], at[3][4]; static const float I[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+void PoseExtras(const Kind& k, bool town, float (*out)[3][4]) {
+    static float own[MAX_BONES][3][4], at[3][4];
     for (auto& e : k.extra) {
-        const Model& m = skeletons[e.skeleton].model; int span = std::max(1, m.actions[0].keys - 1); float f = (float)std::fmod(clock_ * e.keys, span); int n = (int)f;
+        const Model& m = skeletons[e.skeleton].model; if (e.bone[town] < 0) { std::memset(out[e.base], 0, m.bones.size() * 48); continue; }
+        int span = std::max(1, m.actions[0].keys - 1); float f = (float)std::fmod(clock_ * e.keys, span); int n = (int)f;
         m.Animate(0, 0, (float)std::min(n + 1, m.actions[0].keys - 1) + (f - n), (float)n, Body(), own);
-        float move[3][4]; std::memcpy(move, I, sizeof I); move[2][3] = e.z; ConcatTransforms(out[e.bone], move, at);
+        ConcatTransforms(out[e.bone[town]], e.at[town], at);
         for (size_t i = 0; i < m.bones.size(); i++) ConcatTransforms(at, own[i], out[e.base + i]);
     }
 }
@@ -130,18 +133,19 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
     float f = std::fmod(a.anim, (float)span); int k = (int)f;
     // Animate mistura prior -> inteiro(frame) pela fração, então o destino é k+1.
     model.Animate(a.action, a.action, (float)std::min(k + 1, model.actions[a.action].keys - 1) + (f - k), (float)k, b, out);
-    if (!kind.extra.empty()) PoseExtras(kind, out);
+    if (!kind.extra.empty()) PoseExtras(kind, a.town, out);
 }
 
 void Advance(Actor& a, double now, float dt) {
-    const Kind& kind = kinds[a.kind]; int act = kind.idle;
+    const Kind& kind = kinds[a.kind]; a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
+    const bool armed = !a.town && kind.armedIdle >= 0; const int idle = armed ? kind.armedIdle : kind.idle, walk = armed ? kind.armedWalk : kind.walk; int act = idle;
     if (a.dur > 0) {
         double k = std::min(1.0, (now - a.start) / a.dur);
-        a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = kind.walk;
-        if (now > a.start + a.dur + 80) { a.dur = 0; act = kind.idle; } // folga para o próximo passo chegar
+        a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = walk;
+        if (now > a.start + a.dur + 80) { a.dur = 0; act = idle; } // folga para o próximo passo chegar
     }
     if (act != a.action) { a.action = act; a.anim = 0; }
-    a.anim += dt * (act != kind.walk || kind.walk == kind.idle ? kind.idleKeys : kind.walkKeys > 0 ? kind.walkKeys : a.speed / kind.unitsPerKey);
+    a.anim += dt * (act != walk || walk == idle ? kind.idleKeys : kind.walkKeys > 0 ? kind.walkKeys : a.speed / (armed ? kind.armedUnits : kind.unitsPerKey));
     a.still = a.dur > 0 ? 0 : a.still + dt;
 }
 
@@ -189,7 +193,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) statRejects++;
-    else if (d[0] == 7 || d[0] == 8) ToPage(d, (int)n);
+    else if (d[0] >= 7 && d[0] <= 10) ToPage(d, (int)n);
     return true;
 }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
@@ -224,15 +228,28 @@ API int poc_skeleton(const uint8_t* data, int size) {
 }
 API int poc_kind(int skeleton, int idle, int walk, float scale, float idleKeys, float walkKeys, float z) {
     int n = (int)skeletons[skeleton].model.actions.size(); if (idle >= n || walk >= n) return -1;
-    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size(), {}};
+    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size(), {}, -1, -1, 40};
     kinds.push_back(k); return (int)kinds.size() - 1;
 }
-// Prende uma arma ou asa a um osso do tipo. Devolve o primeiro osso dela, para poc_part, ou -1.
-API int poc_attach(int kind, int skeleton, int bone, float z, float keys) {
-    Kind& k = kinds[kind]; int n = (int)skeletons[skeleton].model.bones.size(); if (bone >= (int)skeletons[k.skeleton].model.bones.size() || k.bones + n > MAX_BONES) return -1;
-    k.extra.push_back({skeleton, bone, k.bones, z, keys}); k.bones += n; strideBones = std::max(strideBones, k.bones); return k.bones - n;
+// Prende uma arma ou asa a um osso do tipo. place: osso e matriz 3x4 em uso e, depois, guardada. Devolve o primeiro osso dela, para poc_part, ou -1.
+API int poc_attach(int kind, int skeleton, const float* place, float keys) {
+    Kind& k = kinds[kind]; int n = (int)skeletons[skeleton].model.bones.size(), body = (int)skeletons[k.skeleton].model.bones.size(); if (place[0] >= body || place[13] >= body || k.bones + n > MAX_BONES) return -1;
+    Extra e{skeleton, k.bones, keys, {(int)place[0], (int)place[13]}, {}}; std::memcpy(e.at[0], place + 1, 48); std::memcpy(e.at[1], place + 14, 48);
+    k.extra.push_back(e); k.bones += n; strideBones = std::max(strideBones, k.bones); return k.bones - n;
 }
+// Ações com a arma na mão, usadas fora da área segura.
+API void poc_kind_armed(int kind, int idle, int walk) { Kind& k = kinds[kind]; const Model& m = skeletons[k.skeleton].model; if (std::max(idle, walk) >= (int)m.actions.size()) return; k.armedIdle = idle; k.armedWalk = walk; k.armedUnits = MeasureStride(m, walk) * k.scale; }
+// Solta as malhas de um tipo que ninguém mais usa.
+API void poc_kind_drop(int kind) {
+    for (auto& [id, a] : actors) if (a.kind == kind) return;
+    for (auto& g : gpu) if (g.kind == kind && g.vao) { glDeleteVertexArrays(1, &g.vao); glDeleteBuffers(1, &g.vbo); gpuBytes -= (size_t)g.count * sizeof(Vertex); g.vao = g.vbo = g.tex = 0; g.count = 0; }
+}
+// Troca a aparência de um personagem que está à vista.
+API void poc_dress(uint32_t id, int kind) { auto it = actors.find(id); if (it == actors.end() || kind < 0 || it->second.kind == kind) return; it->second.kind = kind; it->second.action = kinds[kind].idle; }
 // Diz qual tipo desenha cada personagem ou monstro. poc_need devolve um tipo à vista que ainda não foi carregado.
+API int poc_type_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.type; }
+API int poc_kind_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.kind; }
+API uint32_t poc_actor(int i) { for (auto& [id, a] : actors) if (id != SCENE && i-- == 0) return id; return 0; }
 API void poc_type(int type, int kind) { typeKind[type] = kind; }
 API int poc_need() { for (auto& [id, a] : actors) if (id != SCENE && !typeKind.count(a.type)) return a.type; return -1; }
 API void poc_boids(int fish, int bird) { boidKind[0] = fish; boidKind[1] = bird; }
@@ -287,7 +304,7 @@ API void poc_view(float x, float y, float z, float ax, float az, float fov, floa
 // Personagem local de uma cena, sem servidor. kind -1 tira.
 API void poc_scene_actor(int kind, float x, float y, float angle) {
     actors.erase(SCENE); if (kind < 0 || kind >= (int)kinds.size()) return;
-    Actor a; a.kind = kind; a.x = a.tx = x; a.y = a.ty = y; a.angle = angle; a.action = kinds[kind].idle; actors[SCENE] = a;
+    Actor a; a.kind = kind; a.x = a.tx = x; a.y = a.ty = y; a.angle = angle; a.action = kinds[kind].idle; a.scene = true; actors[SCENE] = a;
 }
 // Busto da tela de criação: retângulo em pixels da tela (y de cima), câmera, giro e escala da classe. kind -1 tira.
 API void poc_bust(int kind, float x, float y, float w, float h, float cx, float cy, float cz, float ax, float ay, float az, float scale) {
@@ -362,6 +379,34 @@ API void poc_frame(float dt, int w, int h) {
     }
 }
 
+// Desenha um item sozinho, para o inventário: projeção reta em pixels, como RenderItem3D (0x014C2726). Devolve w x h pixels RGBA, de cima para baixo.
+API uint8_t* poc_icon(int kind, int w, int h, float ox, float oy, float scale, float ax, float ay, float az, float height) {
+    static GLuint fbo[2], color, depth, flat; static int W = 0, H = 0; static std::vector<uint8_t> px, line; EnsureBones();
+    if (!fbo[0]) { glGenFramebuffers(2, fbo); glGenRenderbuffers(1, &color); glGenRenderbuffers(1, &depth); glGenRenderbuffers(1, &flat); }
+    if (w != W || h != H) {
+        W = w; H = h; glBindRenderbuffer(GL_RENDERBUFFER, color); glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_RGBA8, w, h); glBindRenderbuffer(GL_RENDERBUFFER, depth); glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_DEPTH_COMPONENT24, w, h); glBindRenderbuffer(GL_RENDERBUFFER, flat); glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo[0]); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo[1]); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, flat);
+    }
+    const Model& m = skeletons[kinds[kind].skeleton].model; Body b; b.angle[0] = ax; b.angle[1] = ay; b.angle[2] = az; b.scale = scale; float R[3][4]; AngleMatrix(b.angle, R); for (int i = 0; i < 3; i++) b.origin[i] = R[i][2] * height * scale;
+    m.Animate(0, 0, 0, 0, b, scratch); const int stride = strideBones * 12 + 4; std::vector<float> row(stride, 1.f); std::memcpy(row.data(), scratch, m.bones.size() * 48);
+    const float PV[16] = {2.f / w, 0, 0, 0, 0, 2.f / h, 0, 0, 0, 0, -1 / 2000.f, 0, 2 * ox / w - 1, 1 - 2 * oy / h, 0, 1}, zero[3] = {}, far[2] = {1e8f, 2e8f};
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo[0]); glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDisable(GL_BLEND); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, zero); glUniform2fv(uFade, 1, far); glUniform1i(uBase, 0);
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, 1, GL_RGBA, GL_FLOAT, row.data()); glActiveTexture(GL_TEXTURE0);
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass) { glEnable(GL_BLEND); glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); glDepthMask(GL_FALSE); }
+        for (auto& g : gpu) if (g.kind == kind && g.tex && (g.mode == 2) == (pass == 1)) { glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); glBindVertexArray(g.vao); glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, 1); }
+    }
+    glDepthMask(GL_TRUE); glDisable(GL_BLEND);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo[0]); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo[1]); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo[1]); px.resize((size_t)w * h * 4); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    line.resize((size_t)w * 4); for (int y = 0; y < h / 2; y++) { uint8_t *a = &px[(size_t)y * w * 4], *c = &px[(size_t)(h - 1 - y) * w * 4]; std::memcpy(line.data(), a, w * 4); std::memcpy(a, c, w * 4); std::memcpy(c, line.data(), w * 4); }
+    // A luz somada não cobre o fundo: vira transparência pelo próprio brilho. A imagem da página guarda a cor sem multiplicar.
+    for (size_t i = 0; i < px.size(); i += 4) { const int a = std::max({px[i], px[i + 1], px[i + 2], px[i + 3]}); if (a) for (int j = 0; j < 3; j++) px[i + j] = (uint8_t)(px[i + j] * 255 / a); px[i + 3] = (uint8_t)a; }
+    return px.data();
+}
+
 API int poc_connect(const char* url) {
     EmscriptenWebSocketCreateAttributes a; emscripten_websocket_init_create_attributes(&a); a.url = url;
     sock = emscripten_websocket_new(&a); if (sock <= 0) return 0;
@@ -370,6 +415,8 @@ API int poc_connect(const char* url) {
 }
 API void poc_ping() { if (!online) return; uint8_t b[9] = {2}; double t = emscripten_get_now(); std::memcpy(b + 1, &t, 8); emscripten_websocket_send_binary(sock, b, 9); }
 API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint8_t b[3] = {1, (uint8_t)x, (uint8_t)y}; emscripten_websocket_send_binary(sock, b, 3); }
+
+API void poc_item(int from, int to) { if (!online) return; uint8_t b[3] = {4, (uint8_t)from, (uint8_t)to}; emscripten_websocket_send_binary(sock, b, 3); }
 
 API void poc_say(const uint8_t* text, int n) { if (!online || n < 1 || n > 250) return; uint8_t b[256] = {3}; std::memcpy(b + 1, text, n); emscripten_websocket_send_binary(sock, b, n + 1); }
 

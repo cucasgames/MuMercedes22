@@ -5,6 +5,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start } from '../server/server.mjs';
 import { dirOf } from '../server/mobs.mjs';
+import { refusal } from '../web/rules.js';
 import { findPath, stepMs, stepTime } from '../server/world.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-contas-')), file = path.join(tmp, 'contas.json');
@@ -48,7 +49,7 @@ const spot = { x: 135, y: 128 }; // todos nascem na praça para se enxergarem
 let seq = 0, E; // E: última resposta de entrada
 async function newTicket() { const n = 'jog' + ++seq; await s.accounts.add('acc' + n, PASS); const c = (await call('login', { account: 'acc' + n, password: PASS, server: 0 })).cookie; await call('create', { name: 'P' + n, cls: 1 }, c); return { c, name: 'P' + n, ticket: (E = await call('enter', { name: 'P' + n }, c)).ticket }; }
 const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assign(s.accounts.data['acc' + t.name.slice(1).toLowerCase()].chars[0], spot); return new Promise(ok => {
-  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), types: new Map(), steps: [], said: [], names: new Map(), rejects: 0, closed: 0, t };
+  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), types: new Map(), steps: [], said: [], looks: new Map(), moves: [], names: new Map(), rejects: 0, closed: 0, t };
   ws.on('close', code => { c.closed = code; });
   ws.on('message', d => {
     if (d[0] === 1) c.id = d.readUInt32LE(1);
@@ -57,6 +58,8 @@ const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assi
     if (d[0] === 2) { const id = d.readUInt32LE(1); c.steps.push({ id, from: [d[5], d[6]], to: [d[7], d[8]], ms: d.readUInt16LE(9), at: performance.now() }); c.pos.set(id, [d[7], d[8]]); }
     if (d[0] === 6) c.rejects++;
     if (d[0] === 7) c.said.push([d.readUInt32LE(1), d.toString('utf8', 5)]);
+    if (d[0] === 9) c.looks.set(d.readUInt32LE(1), Array.from({ length: 8 }, (_, i) => d.readUInt16LE(5 + i * 2)));
+    if (d[0] === 10) c.moves.push([...d.subarray(5)]);
     if (d[0] === 8) c.names.set(d.readUInt32LE(1), d.toString('utf8', 5));
   });
 }); };
@@ -95,10 +98,22 @@ const long = await connect(); say(long, 'x'.repeat(61)); await wait(50); assert.
 // Dark Knight de nível 1, pelas fórmulas e configurações do servidor.
 assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110, 20, 25, 102]); assert.ok(E.marks.length > 10); assert.ok(Object.keys(E.names).length > 10);
 
+// Itens: 0 a 11 é o corpo, 12 a 75 a mochila. O cavaleiro nível 1 veste a armadura de volta, mas não a espada que pede 203 de força.
+{ const mv = async (from, to) => { const n = a.moves.length; a.ws.send(Buffer.from([4, from, to])); for (let i = 0; i < 40 && a.moves.length === n; i++) await wait(10); assert.deepEqual(a.moves.at(-1).slice(1), [from, to]); return a.moves.at(-1)[0]; };
+  const me = s.accounts.data['acc' + a.t.name.slice(1)].chars[0], it = me.items, [sword, armor, short, small] = [it[0], it[3], it[12], it[13]]; assert.deepEqual([sword.id, armor.id, short.id, small.id], [14, 8 * 512 + 62, 1, 6 * 512]); assert.equal(b.looks.get(a.id)[3], armor.id);
+  assert.equal(await mv(3, 52), 0); await wait(30); assert.equal(b.looks.get(a.id)[3], 0xFFFF); assert.equal(it[52], armor); assert.equal(it[3], undefined);
+  assert.equal(await mv(52, 2), 1); assert.equal(await mv(52, 53), 0); assert.equal(await mv(53, 3), 0); await wait(30); assert.equal(b.looks.get(a.id)[3], armor.id); // sobrepor a si mesmo pode
+  assert.equal(await mv(0, 12), 1); assert.equal(await mv(0, 75), 1); assert.equal(await mv(0, 99), 1); assert.equal(await mv(40, 41), 1); // ocupado, fora, inexistente e vazio
+  assert.equal(await mv(0, 52), 0); assert.equal(await mv(52, 0), 1); assert.equal(await mv(12, 0), 0); await wait(30); assert.equal(b.looks.get(a.id)[0], 1); assert.deepEqual(a.looks.get(a.id), b.looks.get(a.id)); assert.equal(await mv(13, 0), 1);
+  const who = { cls: 1, str: 999, agi: 999, vit: 999, ene: 999, cmd: 999, level: 400 }, I = n => s.items.view({ id: n, lv: 0 }), big = I(15), bow = I(4 * 512 + 8);
+  assert.equal(big.two, true); assert.equal(refusal({ 12: big, 1: small && I(6 * 512) }, 12, 0, who), 'duas mãos'); assert.equal(refusal({ 12: I(6 * 512), 0: big }, 12, 1, who), 'duas mãos'); assert.equal(refusal({ 0: big }, 0, 1, who), ''); assert.equal(refusal({ 12: bow }, 12, 0, who), 'classe');
+  for (const c of s.rules.classes) { const h = { ...c, cls: c.id, level: 1 }; s.items.equip(h); const B = s.items.bag(h); assert.ok(h.items[3] && h.items[4] && h.items[7], c.name); for (const p of Object.keys(B)) if (+p >= 12) { const o = { ...B }; o[-1] = o[p]; delete o[p]; assert.equal(refusal(o, -1, +p, h), '', c.name + ' ' + p); } } }
+
 const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); assert.equal(bad.closed, 1003);
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
-const again = await connect({ ...a.t, kept: true, ticket: (await call('enter', { name: a.t.name }, a.t.c)).ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD`);
+const back = await call('enter', { name: a.t.name }, a.t.c); assert.equal(back.items[0].name, 'Short Sword'); assert.deepEqual([back.zen, back.ruud], [1000, 100]);
+const again = await connect({ ...a.t, kept: true, ticket: back.ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);

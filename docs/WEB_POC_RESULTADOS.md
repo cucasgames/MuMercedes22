@@ -200,3 +200,33 @@ Fotos em `web-poc/results/`: `hud-lorencia.png`, `hud-npc.png`, `hud-minimapa.pn
 - Magias e poções nos espaços Q, W, E, R e 1 a 5, efeitos ativos, grupo e montaria.
 - Vida e experiência só mudam quando houver combate; a barra de vida do monstro aparece sempre cheia.
 - Comparação lado a lado com o cliente original em execução.
+
+## 12. Inventário e itens
+
+Fotos em `web-poc/results/`: `itens-inventario.png`, `itens-dica.png`, `itens-levando.png`, `itens-nao-cabe.png`, `itens-sem-armadura.png`, `itens-selecao.png`, `itens-classes-cidade.jpg` e `itens-classes-campo.jpg`.
+
+**Como funciona.** A tecla I, ou o menu, abre a janela original da S22 (`InventoryFrame.ozg`); a dica é a `InfoPopup.ozg`. Cada item é o modelo 3D do cliente, na posição e no giro do `itemtrsdata.txt`, e gira sob o ponteiro. Um clique pega e outro solta; arrastar também vale. O botão direito veste ou guarda.
+
+**Quem decide.** O servidor. A página só pede a troca de uma casa para outra; o servidor confere tamanho, espaço, lugar, classe, atributos e uso das duas mãos, com as regras de `user.cpp` e `zzzitem.cpp` e as fichas do `ItemList.xml`. As duas pontas usam o mesmo arquivo (`web/rules.js`).
+
+**No personagem.** Arma, escudo, armadura e asa aparecem no corpo, na tela de seleção e para quem estiver perto. Na cidade as armas ficam nas costas; fora dela, na mão, com a postura de cada arma.
+
+**Conjunto de teste.** Cada personagem recebe, uma vez, o conjunto do `StarterInventory.xml` no corpo, mais poções e, quando a classe consegue usar, uma arma e um escudo das lojas de Lorencia. **No servidor de verdade o `StarterInventory.xml` está desligado**: isto existe só para testar a versão web. O conjunto é vestido sem conferir requisitos; uma arma forte demais para o nível 1 sai do corpo e não volta.
+
+**Medição** (mesmo computador, janela aberta): cerca de 0,9 ms por quadro em média e até 2,7 ms em 95% dos quadros.
+
+**Estimado ou escolhido, não comprovado:**
+
+- Textos da dica em português; nomes dos itens em inglês, como no `ItemList.xml`.
+- Item vestido centralizado na casa inteira do corpo.
+- O botão direito: a tela avisa o clique, mas o que o `main.exe` faz com ele não foi lido.
+- Manoplas do Rage Fighter presas às mãos como armas comuns; o original tem um desenho próprio (`0x00AAA816`).
+- Livro da Summoner escondido na cidade e na mão esquerda fora dela.
+
+**Não feito:**
+
+- Brilho por nível (+7 em diante), itens excelentes e de conjunto, e as armas que são inteiras de luz.
+- Animal de estimação ao lado do personagem.
+- Itens ainda não mudam vida, defesa ou ataque: isso entra com o combate.
+- Usar poções, juntar pilhas, largar no chão, consertar, dividir, expandir, loja pessoal e artefatos. Os botões avisam.
+- Comparação lado a lado com o cliente original em execução.

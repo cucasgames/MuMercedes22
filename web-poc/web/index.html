@@ -88,14 +88,14 @@ try {
     if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return; if (['Tab', 'Enter', 'ArrowUp', 'ArrowDown', ' ', '/', "'"].includes(e.key)) e.preventDefault(); if (down && e.repeat && e.key === 'Enter') return;
     if (e.key === 'Escape' && !field.hidden) { if (down) H.send('chat', 'CloseEditText'); return; }
-    H.S.press(e.keyCode, down, e.key.length === 1 ? e.key.charCodeAt(0) : 0); if (!field.hidden && H.S.focus) field.value = H.S.focus.plain;
+    if (down && !e.repeat && field.hidden) H.hotkey(e.keyCode); H.S.press(e.keyCode, down, e.key.length === 1 ? e.key.charCodeAt(0) : 0); if (!field.hidden && H.S.focus) field.value = H.S.focus.plain;
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { if (H) for (const k of [...H.S.keys]) H.S.press(k, false); });
   $('turba').onchange = async () => { await crowdReady(); m._poc_crowd(+$('turba').value); };
   $('colisao').onchange = () => m._world_show_wall($('colisao').checked ? 1 : 0);
   const free = () => playing || visit;
   c.oncontextmenu = e => e.preventDefault();
-  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else m._poc_click(e.clientX / c.clientWidth * 2 - 1, 1 - e.clientY / c.clientHeight * 2); };
+  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.outside()) return; if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else m._poc_click(e.clientX / c.clientWidth * 2 - 1, 1 - e.clientY / c.clientHeight * 2); };
   c.onpointermove = e => { pointer = [e.clientX, e.clientY]; if (active() && !drag) { over = H.S.move(...at(e)); c.style.cursor = H.S.over ? 'pointer' : ''; if (held) return; } if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
   c.onpointerup = e => { if (held && H) H.S.up(...at(e), e.button === 2 ? 1 : 0); held = false; drag = null; }; c.onpointerleave = () => { pointer = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); if (active() && H.S.wheel(...at(e), -Math.sign(e.deltaY) * 3)) return; if (free()) m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
@@ -111,7 +111,7 @@ try {
     const play = async (getTicket, { name, cls }) => {
       try {
         await loading('Lorencia', async () => {
-          const [H] = await Promise.all([openHud(), cli.enterWorld(1, [cls])]); const { ticket, ...data } = await getTicket(); m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
+          const [H] = await Promise.all([openHud(), cli.enterWorld(1, [cls])]); const { ticket, ...data } = await getTicket(); await cli.dressed(cls, cli.look(data.items)).catch(() => {}); m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
           m.ccall('poc_connect', 'number', ['string'], [location.origin.replace(/^http/, 'ws') + '/world?ticket=' + ticket]);
           for (let i = 0; i < 100 && m._poc_stat(9) < 0; i++) await new Promise(r => setTimeout(r, 50));
           if (m._poc_stat(9) < 0) throw new Error('O servidor não respondeu.');

@@ -1,0 +1,58 @@
+// Aparência de um personagem: junta o corpo da classe com o que ele veste e segura.
+// Endereços do main.exe: texturas por classe em 0x00A440DF, armas em 0x0108D134 (RenderLinkObject), ações em 0x0117EE46.
+const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', NONE = 0xFFFF, T = 25, id = (g, i) => g * 512 + i;
+
+// Alguns modelos de item trazem no lugar da pele ou do cabelo um nome que o cliente troca pelo da classe.
+const SKIN = ['skin_barbarian_01.jpg', 'skin_wizard_01.jpg', 'skin_archer_01.jpg', 'skin_special_01.jpg', 'level_man02.jpg', 'skin_class603.jpg', 'skin_class107.jpg', 'skin_class108.jpg'];
+const HQ = { 0: 'hqskinclass101.jpg', 1: 'hqskinclass102.jpg', 2: 'hqskinclass103.jpg', 3: 'hqskin_special_01.jpg', 4: 'hqlevel_man02.jpg', ...Object.fromEntries([8, 9, 10, 11, 12, 13, 14, 15].map(c => [c, `hqskinclass1${String(c + 1).padStart(2, '0')}.jpg`])) };
+const HAIR = { 4: 'hair_r.jpg', 5: 'hair_class603.tga', 6: 'hair_class207.tga', 7: 'hair_class108.tga' };
+export function skin(cls, name) { // name em minúsculas; devolve o caminho da troca ou null
+  const f = /^hqskin2/.test(name) ? { 13: 'hqskin2class114.jpg' }[cls] : /^(hqskin|hqlevel)/.test(name) ? HQ[cls] : /^(skin_|level)/.test(name) ? SKIN[cls] : /^hqhair_/.test(name) ? { 4: 'hqhair_r.jpg' }[cls] : /^hair_/.test(name) ? HAIR[cls] : null;
+  return f ? PLAYER + f : null;
+}
+
+// Malha de cada item que é luz somada à cena: ItemObjectAttribute, 0x014DC9CB. Os itens com -2 (tudo luz: 4,6 4,13 4,14 4,16 5,6 5,8 5,48) ficam opacos: o desenho deles tem mais passos, não levantados.
+const GLOW = Object.fromEntries([[0, 5, 1], [0, 10, 1], [0, 13, 1], [0, 14, 1], [0, 39, 1], [2, 4, 1], [2, 5, 0], [2, 6, 1], [3, 0, 1], [5, 0, 2], [5, 5, 2], [5, 7, 1], [5, 9, 1], [5, 11, 2], [5, 38, 2], [5, 45, 2], [6, 11, 1], [6, 12, 1], [6, 13, 1], [6, 14, 1], [6, 27, 1], [6, 28, 1], [6, 37, 1], [12, 0, 0], [12, 3, 0], [12, 132, 0], [12, 424, 0], [13, 0, 1]].map(([g, i, m]) => [id(g, i), m]));
+export const glow = n => GLOW[n] ?? -1;
+
+// ---- matrizes 3x4 por linhas
+const angle = (x, y, z, px = 0, py = 0, pz = 0) => { const r = Math.PI / 180, [sr, cr, sp, cp, sy, cy] = [Math.sin(x * r), Math.cos(x * r), Math.sin(y * r), Math.cos(y * r), Math.sin(z * r), Math.cos(z * r)]; return [cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy, px, cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy, py, -sp, sr * cp, cr * cp, pz]; };
+const times = (a, b) => Array.from({ length: 12 }, (_, i) => { const r = (i >> 2) * 4, c = i % 4; return a[r] * b[c] + a[r + 1] * b[c + 4] + a[r + 2] * b[c + 8] + (c === 3 ? a[r + 3] : 0); });
+const ME = angle(0, 0, 0), grow = k => ME.map((v, i) => i % 5 ? v : v * k); // os três da diagonal são 0, 5 e 10
+
+// Arma guardada nas costas (osso 47), como na cidade.
+const range = (g, a, b) => Array.from({ length: b - a + 1 }, (_, i) => id(g, a + i)), SMALL = new Set([id(0, 132), id(0, 133), id(0, 139), id(0, 140), id(0, 146), id(0, 147)]), SHIELD_A = new Set([14, 15, 27, 37].map(i => id(6, i))), SHIELD_B = new Set([16, 43].map(i => id(6, i)));
+const CROSS = new Set([...range(4, 8, 14), ...[16, 18, 19, 26, 30].map(i => id(4, i))]);
+const BACK = { [id(4, 20)]: [-60, 0, -80, -5, 20, 0], [id(4, 23)]: [-60, 0, -80, -5, 20, -5], [id(4, 24)]: [90, 0, -80, 10, 20, -5], [id(4, 68)]: [70, 0, 90, -10, 10.5, 10], [id(4, 73)]: [70, 0, 90, -10, 14, 10], [id(4, 74)]: [70, -10, 90, -10, 10, 10], [id(5, 9)]: [110, 180, 90, -10, 5, -10], [id(5, 8)]: [70, 0, 90, -10, 5, 10], [id(6, 6)]: [30, 0, 90, -15, 0, -25],
+  ...Object.fromEntries([160, 165, 166].map(i => [id(5, i), [70, 0, 90, 0, 7, 0]])), ...Object.fromEntries([53, 74].map(i => [id(2, i), [70, 0, 90, -10, 15, 30]])), ...Object.fromEntries([35, 36, 37].map(i => [id(3, i), [70, 0, 90, -20, 20, 40]])) };
+export function onBack(item, kb, second) {
+  if (kb === 84) return angle(...second ? [-90, 180, 90, -23, 5, -3] : [90, 180, 90, 23, 5, -28]);
+  const g = item >> 9, M = angle(...BACK[item] ?? (CROSS.has(item) ? [0, 20, 180, -10, 8, 40] : g === 4 ? [70, 0, 90, -10, 5, 10] : kb === 115 ? [-110, 0, 90, -5, 10, 0] : kb === 123 ? [50, -30, 95, -20, 5, 35] : SMALL.has(item) ? [70, 0, 90, -20, 15, 40]
+    : SHIELD_A.has(item) ? [50, 0, 90, -28, 0, -25] : SHIELD_B.has(item) ? [30, 0, 90, -20, 0, -20] : g === 6 ? [70, 0, 90, -10, 0, 0] : [70, 0, 90, -20, 5, 40]));
+  if (!second || g === 6 || item === id(4, 20) || kb === 8) return M; return times(M, kb === 11 || kb === 75 ? angle(45, 0, 0) : angle(145, 0, 275, 0, 10, -30));
+}
+
+// Parado e andando de cada classe sem arma na mão.
+const STAND = { 2: 2, 5: 3, 7: 5, 8: 6, 9: 6, 10: 1, 11: 1, 12: 2, 14: 6, 15: 8 }, WALK51 = new Set([2, 5, 7, 8, 9, 12, 14]);
+export const bare = cls => [STAND[cls] ?? 1, WALK51.has(cls) ? 51 : 50];
+// Com a arma na mão, fora da cidade. right e left: [id, KindB, duas mãos] ou null.
+export function armed(cls, right, left) {
+  if (left?.[1] === 89) return [33, right ? 65 : 66]; if (left?.[1] === 114) return right ? [35, 68] : [36, 69]; if (right?.[1] === 90) return [34, 67];
+  if (cls === 10 && right?.[1] === 84 && left?.[1] === 84) return [32, 64]; if (right?.[1] === 8 || left?.[1] === 8) return [15, 56]; if (right?.[1] === 9 || left?.[1] === 9) return [16, 57];
+  const w = right ?? (left && left[0] >> 9 !== 6 ? left : null); if (!w) return bare(cls); const [n, , two] = w, g = n >> 9;
+  if (g < 3) return !two ? cls === 9 ? [29, 63] : cls === 15 ? [37, 70] : [11, 52] : [21, 23, 25, 31].includes(n) ? [28, 62] : [12, 53];
+  if (g === 3) return cls === 7 ? [18, 55] : n === id(3, 1) ? [13, 54] : n === id(3, 2) ? [13, 55] : two ? [14, 55] : [11, 55];
+  if (g === 5) return n >= id(5, 14) && n <= id(5, 20) ? [17, 58] : two ? [14, 55] : [11, 52]; return bare(cls);
+}
+
+// Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; items: id -> [modelo, KindB, duas mãos].
+export function outfit(cls, body, ids, items) {
+  const at = p => ids[p] === NONE || !items[ids[p]] ? null : [ids[p], items[ids[p]][1], !!items[ids[p]][2]], file = p => ITEM + items[ids[p]][0], attach = [], both = (bone, m) => ({ use: [bone, m], town: [bone, m] });
+  for (const p of [0, 1]) {
+    const it = at(p); if (!it) continue; const [n, kb] = it, second = kb === 8 || (p === 1 && kb !== 10), back = [47, onBack(n, kb, second)], hand = [second ? 42 : 33, ME];
+    attach.push({ file: file(p), glow: glow(n), ...(kb === 89 ? both(17, times(angle(0, 0, 0, 26, 20, 25), grow(1.12))) : kb === 90 ? both(33, ME) : kb === 114 ? both(42, ME) : n === id(4, 7) || n === id(4, 15) || kb === 75 ? { use: back, town: back } : kb === 14 ? { use: hand, town: [-1, ME] } : { use: hand, town: back }) });
+  }
+  if (at(7)) attach.push({ file: file(7), glow: glow(ids[7]), bone: 47, z: 15, keys: .25 * T });
+  return { ...body, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), attach, armed: armed(cls, at(0), at(1)) };
+}
+export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };
