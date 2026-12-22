@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
+import { loadCombat } from './combat.mjs';
 import { loadItems } from './items.mjs';
 import { dirOf, loadMobs } from './mobs.mjs';
 import { loadStatus } from './status.mjs';
@@ -17,13 +18,14 @@ const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELI
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
 const TALK = 5; // distância da conversa com o NPC, em casas para cada lado
+const REVIVE = 5000; // 4 s de DieRegen mais 1 s
 const VIEW = 15; // ViewRange de Lorencia em MapAttribute.xml: cada um só recebe o que está a até 15 casas
 const MAX_CHAT = 60; // MaxInputSize da caixa de conversa: 0x009C9156 no main.exe
 const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
 
 export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
   const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
-  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0), hud = loadStatus(dataDir, 0), items = loadItems(dataDir, clientData);
+  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0), hud = loadStatus(dataDir, 0), items = loadItems(dataDir, clientData), combat = loadCombat(dataDir, items, path.join(REPO, 'Database/08_Seed_DefaultData.sql'));
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
 
   const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1; for (const m of mobs.list) m.id = nextId++;
@@ -107,7 +109,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const show = p => { const b = looks(p); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); };
   const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
-  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); } } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
+  const sight = (p, e) => { const n = p === e || (near(p, e) && !e.gone && !(e.dead && !p.seen.has(e.id))); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); } } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
   function walk(e, x, y, ms) {
     const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8]), from = [...players.values()].filter(p => p.seen.has(e.id));
     for (const p of from) p.ws.send(b); e.dir = dirOf(x - e.x, y - e.y); e.x = x; e.y = y;
@@ -115,7 +117,50 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (e.ws) { for (const o of players.values()) sight(e, o); for (const m of mobs.list) sight(e, m); }
   }
   // Sem ninguém no mundo não há para quem andar.
-  const clock = setInterval(() => { if (players.size) mobs.tick(Date.now(), walk); }, 50);
+  let healed = 0; const timers = new Set();
+  const clock = setInterval(() => { if (players.size) { const now = Date.now(); mobs.tick(now, ground); if (now - healed >= 1000) { healed = now; for (const p of players.values()) heal(p, now); } } }, 50);
+
+  // ---- combate
+  // Mensagens: 14 golpe (quem bate, quem recebe, tipo, dano, vida que sobra em %, velocidade de ataque), 15 morte (quem morre e quem matou), 16 números do próprio personagem.
+  const strike = (e, t, { kind, dmg }, left, speed) => { const b = msg(14, e.id, Buffer.alloc(12)); b.writeUInt32LE(t.id, 5); b[9] = kind; b.writeUInt32LE(dmg, 10); b[14] = left; b.writeUInt16LE(speed, 15); const to = [...players.values()].filter(o => o.seen.has(e.id) || o.seen.has(t.id)); for (const o of to) o.ws.send(b); };
+  const fallen = (e, by) => { const b = msg(15, e.id, Buffer.alloc(4)); b.writeUInt32LE(by.id, 5); for (const o of players.values()) if (o.seen.has(e.id)) o.ws.send(b); };
+  const vital = (p, more = {}) => { p.char.hp = p.hp; if (p.ws.readyState === 1) p.ws.send(text(16, p.id, JSON.stringify({ ...hud.status(p.char), hp: p.hp, ...more }))); };
+  const percent = (hp, max) => hp <= 0 ? 0 : Math.max(1, Math.floor(hp * 100 / max)), later = (ms, f) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
+  function heal(p, now) { if (p.dead || p.hp >= p.char.life) return; const n = combat.heal(p.char.level, now - p.fought); if (n) { p.hp = Math.min(p.char.life, p.hp + n); vital(p); } }
+  // O golpe do monstro sai da vida, sem passar pelo SD.
+  function bite(m, p) {
+    const r = combat.suffer(m.attack, combat.stats(p.char)); p.fought = Date.now(); p.hp = Math.max(0, p.hp - r.dmg); strike(m, p, r, percent(p.hp, p.char.life), 0); if (r.dmg) vital(p); if (p.hp > 0) return;
+    p.dead = true; clearTimeout(p.timer); clearTimeout(p.cool); Object.assign(p, { timer: null, path: [], goal: null, prey: null }); if (p.shop) { p.shop = null; p.ws.send(text(12, p.id, 'null')); }
+    fallen(p, m); const lost = combat.lose(p.char, hud.exp); vital(p, { lost }); if (lost.zen) purse(p); accounts.save(); later(REVIVE, () => revive(p));
+  }
+  const place = () => { const s = world.spawn; let x, y; do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y)); return { x, y }; };
+  function revive(p) {
+    if (!players.has(p.id)) return; for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); Object.assign(p, place(), { dead: false, hp: p.char.life, dir: 1 });
+    for (const o of players.values()) { sight(o, p); if (o !== p) sight(p, o); } for (const m of mobs.list) sight(p, m); vital(p);
+  }
+  const AMMO = { 8: 10, 9: 11 }; // arco pede flecha, besta pede virote
+  // Anda até o alcance e bate uma vez. Quem repete o pedido é a página, ao fim de cada golpe, como o cliente do jogo.
+  function hunt(p) {
+    const m = p.prey, now = Date.now(); if (!m || p.dead) return; if (m.dead || m.gone || !near(p, m)) { p.prey = null; p.path = []; return; }
+    const s = combat.stats(p.char), d = Math.trunc(Math.hypot(p.x - m.x, p.y - m.y));
+    if (d > s.reach || !mobs.clear(p, m)) {
+      if (!p.path.length || p.aim !== m.y * 256 + m.x) { p.aim = m.y * 256 + m.x; p.path = findNear(world, p.x, p.y, m.x, m.y, s.reach) ?? []; if (!p.path.length) { p.prey = null; return p.ws.send(Buffer.from([6, 1])); } }
+      return step(p);
+    }
+    p.path = []; if (world.attr(p.x, p.y) & 1) { p.prey = null; return; } // não se ataca de dentro da área segura
+    if (now < p.ready) { clearTimeout(p.cool); p.cool = setTimeout(hunt, p.ready - now, p); return; }
+    const bow = [0, 1].find(k => AMMO[items.defs.get(p.char.items[k]?.id)?.kb]), load = bow === undefined ? null : p.char.items[1 - bow]; p.prey = null;
+    if (bow !== undefined) { if (items.defs.get(load?.id)?.kb !== AMMO[items.defs.get(p.char.items[bow].id).kb] || !(load.dur > 0)) return tell(p, 'Você está sem munição.'); if (--load.dur <= 0) { delete p.char.items[1 - bow]; show(p); } purse(p); }
+    p.ready = now + s.wait; p.fought = now; if (p.x !== m.x || p.y !== m.y) p.dir = dirOf(Math.sign(m.x - p.x), Math.sign(m.y - p.y));
+    const r = combat.strike(p.char, s, m.attack), took = Math.min(m.hp, r.dmg); m.hp -= took; if (r.cost) p.hp = Math.max(0, p.hp - r.cost); m.hurt.set(p.id, (m.hurt.get(p.id) ?? 0) + took);
+    strike(p, m, r, percent(m.hp, m.max), s.speed); if (r.cost) vital(p); if (m.hp > 0) return later(100, () => { if (players.has(p.id)) mobs.provoke(m, p); });
+    mobs.kill(m, now); fallen(m, p); const part = [...m.hurt], at = { x: m.x, y: m.y }; later(800, () => { for (const [id, dmg] of part) { const o = players.get(id); if (o && Math.hypot(o.x - at.x, o.y - at.y) <= 20) earn(o, m, dmg / m.max); } });
+    later(2000, () => { if (players.has(p.id) && !p.dead) { p.hp = Math.min(p.char.life, p.hp + m.level); vital(p); } }); // gObjMonsterDieLifePlus
+  }
+  function earn(p, m, share) {
+    if (p.dead || share <= 0 || p.char.level >= combat.maxLevel) return; const exp = combat.reward(p.char.level, m.attack, share), up = combat.gain(p.char, exp, hud.exp); if (up) p.hp = p.char.life; vital(p, { gain: exp, up }); accounts.save();
+  }
+  const ground = { step: walk, hit: bite, players: () => players.values(), hide: m => { for (const p of players.values()) sight(p, m); }, show: m => { m.dir = Math.floor(Math.random() * 8); for (const p of players.values()) sight(p, m); } };
 
   const close = (p, n, d = TALK) => Math.abs(p.x - n.x) <= d && Math.abs(p.y - n.y) <= d;
   // Conversa com um NPC: por enquanto, só os que têm loja.
@@ -126,15 +171,15 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   // Anda até o NPC se estiver longe e conversa ao chegar.
   function approach(p, n) {
     if (close(p, n)) return talk(p, n); const route = findNear(world, p.x, p.y, n.x, n.y, TALK);
-    if (!route?.length) return p.ws.send(Buffer.from([6, 1])); p.goal = n; p.path = route; if (!p.timer) step(p);
+    if (!route?.length) return p.ws.send(Buffer.from([6, 1])); p.prey = null; clearTimeout(p.cool); p.goal = n; p.path = route; if (!p.timer) step(p);
   }
 
   function step(p) {
-    p.timer = null;
+    p.timer = null; if (p.dead) return;
     const next = p.path.shift(); if (!next) return;
     const [x, y] = next, ms = stepTime(x - p.x, y - p.y);
     walk(p, x, y, ms); if (p.shop && !close(p, p.shop)) p.shop = null, p.ws.send(text(12, p.id, 'null')); if (p.goal && close(p, p.goal, 2)) p.path = []; if (p.goal && !p.path.length) { const n = p.goal; p.goal = null; if (close(p, n)) talk(p, n); }
-    p.timer = setTimeout(step, ms, p);
+    p.timer = setTimeout(p => { p.timer = null; if (p.prey) hunt(p); else step(p); }, ms, p);
   }
 
   wss.on('connection', (ws, req) => {
@@ -143,9 +188,9 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (!t || t.until < Date.now() || !t.account.chars.includes(t.char) || [...players.values()].some(p => p.account === t.account)) return ws.close(1008, 'bilhete invalido');
     const { account, char } = t, cls = char.cls;
     // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
-    let { x, y } = char; const s = world.spawn;
-    if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, account, char, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    let { x, y } = char;
+    if (!(x >= 0 && world.walkable(x, y)) || char.hp === 0) ({ x, y } = place()); // quem saiu morto volta na praça, com a vida cheia
+    const p = { id: nextId++, ws, account, char, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, cool: null, prey: null, aim: -1, ready: 0, fought: Date.now(), hp: char.hp > 0 ? Math.min(char.hp, char.life) : char.life, dead: false, left: false, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
     players.set(p.id, p); for (const o of players.values()) { sight(p, o); if (o !== p) sight(o, p); } for (const m of mobs.list) sight(p, m);
 
@@ -159,6 +204,8 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
         const trial = /^\/teste (\d{1,2})(?: (exc|set))?$/.exec(t); if (trial && +trial[1] <= 15) { items.polish(char, +trial[1], trial[2]); accounts.save(); purse(p); show(p); return tell(p, `Teste: tudo que você veste agora é +${+trial[1]}${{ exc: ' excelente', set: ' de conjunto' }[trial[2]] ?? ''}.`); }
         if (t) for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(text(7, p.id, t)); return;
       }
+      if (binary && p.dead && ((d[0] === 1 && d.length === 3) || (d[0] >= 4 && d[0] <= 9))) return; // morto só conversa
+      if (binary && d[0] === 9 && d.length === 5) { const m = mobs.list.find(m => m.id === d.readUInt32LE(1)); if (m?.foe && !m.dead && near(p, m)) { p.goal = null; p.prey = m; p.aim = -1; if (!p.timer) hunt(p); } return; } // ataca
       if (binary && d[0] === 4 && d.length === 3) { // muda um item de casa: quem decide é o servidor
         const [, from, to] = d, why = items.move(char, from, to); ws.send(msg(10, p.id, [why ? 1 : 0, from, to])); if (!why) accounts.save();
         if (!why && (from < 8 || to < 8)) show(p); return;
@@ -171,12 +218,12 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       if (!binary || d[0] !== 1 || d.length !== 3) return ws.close(1003, 'mensagem invalida');
       const route = findPath(world, p.x, p.y, d[1], d[2]);
       if (!route) return ws.send(Buffer.from([6, 1]));
-      p.goal = null; p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
+      p.goal = p.prey = null; clearTimeout(p.cool); p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
     });
     ws.on('error', () => {});
-    ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); });
+    ws.on('close', () => { clearTimeout(p.timer); clearTimeout(p.cool); p.left = true; char.hp = p.dead ? 0 : p.hp; players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, items, mobs, players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, items, combat, mobs, players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

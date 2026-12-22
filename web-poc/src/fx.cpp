@@ -31,6 +31,7 @@ struct Owner { float at[3]; int seen; }; struct Eye { std::vector<Point> path; i
 struct Glint { int tex; float pos[3], w, h, turn, rgb[3]; };
 constexpr int SIZE[GLARES][2] = {{64, 64}, {128, 128}, {64, 128}, {16, 128}, {64, 64}, {64, 64}, {64, 64}, {64, 16}}; // as placas têm o tamanho da imagem vezes a escala
 std::vector<Spark> sparks; std::vector<Ribbon> ribbons; std::map<uint32_t, Owner> owners; std::map<uint64_t, Eye> eyes; std::vector<Glint> glints; GLuint glare[GLARES] = {}; int steps = 0, auraTick = 0; float auraRest = 0;
+struct Damage { int value; float pos[3], rgb[3], scale, rise = 10; }; std::vector<Damage> damages; GLuint digits[3] = {}; float damageRest = 0; // font_damage, FontSC (vírgula) e font_miss
 float glow52 = 1, glowHouse = 1;
 int R(int n) { return std::rand() % n; }
 
@@ -136,7 +137,7 @@ void Animals(const float* hero, int standing) {
 const char* VS = R"(#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 t; layout(location=2) in vec3 c; uniform mat4 pv; out vec2 uv; out vec3 col; void main(){ uv=t; col=c; gl_Position=pv*vec4(p,1.); })";
 const char* FS = R"(#version 300 es
-precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform float cut; out vec4 o; void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*col,1.); })";
+precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform float cut, alpha; out vec4 o; void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*col,alpha*c.a); })";
 std::vector<float> buf;
 void Quad(const float (*c)[3], const float* uv, const float* rgb) { for (int k : {0, 1, 2, 0, 2, 3}) { for (int i = 0; i < 3; i++) buf.push_back(c[k][i]); buf.push_back(uv[(k == 1 || k == 2) ? 2 : 0]); buf.push_back(uv[k > 1 ? 1 : 3]); for (int i = 0; i < 3; i++) buf.push_back(rgb[i]); } }
 void Flush(GLuint tex) { if (buf.empty()) return; glBufferData(GL_ARRAY_BUFFER, buf.size() * 4, buf.data(), GL_STREAM_DRAW); glBindTexture(GL_TEXTURE_2D, tex); glDrawArrays(GL_TRIANGLES, 0, (int)buf.size() / 8); statDraws++; statTris += (int)buf.size() / 24; buf.clear(); }
@@ -176,7 +177,14 @@ float Glow(int type) { return type == 52 ? glow52 : type == 117 || type == 122 ?
 float Scroll(int type) { return type == 118 || type == 119 ? -(float)std::fmod(ticks * .04, 1.) : 0; }
 int Lights(const float** p, const float** c) { *p = lightPlace.data(); *c = lightColor.data(); return (int)lightPlace.size() / 4; }
 
+// 0x00FE6481 (chamada), 0x00745277 e 0x0148F989 (criação, 140 acima), 0x0148FE1E (cor) e 0x014902A4 (tamanho).
+void Number(const float* ground, int value, int type, bool mine) {
+    static const float C[4][3] = {{1, .6f, 0}, {0, 1, 1}, {0, 1, .6f}, {0, .6f, 1}}; Damage d; d.value = type < 0 ? -1 : value; d.scale = type >= 1 && type <= 3 ? 50 : 15; for (int i = 0; i < 3; i++) d.pos[i] = ground[i]; d.pos[2] += 140;
+    for (int i = 0; i < 3; i++) d.rgb[i] = type < 0 ? (mine ? 1 : .5f) : type == 0 && mine ? (i == 0) : C[std::min(type, 3)][i]; if (damages.size() < 1000) damages.push_back(d);
+}
 void Step(float dt, const float* hero, int standing) {
+    // Sobe 10 por quadro, perdendo 0,3; some quando para. O número grande encolhe 5 por quadro até 15: 0x0148FB7B.
+    damageRest = std::min(damageRest + dt * 25, 5.f); for (; damageRest >= 1; damageRest -= 1) { for (auto& d : damages) { d.pos[2] += d.rise; d.rise -= .3f; if (d.value >= 0) d.scale = std::max(15.f, d.scale - 5); } std::erase_if(damages, [](auto& d) { return d.rise <= 0; }); }
     glints.clear(); steps = 0; auraRest = std::min(auraRest + dt * 25, 5.f); for (; auraRest >= 1; auraRest -= 1) { steps++; auraTick++; MoveAura(); }
     if (!on) return; rest = std::min(rest + dt * 25, 5.f);
     for (; rest >= 1; rest -= 1) {
@@ -193,7 +201,7 @@ void Step(float dt, const float* hero, int standing) {
 }
 
 void Draw(const world::View& v, const float* right, const float* up) {
-    if (!on && glints.empty() && sparks.empty() && ribbons.empty() && eyes.empty()) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
+    if (!on && glints.empty() && sparks.empty() && ribbons.empty() && eyes.empty() && damages.empty()) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
     // Folhas: placas de 3x3 no chão da própria folha, 0x0132AA4C.
     glUniform1f(cut, .25f); for (auto& f : leaves) if (f.live) { float m[3][4], c[4][3]; AngleMatrix(f.angle, m); const float q[4][2] = {{-3, -3}, {3, -3}, {3, 3}, {-3, 3}}, uv[] = {0, 0, 1, 1}, rgb[] = {f.light, f.light, f.light};
         for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) c[k][i] = f.pos[i] + m[i][0] * q[k][0] + m[i][1] * q[k][1]; Quad(c, uv, rgb); }
@@ -209,6 +217,20 @@ void Draw(const world::View& v, const float* right, const float* up) {
     Flush(glare[FLARE]);
     for (int t = 0; t < GLARES; t++) { for (auto& g : glints) if (g.tex == t) Card(g, right, up); if (t == LASER) for (auto& [k, e] : eyes) Strip(e.path, 8, .09f, .09f, .8f); Flush(glare[t]); }
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); for (auto& r : ribbons) Strip(r.path, r.tails, r.light, r.light, r.light); Flush(glare[FLARE]); // 0x0165BC55
+    // Números de dano: RenderNumber, 0x0165DF28. Cada algarismo é uma placa de 1 x 1,5; o seguinte fica meio tamanho adiante em X e em Y, que na câmera do jogo é para a direita. Sem teste de profundidade.
+    if (!damages.empty()) {
+        glDisable(GL_DEPTH_TEST); GLint fade = glGetUniformLocation(prog, "alpha");
+        for (auto& d : damages) {
+            const float s = d.scale, a = std::min(1.f, d.rise * .4f); glUniform1f(fade, a); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            auto card = [&](const float* at, float w, float h, float u0, float u1) { const float q[4][2] = {{-w, -h}, {w, -h}, {w, h}, {-w, h}}, uv[] = {u0, 0, u1, 1}; float c[4][3]; for (int n = 0; n < 4; n++) for (int i = 0; i < 3; i++) c[n][i] = at[i] + right[i] * q[n][0] / 2 + up[i] * q[n][1] / 2; Quad(c, uv, d.rgb); };
+            float at[3] = {d.pos[0], d.pos[1], d.pos[2]}; if (d.value < 0) { card(at, s * 3.4f, s * 1.7f, 0, 1); Flush(digits[2]); continue; }
+            std::string t = std::to_string(d.value); for (int i = (int)t.size() - 3; i > 0; i -= 3) t.insert(i, ",");
+            at[0] -= t.size() * 5 + t.size() * s * .125f; at[1] -= t.size() * s * .125f; std::vector<std::array<float, 3>> commas;
+            for (char ch : t) if (ch == ',') { at[0] -= s * .025f; at[1] -= s * .025f; commas.push_back({at[0], at[1], at[2]}); at[0] += s * .35f; at[1] += s * .35f; } else { card(at, s, s * 1.5f, (ch - '0') / 11.f, (ch - '0' + 1) / 11.f); at[0] += s * .5f; at[1] += s * .5f; }
+            Flush(digits[0]); for (auto& c : commas) card(c.data(), s * .375f, s * 1.5f, 0, 1); Flush(digits[1]);
+        }
+        glUniform1f(fade, 1); glEnable(GL_DEPTH_TEST);
+    }
     glDisable(GL_BLEND); glDepthMask(1);
 }
 } // namespace fx
@@ -227,5 +249,7 @@ API void fx_start(int fire, int smoke, int leaf) {
 }
 // Imagens das luzes e auras, na ordem de Glare.
 API void fx_glare(int i, int tex) { glare[i] = textures[tex]; }
+API void fx_digits(int number, int comma, int miss) { digits[0] = textures[number]; digits[1] = textures[comma]; digits[2] = textures[miss]; }
+API int fx_damages() { return (int)damages.size(); }
 API void fx_stop() { Reset(); }
 API int fx_count(int i) { int n = 0; if (i == 0) return (int)parts.size(); if (i == 1) return (int)lightPlace.size() / 4; for (auto& b : boids) n += b.live && b.bird == (i == 2); return n; }

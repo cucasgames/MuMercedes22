@@ -57,7 +57,7 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 - Telhado que some: objetos 125 e 126 quando o herói está no piso 4.
 - Escurecimento ao longe: escolha da PoC, não é do jogo.
 
-**Falta em Lorencia:** sombras, música do mapa e combate. NPCs, monstros e efeitos estão na seção 10. Algumas texturas de `Object1`, como as da fonte, parecem trocadas por um pack; foram usadas como estão neste cliente.
+**Falta em Lorencia:** sombras e música do mapa. NPCs, monstros e efeitos estão na seção 10; o combate, na 15. Algumas texturas de `Object1`, como as da fonte, parecem trocadas por um pack; foram usadas como estão neste cliente.
 
 Vêm dos arquivos e do código: colisão (`00_Lorencia.att`), área de nascimento (`GateSettings.xml`, portão 17) e tempo do passo (`PathSystem.cpp`: `distância × 40 / velocidade`, velocidade 12 a pé; 333 ms reto e 471 ms na diagonal). Corrida, montarias, asas e efeitos ainda não entram.
 
@@ -270,3 +270,38 @@ Fotos: `loja-npc.png`, `loja-pocoes.png`, `loja-dica.png` e `loja-ferreiro.png`.
 **Escolhido, não comprovado:** compra com um clique, sem confirmação; textos em português.
 
 **Não feito:** recomprar, consertar, imposto do castelo e conversa com NPCs que não têm loja. Os botões e o NPC avisam.
+
+## 15. Combate em Lorencia
+
+**Resultado.** Clicar em um monstro leva o personagem até ele e repete os golpes até ele morrer. O monstro persegue e revida. Matar dá experiência e nível; morrer leva de volta à cidade. Valem as 16 classes, com a arma que estiver na mão.
+
+**Quem decide.** Só o servidor: alcance, parede no caminho, tempo entre golpes, acerto, dano, vida, experiência e volta. A página pede o golpe e mostra a resposta.
+
+| Regra | De onde vem | Onde está |
+| :--- | :--- | :--- |
+| Dano, velocidade, acerto e defesa por classe | `CalcCharacter.lua` e `ItemCalc.lua`, traduzidos na partida por `server/lua.mjs` | `server/combat.mjs` |
+| Ordem das contas, sorte, opção, asa, dano mínimo | `ObjAttack.cpp` e `ObjCalCharacter.cpp` | `server/combat.mjs` |
+| Experiência por monstro e por nível | `FormulaData.xml`, `ExpSystem.xml`, `ExpCalc.lua` | `server/combat.mjs` |
+| Vida, mana e pontos por nível | `08_Seed_DefaultData.sql` e `CalcCharacter.ini` | `server/combat.mjs` |
+| Perda ao morrer (nível 11 em diante) | `PlayerKillSystem.xml` | `server/combat.mjs` |
+| Perseguir, bater, desistir e renascer | `gObjMonster.cpp` e `MonsterList.xml` | `server/mobs.mjs` |
+| Movimento de cada arma, velocidade e cor dos números | `main.exe` (endereços em `wiki/Main_EXE.md`) | `src/main.cpp`, `src/fx.cpp`, `web/outfit.js` |
+
+**Mensagens novas.** Para o servidor: 9 atacar. Para a página: 14 golpe, 15 morte, 16 vida, experiência e nível.
+
+**Estimado ou escolhido:**
+
+- o corpo some depois de 3 segundos;
+- a que distância o personagem para antes de bater: casa vizinha, ou 6 com arco, besta e pistola;
+- a caixa onde o clique acerta o monstro: vista no `main.exe` em uma família de personagens e usada em todos;
+- a velocidade dos movimentos 163 e 164 (cajado de duas mãos) e a base de 25 quadros por segundo das velocidades;
+- a barra de vida de quem está sendo atacado aparece mesmo sem o ponteiro em cima;
+- os avisos de experiência, nível e morte, em português.
+
+**Não feito:** magias, poções em combate, itens e zen no chão, distribuir pontos, efeito e som de subir de nível, sons de golpe, flecha voando, raio do Lich, guardas que lutam, jogador contra jogador, efeitos das opções excelentes e de conjunto no dano, desgaste dos itens.
+
+**Armas iniciais.** Como no servidor, item com requisito não cumprido não soma no dano. As armas de teste que os personagens de nível 1 vestem pedem mais força do que eles têm. A mochila traz uma arma que já serve.
+
+**Nível máximo.** O combate usa `MaxNormalLevel` do `Common.ini`, que é 400. Os níveis seguintes, até o total de 1800, são de outra árvore e ainda não existem aqui.
+
+**Provas.** `npm test` confere as contas e uma luta completa pela rede. `node tests/combat.mjs` faz a mesma luta na tela e fotografa em `results/combate-*.png`. Nada foi comparado com o cliente original em execução.

@@ -28,7 +28,7 @@ export function loadStatus(dataDir, map) {
   const status = c => {
     const v = [c.str, c.agi, c.vit, c.ene, c.cmd, c.level], def = Math.trunc(Math.trunc(defense[c.cls](...v)) * 10 / 20), sum = c.str + c.agi + c.vit + c.ene + (c.cls === 4 ? c.cmd : 0);
     const sd = Math.trunc(sum * A[c.cls] / 10) + Math.trunc(c.level * c.level / B[c.cls]) + def;
-    return { name: c.name, cls: c.cls, level: c.level, life: c.life, mana: c.mana, ag: Math.trunc(ag[c.cls](...v)), sd, exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) };
+    return { name: c.name, cls: c.cls, level: c.level, life: c.life, hp: c.hp > 0 ? Math.min(c.hp, c.life) : c.life, points: c.points ?? 0, mana: c.mana, ag: Math.trunc(ag[c.cls](...v)), sd, exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) };
   };
   return { status, marks, exp };
 }

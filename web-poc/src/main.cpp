@@ -36,12 +36,15 @@ struct Skeleton { Model model; };
 // Cada uma tem dois lugares: [0] em uso, fora da cidade; [1] guardada, na área segura. Osso -1 esconde.
 struct Spot { int bone, type; float at[3]; }; // ponto de luz preso a um osso, ver Sparks
 struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; };
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
+// Golpes de um tipo: ação de cada um (o golpe n usa blows[n % quantos], ou um sorteio), quadros por segundo e quanto a velocidade de ataque soma; choque e morte.
+struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpeed = 0; int shock = -1, die = -1; float shockKeys = 0, dieKeys = 0; };
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; Fight fight; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
 struct Actor {
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
     bool scene = false, town = true; // town: na área segura, com as armas guardadas
+    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; // ação que toca uma vez; queued: golpe que chegou antes de o anterior acabar, com a velocidade de ataque
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
 
@@ -52,10 +55,11 @@ GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint;
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
-uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
+uint32_t myId = 0, prey = 0; // prey: monstro que o jogador mandou atacar
+EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
 float camAz_ = -0.7853982f, camInc_ = 0.7243116f, camDist_ = 1300, look[2] = {-1, -1}, view[7] = {}; // view: olho, ângulos X e Z, campo de visão e opções (1 cobre telas largas, 2 sem capim) de uma cena fixa
 double clock_ = 0;
-float invPV[16], eye[3], lastPV[16]; int lastW = 1, lastH = 1; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
+float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
 
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
@@ -142,7 +146,7 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
     Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y) + kind.z; b.scale = kind.scale; if (a.size > 0) { b.origin[2] = a.lift; b.scale = a.size; }
     // O último quadro repete o primeiro no ciclo de andar: percorre keys-1 intervalos.
     int span = std::max(1, model.actions[a.action].keys - 1);
-    float f = std::fmod(a.anim, (float)span); int k = (int)f;
+    float f = a.state ? std::min(a.anim, (float)span) : std::fmod(a.anim, (float)span); int k = (int)f;
     // Animate mistura prior -> inteiro(frame) pela fração, então o destino é k+1.
     model.Animate(a.action, a.action, (float)std::min(k + 1, model.actions[a.action].keys - 1) + (f - k), (float)k, b, out);
     if (!kind.extra.empty()) PoseExtras(kind, a.town, out);
@@ -193,8 +197,21 @@ template <class R> void DrawParts(R range, bool icon = false) {
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
-void Advance(Actor& a, double now, float dt) {
-    const Kind& kind = kinds[a.kind]; a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
+// Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
+void Swing(Actor& a, int speed) {
+    const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = false;
+    a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
+}
+void Send(int type, uint32_t id);
+void Advance(uint32_t id, Actor& a, double now, float dt) {
+    const Kind& kind = kinds[a.kind];
+    if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
+        const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
+        // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
+        if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; Send(9, prey); }
+        if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
+        if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
+    } a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
     const bool armed = !a.town && kind.armedIdle >= 0; const int idle = armed ? kind.armedIdle : kind.idle, walk = armed ? kind.armedWalk : kind.walk; int act = idle;
     if (a.dur > 0) {
         double k = std::min(1.0, (now - a.start) / a.dur);
@@ -233,6 +250,20 @@ float Center(uint8_t t) { return (t + .5f) * TILE; }
 // Conversa e nomes são texto: só o HUD usa.
 EM_JS(void, ToPage, (const uint8_t* d, int n), { if (Module['onpacket']) Module['onpacket'](HEAPU8.slice(d, d + n)); });
 
+// Golpe: quem bate, quem recebe, tipo de dano (16: errou), dano, vida que sobra em % e velocidade de ataque.
+void Halt(Actor& a) { if (a.dur > 0) { a.x = a.tx; a.y = a.ty; a.dur = 0; } } // termina o passo em curso
+void Blow(const uint8_t* d) {
+    const uint32_t from = rd<uint32_t>(d + 1), to = rd<uint32_t>(d + 5); const int kind = d[9], dmg = (int)rd<uint32_t>(d + 10), speed = rd<uint16_t>(d + 15); auto a = actors.find(from), t = actors.find(to);
+    if (a != actors.end() && a->second.kind >= 0) {
+        Actor& o = a->second; o.turn = o.angle; if (t != actors.end()) { const float dx = t->second.x - o.x, dy = t->second.y - o.y; if (dx || dy) o.turn = std::atan2(dy, dx) * 57.2957795f + 90; }
+        if (o.state == Actor::SWING) o.queued = speed; else { Halt(o); Swing(o, speed); }
+    }
+    if (t != actors.end() && t->second.kind >= 0) {
+        Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
+        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
+    }
+    ToPage(d, 17);
+}
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     if (e->isText || e->numBytes < 1) return true;
     const uint8_t* d = e->data; uint32_t n = e->numBytes;
@@ -243,18 +274,23 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
         a.start = emscripten_get_now(); a.dur = rd<uint16_t>(d + 9);
         a.speed = std::hypot(a.tx - a.fx, a.ty - a.fy) / (float)std::max(1.0, a.dur / 1000);
         float dx = (float)d[7] - d[5], dy = (float)d[8] - d[6];
-        if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90;
+        if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; if (a.state != Actor::DEAD) { a.state = Actor::FREE; a.queued = -1; }
         if (it->first == myId) statSteps++;
     } else if (d[0] == 3 && n == 10) { // aparece: id, casa, tipo (0 a 15 classes; 256 + número do MonsterList) e direção
         Actor a; a.type = rd<uint16_t>(d + 7); a.kind = -1; a.angle = (d[9] - 1) * 45.f; a.anim = (float)(rd<uint32_t>(d + 1) * 37 % 100) * .1f; a.x = a.tx = Center(d[5]); a.y = a.ty = Center(d[6]); actors[rd<uint32_t>(d + 1)] = a; }
     else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
-    else if (d[0] == 6) statRejects++;
-    else if (d[0] >= 7 && d[0] <= 13) ToPage(d, (int)n);
+    else if (d[0] == 6) { statRejects++; prey = 0; }
+    else if (d[0] == 14 && n == 17) Blow(d);
+    else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
+        const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
+        if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
+    else if ((d[0] >= 7 && d[0] <= 13) || d[0] == 16) ToPage(d, (int)n);
     return true;
 }
+void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
-bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); myId = 0; return true; }
+bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); myId = prey = 0; return true; }
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -285,7 +321,7 @@ API int poc_skeleton(const uint8_t* data, int size) {
 }
 API int poc_kind(int skeleton, int idle, int walk, float scale, float idleKeys, float walkKeys, float z) {
     int n = (int)skeletons[skeleton].model.actions.size(); if (idle >= n || walk >= n) return -1;
-    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size(), {}, -1, -1, 40};
+    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size(), {}, -1, -1, 40, 0, {}, {}};
     kinds.push_back(k); return (int)kinds.size() - 1;
 }
 // Prende uma arma ou asa a um osso do tipo. place: osso e matriz 3x4 em uso e, depois, guardada. Devolve o primeiro osso dela, para poc_part, ou -1.
@@ -295,6 +331,11 @@ API int poc_attach(int kind, int skeleton, const float* place, float keys) {
     k.extra.push_back(e); k.bones += n; strideBones = std::max(strideBones, k.bones); return k.bones - n;
 }
 // Ações com a arma na mão, usadas fora da área segura.
+// Golpes de um tipo: modo (1 sorteia a ação), quadros por segundo, soma por ponto de velocidade, choque e morte com as velocidades delas, e as ações.
+API void poc_kind_fight(int kind, int draw, float keys, float perSpeed, int shock, float shockKeys, int die, float dieKeys, const int* blows, int n) {
+    const int have = (int)skeletons[kinds[kind].skeleton].model.actions.size(); Fight f; f.draw = draw; f.keys = keys; f.perSpeed = perSpeed; f.shockKeys = shockKeys; f.dieKeys = dieKeys; if (shock < have) f.shock = shock; if (die < have) f.die = die;
+    for (int i = 0; i < n; i++) if (blows[i] < have) f.blows.push_back(blows[i]); kinds[kind].fight = f;
+}
 API void poc_kind_armed(int kind, int idle, int walk) { Kind& k = kinds[kind]; const Model& m = skeletons[k.skeleton].model; if (std::max(idle, walk) >= (int)m.actions.size()) return; k.armedIdle = idle; k.armedWalk = walk; k.armedUnits = MeasureStride(m, walk) * k.scale; }
 // Aura do conjunto completo (nível) e pontos de luz presos aos ossos.
 API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
@@ -306,7 +347,7 @@ API void poc_kind_drop(int kind) {
     std::erase_if(layers, [&](const Layer& l) { return gpu[l.mesh].kind == kind; });
 }
 // Troca a aparência de um personagem que está à vista.
-API void poc_dress(uint32_t id, int kind) { auto it = actors.find(id); if (it == actors.end() || kind < 0 || it->second.kind == kind) return; it->second.kind = kind; it->second.action = kinds[kind].idle; }
+API void poc_dress(uint32_t id, int kind) { auto it = actors.find(id); if (it == actors.end() || kind < 0 || it->second.kind == kind) return; it->second.kind = kind; if (it->second.state == Actor::FREE) it->second.action = kinds[kind].idle; }
 // Diz qual tipo desenha cada personagem ou monstro. poc_need devolve um tipo à vista que ainda não foi carregado.
 API int poc_type_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.type; }
 API int poc_kind_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.kind; }
@@ -394,7 +435,7 @@ API void poc_frame(float dt, int w, int h) {
     int stride = strideBones * 12 + 4, n = 0; clock_ += dt;
     float cx = 14200, cy = 12700;
     for (auto& [id, a] : actors) { if (a.kind < 0) { auto it = typeKind.find(a.type); if (it != typeKind.end() && it->second >= 0) { a.kind = it->second; a.action = kinds[a.kind].idle; } }
-        if (a.kind >= 0) Advance(a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
+        if (a.kind >= 0) Advance(id, a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
     if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
     auto me = actors.find(myId); const float hero[3] = {cx, cy, world::terrain.HeightAt(cx, cy)};
     fx::Step(dt, hero, me != actors.end() ? (int)(me->second.still * 25) : look[0] >= 0 ? 0 : -1); std::vector<Actor> animals;
@@ -411,7 +452,7 @@ API void poc_frame(float dt, int w, int h) {
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
-    float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV); std::memcpy(lastPV, PV, sizeof PV); lastW = w; lastH = std::max(1, h);
+    float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV); std::memcpy(lastPV, PV, sizeof PV);
     glActiveTexture(GL_TEXTURE0);
     world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
     if (bust.kind >= 0) PoseBust(&boneData[(size_t)n * stride], stride, dt);
@@ -468,7 +509,12 @@ API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint
 API void poc_item(int from, int to) { if (!online) return; uint8_t b[3] = {4, (uint8_t)from, (uint8_t)to}; emscripten_websocket_send_binary(sock, b, 3); }
 
 // Pedido já montado pela página (loja).
-API void poc_send(const uint8_t* d, int n) { if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
+API void poc_send(const uint8_t* d, int n) { if (n > 0 && d[0] == 5) prey = 0; if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
+
+// Ataca um monstro: o servidor leva o personagem até ele e bate uma vez. Repete ao fim de cada golpe, até o monstro morrer ou o jogador mandar outra coisa.
+API void poc_attack(uint32_t id) { if (!online) return; prey = id; Send(9, id); }
+API uint32_t poc_prey() { return prey; }
+API int poc_state(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.state * 1000 + it->second.action; }
 
 API void poc_say(const uint8_t* text, int n) { if (!online || n < 1 || n > 250) return; uint8_t b[256] = {3}; std::memcpy(b + 1, text, n); emscripten_websocket_send_binary(sock, b, n + 1); }
 
@@ -481,10 +527,10 @@ static float Project(float x, float y, float z, float* o) {
 API uint32_t poc_pick(float x, float y) {
     uint32_t best = 0; float near = 1e9f;
     for (auto& [id, a] : actors) {
-        if (id == myId || id == SCENE || a.top <= 0) continue; const float g = world::terrain.HeightAt(a.x, a.y); float f[2], t[2]; float w = Project(a.x, a.y, g, f);
-        if (!w || w >= near || !Project(a.x, a.y, g + a.top, t)) continue;
-        const float h = (f[1] - t[1]) * lastH, dx = std::abs(x - (f[0] + t[0]) / 2) * lastW; // largura do alvo: um terço da altura, ESTIMADA
-        if (h > 0 && dx < h / 3 && y > t[1] && y < f[1]) { best = id; near = w; }
+        if (id == myId || id == SCENE || a.top <= 0 || a.state == Actor::DEAD) continue; const float g = world::terrain.HeightAt(a.x, a.y); float f[2], lo[2] = {9, 9}, hi[2] = {-9, -9}; const float w = Project(a.x, a.y, g, f); if (!w || w >= near) continue;
+        // Caixa de -60 a 50 em volta dos pés e 150 de altura, vista em 0x0072EA48 para uma família de personagens; valer para todos é ESTIMADO.
+        for (int k = 0; k < 8; k++) if (Project(a.x + (k & 1 ? 50 : -60), a.y + (k & 2 ? 50 : -60), g + (k & 4 ? 150 : 0), f)) for (int i = 0; i < 2; i++) { lo[i] = std::min(lo[i], f[i]); hi[i] = std::max(hi[i], f[i]); }
+        if (x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1]) { best = id; near = w; }
     }
     return best;
 }
@@ -501,7 +547,7 @@ API double* poc_labels(uint32_t target) {
 
 // x e y entre -1 e 1. Manda ao servidor só o pedido; quem decide é ele.
 API void poc_click(float x, float y) {
-    float d[3]; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y;
+    prey = 0; float d[3]; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y;
     float hit[2]; if (!world::Ray(eye, d, hit)) return; int tx = (int)std::floor(hit[0] / TILE), ty = (int)std::floor(hit[1] / TILE);
     if (!online && look[0] >= 0) { look[0] = hit[0]; look[1] = hit[1]; return; }
     if (tx >= 0 && ty >= 0 && tx < 256 && ty < 256) poc_move(tx, ty);

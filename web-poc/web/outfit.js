@@ -51,6 +51,18 @@ export function armed(cls, right, left) {
   if (g === 5) return n >= id(5, 14) && n <= id(5, 20) ? [17, 58] : two ? [14, 55] : [11, 52]; return bare(cls);
 }
 
+// Golpes com o que está nas mãos: SetPlayerAttack, 0x01173FB1. Velocidade: 0x0116E98B (quadros por passo de 1/25 s; o segundo número soma por ponto de velocidade de ataque).
+const FAST = [.6, .004], HIT = [.25, .004], SHOT = [.3, .002], ANGEL = new Set([21, 23, 25, 31]); // 0.21, 0.23, 0.25 e 0.31
+export function swings(cls, right, left) {
+  const g = w => w ? w[0] >> 9 : -1, blade = w => w && g(w) < 3, r = right, l = left && g(left) !== 6 ? left : null, make = (acts, [keys, more] = HIT, draw = 0) => ({ blows: acts, keys: keys * T, more: more * T, draw, shock: 337, shockKeys: .4 * T, die: cls === 13 ? 353 : 349, dieKeys: .45 * T });
+  const fist = () => make([7, 8, 9, 12, 14].includes(cls) ? [112] : [111], FAST);
+  if (r?.[1] === 8 || l?.[1] === 8) return make([126], SHOT); if (r?.[1] === 9 || l?.[1] === 9) return make([127], SHOT); if (r?.[1] === 84 && l?.[1] === 84) return make([131]); if (r?.[1] === 84 || l?.[1] === 84) return make([132]);
+  if (blade(r) && !r[2]) return cls === 9 ? make([130]) : blade(l) ? make([113, 115, 114, 116]) : make([113, 114]);
+  if (blade(r)) return ANGEL.has(r[0]) ? make([120]) : make([117, 118, 119]); if (blade(l)) return make([115, 116], HIT, 1);
+  if (g(r) === 5) return r[2] ? make([163, 164], HIT, 1) : cls === 12 ? make([112], FAST) : make([113, 114], HIT, 1);
+  if (g(r) === 3) return r[0] === id(3, 1) || r[0] === id(3, 2) ? make([121]) : cls === 7 ? make([122]) : make([123, 124, 125]); return fist();
+}
+
 // Peças de cristal que cada parte da armadura ganha no +15: 0x014D7A04. Arquivo, osso, giro e deslocamento.
 const CRYSTAL = [[['head', 20, 180, -90, 0, 28, 20, 0]], [['bodyleft', 35, 0, -90, 0, 5, -20, 0], ['bodyright', 26, 0, -90, 0, 5, -20, 0]], [['pantleft', 3, 0, 90, 180, 25, 5, -5], ['pantright', 10, 0, 90, 180, 25, 5, 5]], [['armleft', 36, 0, -90, 0, 30, 0, 20], ['armright', 27, 0, -90, 0, 30, 0, -20]], [['bootleft', 4, 0, 90, 180, 20, 15, -10], ['bootright', 11, 0, 90, 180, 20, 15, 10]]];
 // Nível do conjunto completo, que decide a aura: 0x0115A9CA. O Magic Gladiator não usa elmo e o Rage Fighter não usa luvas. Abaixo de +9 não conta.
@@ -67,6 +79,6 @@ export function outfit(cls, body, ids, items, lv = []) {
   for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
   // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
   const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
-  return { ...body, spots, aura, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)) };
+  return { ...body, spots, aura, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)), fight: swings(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

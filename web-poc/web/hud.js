@@ -36,9 +36,21 @@ export async function hud(cli, canvas) {
   const tag = (id, type) => {
     const mob = type >= 256, name = mob ? info.names[type - 256] ?? '' : names.get(id) ?? ''; const t = { id, kind: mob ? 2 : 1, mc: null, x: NaN, y: NaN }; tags.set(id, t);
     const own = id === m._poc_stat(15), at = { key: id, type: t.kind, name: plain(name), x: -999, y: 0, isShow: mob, hp: 100, elemental: 0 };
-    send('hudPlayerName', 'addInfo', mob ? { ...at, visibleHpInfo: false, attArray: [], damageTypeArray: [] } : { ...at, GuildName: '', ServerName: '', isPlayerNameShow: !own, isPlayerHpShow: false, isStrifeGens: false, GensFrame: 29 });
+    send('hudPlayerName', 'addInfo', mob ? { ...at, mark: 0, visibleHpInfo: false, attArray: [], damageTypeArray: [] } : { ...at, GuildName: '', ServerName: '', isPlayerNameShow: !own, isPlayerHpShow: false, isStrifeGens: false, GensFrame: 29 });
     // GensFrame 29 é o quadro vazio: sem facção. Só monstro tem barra de vida; NPCs vão de 200 em diante no MonsterList de Lorencia.
     if (type >= 456) { const bar = path('_info._hp', t.mc); if (bar) set(bar, '_visible', false); } return t;
+  };
+  // Vida, mana, SD e AG nos medidores e a barra de experiência, com dez partes por nível: 0x009B775D.
+  const gauges = s => {
+    const step = (s.nextExp - s.prevExp) / 10, gained = Math.max(0, s.exp - s.prevExp), page = Math.min(9, Math.floor(gained / step));
+    send('main', 'setHPMP', { isToxic: false, hp: Math.ceil(s.hp), maxHp: Math.trunc(s.life), mp: Math.trunc(s.mana), maxMp: Math.trunc(s.mana), Shield: s.sd, ShieldMax: s.sd, SkillMana: s.ag, SkillManaMax: s.ag });
+    send('main.mcExpBar', 'setExpData', { ClassLevel: 1, rate: Math.trunc((gained - page * step) / step * 100), curExp: String(gained), maxExp: String(s.nextExp - s.prevExp), page });
+  };
+  // O que o combate muda: medidores e avisos na conversa.
+  const vitals = s => {
+    gauges(s); Object.assign(info.status, s); info.who.level = s.level;
+    if (s.gain > 0) system(`Você ganhou ${s.gain} de experiência.`); if (s.up) system(`Você subiu para o nível ${s.level}! Pontos para distribuir: ${s.points}.`);
+    if (s.lost) system('Você morreu.' + (s.lost.exp ? ` Experiência perdida: ${s.lost.exp}.` : '') + (s.lost.zen ? ` Zen perdido: ${s.lost.zen}.` : '') + ' Voltando à cidade…');
   };
   const drop = t => { tags.delete(t.id); cli.strip(t.id); send('hudPlayerName', 'removeInfo', { key: t.id, type: t.kind }); };
   function labels(target) {
@@ -52,7 +64,8 @@ export async function hud(cli, canvas) {
   }
   const utf8 = new TextDecoder(), packet = d => {
     const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 16 }, (_, i) => i < 8 ? v.getUint16(5 + i * 2, true) : v.getUint8(13 + i))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
-    const text = utf8.decode(d.subarray(5)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text);
+    if (d[0] === 14) { const t = tags.get(v.getUint32(5, true)); if (t?.kind === 2) { t.hp = d[14]; if (t.mc) call(get(t.mc, 'setHp'), t.mc, t.hp); } return; } if (d[0] === 15) return;
+    const text = utf8.decode(d.subarray(5)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text); if (d[0] === 16) return info && vitals(JSON.parse(text));
     if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); }
     if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >
       const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setMessage'), t.mc, lift({ msg: text, time: BALLOON })); }
@@ -98,10 +111,9 @@ export async function hud(cli, canvas) {
     S, send, mc, G, vm, bag, store, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), hotkey(code) { const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
     // data: resposta de "enter" do servidor.
     show(data, map) {
-      info = { ...data, map }; bag.show(data); const s = data.status, step = (s.nextExp - s.prevExp) / 10, gained = Math.max(0, s.exp - s.prevExp), page = Math.floor(gained / step); // dez barras por nível: 0x009B775D
+      info = { ...data, map }; bag.show(data);
       send('UIFrame', 'changeScene', G.enum.GameScene.Main);
-      send('main', 'setHPMP', { isToxic: false, hp: s.life, maxHp: s.life, mp: s.mana, maxMp: s.mana, Shield: s.sd, ShieldMax: s.sd, SkillMana: s.ag, SkillManaMax: s.ag });
-      send('main.mcExpBar', 'setExpData', { ClassLevel: 1, rate: Math.trunc((gained - page * step) / step * 100), curExp: String(gained), maxExp: String(s.nextExp - s.prevExp), page });
+      gauges(data.status);
       send('topmenu', 'setMapName', map.name); where = ''; turn = NaN; safe = -1;
       send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of data.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); // 0x009D402C
     },
@@ -110,7 +122,7 @@ export async function hud(cli, canvas) {
     frame(now, mouse) {
       const x = m._poc_stat(9), y = m._poc_stat(10); if (x >= 0) {
         const w = `${x | 0},${y | 0}`; if (w !== where) { where = w; send('topmenu', 'setPosition', { x: x | 0, y: y | 0 }); }
-        labels(mouse ? m._poc_pick(...mouse) : 0);
+        labels((mouse && m._poc_pick(...mouse)) || m._poc_prey()); // sem nada sob o ponteiro, mostra quem está sendo atacado: escolha nossa
         const zone = m._poc_stat(17); if (zone !== safe) { safe = zone; send('hudMap', 'onEnterSafeZone', !!zone); }
         if (S.map) { set(mc.map, '_x', -x * 2); set(mc.map, '_y', -(256 - y) * 2); const a = 225 - m._poc_stat(16); if (a !== turn) set(mc.hero, '_rotation', turn = a); } // 0x009D33E3 e 0x009D34FF
       }

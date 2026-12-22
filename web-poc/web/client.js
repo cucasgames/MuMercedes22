@@ -2,13 +2,13 @@
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
 import { mark } from './rules.js';
-import { bare, glow, outfit, place, skin } from './outfit.js';
+import { bare, glow, outfit, place, skin, swings } from './outfit.js';
 
 const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', // as texturas dos itens vêm de Item/texture (0x01637F3F); as que não estão lá, do lado do modelo
   PARTS = ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'];
 // Escala de cada classe no mundo: 0x01176938 no main.exe.
 const SCALE = [.9, .9, .88, .95, .92, .9, 1.03, .9, .9, .9, .9, .99, .9, .9, .8, 1.1];
-const cls = (n, idle, walk) => ({ scale: SCALE[n - 1], skeleton: PLAYER + 'player.bmd', idle, walk, parts: PARTS.map(p => `${PLAYER}${p}Class${n}.bmd`) });
+const cls = (n, idle, walk) => ({ scale: SCALE[n - 1], skeleton: PLAYER + 'player.bmd', idle, walk, fight: swings(n - 1, null, null), parts: PARTS.map(p => `${PLAYER}${p}Class${n}.bmd`) });
 export const BULL = MOBS[0];
 // As 16 classes, na ordem de ClassNumber (classdef.h).
 export const CLASSES = Array.from({ length: 16 }, (_, i) => cls(String(i + 1).padStart(2, '0'), ...bare(i)));
@@ -60,6 +60,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
       for (const [part, base, light = -1, set, piece] of [...k.parts.map((p, i) => [p, 0, k.glow, k.lv?.[i] && setOf(...k.lv[i])]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow, a.piece ? null : setOf(a.id, a.lv), a.piece])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) bright.add(base0 + dirs.length); if (set) glaze(base0 + dirs.length, i, set); if (piece) { crystal.add(base0 + dirs.length); for (const w of [7, 8, 4]) m._poc_mesh_layer(base0 + dirs.length, w, 1, 1, 1); } dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } if (piece) m._poc_kind_spot(id, base, 0, 0, 0, 0); }
       for (const s of k.spots ?? []) m._poc_kind_spot(id, ...s); if (k.aura) m._poc_kind_aura(id, k.aura);
       if (k.armed) m._poc_kind_armed(id, ...k.armed);
+      if (k.fight) { const f = k.fight; withBytes(new Int32Array(f.blows).buffer, p => m._poc_kind_fight(id, f.draw, f.keys, f.more, f.shock, f.shockKeys, f.die, f.dieKeys, p, f.blows.length)); }
     }
     files_.clear();
     const byTexture = new Map();
@@ -105,7 +106,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     const [px, py, ax, ay, az, scale] = it.pose ?? [.5, .5, 270, -10, 0, .5], W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k), at = m._poc_icon(kind, W, H, (pad + w * px) * k, (pad + h * py) * k, scale * k, ax, turn ?? ay, az, HEIGHT[it.id >> 9] ?? 0);
     return new ImageData(new Uint8ClampedArray(m.HEAPU8.slice(at, at + W * H * 4).buffer), W, H);
   };
-  let animals; // pássaros e peixes de Lorencia
+  let digits, animals; // pássaros e peixes de Lorencia
 
   // Mapa: World{n} traz o chão, Object{n} traz os modelos. O mapa anterior é solto.
   let own = null, turn = Promise.resolve(); // texturas do mapa atual; um mapa de cada vez
@@ -116,8 +117,9 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   // Mapa do jogo: além do cenário, traz antes de entrar todos os NPCs e monstros dele e as classes pedidas.
   const enterWorld = async (world, classes) => {
     const show = cli.onprogress; if (cli.world !== world) { cli.onprogress = f => show?.(f * .6); try { await loadWorld(world); } finally { cli.onprogress = show; } }
+    digits ??= Promise.all(['Font_Damage', 'FontSC', 'font_miss'].map(n => texture('/assets/Interface/' + n + '.tga'))).then(t => m._fx_digits(...t)).catch(() => { digits = null; missing.push('Font_Damage'); });
     animals ??= loadCast([FISH, BIRD]).then(([a, b]) => m._poc_boids(a, b)).catch(() => { animals = null; });
-    await stage(.6, 1, [animals, ...classes.map(type), ...LORENCIA.map(n => type(256 + n).catch(() => {}))]);
+    await stage(.6, 1, [animals, digits, ...classes.map(type), ...LORENCIA.map(n => type(256 + n).catch(() => {}))]);
   };
   // Enquanto o jogador escolhe o personagem, adianta os moradores de Lorencia, um de cada vez para não travar a tela.
   let warming = null; const warm = () => (warming ??= (async () => { for (const n of LORENCIA) await type(256 + n).catch(() => {}); })());

@@ -18,5 +18,7 @@ int Particles();
 enum Glare { FLARE, MAGIC, SHINY4, PIN, SHINY5, FLARE1, RED, LASER, GLARES };
 void Sprite(int tex, const float* pos, float scale, float r, float g, float b, float turn = 0);
 void Aura(uint32_t owner, int level, const float* at);
+// Número de dano sobre a cabeça: type é o do protocolo (0 normal, 1 ignora a defesa, 2 excelente, 3 crítico); -1 é MISS. mine: quem recebe é o próprio personagem.
+void Number(const float* ground, int value, int type, bool mine);
 void Trail(uint32_t owner, int side, const float* at);
 }

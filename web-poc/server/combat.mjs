@@ -1,0 +1,83 @@
+// Regras do combate contra monstros, sem magias. As contas vêm dos arquivos do servidor; a ordem delas, de ObjAttack.cpp e ObjCalCharacter.cpp.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fitsClass, lacks } from '../web/rules.js';
+import { lua } from './lua.mjs';
+const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
+const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'];
+const int = Math.trunc, id = (g, i) => g * 512 + i, BOW = 8, CROSSBOW = 9, GUN = 84;
+const WING_DAMAGE = new Set([id(12, 2), id(12, 134), id(12, 173), id(21, 0), id(13, 30), id(12, 130), id(12, 426), id(12, 480)]); // asas cuja opção soma dano, sem a marca extra: CItem::Convert
+export const NORMAL = 0, EXCELLENT = 2, CRITICAL = 3, MISS = 16; // tipos de dano do protocolo (0x00FE6481 no main.exe lê o tipo nos quatro bits baixos)
+const PAIR = new Set([1, 3, 4, 6, 9, 10]); // classes que batem com as duas mãos
+const COMBO = new Set([1, 3, 4, 9]);
+
+export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.random() * n)) {
+  const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = read('CalcCharacter.ini');
+  const constant = k => { const m = new RegExp(`^${k}\\s*=\\s*(\\d+)`, 'm').exec(ini); if (!m) throw new Error('Falta no CalcCharacter.ini: ' + k); return +m[1]; };
+  const C = lua(read('Scripts/Character/CalcCharacter.lua'), [...NAMES, 'ElfWithBow'].map(n => n + 'DamageCalc').concat('CalcAttackSpeed', 'CalcAttackSuccessRate_PvM', 'CalcDefenseSuccessRate_PvM', 'CalcDefense', 'CalcTwoSameWeaponBonus', 'CalcTwoDifferentWeaponBonus', 'CalcRageFighterTwoWeaponBonus'));
+  const W = lua(read('Scripts/Misc/ItemCalc.lua'), ['MakeItemID', 'Wings_CalcAbsorb', 'Wings_CalcIncAttack', 'Wings_DecreaseHP']);
+  const cap = PREFIX.map(p => constant(p + 'MaxAttackSpeed')), points = PREFIX.map(p => constant(p + 'LevelUpPoint'));
+  // Vida e mana ganhas por nível: DefaultClassType, o primeiro bloco do arquivo.
+  const sql = fs.readFileSync(sqlFile, 'utf8'), from = sql.indexOf('INSERT INTO @Classes VALUES'), growth = [...sql.slice(from, sql.indexOf('INSERT INTO dbo', from)).matchAll(/\(([\d., ]+)\)[,;]\s*\/\*/g)].map(m => { const v = m[1].split(',').map(Number); return { life: v[8], mana: v[9] }; });
+  if (growth.length !== 16) throw new Error('DefaultClassType: esperava 16 classes');
+  const formulas = /<Exp>([\s\S]*?)<\/Exp>/.exec(read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], base = [0, 1, 5].map(n => {
+    const f = new RegExp(`ID="${n}" Data="([^"]*)"`).exec(formulas)?.[1]; if (!f || /[^\d+\-*/().%d]/.test(f)) throw new Error('Fórmula de experiência não entendida: ' + n); let i = 0; return new Function('a', `return ${f.replace(/%d/g, () => `a[${i++}]`)};`);
+  });
+  const rate = +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
+  const pk = read('PlayerKillSystem.xml'), zenLoss = +/<PK Level="3"[^>]*ZenDeductionRateOnMonsterKill="(\d+)"/.exec(pk)[1], ranges = [.../<ExpDeduction>\s*<PK Level="3">([\s\S]*?)<\/PK>/.exec(pk)[1].matchAll(/Start="(\d+)" End="(\w+)" DeductionRate="(\d+)"/g)].map(m => [+m[1], m[2] === 'MAX' ? Infinity : +m[2], +m[3]]);
+
+  // Números do personagem com o que ele veste. Item com requisito não cumprido não conta (m_IsValidItem).
+  function stats(c) {
+    const worn = Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; });
+    const group = v => v ? v.id >> 9 : -1, [right, left] = worn, bow = [right, left].some(v => v && (v.kb === BOW || v.kb === CROSSBOW)), raw = [c.str, c.agi, c.vit, c.ene];
+    const name = c.cls === 2 && bow ? 'ElfWithBow' : NAMES[c.cls]; let [minL, minR, maxL, maxR] = C[name + 'DamageCalc'](...raw, c.cls === 4 ? c.cmd : 0).map(int);
+    const plus = v => (v.opt ?? 0) * 4, wing = worn[7] && WING_DAMAGE.has(worn[7].id) ? plus(worn[7]) : 0; minL += wing; minR += wing; maxL += wing; maxR += wing;
+    const arm = v => v && group(v) < 6 && ![10, 11, 75].includes(v.kb) ? v : null, r = arm(right), l = arm(left), half = v => group(v) === 5 ? 2 : 1;
+    if (r) { minR += int(r.dmg[0] / half(r)) + plus(r); maxR += int(r.dmg[1] / half(r)) + plus(r); } if (l) { minL += l.dmg[0] + plus(l); maxL += l.dmg[1] + plus(l); }
+    const melee = v => group(v) >= 0 && group(v) <= 3, both = melee(r) && melee(l) && PAIR.has(c.cls);
+    if (both && c.cls === 6) [minL, minR, maxL, maxR] = C.CalcRageFighterTwoWeaponBonus(minL, maxL, minR, maxR).map(int); else if (both && COMBO.has(c.cls)) [minL, minR, maxL, maxR] = C[r.id === l.id ? 'CalcTwoSameWeaponBonus' : 'CalcTwoDifferentWeaponBonus'](minL, maxL, minR, maxR, c.cls).map(int);
+    // A mão que bate: as duas, a direita com arma de luta, cajado ou arco, ou a esquerda.
+    const hands = both ? [[minR, maxR], [minL, maxL]] : [l && [BOW, CROSSBOW].includes(l.kb) && !r ? [minL, maxL] : melee(r) || group(r) === 5 || r?.two || [BOW, CROSSBOW].includes(r?.kb) ? [minR, maxR] : [minL, maxL]];
+    // Defesa das casas 1 a 7; conjunto do mesmo índice todo em +10 ou mais aumenta de 5% a 30%.
+    let defense = int(C.CalcDefense(c.cls, c.str, c.agi, 0)); for (let p = 1; p < 8; p++) if (worn[p]) defense += worn[p].def + (group(worn[p]) >= 7 && group(worn[p]) <= 11 && worn[p].def ? plus(worn[p]) : 0);
+    const suit = [2, 3, 4, 5, 6].filter(p => !(c.cls === 3 && p === 2) && !(c.cls === 6 && p === 5)), full = suit.every(p => worn[p] && worn[p].id % 512 === worn[6]?.id % 512), low = full ? Math.min(...suit.map(p => worn[p].lv)) : 0;
+    if (low >= 10) defense += int(defense * [5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] / 100);
+    let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, 0)) + (group(left) === 6 ? left.block : 0); if (full) block += int(block * 10 / 100);
+    const pace = [r, l].filter(Boolean).map(v => v.speed), speed = Math.min(cap[c.cls], int(C.CalcAttackSpeed(c.cls, c.agi)[0]) + (pace.length ? int(pace.reduce((a, b) => a + b) / pace.length) : 0) + (worn[5]?.speed ?? 0));
+    // O alcance olha só o tipo da arma, mesmo sem o requisito: CGAttack, protocol.cpp.
+    return { hands, defense: int(defense * 10 / 20), rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, 0)), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length),
+      wait: Math.max(200, int(800 - speed * 5.33)), reach: [0, 1].some(p => [BOW, CROSSBOW, GUN].includes(items.defs.get(c.items?.[p]?.id)?.kb)) ? 6 : 1 };
+  }
+  // MissCheck: devolve null se erra; true se acerta apesar de a defesa ser maior, e aí o dano cai para 30%.
+  const hits = (attack, block) => attack < block ? (roll(100) >= 5 ? null : true) : roll(Math.max(1, attack)) < block ? null : false;
+  const between = (a, b) => a + (b > a ? roll(b - a + 1) : 0);
+  const floor = (dmg, level) => Math.max(1, int(level / 10), dmg);
+
+  // Golpe do jogador. m: atributos do monstro. cost: vida gasta pela asa.
+  function strike(c, s, m) {
+    const weak = hits(s.rate, m.block), cost = s.wing ? int(W.Wings_DecreaseHP(s.wing.id, s.wing.dur, c.cls, 0)) : 0; if (weak === null) return { kind: MISS, dmg: 0, cost: 0 };
+    const kind = s.luck && roll(100) < s.luck ? CRITICAL : NORMAL; let dmg = Math.max(0, s.hands.reduce((t, [a, b]) => t + (kind === CRITICAL ? b : between(a, b)), 0) - m.defense);
+    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, c.level); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
+    return { kind, dmg: int(dmg * (100 - m.absorb) / 100), cost };
+  }
+  // Golpe do monstro.
+  function suffer(m, s) {
+    const weak = hits(m.rate, s.block); if (weak === null) return { kind: MISS, dmg: 0 }; let dmg = Math.max(0, between(m.min, m.max) - s.defense);
+    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, m.level); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, 0)) / 100); return { kind: NORMAL, dmg: Math.max(0, dmg) };
+  }
+  // Experiência de um monstro para quem fez a parte `share` do dano.
+  function reward(level, m, share) { const L = m.expLevel || m.level * 4; let e = int(level <= m.level ? base[0]([level, level, L, level]) : base[1]([L, level, L, level])); if (e <= 0) e = int(base[2]([level, L])); return int(int(e * share) * rate); }
+  // Soma a experiência (gObjLevelUp): passa no máximo um nível por vez e o excesso se perde. next(L): total que o nível L pede.
+  function gain(c, exp, next) {
+    if (c.level >= maxLevel) return false; c.exp = (c.exp ?? 0) + exp; if (c.exp < next(c.level)) return false;
+    c.exp = next(c.level); c.level++; c.points = (c.points ?? 0) + points[c.cls]; c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
+  }
+  // Morrer para um monstro, a partir do nível 11: parte da experiência do nível e 4% do zen.
+  function lose(c, next) {
+    const lost = { exp: 0, zen: 0 }, r = ranges.find(([a, b]) => c.level >= a && c.level <= b); if (!r) return lost; const low = next(c.level - 1), had = c.exp ?? 0;
+    c.exp = Math.max(low, had - int((next(c.level) - low) * r[2] / 1000)); lost.exp = had - c.exp; lost.zen = int(c.zen / 100 * zenLoss); c.zen -= lost.zen; return lost;
+  }
+  // Recuperação por segundo, conforme o tempo desde o último golpe dado ou recebido, até o nível 100.
+  const heal = (level, idle) => level > 100 || idle < 10000 ? 0 : idle < 15000 ? 1 : idle < 25000 ? 5 : 10;
+  return { stats, strike, suffer, reward, gain, lose, heal, maxLevel };
+}

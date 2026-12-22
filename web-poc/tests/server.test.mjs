@@ -42,7 +42,7 @@ const M = s.mobs.list, kinds = n => M.filter(m => m.type === 256 + n);
 assert.equal(s.mobs.lost, 0); assert.ok(M.length > 300); assert.equal(kinds(249).length, 5); assert.equal(new Set(M.map(m => m.id)).size, M.length);
 assert.ok(kinds(254).some(m => m.x === 118 && m.y === 113 && m.dir === 3)); for (const m of M) if (m.type - 256 < 200) assert.ok(!(w.attr(m.x, m.y) & 13), `monstro ${m.type - 256} em casa proibida`);
 assert.deepEqual([dirOf(0, -1), dirOf(1, 0), dirOf(0, 1), dirOf(-1, 0)], [1, 3, 5, 7]); assert.deepEqual([stepMs(1, 0, 10), stepMs(1, 1, 10)], [400, 566]);
-{ const home = M.map(m => [m.x, m.y]); let now = Date.now() + 2000, steps = 0; for (let i = 0; i < 2400; i++) s.mobs.tick(now += 50, (m, x, y) => { assert.ok(!(w.attr(x, y) & 2) || m.guard, 'passo em casa proibida'); assert.ok(Math.max(Math.abs(x - m.x), Math.abs(y - m.y)) === 1); m.x = x; m.y = y; steps++; });
+{ const home = M.map(m => [m.x, m.y]); let now = Date.now() + 2000, steps = 0; for (let i = 0; i < 2400; i++) s.mobs.tick(now += 50, { players: () => [], step: (m, x, y) => { assert.ok(!(w.attr(x, y) & 2) || m.guard, 'passo em casa proibida'); assert.ok(Math.max(Math.abs(x - m.x), Math.abs(y - m.y)) === 1); m.x = x; m.y = y; steps++; } });
   assert.ok(steps > 500, 'monstros parados: ' + steps); M.forEach((m, i) => { if (m.type - 256 >= 200 && !m.guard) assert.deepEqual([m.x, m.y], home[i]); m.next = Date.now(); }); }
 
 const spot = { x: 135, y: 128 }; // todos nascem na praça para se enxergarem
@@ -121,11 +121,35 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   c.items[12] = { id: id(14, 13), lv: 0, dur: 1, opt: 0 }; c.zen = 1999999999; assert.equal(await ask(7, 12), '13,11'); assert.ok(c.items[12]); // teto de 2 bilhões
   P.x += 1; assert.equal(await ask(7, 12), '13,11'); assert.ok(c.items[12]); P.x -= 1; await ask(8); assert.equal(await ask(7, 12), '13,11'); Object.assign(P, { x: was.x, y: was.y }); Object.assign(c, { items: was.items, zen: was.zen }); }
 
+// Combate: contas do servidor, aproximação, golpe, morte do monstro, experiência, nível, revide, morte e volta do personagem.
+{ const K = s.combat, near = (v, a, b) => assert.ok(v >= a && v <= b, v + ' fora de ' + a + '..' + b), knight = { cls: 1, str: 28, agi: 20, vit: 25, ene: 10, cmd: 0, level: 1, life: 110, mana: 20, items: {} };
+  const N = K.stats(knight); assert.deepEqual([N.hands, N.defense, N.rate, N.block, N.speed, N.wait], [[[4, 7]], 3, 42, 6, 1, 794]); const armed = K.stats({ ...knight, items: { 0: { id: 1, lv: 0, dur: 20 } } }), sword = s.items.view({ id: 1, lv: 0 }); assert.deepEqual(armed.hands, [[4 + sword.dmg[0], 7 + sword.dmg[1]]]);
+  const spider = kinds(3)[0]; assert.deepEqual([spider.max, spider.attack.min, spider.attack.max, spider.attack.defense, spider.regen], [30, 4, 7, 1, 11000]);
+  assert.equal(K.reward(1, spider.attack, 1), 15); assert.equal(K.reward(1, spider.attack, .5), 7); assert.equal(K.reward(10, spider.attack, 1), 29); for (let i = 0; i < 200; i++) { const r = K.strike(knight, N, spider.attack); r.kind & 16 ? assert.equal(r.dmg, 0) : near(r.dmg, 3, 6); const q = K.suffer(spider.attack, N); q.kind & 16 ? assert.equal(q.dmg, 0) : near(q.dmg, 1, 4); }
+  const up = { ...knight, exp: 95 }, exp = l => l < 1 ? 0 : 10 * l * l * (l + 9); assert.equal(K.gain(up, 500, exp), true); assert.deepEqual([up.level, up.exp, up.points, up.life, up.mana], [2, 100, 5, 112, 20.5]);
+  const old = { ...knight, level: 20, exp: exp(19) + 100, zen: 1000 }; assert.deepEqual(K.lose(old, exp), { exp: Math.trunc((exp(20) - exp(19)) / 1000), zen: 40 }); assert.deepEqual(K.lose({ ...knight, exp: 50, zen: 1000 }, exp), { exp: 0, zen: 0 }); assert.deepEqual([9e3, 11e3, 20e3, 30e3].map(t => K.heal(5, t)), [0, 1, 5, 10]);
+
+  { const elf = { ...knight, cls: 2, items: {} }; s.items.equip(elf); assert.equal(K.stats(elf).reach, 6); }
+  // Ao vivo: o personagem sai de longe, anda até a aranha e bate até ela morrer. As outras ficam quietas.
+  const P = [...s.players.values()].find(p => p.id === a.id), c = P.char, was = { x: P.x, y: P.y, items: c.items }, log = []; a.ws.on('message', d => { if (d[0] >= 14 && d[0] <= 16) log.push(d[0] === 16 ? { t: 16, ...JSON.parse(d.toString('utf8', 5)) } : d[0] === 15 ? { t: 15, id: d.readUInt32LE(1), by: d.readUInt32LE(5) } : { t: 14, id: d.readUInt32LE(1), to: d.readUInt32LE(5), kind: d[9], dmg: d.readUInt32LE(10), left: d[14], speed: d.readUInt16LE(15) }); });
+  const until = async (f, ms = 15000) => { const end = Date.now() + ms; while (!f()) { assert.ok(Date.now() < end, 'tempo esgotado: ' + f + JSON.stringify(log.slice(-4))); await wait(20); } }, hit = m => { const q = Buffer.alloc(5); q[0] = 9; q.writeUInt32LE(m.id, 1); a.ws.send(q); };
+  const calm = m => { for (const o of M) if (o !== m && o.foe) o.next = Infinity; }; calm(null); const m = kinds(3).find(m => { const r = findPath(w, m.x, m.y, m.x + 5, m.y); return r?.length === 5 && [0, 1, 2, 3, 4, 5].every(k => !(w.attr(m.x + k, m.y) & 1)); }); assert.ok(m); m.path = []; m.x0 = m.x; m.y0 = m.y;
+  c.items = {}; Object.assign(P, { x: m.x + 5, y: m.y, path: [], hp: 110 }); P.seen.add(m.id); hit(m); await until(() => log.some(l => l.t === 14 && l.id === a.id)); assert.ok(Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) === 1, 'bateu de longe');
+  m.next = Infinity; let last = 0; while (!m.dead) { hit(m); const n = log.filter(l => l.t === 14 && l.id === a.id).length; await until(() => m.dead || log.filter(l => l.t === 14 && l.id === a.id).length > n); assert.ok(!last || Date.now() - last >= 740, 'golpe adiantado'); last = Date.now(); }
+  await until(() => log.some(l => l.t === 15 && l.id === m.id && l.by === a.id)); const blows = log.filter(l => l.t === 14 && l.id === a.id); assert.equal(blows.at(-1).left, 0); assert.ok(blows.reduce((t, l) => t + l.dmg, 0) >= 30);
+  await until(() => log.some(l => l.gain)); assert.deepEqual([log.find(l => l.gain).gain, c.exp], [15, 15]); await until(() => !a.pos.has(m.id), 5000); await until(() => a.pos.has(m.id), 14000); assert.deepEqual([m.hp, m.dead, a.pos.get(m.id)], [30, false, [m.x0, m.y0]]);
+  // Revide: o monstro persegue e mata; cinco segundos depois o personagem volta à praça com a vida cheia.
+  log.length = 0; Object.assign(P, { x: m.x + 3, y: m.y, hp: 6 }); m.attack = { ...m.attack, rate: 9999 }; Object.assign(m, { prey: P, count: 30, next: 0 }); /* com o alvo já escolhido: antes disso ele pode sair passeando */ await until(() => log.some(l => l.t === 15 && l.id === a.id && l.by === m.id), 30000); assert.ok(P.dead); assert.equal(log.filter(l => l.t === 16).at(-1).hp, 0);
+  a.ws.send(Buffer.from([1, P.x + 1, P.y])); hit(m); await wait(200); assert.ok(P.dead && !P.path.length); m.next = Infinity; await until(() => !P.dead, 7000); assert.equal(P.hp, 110); near(P.x, w.spawn.x0, w.spawn.x1); near(P.y, w.spawn.y0, w.spawn.y1); await wait(50); assert.deepEqual(a.pos.get(a.id), [P.x, P.y]); assert.ok(w.attr(P.x, P.y) & 1);
+  // Da área segura não se ataca nem se é atacado.
+  log.length = 0; Object.assign(m, { x: P.x, y: P.y, hp: 30 }); P.seen.add(m.id); hit(m); m.next = 0; m.prey = P; m.count = 30; await wait(300); assert.deepEqual([log.length, m.prey, m.hp], [0, null, 30]);
+  Object.assign(P, { x: was.x, y: was.y, path: [], prey: null }); a.pos.set(a.id, [P.x, P.y]); c.items = was.items; Object.assign(m, { x: m.x0, y: m.y0 }); for (const o of M) o.next = Date.now(); }
+
 const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); assert.equal(bad.closed, 1003);
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
 const back = await call('enter', { name: a.t.name }, a.t.c); assert.equal(back.items[0].name, 'Short Sword'); assert.deepEqual([back.zen, back.ruud], [1000, 100]);
 const again = await connect({ ...a.t, kept: true, ticket: back.ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar; lojas, preços, compra e venda`);
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar; lojas, preços, compra e venda; combate, experiência, morte e volta`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);

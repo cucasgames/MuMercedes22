@@ -332,3 +332,21 @@ Texturas das auras: `0x7F78` `Effect/Flare.jpg`, `0x7F79` `Flare02.jpg`, `0x7FD6
 | :--- | :--- |
 | `0x01D6BDE8` | vtable de `CGFxNpcShop` (`NpcShop.ozg`, clip `g_mcNpcShop`): grade 8x15, 5 abas |
 | `0x0094F625` | textos: `InitTitle` 230, `SetZenStatic` 3790, `InitBtnTitle` 1559, 239 e 4485, `InitTax` 1623 |
+
+## Combate (`unpacked_main.exe`)
+
+Leitura estática (desmontagem). Uso na versão web: `docs/WEB_POC_RESULTADOS.md`, seção 15.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01173FB1` | `SetPlayerAttack`: ação do golpe pela arma e por um contador. Punho 111 (112 nas classes 7, 8, 9, 12 e 14); uma mão 113/114, com duas armas 113, 115, 114, 116; duas mãos 117–119 (120 em 0.21, 0.23, 0.25 e 0.31); lança 121–125; arco 126; besta 127; classe 9 130; pistolas 131/132; cajado de duas mãos 163/164. Monstro: 3 a cada três golpes, senão 4 |
+| `0x01174E2F` | `SetPlayerDie`: jogador 349 (`0x15D`), classe 13 353 (`0x161`); monstro 6 (visto também em `0x011756C1`) |
+| `0x01170CAF` | `SetPlayerShock`: jogador 337 (`0x151`), monstro 5 |
+| `0x0116E98B` | `SetAttackSpeed(ataque, magia)`: punho 0,6 + 0,004·v; 113–134 0,25 + 0,004·v; 126–129 0,3 + 0,002·v; v ≥ 288 soma 1,148 |
+| `0x01641C39` | velocidades das ações: monstro 3/4 = 0,33, 5 = 0,5, 6 = 0,55; jogador 337 = 0,4, morte 349–354 = 0,45 |
+| `0x00FE6481` | recepção do dano: valor `u32` em +8, tipo nos quatro bits baixos de +0xD |
+| `0x00745277`, `0x0148F989` | criação do número de dano, 140 acima do personagem |
+| `0x0148FE1E`, `0x014902A4` | cor por tipo (0 vermelho no herói e laranja nos outros; 1 (0,1,1); 2 (0,1,.6); 3 (0,.6,1); 4 (1,0,1)) e tamanho (15; tipos 1–3, 50) |
+| `0x0148FB7B`, `0x0148FC79` | passo (sobe 10, −0,3 por quadro; encolhe 5 até 15) e desenho |
+| `0x0165DF28` | algarismos de `Interface/Font_Damage` (11 por imagem), vírgula de `FontSC`; o erro usa `font_miss` |
+| `0x0072EA48` | caixa (-60, -60, 0) a (50, 50, 150) de uma família de personagens |
