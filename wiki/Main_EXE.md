@@ -191,3 +191,12 @@ Confirmados em `MuClient/unpacked_main.exe` apontando para wrappers `.text` que 
 | **S2C `0xC2:02` (Member List)** | `0x008CF1DA` | Header 8B (`pkt[6]` count), stride `0x0B` (1B index + 10B nome). | `SendMemberList` limita `count < 255` e `size <= 65535`. |
 | **S2C `0xC1:04` (Chat Message)** | `0x008CFC33` (`0x008CFC63`) | `pkt[3]` index, `pkt[4]` len (`cmp eax, 0x64` → **máximo 100 bytes**), `pkt[5..]` texto com `Xor3`. | `OnChatMessage` rejeita `length == 0 || length > 100` e define `out[4] = (BYTE)length`. |
 | **S2C `0xC1:0D` (Notice)** | `0x00FED45A` | Mensagem de aviso (`pkt[5]`, terminador em `pkt[0x68] = 0`). | Documentado para referência. |
+
+## Cifras dos arquivos de recursos (`Data/`)
+
+| Item | Endereço (VA) | Origem | Observação |
+| :--- | :--- | :--- | :--- |
+| Constante delta[0] da LEA (`0xC3EFE9DB`) | `0x01F1E730`, `0x01F1E7B0`, `0x01F1EBB0`, `0x01F1EC30` (há mais) | Observado (busca de bytes) | Usada na cifra dos BMD `0x0F`. Rotina que a lê: Pendente |
+| Chave de 32 bytes do `ModulusDecrypt` | `0x01DA72A8`, `0x01DA72CC` | Observado (busca de bytes) | BMD `0x0E`, `EncTerrain*.map` e `.att` |
+
+Implementação e validação: `web-poc/src/decrypt.cpp` e `docs/WEB_POC_RESULTADOS.md`, seção 7.

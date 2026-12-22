@@ -15,6 +15,10 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     npm run build     # gera dist/
     npm start         # http://localhost:8090, só neste computador
     npm test          # regras do servidor
-    node dist/core_test.cjs ../MuClient/Data/Monster    # leitor de modelos
+    node dist/core_test.cjs ../MuClient/Data    # todos os modelos; 8 falhas conhecidas
+    node dist/terrain_test.cjs ../MuClient/Data ../MuServer/Data/Map/Terrains/00_Lorencia.att
+    node dist/info.cjs arquivo.bmd    # malhas, ossos e ações
+
+Escolha a classe na página ou por `?classe=0`, `1` ou `2`.
 
 Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELINE` apontando para a pasta `motor` da versão anterior e rode `node tests/browser.mjs`.

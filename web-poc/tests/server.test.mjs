@@ -4,7 +4,7 @@ import { start } from '../server/server.mjs';
 import { findPath, stepTime } from '../server/world.mjs';
 
 const s = await start({ port: 0 }), w = s.world, url = `ws://127.0.0.1:${s.port}/world`;
-assert.equal(stepTime(w, 1, 0), 400); assert.equal(stepTime(w, 1, 1), 520);
+assert.equal(stepTime(1, 0), 333); assert.equal(stepTime(1, 1), 471);
 
 const connect = () => new Promise(ok => {
   const ws = new WebSocket(url), c = { ws, pos: new Map(), steps: [], rejects: 0, closed: 0 };
@@ -27,12 +27,12 @@ for (let dy = -4; dy <= 4 && !goal; dy++) for (let dx = -4; dx <= 4; dx++) if (f
 a.ws.send(Buffer.from([1, ...goal])); await wait(2400);
 assert.deepEqual(a.pos.get(a.id), goal); assert.deepEqual(b.pos.get(a.id), goal);
 assert.deepEqual(a.steps.map(q => q.to), b.steps.map(q => q.to));
-for (let i = 1; i < a.steps.length; i++) assert.ok(a.steps[i].at - a.steps[i - 1].at >= a.steps[i - 1].ms - 25, 'passo adiantado');
 for (const q of a.steps) assert.ok(w.walkable(...q.to));
 
 // Mandar pedidos repetidos não acelera.
 const n = a.steps.length; for (let i = 0; i < 10; i++) a.ws.send(Buffer.from([1, x, y])); await wait(700);
-assert.ok(a.steps.length - n <= 2, 'pedidos repetidos aceleraram');
+assert.ok(a.steps.length > n, 'nao voltou a andar');
+for (let i = 1; i < a.steps.length; i++) assert.ok(a.steps[i].at - a.steps[i - 1].at >= a.steps[i - 1].ms - 25, 'passo adiantado'); // inclui os passos dos pedidos repetidos
 
 let blocked; for (let i = 0; i < 65536 && !blocked; i++) if (!w.walkable(i & 255, i >> 8)) blocked = [i & 255, i >> 8];
 b.ws.send(Buffer.from([1, ...blocked])); await wait(50); assert.equal(b.rejects, 1);

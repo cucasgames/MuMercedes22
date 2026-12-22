@@ -110,7 +110,7 @@ Evidências de que é uma camada de hook sobre binário proprietário, e não um
 | `MuClient/unpacked_main.exe` (~96 MB) | Dump desempacotado p/ REA | Não — é o mesmo binário, só desprotegido |
 | `MuClient/IGC.dll`, `zSources/dump/IGC_dump.dll` | Build/dump da ClientDLL | A DLL sim (via fonte); o dump é referência |
 | `Game Launcher.exe`, `muplayer.exe`, `Popup.exe`, `awesomium_process.exe`, `freetype.dll`, `DSETUP.dll` | Utilitários do pacote | Não (sem fonte) |
-| **Assets** `MuClient/Data/` | 16.324 `.bmd`, dos quais **1.396 abertos (versão `0x0A`)** e os demais cifrados; OZJ (JPEG comum com 24 bytes extras) e OZT (TGA com 4 bytes extras) **sem criptografia nas amostras lidas**; OZD/OZG, `.map` e `Lang.mpr` cifrados ou ainda não decodificados | São dados, não código. Contagem por versão em `docs/WEB_POC_RESULTADOS.md` |
+| **Assets** `MuClient/Data/` | 16.324 `.bmd`, a maioria cifrada (todas as versões já são lidas na PoC); OZJ (JPEG comum com 24 bytes extras) e OZT (TGA com 4 bytes extras) **sem criptografia nas amostras lidas**; OZD/OZG e `Lang.mpr` ainda não decodificados | São dados, não código. Contagem por versão em `docs/WEB_POC_RESULTADOS.md` |
 
 ---
 

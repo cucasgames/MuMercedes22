@@ -1,4 +1,5 @@
 #include "bmd.h"
+#include "decrypt.h"
 #include "mu_math.h"
 #include <cstring>
 
@@ -22,9 +23,9 @@ template <class T> T rd(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof v); r
 bool Model::Load(const uint8_t* data, size_t size, std::string& error) {
     *this = Model();
     auto fail = [&](const char* m) { error = m; *this = Model(); return false; };
-    if (size < 42 || std::memcmp(data, "BMD", 3)) return fail("assinatura BMD ausente");
-    if (data[3] != 0x0A) return fail("versao BMD criptografada, nao suportada");
-    Reader r{data, size, 4};
+    std::vector<uint8_t> plain;
+    if (!DecryptBmd(data, size, plain, error)) return false;
+    Reader r{plain.data(), plain.size()};
     name = r.text(32);
     int nMesh = r.get<int16_t>(), nBone = r.get<int16_t>(), nAct = r.get<int16_t>();
     if (nMesh < 0 || nBone < 0 || nBone > MAX_BONES || nAct < 0) return fail("contagens invalidas");
@@ -69,6 +70,7 @@ bool Model::Load(const uint8_t* data, size_t size, std::string& error) {
                 if (!r.ok) return fail("arquivo truncado nos ossos");
                 k.quaternion.resize(a.keys * 4u);
                 for (int i = 0; i < a.keys; i++) AngleQuaternion(&k.rotation[i * 3], &k.quaternion[i * 4]);
+                k.rotation = {}; // só o quaternion é usado depois daqui
                 o.actions.push_back(std::move(k));
             }
         }

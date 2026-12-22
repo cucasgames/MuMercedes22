@@ -4,28 +4,28 @@ Data: 22/12/2026. Branch: `arch/web-client-wasm`. Código: `web-poc/`. Mediçõe
 
 ## 1. Conclusão
 
-A arquitetura C++/WebAssembly/WebGL2 **funciona** e aproveita código C++ do repositório. O jogo completo ainda não existe nela: a PoC cobre um modelo, um chão de teste e movimento.
+A arquitetura C++/WebAssembly/WebGL2 **funciona** e aproveita código C++ do repositório. O jogo completo ainda não existe nela: a PoC cobre três classes, um monstro, um chão de teste e movimento.
 
-O maior bloqueio não é desempenho. São os **modelos cifrados**: só 1.396 dos 16.324 `.bmd` abrem hoje, e `player.bmd` está entre os fechados.
+O bloqueio dos **modelos cifrados foi resolvido**: `player.bmd` e 16.226 dos 16.234 modelos do cliente são lidos.
 
 ## 2. O que foi demonstrado
 
 | Exigência | Estado | Como foi conferido |
 | :--- | :--- | :--- |
 | Inicialização no navegador | Feito | Chrome, sem erros no console |
-| Renderização 3D | Feito | `Monster01.bmd` com as texturas originais (`results/andando.png`) |
+| Renderização 3D | Feito | Dark Wizard, Dark Knight, Fairy Elf e Bull Fighter com as texturas originais (`results/personagem.png`) |
 | Câmera | Feito | Giro, inclinação e distância |
 | Animação esquelética | Feito | Porte de `ModelAnimation.cpp`; ossos na CPU, vértices na GPU |
-| Carregamento de recursos | Feito | Web Worker e Cache Storage; na segunda carga, 15 de 15 arquivos do cache |
+| Carregamento de recursos | Feito | Web Worker e Cache Storage; na segunda carga, 34 de 34 arquivos do cache |
 | Comunicação com servidor | Feito | WebSocket binário, só local. **Sem TLS e sem login** |
 | Movimento sincronizado | Feito | Dois clientes receberam os mesmos passos; o servidor decide caminho e tempo |
 | FPS e memória | Feito | Seção 3 |
 
-O leitor de BMD foi testado com 953 arquivos abertos: 952 lidos, nenhuma pose inválida, cópias truncadas recusadas. Falha conhecida: `NPC/BloodCastle01.bmd`, em que dois ossos usam um pai definido depois deles.
+O leitor foi testado com todos os BMD de `MuClient/Data` (seção 7). As cópias cortadas dos arquivos abertos foram recusadas.
 
 ## 3. Medição contra a versão anterior
 
-Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. Tempo de quadro com espera da GPU, mediana de 35 quadros.
+Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. Tempo de quadro com espera da GPU, mediana de 35 quadros. Os números variam um pouco entre execuções; os do último teste estão no JSON.
 
 | Personagens | PoC WASM | Motor JS anterior |
 | ---: | ---: | ---: |
@@ -40,19 +40,20 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 | Motor JS anterior | 10,8 µs |
 
 - **Mesma animação:** a posição dos ossos difere em média 0,0009 e no máximo 0,21 unidade (uma casa tem 100).
-- **Memória da PoC:** 16,1 MB reservados pelo WASM, 2,4 MB em uso, cerca de 2,6 MB na GPU (estimativa).
-- **Página da PoC:** 54 a 60 FPS de 1 a 901 personagens. O limite foi a cadência do navegador, não o cálculo (1,9 ms de CPU com 901).
+- **Memória da PoC** (quatro personagens carregados): 19,4 MB reservados pelo WASM, 11,6 MB em uso, cerca de 4,8 MB na GPU (estimativa).
+- **Página da PoC:** 60 FPS de 1 a 901 personagens, com 1,2 milhão de triângulos no pior caso. O limite foi a cadência do navegador (2,3 ms de CPU com 901).
 
 **Como ler:** a comparação não isola a linguagem. A PoC desenha todos de uma vez (instancing), e o motor JS desenha um por vez e cria objetos a cada pose. Um motor JS otimizado reduziria a diferença. Com poucos personagens, não há ganho. As duas cenas têm iluminação e chão diferentes. Foi medido um computador, um modelo e uma execução; celular e GPU integrada não foram testados.
 
 ## 4. O que é estimado na PoC
 
-- Ações 0 e 2 como parado e andar, e o ritmo de 7 quadros por segundo.
+- Ações do personagem sem arma (1 e 2 parado, 50 e 51 andando) e do monstro (0 e 2): conferidas só visualmente.
+- Ritmo de 7 quadros por segundo na ação parada. O ritmo de andar é calculado pela passada medida no modelo, para o pé não deslizar.
 - Luz base 0,4 e fator 0,8. A direção da luz e a fórmula vêm de `ModelTransform.cpp`; esses dois valores são passados pelo `main.exe`.
 - Conversão de ângulo em quaternion: fórmula padrão, porque a do `main.exe` não tem fonte.
 - O chão colorido só mostra a colisão. Não é o terreno do jogo.
 
-Vêm dos arquivos: colisão (`00_Lorencia.att`), velocidade de 400 ms por casa (`MonsterList.xml`), área de nascimento (`GateSettings.xml`, portão 17) e passo diagonal de 1,3 vez (`TMonsterAI.cpp`).
+Vêm dos arquivos e do código: colisão (`00_Lorencia.att`), área de nascimento (`GateSettings.xml`, portão 17) e tempo do passo (`PathSystem.cpp`: `distância × 40 / velocidade`, velocidade 12 a pé; 333 ms reto e 471 ms na diagonal). Corrida, montarias, asas e efeitos ainda não entram.
 
 ## 5. Arquitetura recomendada
 
@@ -68,25 +69,36 @@ Vêm dos arquivos: colisão (`00_Lorencia.att`), velocidade de 400 ms por casa (
 | Módulo | Destino | Base |
 | :--- | :--- | :--- |
 | Animação de ossos, matemática | **Adaptado e testado** | `ModelAnimation.cpp`, `MathOptimizer.cpp` |
-| Leitor BMD `0x0A`, OZJ, OZT | **Próprio e testado** | Formatos conferidos nos arquivos |
+| Leitor BMD (todas as versões), OZJ, OZT | **Próprio e testado** | Formatos conferidos nos arquivos |
 | Colisão, velocidade, portões | **Reutilizado direto** | Dados de `MuServer/Data` |
 | Luz e materiais, sombra, grama, efeitos | Adaptar | `ModelTransform.cpp`, `Mesh*.cpp`, `ShadowRenderer.cpp`, `GrassRenderer.cpp` |
 | Scripts Lua do cliente | Adaptar | Lua 5.1 puro no lugar do LuaJIT; `.usc`/`.gsc` são cifrados |
 | Pugixml, Lua | Recompilar (não testado) | `zSources/Library` |
 | `GameServer`, `DataServer`, `ConnectServer`, `ChatServer` | Manter nativos | Não foram compilados nesta etapa |
-| Decifragem de arquivos | Adaptar | `MuCrypto::ModulusDecrypt`; falta conferir quais formatos cobre |
+| Decifragem de BMD, `.map`, `.att`, `.obj` | **Adaptado e testado** | `MuCrypto::ModulusDecrypt` com a Crypto++ do repositório; LEA e XOR próprios |
 | Ganchos, anti-hack, `MainPatch`, MinHook, GLee | Descartar | Só fazem sentido dentro do `main.exe` |
 | Interface, terreno, áudio, entrada, câmera do jogo | Implementação própria | A fonte está no `main.exe` |
-| BMD cifrado (inclui `player.bmd`) | **Bloqueado** até haver decodificador | Tabela abaixo |
 
-| Versão do BMD | Arquivos |
-| :--- | ---: |
-| `0x0F` | 12.407 |
-| `0x0C` | 2.342 |
-| `0x0A` (aberto) | 1.396 |
-| `0x0E` | 85 |
-| Outros (parte são tabelas, não modelos) | 94 |
+## 7. Formatos decifrados
 
-## 7. Próximo passo
+| Versão do BMD | Cifra | Lidos | Falhas |
+| :--- | :--- | ---: | ---: |
+| `0x0F` | LEA-256, blocos independentes | 12.405 | 2 |
+| `0x0C` | XOR encadeado de 16 bytes | 2.341 | 1 |
+| `0x0A` | Nenhuma | 1.395 | 1 |
+| `0x0E` | Dupla, com oito cifras possíveis (`ModulusDecrypt`) | 85 | 0 |
+| `0x00` | Arquivos vazios de 42 bytes em `Object3` | 0 | 4 |
 
-Decodificar os BMD fechados, começando por `player.bmd`. Sem isso não há personagem jogável. Depois: terreno e objetos de Lorencia.
+Outros 90 arquivos `.bmd` são tabelas de dados, não modelos. As 4 falhas reais têm índices inconsistentes: `Item/rockinghorsepet_evol`, `NPC/BloodCastle01`, `Object7/object90` e `Skill/CW_Bow_Skill`.
+
+A LEA foi conferida com o vetor de teste oficial. A chave não aparece por extenso no `unpacked_main.exe`; ela é provada pelo resultado, porque 12.405 arquivos viram modelos válidos.
+
+**Terreno de Lorencia** (`World1/EncTerrain1`): `.map` abre com duas camadas de piso e uma de mistura; `.obj` tem 2.833 objetos; a colisão do `.att` é **igual à do servidor nas 65.536 casas**.
+
+## 8. Ordem definida pelo proprietário
+
+1. Personagem (`player.bmd`): **feito** para três classes, sem arma nem equipamento.
+2. Lorencia: dados abertos, falta desenhar.
+3. Tela de login.
+4. Seleção de personagem.
+5. HUD.

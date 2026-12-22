@@ -10,12 +10,11 @@ export function loadWorld(dataDir) {
 
   const attr = (tag, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
   const find = (file, re) => { const m = re.exec(fs.readFileSync(file, 'latin1')); if (!m) throw new Error(`Registro ausente em ${file}`); return m[0]; };
-  const monster = find(path.join(dataDir, 'Monsters/MonsterList.xml'), /<Monster Index="0"[^>]*>/);
   const gateFile = fs.readdirSync(dataDir, { recursive: true }).find(f => path.basename(f) === 'GateSettings.xml');
   const gate = find(path.join(dataDir, gateFile), /<Gate Index="17"[^>]*>/);
   const n = k => Number(attr(gate, k));
   return {
-    att, walkable, name: attr(monster, 'Name'), stepMs: Number(attr(monster, 'MoveSpeed')),
+    att, walkable, 
     spawn: { x0: n('StartX'), y0: n('StartY'), x1: n('EndX'), y1: n('EndY') },
   };
 }
@@ -42,5 +41,6 @@ export function findPath(world, sx, sy, tx, ty, maxNodes = 20000) {
   return null;
 }
 
-// TMonsterAI.cpp: passo na diagonal leva 1,3 vez o tempo.
-export const stepTime = (world, dx, dy) => Math.trunc(world.stepMs * (dx && dy ? 1.3 : 1));
+// PathSystem.cpp, gObjPathStepTime e gObjPathPlayerSpeed: jogador a pé, sem montaria, asa, efeito ou bota +5.
+const WALK_SPEED = 12;
+export const stepTime = (dx, dy) => Math.trunc((dx && dy ? 141.42136 : 100) * 40 / WALK_SPEED + 0.5);

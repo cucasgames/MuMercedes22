@@ -18,31 +18,32 @@ using namespace mu;
 namespace {
 constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGame.h
 constexpr int MAX_INSTANCES = 1024;
-// ESTIMADOS, sem fonte no repositório: ações 0/2 = parado/andar e ritmo em quadros por segundo.
-constexpr int ACT_IDLE = 0, ACT_WALK = 2;
-constexpr float KEYS_PER_SECOND = 7.0f;
+constexpr float IDLE_KEYS = 7.0f;    // ESTIMADO: ritmo das ações que não deslocam o personagem
 
-struct GpuMesh { GLuint vao = 0, vbo = 0, tex = 0; int count = 0; bool alpha = false; };
+struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0; bool alpha = false; };
+struct Skeleton { Model model; };
+// Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
+struct Kind { int skeleton, idle, walk; float unitsPerKey; };
 struct Actor {
-    float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0;
-    double start = 0, dur = 0; float anim = 0; int action = ACT_IDLE;
+    int kind = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
+    double start = 0, dur = 0; float anim = 0; int action = 0;
 };
 
-Model model; std::vector<GpuMesh> gpu;
+std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; std::vector<GLuint> textures; int strideBones = 0;
 GLuint progModel, progGround, boneTex, groundVao, groundTex;
-GLint uPV, uBones, uTex, uCut, gPV, gTex, gTarget;
+GLint uPV, uBase, uBones, uTex, uCut, gPV, gTex, gTarget;
 std::map<uint32_t, Actor> actors; std::vector<Actor> crowd;
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
-uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false;
+uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
 float camAz = -2.36f, camInc = 0.85f, camDist = 1100, target[2] = {-1, -1};
 float invPV[16], eye[3]; double statPose = 0, statRtt = -1; int statDraws = 0, statTris = 0, statInst = 0, statSteps = 0, statRejects = 0; size_t gpuBytes = 0;
 
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in float bone;
-uniform mat4 pv; uniform sampler2D bones; out vec2 uv; out float light;
+uniform mat4 pv; uniform int base; uniform sampler2D bones; out vec2 uv; out float light;
 void main(){
-  int i=int(bone)*3; ivec2 r=ivec2(0,gl_InstanceID);
+  int i=int(bone)*3; ivec2 r=ivec2(0,base+gl_InstanceID);
   vec4 a=texelFetch(bones,r+ivec2(i,0),0), b=texelFetch(bones,r+ivec2(i+1,0),0), c=texelFetch(bones,r+ivec2(i+2,0),0), q=vec4(p,1.);
   vec3 N=normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)));
   // Direcao da luz e formula: ModelTransform.cpp. A base 0.4 e o fator 0.8 chegam do main.exe por parametro: ESTIMADOS.
@@ -90,7 +91,10 @@ void BuildCamera(float cx, float cy, float aspect, float* PV) {
     for (int i = 0; i < 3; i++) { invPV[i] = s[i] * aspect / t; invPV[4 + i] = u[i] / t; invPV[8 + i] = f[i]; }
 }
 
+const Model& ModelOf(const Actor& a) { return skeletons[kinds[a.kind].skeleton].model; }
+
 void PoseActor(const Actor& a, float (*out)[3][4]) {
+    const Model& model = ModelOf(a);
     Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y;
     // O último quadro repete o primeiro no ciclo de andar: percorre keys-1 intervalos.
     int span = std::max(1, model.actions[a.action].keys - 1);
@@ -100,18 +104,29 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
 }
 
 void Advance(Actor& a, double now, float dt) {
-    int act = ACT_IDLE;
+    const Kind& kind = kinds[a.kind]; int act = kind.idle;
     if (a.dur > 0) {
         double k = std::min(1.0, (now - a.start) / a.dur);
-        a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = ACT_WALK;
-        if (now > a.start + a.dur + 80) { a.dur = 0; act = ACT_IDLE; } // folga para o próximo passo chegar
+        a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = kind.walk;
+        if (now > a.start + a.dur + 80) { a.dur = 0; act = kind.idle; } // folga para o próximo passo chegar
     }
-    if (act >= (int)model.actions.size()) act = 0;
     if (act != a.action) { a.action = act; a.anim = 0; }
-    a.anim += dt * KEYS_PER_SECOND;
+    a.anim += dt * (act == kind.walk ? a.speed / kind.unitsPerKey : IDLE_KEYS);
 }
 
 template <class T> T rd(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
+// Quanto o corpo avança por quadro da ação de andar, medido no pé que está mais baixo. Assim o pé não desliza.
+float MeasureStride(const Model& m, int action) {
+    std::vector<int> feet; for (size_t i = 0; i < m.bones.size(); i++) if (m.bones[i].name.find("Foot") != std::string::npos && m.bones[i].name.find("steps") == std::string::npos) feet.push_back((int)i);
+    if (feet.size() < 2 || action >= (int)m.actions.size()) return 40;
+    float sum = 0; int n = 0; static float a[MAX_BONES][3][4], b[MAX_BONES][3][4];
+    for (int k = 0; k + 1 < m.actions[action].keys; k++) {
+        m.Animate(action, action, (float)k, (float)k, Body(), a); m.Animate(action, action, (float)k + 1, (float)k + 1, Body(), b);
+        int low = feet[0]; for (int f : feet) if (a[f][2][3] + b[f][2][3] < a[low][2][3] + b[low][2][3]) low = f;
+        sum += b[low][1][3] - a[low][1][3]; n++;
+    }
+    float u = n ? sum / n : 0; return u > 5 ? u : 40;
+}
 float Center(uint8_t t) { return (t + .5f) * TILE; }
 
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
@@ -122,10 +137,11 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
         auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end()) return true;
         Actor& a = it->second; a.fx = a.x; a.fy = a.y; a.tx = Center(d[7]); a.ty = Center(d[8]);
         a.start = emscripten_get_now(); a.dur = rd<uint16_t>(d + 9);
+        a.speed = std::hypot(a.tx - a.fx, a.ty - a.fy) / (float)std::max(1.0, a.dur / 1000);
         float dx = (float)d[7] - d[5], dy = (float)d[8] - d[6];
         if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90;
         if (it->first == myId) statSteps++;
-    } else if (d[0] == 3 && n == 7) { Actor a; a.x = a.tx = Center(d[5]); a.y = a.ty = Center(d[6]); actors[rd<uint32_t>(d + 1)] = a; }
+    } else if (d[0] == 3 && n == 8) { Actor a; a.kind = std::min<int>(d[7], (int)kinds.size() - 1); a.x = a.tx = Center(d[5]); a.y = a.ty = Center(d[6]); actors[rd<uint32_t>(d + 1)] = a; }
     else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) statRejects++;
@@ -150,46 +166,60 @@ API int poc_init(const char* canvas) {
     auto ctx = emscripten_webgl_create_context(canvas, &at); if (ctx <= 0) return 0;
     emscripten_webgl_make_context_current(ctx);
     progModel = Program(VS_MODEL, FS_MODEL); progGround = Program(VS_GROUND, FS_GROUND); if (!progModel || !progGround) return 0;
-    uPV = glGetUniformLocation(progModel, "pv"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
+    uPV = glGetUniformLocation(progModel, "pv"); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
     gPV = glGetUniformLocation(progGround, "pv"); gTex = glGetUniformLocation(progGround, "tex"); gTarget = glGetUniformLocation(progGround, "target");
     glGenVertexArrays(1, &groundVao);
     return 1;
 }
 
-API const char* poc_model_load(const uint8_t* data, int size) {
-    static std::string err; err.clear();
-    if (!model.Load(data, size, err)) return err.c_str();
-    for (auto& m : model.meshes) {
-        GpuMesh g; g.count = (int)m.vertices.size(); size_t bytes = m.vertices.size() * sizeof(Vertex); gpuBytes += bytes;
+API const char* poc_error() { return lastError.c_str(); }
+API int poc_skeleton(const uint8_t* data, int size) {
+    Skeleton s; if (!s.model.Load(data, size, lastError)) return -1;
+    if (s.model.bones.empty() || s.model.actions.empty()) { lastError = "modelo sem ossos ou acoes"; return -1; }
+    strideBones = std::max(strideBones, (int)s.model.bones.size()); skeletons.push_back(std::move(s)); return (int)skeletons.size() - 1;
+}
+API int poc_kind(int skeleton, int idle, int walk) {
+    int n = (int)skeletons[skeleton].model.actions.size(); if (idle >= n || walk >= n) return -1;
+    kinds.push_back({skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk)}); return (int)kinds.size() - 1;
+}
+API float poc_kind_stride(int k) { return kinds[k].unitsPerKey; }
+// Acrescenta as malhas de um arquivo ao tipo. Devolve quantas entraram, ou -1.
+API int poc_part(int kind, const uint8_t* data, int size) {
+    Model part; if (!part.Load(data, size, lastError)) return -1;
+    if (part.bones.size() > skeletons[kinds[kind].skeleton].model.bones.size()) { lastError = "a peca tem mais ossos que o esqueleto"; return -1; }
+    for (auto& m : part.meshes) {
+        GpuMesh g; g.kind = kind; g.texture = m.texture; g.count = (int)m.vertices.size(); size_t bytes = m.vertices.size() * sizeof(Vertex); gpuBytes += bytes;
         glGenVertexArrays(1, &g.vao); glBindVertexArray(g.vao); glGenBuffers(1, &g.vbo); glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
         glBufferData(GL_ARRAY_BUFFER, bytes, m.vertices.data(), GL_STATIC_DRAW);
         const int comps[] = {3, 3, 2, 1}, offs[] = {0, 12, 24, 32};
         for (int i = 0; i < 4; i++) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, comps[i], GL_FLOAT, 0, sizeof(Vertex), (void*)(intptr_t)offs[i]); }
         gpu.push_back(g);
     }
-    glGenTextures(1, &boneTex); glBindTexture(GL_TEXTURE_2D, boneTex);
-    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, (int)model.bones.size() * 3, MAX_INSTANCES);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    boneData.resize(model.bones.size() * 12 * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
-    return err.c_str();
+    return (int)part.meshes.size();
 }
-API int poc_mesh_count() { return (int)model.meshes.size(); }
-API const char* poc_mesh_texture(int i) { return model.meshes[i].texture.c_str(); }
-API int poc_action_keys(int a) { return a < (int)model.actions.size() ? model.actions[a].keys : 0; }
-API int poc_bone_count() { return (int)model.bones.size(); }
-API void poc_texture_rgba(int mesh, const uint8_t* px, int w, int h) { gpu[mesh].tex = Texture(w, h, px, true); }
+// Depois de carregar os esqueletos.
+API void poc_ready() {
+    glGenTextures(1, &boneTex); glBindTexture(GL_TEXTURE_2D, boneTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3, MAX_INSTANCES);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    boneData.resize((size_t)strideBones * 12 * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
+}
+API int poc_mesh_count() { return (int)gpu.size(); }
+API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
+API void poc_mesh_use(int mesh, int texture, int alpha) { gpu[mesh].tex = textures[texture]; gpu[mesh].alpha = alpha; }
+API int poc_texture_rgba(const uint8_t* px, int w, int h) { textures.push_back(Texture(w, h, px, true)); return (int)textures.size() - 1; }
 
-// OZT: quatro bytes repetidos e um TGA sem compressão.
-API int poc_texture_ozt(int mesh, const uint8_t* d, int n) {
-    if (n < 22 || d[6] != 2) return 0;
+// OZT: quatro bytes repetidos e um TGA sem compressão. Devolve o número da textura, ou -1.
+API int poc_texture_ozt(const uint8_t* d, int n) {
+    if (n < 22 || d[6] != 2) return -1;
     int w = rd<uint16_t>(d + 16), h = rd<uint16_t>(d + 18), bpp = d[20] / 8, at = 22 + d[4];
-    if ((bpp != 3 && bpp != 4) || (long)at + (long)w * h * bpp > n) return 0;
+    if ((bpp != 3 && bpp != 4) || (long)at + (long)w * h * bpp > n) return -1;
     std::vector<uint8_t> o((size_t)w * h * 4); bool top = d[21] & 0x20;
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
         const uint8_t* s = d + at + ((top ? y : h - 1 - y) * w + x) * bpp; uint8_t* q = &o[(y * w + x) * 4];
         q[0] = s[2]; q[1] = s[1]; q[2] = s[0]; q[3] = bpp == 4 ? s[3] : 255;
     }
-    gpu[mesh].tex = Texture(w, h, o.data(), true); gpu[mesh].alpha = true; return 1;
+    textures.push_back(Texture(w, h, o.data(), true)); return (int)textures.size() - 1;
 }
 
 // Chão de teste: só mostra os atributos de colisão. Não é o terreno gráfico do jogo.
@@ -209,20 +239,26 @@ API void poc_crowd(int n) {
     crowd.clear(); int side = (int)std::ceil(std::sqrt((float)n));
     for (int i = 0; i < std::min(n, MAX_INSTANCES - 64); i++) {
         Actor a; a.x = 14200 + (i % side - side / 2) * 160.f; a.y = 12700 + (i / side - side / 2) * 160.f;
-        a.action = i % (int)model.actions.size(); a.anim = i * .37f; a.angle = i * 37.f; crowd.push_back(a);
+        a.kind = i % (int)kinds.size(); const Kind& k = kinds[a.kind]; a.action = i % 3 ? k.idle : k.walk; a.speed = k.unitsPerKey * 7; a.anim = i * .37f; a.angle = i * 37.f; crowd.push_back(a);
     }
 }
 
 API void poc_frame(float dt, int w, int h) {
     double now = emscripten_get_now(); statDraws = statTris = 0;
     glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glClearColor(.09f, .10f, .13f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    int stride = (int)model.bones.size() * 12, n = 0;
+    int stride = strideBones * 12, n = 0;
     float cx = 14200, cy = 12700;
-    for (auto& [id, a] : actors) {
-        Advance(a, now, dt); if (id == myId) { cx = a.x; cy = a.y; }
-        if (n < MAX_INSTANCES) { PoseActor(a, scratch); std::memcpy(&boneData[n++ * stride], scratch, stride * 4); }
+    for (auto& [id, a] : actors) { Advance(a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
+    for (auto& a : crowd) a.anim += dt * IDLE_KEYS;
+    // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.
+    std::vector<int> first(kinds.size() + 1);
+    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); std::memcpy(&boneData[(size_t)n++ * stride], scratch, ModelOf(a).bones.size() * 48); } };
+    for (size_t k = 0; k < kinds.size(); k++) {
+        first[k] = n;
+        for (auto& [id, a] : actors) if (a.kind == (int)k) pose(a);
+        for (auto& a : crowd) if (a.kind == (int)k) pose(a);
     }
-    for (auto& a : crowd) if (n < MAX_INSTANCES) { a.anim += dt * KEYS_PER_SECOND; PoseActor(a, scratch); std::memcpy(&boneData[n++ * stride], scratch, stride * 4); }
+    first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
     float PV[16]; BuildCamera(cx, cy, (float)w / std::max(1, h), PV);
     glActiveTexture(GL_TEXTURE0);
@@ -235,9 +271,10 @@ API void poc_frame(float dt, int w, int h) {
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n, GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
     for (auto& g : gpu) {
-        if (!g.tex) continue; // malhas "hide" ficam sem textura
+        int count = first[g.kind + 1] - first[g.kind]; if (!g.tex || !count) continue; // malhas "hide" ficam sem textura
+        glUniform1i(uBase, first[g.kind]);
         glUniform1f(uCut, g.alpha ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); glBindVertexArray(g.vao);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, n); statDraws++; statTris += g.count / 3 * n;
+        glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count;
     }
 }
 
@@ -271,8 +308,9 @@ API double poc_stat(int i) {
 }
 
 // Para os testes: uma pose sem corpo, comparável com o motor JS, e o tempo de muitas poses.
-API float* poc_pose(int action, float frame, float prior) { model.Animate(action, action, frame, prior, Body(), scratch); return &scratch[0][0][0]; }
-API double poc_bench_pose(int n) {
+API float* poc_pose(int skeleton, int action, float frame, float prior) { skeletons[skeleton].model.Animate(action, action, frame, prior, Body(), scratch); return &scratch[0][0][0]; }
+API double poc_bench_pose(int skeleton, int n) {
+    const Model& model = skeletons[skeleton].model;
     double t = emscripten_get_now(); volatile float sink = 0;
     for (int i = 0; i < n; i++) { int a = i % (int)model.actions.size(), k = std::max(1, model.actions[a].keys - 1); int f = i % k; model.Animate(a, a, f + 1 + .37f, (float)f, Body(), scratch); sink = sink + scratch[1][0][3]; }
     return emscripten_get_now() - t;

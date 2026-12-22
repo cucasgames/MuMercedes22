@@ -40,18 +40,20 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   function step(p) {
     p.timer = null;
     const next = p.path.shift(); if (!next) return;
-    const [x, y] = next, ms = stepTime(world, x - p.x, y - p.y);
+    const [x, y] = next, ms = stepTime(x - p.x, y - p.y);
     all(msg(2, p.id, [p.x, p.y, x, y, ms & 255, ms >> 8]));
     p.x = x; p.y = y; p.timer = setTimeout(step, ms, p);
   }
 
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
+    const cls = Number(new URL(req.url, 'http://x').searchParams.get('class') ?? 1);
+    if (![0, 1, 2].includes(cls)) return ws.close(1008, 'classe invalida');
     let x, y; const s = world.spawn;
     do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    const p = { id: nextId++, ws, cls, x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
-    for (const o of players.values()) ws.send(msg(3, o.id, [o.x, o.y]));
-    players.set(p.id, p); all(msg(3, p.id, [x, y]));
+    for (const o of players.values()) ws.send(msg(3, o.id, [o.x, o.y, o.cls]));
+    players.set(p.id, p); all(msg(3, p.id, [x, y, cls]));
 
     ws.on('message', (d, binary) => {
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
@@ -70,5 +72,5 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const s = await start({ port: Number(process.env.PORT ?? 8090) });
-  console.log(`PoC em http://localhost:${s.port} (${s.world.name}, passo de ${s.world.stepMs} ms)`);
+  console.log(`PoC em http://localhost:${s.port}`);
 }

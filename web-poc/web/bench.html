@@ -1,18 +1,18 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Medição</title><style>body{font:14px system-ui;margin:16px}canvas{width:960px;height:540px;display:block;margin:8px 0}pre{white-space:pre-wrap}</style>
 <h1>WASM contra o motor JavaScript anterior</h1><pre id="saida">Medindo…</pre><canvas id="wasm" width="960" height="540"></canvas><canvas id="js" width="960" height="540"></canvas>
 <script type="module">
-import { boot } from './client.js';
+import { boot, BULL } from './client.js';
 const out = document.getElementById('saida'), I = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0]);
 const median = a => a.sort((x, y) => x - y)[a.length >> 1], tick = () => new Promise(r => setTimeout(r));
 try {
   const { lerBMD, posar, compor, quadrosDoCiclo } = await import('/baseline/bmd.js'), { criarCena, camera } = await import('/baseline/cena.js');
-  const cli = await boot(document.getElementById('wasm')); await cli.textures; const m = cli.m;
-  const file = await fetch(cli.bmd).then(r => r.arrayBuffer()), J = lerBMD(file), nb = J.ossos.length, R = { gpu: '', modelo: cli.bmd };
+  const cli = await boot(document.getElementById('wasm'), [BULL]); await cli.textures; const m = cli.m;
+  const file = await fetch(BULL.skeleton).then(r => r.arrayBuffer()), J = lerBMD(file), nb = J.ossos.length, R = { gpu: '', modelo: BULL.skeleton };
 
   // 1. Mesma pose nos dois motores.
   let max = 0, sum = 0, n = 0; const jm = new Float32Array(nb * 12);
   J.acoes.forEach((ac, a) => { for (let k = 0; k + 1 < quadrosDoCiclo(J, a); k++) for (const t of [0, .25, .5, .9]) {
-    posar(J, a, k + t, I, jm); const p = m._poc_pose(a, k + 1 + t, k) >> 2, w = m.HEAPF32.subarray(p, p + nb * 12);
+    posar(J, a, k + t, I, jm); const p = m._poc_pose(0, a, k + 1 + t, k) >> 2, w = m.HEAPF32.subarray(p, p + nb * 12);
     J.ossos.forEach((o, i) => { if (!o.vazio) for (let q = 3; q < 12; q += 4) { const d = Math.abs(w[i * 12 + q] - jm[i * 12 + q]); max = Math.max(max, d); sum += d; n++; } });
   } });
   R.diferencaPosicaoOssos = { maxima: max, media: sum / n, comparacoes: n };
@@ -20,7 +20,7 @@ try {
   // 2. Custo só da animação (inclui compor a hierarquia), 20 mil poses, mediana de 7.
   const N = 20000, tw = [], tj = [];
   for (let r = 0; r < 8; r++) {
-    tw.push(m._poc_bench_pose(N)); const t = performance.now();
+    tw.push(m._poc_bench_pose(0, N)); const t = performance.now();
     for (let i = 0; i < N; i++) { const a = i % J.acoes.length, k = Math.max(1, J.acoes[a].quadros - 1); posar(J, a, i % k + .37, I, jm); }
     tj.push(performance.now() - t); await tick();
   }

@@ -21,9 +21,9 @@ struct Model {
     std::vector<Mesh> meshes;
     std::vector<Action> actions;
     std::vector<Bone> bones;
-    size_t bytesRead = 0;
+    size_t bytesRead = 0; // já decifrados
 
-    // Lê a versão 0x0A, sem criptografia. Devolve false e preenche error em arquivo inválido.
+    // Lê as versões 0x0A, 0x0C, 0x0E e 0x0F. Devolve false e preenche error em arquivo inválido.
     bool Load(const uint8_t* data, size_t size, std::string& error);
 
     // Porte de CModelAnimation::Animation. Mistura o quadro inteiro de priorFrame com o de

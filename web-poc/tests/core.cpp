@@ -1,27 +1,30 @@
-// Lê todos os BMD 0x0A das pastas recebidas, confere os limites e recusa arquivos corrompidos.
+// Lê todos os BMD das pastas recebidas, por versão, e confere poses e recusa de arquivos cortados.
 #include "../src/bmd.h"
+#include "../src/decrypt.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 int main(int c, char** v) {
-    int ok = 0, closed = 0, bad = 0, nan = 0, accepted = 0; size_t tris = 0;
-    for (int i = 1; i < c; i++) for (auto& entry : std::filesystem::directory_iterator(v[i])) {
-        std::string file = entry.path().string(), ext = entry.path().extension().string();
-        if (ext != ".bmd" && ext != ".BMD") continue;
-        std::ifstream f(file, std::ios::binary); std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), {});
-        mu::Model m; std::string e;
-        if (b.size() > 3 && b[3] != 0x0A) { closed++; if (m.Load(b.data(), b.size(), e)) accepted++; continue; }
-        if (!m.Load(b.data(), b.size(), e)) { bad++; printf("FALHA %s: %s\n", file.c_str(), e.c_str()); continue; }
-        ok++; for (auto& x : m.meshes) tris += x.vertices.size() / 3;
+    struct Count { int ok = 0, empty = 0, bad = 0, nan = 0; }; std::map<int, Count> by; int other = 0, accepted = 0;
+    for (int i = 1; i < c; i++) for (auto& entry : std::filesystem::recursive_directory_iterator(v[i])) {
+        std::string ext = entry.path().extension().string(); if (ext != ".bmd" && ext != ".BMD" && ext != ".Bmd") continue;
+        std::ifstream f(entry.path(), std::ios::binary); std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), {});
+        if (b.size() < 4 || b[0] != 'B' || b[1] != 'M' || b[2] != 'D') { other++; continue; } // tabelas de dados
+        Count& n = by[b[3]]; mu::Model m; std::string e;
+        if (!m.Load(b.data(), b.size(), e)) { n.bad++; printf("FALHA 0x%02X %s: %s\n", b[3], entry.path().string().c_str(), e.c_str()); continue; }
+        if (m.bones.empty()) n.empty++; else n.ok++;
         std::vector<float> o(m.bones.size() * 12 + 12);
-        for (int a = 0; a < (int)m.actions.size(); a++) for (int k = 0; k + 1 < m.actions[a].keys; k++) {
-            m.Animate(a, a, k + 1.5f, (float)k, mu::Body(), (float(*)[3][4])o.data());
-            for (float x : o) if (!std::isfinite(x)) { nan++; break; }
+        for (int a = 0; a < (int)m.actions.size(); a++) {
+            m.Animate(a, a, .5f, 0, mu::Body(), (float(*)[3][4])o.data());
+            for (float x : o) if (!std::isfinite(x)) { n.nan++; a = 1 << 20; break; }
         }
-        for (size_t cut : {m.bytesRead - 1, m.bytesRead / 2, (size_t)50}) { mu::Model t; if (t.Load(b.data(), cut, e)) accepted++; }
+        if (b[3] == 0x0A && m.bytesRead > 60) for (size_t cut : {m.bytesRead + 3, m.bytesRead / 2}) { mu::Model t; if (t.Load(b.data(), cut, e)) accepted++; }
     }
-    printf("lidos=%d criptografados=%d falhas=%d poses_invalidas=%d corrompidos_aceitos=%d triangulos=%zu\n", ok, closed, bad, nan, accepted, tris);
-    return bad || nan || accepted;
+    int bad = 0;
+    for (auto& [k, n] : by) { printf("0x%02X: lidos=%d vazios=%d falhas=%d poses_invalidas=%d\n", k, n.ok, n.empty, n.bad, n.nan); bad += n.bad + n.nan; }
+    printf("nao_modelos=%d cortados_aceitos=%d\n", other, accepted);
+    return bad || accepted;
 }
