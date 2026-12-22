@@ -49,7 +49,7 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 
 - Ações do personagem sem arma (1 e 2 parado, 50 e 51 andando) e do monstro (0 e 2): conferidas só visualmente.
 - Ritmo de 7 quadros por segundo na ação parada. O ritmo de andar é calculado pela passada medida no modelo, para o pé não deslizar.
-- Luz base 0,4 e fator 0,8. A direção da luz e a fórmula vêm de `ModelTransform.cpp`; esses dois valores são passados pelo `main.exe`.
+- A luz dos modelos (base 0,4, fator 0,8, mínimo 0,2) deixou de ser estimada: foi lida no `main.exe` (seção 13).
 - Conversão de ângulo em quaternion: fórmula padrão, porque a do `main.exe` não tem fonte.
 - Distância da câmera. Os ângulos (-45 e -48,5 graus) e o campo de visão (39 graus) vêm de `CameraNew.cpp` e do `main.exe`.
 - Direção da luz sobre o relevo, balanço da grama, velocidade da água e dos objetos animados (4 quadros por segundo).
@@ -225,8 +225,48 @@ Fotos em `web-poc/results/`: `itens-inventario.png`, `itens-dica.png`, `itens-le
 
 **Não feito:**
 
-- Brilho por nível (+7 em diante), itens excelentes e de conjunto, e as armas que são inteiras de luz.
+- As armas que são inteiras de luz. (Brilho por nível, excelentes e de conjunto: seção 13.)
 - Animal de estimação ao lado do personagem.
 - Itens ainda não mudam vida, defesa ou ataque: isso entra com o combate.
-- Usar poções, juntar pilhas, largar no chão, consertar, dividir, expandir, loja pessoal e artefatos. Os botões avisam.
+- Usar poções, juntar pilhas, largar no chão, consertar, dividir, expandir, loja pessoal e artefatos. (Lojas dos NPCs: seção 14.) Os botões avisam.
 - Comparação lado a lado com o cliente original em execução.
+
+## 13. Luz, brilhos e auras
+
+Fotos em `web-poc/results/`: `brilho-niveis.png`, `brilho-conjuntos.png`, `capas.png`, `excelente-conjunto.png`, `auras.png` e `teste-15-excelente.png`. Endereços em `wiki/Main_EXE.md`.
+
+**Luz.** Fórmula lida no `main.exe`: base 0,4, fator 0,8, mínimo 0,2. Os objetos de Lorencia usam arquivo da versão 0, sem luz própria por objeto.
+
+**Por nível.** De +3 a +6 o item só muda de tom; de +7 em diante ganha camadas de brilho que se somam (+7, +9, +11, +13).
+
+**Cor por conjunto.** Vem da tabela `EnchantEffect` do `main.exe`: cada item tem a sua. As cores já calculadas ficam em `web-poc/web/shine.json`, gerado por `tools/shine.mjs`.
+
+**Excelentes e de conjunto.** Excelentes trocam de cor o tempo todo; os de conjunto (Apollo e outros) têm uma onda própria, azulada e pulsante.
+
+**Auras.** Dependem do nível de todo o conjunto: faíscas no +10 e +11, anéis a partir do +12, ondas a partir do +13 e, no +15, cristais no corpo e luz nos olhos.
+
+**Capas.** Presas às costas com a matriz do `main.exe`.
+
+**Para ver:** na conversa, `/teste 13`, `/teste 15 exc` ou `/teste 15 set` (0 a 15) mudam o que o personagem veste. Só existe na PoC.
+
+**Estimado:** laranja como cor padrão dos conjuntos que não estão na tabela; terceira camada dos cristais do +15 somada em branco.
+
+**Não feito:** capas de pano que balançam (12.49, 12.135, 12.426, 12.428 e 13.30 não aparecem; a do Rage Fighter, 12.50, fica parada); raios nas armas +15; partículas nos pés das botas 11.29 a 11.33 e 11.43; onda própria de alguns conjuntos (284 a 299, 314, 349 e 403). Não comparado com o cliente original em execução.
+
+## 14. Lojas de Lorencia
+
+Fotos: `loja-npc.png`, `loja-pocoes.png`, `loja-dica.png` e `loja-ferreiro.png`.
+
+**Como funciona.** Clicar no NPC faz o personagem ir até ele e abre a janela original da S22 (`NpcShop.ozg`) ao lado do inventário. Clicar num item compra; pegar um item da mochila e soltar na loja vende. Afastar-se mais de 5 casas fecha.
+
+**Dados.** As 7 lojas de `ShopList.xml` no mapa 0 (Alex, Herald, Hanzo, Amy, Pasi, Gillard e Lumen), com os itens dos arquivos de `Shops/`, na ordem e no lugar de `CShop::InsertItem`: 231 itens.
+
+**Preços.** `CItem::Value` (`zzzitem.cpp`) e `PriceSettings.ini`, em `web-poc/server/prices.mjs`. O `ItemPriceSystem.xml` está desligado no servidor e foi ignorado. O que não foi portado fica sem preço e o servidor recusa. Hoje, nas lojas, só o Muun Energy Converter está assim. Itens excelentes e de conjunto ainda não têm preço de venda.
+
+**Quem decide.** O servidor confere distância, loja aberta, zen, espaço, pilha de poções e o teto de 2 bilhões. A página só pede.
+
+**Mensagens novas.** Para o servidor: 5 conversar, 6 comprar, 7 vender, 8 fechar. Para a página: 11 mochila e zen, 12 loja, 13 aviso.
+
+**Escolhido, não comprovado:** compra com um clique, sem confirmação; textos em português.
+
+**Não feito:** recomprar, consertar, imposto do castelo e conversa com NPCs que não têm loja. Os botões e o NPC avisam.

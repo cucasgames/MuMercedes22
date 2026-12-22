@@ -18,6 +18,9 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
     node tests/hud.mjs       # HUD, minimapa e conversa entre dois jogadores
     node tests/items.mjs     # inventário, dica, troca de lugar e roupa das 16 classes
+    node tests/shop.mjs      # lojas: conversa, preço, compra e venda
+    node tests/colors.mjs    # brilho por conjunto e capas
+    node tests/auras.mjs     # excelentes, conjuntos e auras de +9 a +15
     node tools/lang.mjs ../MuClient "Text(kor).txt"   # textos do cliente (sem o nome, lista os arquivos)
     node tests/mobs.mjs      # fotos dos NPCs e monstros de Lorencia
     node tests/effects.mjs fogueira 63.3 123 700 -.785 .6   # foto de um lugar com os efeitos
@@ -37,3 +40,5 @@ Na primeira execução o servidor cria a conta `teste` com senha sorteada e a an
 A pasta `dados/` fica fora do Git. Nada disso lê ou grava os bancos do servidor de verdade.
 
 `/?medir=1` mostra as medições durante o jogo e `/?mundo=N` visita um mapa sem login.
+
+Para ver os brilhos, escreva na conversa do jogo `/teste 13`, `/teste 15 exc` ou `/teste 15 set` (níveis 0 a 15).

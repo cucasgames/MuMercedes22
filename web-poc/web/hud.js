@@ -3,6 +3,7 @@ import { call, G, get, lift, path, set, vm } from './avm1.js';
 import { Stage } from './gfx.js';
 import { dds } from './images.js';
 import { inventory } from './inventory.js';
+import { shop } from './shop.js';
 
 const DIR = '/assets/Interface/GFx/';
 // Lista que o main.exe envia em LoadFrameFiles.
@@ -51,7 +52,7 @@ export async function hud(cli, canvas) {
   }
   const utf8 = new TextDecoder(), packet = d => {
     const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 16 }, (_, i) => i < 8 ? v.getUint16(5 + i * 2, true) : v.getUint8(13 + i))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
-    const text = utf8.decode(d.subarray(5));
+    const text = utf8.decode(d.subarray(5)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text);
     if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); }
     if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >
       const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setMessage'), t.mc, lift({ msg: text, time: BALLOON })); }
@@ -62,9 +63,10 @@ export async function hud(cli, canvas) {
   };
 
   // No cliente quem ouve as teclas das janelas é o main.exe, não a tela.
-  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'ESC' && bag.open) bag.toggle(false); else system(`${label}: esta janela ainda não existe na versão web.`); };
+  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'ESC' && bag.open) { store.close(); bag.toggle(false); } else system(`${label}: esta janela ainda não existe na versão web.`); };
   const KEYS = new Map(Object.values(MENU).flatMap(o => o.subMenu ?? [o]).filter(o => o.keyCode).map(o => [o.keyCode, o]));
-  let bag; const external = (key, cmd, arg, ...rest) => {
+  let bag, store; const external = (key, cmd, arg, ...rest) => {
+    if (store?.external(key, cmd, arg, ...rest)) return;
     if (bag?.external(key, cmd, arg, ...rest)) return;
     const at = k => get(arg, k);
     if (cmd === 'onLoad') { mc[key] = typeof arg === 'string' ? path(arg, vm.root) : arg; if (key === 'UIFrame') send('UIFrame', 'LoadFrameFiles', FRAMES); }
@@ -89,11 +91,11 @@ export async function hud(cli, canvas) {
   // Placar, sala de PC e tempo de jogo vêm com valores de exemplo do arquivo: ficam escondidos.
   send('alarmframe', 'SetRankingScoreVisible', false); send('alarmframe', 'setPCRoomInfo', { enable: false }); send('alarmframe', 'setPlayTimeInfo', { enable: false });
 
-  bag = await inventory({ cli, S, system }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start(), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
+  bag = await inventory({ cli, S, system, store: () => store }); store = await shop({ cli, S, system, bag }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start().then(store.start), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
 
   let where = '', turn = NaN, safe = -1;
   return {
-    S, send, mc, G, vm, bag, hotkey(code) { const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
+    S, send, mc, G, vm, bag, store, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), hotkey(code) { const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
     // data: resposta de "enter" do servidor.
     show(data, map) {
       info = { ...data, map }; bag.show(data); const s = data.status, step = (s.nextExp - s.prevExp) / 10, gained = Math.max(0, s.exp - s.prevExp), page = Math.floor(gained / step); // dez barras por nível: 0x009B775D
@@ -103,7 +105,7 @@ export async function hud(cli, canvas) {
       send('topmenu', 'setMapName', map.name); where = ''; turn = NaN; safe = -1;
       send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of data.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); // 0x009D402C
     },
-    hide() { if (!info) return; bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
+    hide() { if (!info) return; store.close(false); bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
     // Um quadro. mouse: fração da tela, ou null quando o ponteiro está no HUD ou fora da janela.
     frame(now, mouse) {
       const x = m._poc_stat(9), y = m._poc_stat(10); if (x >= 0) {
@@ -112,7 +114,7 @@ export async function hud(cli, canvas) {
         const zone = m._poc_stat(17); if (zone !== safe) { safe = zone; send('hudMap', 'onEnterSafeZone', !!zone); }
         if (S.map) { set(mc.map, '_x', -x * 2); set(mc.map, '_y', -(256 - y) * 2); const a = 225 - m._poc_stat(16); if (a !== turn) set(mc.hero, '_rotation', turn = a); } // 0x009D33E3 e 0x009D34FF
       }
-      bag.tick(now); S.advance(now);
+      bag.tick(now); store.tick(now); S.advance(now);
     },
   };
 }

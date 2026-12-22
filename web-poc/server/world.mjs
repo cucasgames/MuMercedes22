@@ -46,3 +46,13 @@ export function findPath(world, sx, sy, tx, ty, maxNodes = 20000, open = world.w
 const WALK_SPEED = 12;
 export const stepMs = (dx, dy, speed) => Math.trunc((dx && dy ? 141.42136 : 100) * 40 / speed + 0.5);
 export const stepTime = (dx, dy) => stepMs(dx, dy, WALK_SPEED);
+
+// Caminho até a casa alcançável mais perto de um NPC (que pode estar atrás de um balcão ou cerca), a no máximo `reach` casas dele. Devolve null se não houver.
+export function findNear(world, sx, sy, tx, ty, reach) {
+  const start = sy * 256 + sx, prev = new Int32Array(65536).fill(-1), queue = [start], open = world.walkable; prev[start] = start; let best = null, near = reach + 1;
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i], x = c & 255, y = c >> 8, d = Math.max(Math.abs(x - tx), Math.abs(y - ty)); if (d < near) { near = d; best = c; if (d <= 1) break; }
+    for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy, k = ny * 256 + nx; if (!open(nx, ny) || prev[k] !== -1 || (dx && dy && !(open(nx, y) && open(x, ny)))) continue; prev[k] = c; queue.push(k); }
+  }
+  if (best === null) return null; const p = []; for (let q = best; q !== start; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse();
+}

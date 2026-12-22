@@ -1,6 +1,7 @@
 // Cola fina entre o navegador e o WebAssembly.
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
+import { mark } from './rules.js';
 import { bare, glow, outfit, place, skin } from './outfit.js';
 
 const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', // as texturas dos itens vêm de Item/texture (0x01637F3F); as que não estão lá, do lado do modelo
@@ -17,13 +18,13 @@ export const CAST = [...CLASSES, BULL];
 const BUST = [[-40, 0, 0, 0, 4.9], [-12, 0, 0, 0, 5], [5, 8, 4.8, 0, 8], [-13, 8, 0, 4.8, 5], [-18, 8, 0, 0, 5.1], [2, 2, 4.8, 0, 8], [0, 0, 2, -7.5, 5.1], [-2, 8, 4.8, -2, 8], [-2, 8, 10.8, 2.8, 8], [-2, 1, 10.8, -1, 8], [-2, 1, 10.8, -1, 5.2], [-2, 1, 14.8, 5, 7.6], [-2, 1, 10.8, 4, .078], [-2, 1, 10.8, 0, 8.6], [-2, 1, 14.8, 0, 7.6], [-2, 1, 12.8, -23, .19]];
 
 // Malhas de luz: somadas à cena em vez de cobrir. O sufixo _R é a convenção do jogo; as demais foram escolhidas pela imagem (fundo preto).
-const BRIGHT = /(_r|^light\d?|^light_\d+|^fire_\d+|^streetlight_brightness\d*|^candle2|^horse_drawn_03|^tile_space01)$/;
+const BRIGHT = /(_r|^light\d?|^light_\d+|^fire_\d+|^streetlight_brightness\d*|^candle2|^horse_drawn_03|^tile_space01|cloak\d*_glow\d*|^flareblue|^fire_15f_blue|^fire_sq|^lightmarks)$/;
 
-// O brilho muda em +3, +5, +7, +9, +11 e +13; níveis do mesmo degrau são iguais.
-export const step = lv => lv < 3 ? 0 : Math.min(13, lv - 1 | 1);
-const tidy = ids => [...ids.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => step(ids[8 + i] ?? 0))];
+// O brilho muda em +3, +5, +7, +9, +11, +13 e +15; níveis do mesmo degrau são iguais. As marcas de excelente e de conjunto (16 e 32) continuam.
+export const step = v => { const lv = v & 15; return (lv < 3 ? 0 : lv === 15 ? 15 : Math.min(13, lv - 1 | 1)) | v & 48; };
+const tidy = ids => [...ids.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => { const v = ids[8 + i] ?? 0; return i > 1 && i < 7 && (v & 15) > 9 ? v : step(v); })]; // nas peças da armadura vale o nível exato: a aura do conjunto muda de +10 a +15;
 // Malhas que não recebem camada: pele, cabelo e as marcadas no nome com _R, _N ou _S.
-const BARE = /^(skin|level|hqskin|hqlevel|hair|hqhair)|_[rns]+$/;
+const BARE = /^(skin|level|hqskin|hqlevel|hair|hqhair)|_[rhsn]*n[rhsn]*$/;
 
 export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const t0 = performance.now(), worker = new Worker('/decoder.js'), wait = new Map(); let seq = 0, hits = 0, files = 0;
@@ -43,17 +44,21 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     return textures.get(key);
   };
   // Brilho por nível, lido do main.exe por tools/shine.mjs: cor da base e camadas (1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4). As imagens de cada camada: RenderMesh, 0x01089C74.
-  let shine = null; const loadShine = () => (shine ??= Promise.all([fetch('/shine.json').then(r => { if (!r.ok) throw new Error('/shine.json'); return r.json(); }), ...['Chrome01', 'Shiny01', 'Chrome02'].map(n => texture('/assets/Effect/' + n + '.jpg'))]).then(([j, ...t]) => { m._poc_waves(...t); return j; }).catch(e => { shine = null; throw e; }));
+  const GLARE = ['Flare', 'Magic_Ground1', 'shiny04', 'pin_lights', 'shiny05', 'flare01', 'flareRed', 'JointLaser01']; // na ordem de Glare, em fx.h
+  let shine = null; const loadShine = () => (shine ??= Promise.all([fetch('/shine.json').then(r => { if (!r.ok) throw new Error('/shine.json'); return r.json(); }), ...['Chrome01', 'Shiny01', 'Chrome02'].map(n => texture('/assets/Effect/' + n + '.jpg')), texture(ITEM + 'rgb_mix.jpg'), ...GLARE.map(n => texture('/assets/Effect/' + n + '.jpg'))]).then(([j, ...t]) => { m._poc_waves(...t.slice(0, 4)); t.slice(4).forEach((n, i) => m._fx_glare(i, n)); return j; }).catch(e => { shine = null; throw e; }));
   async function loadCast(cast) {
-    const lit = cast.some(k => k.lv?.some(l => l?.[1] >= 3) || k.attach?.some(a => a.lv >= 3)) ? await loadShine() : null, setOf = (id, lv) => lit && lv >= 3 && lit.items[id] ? lit.sets[lit.items[id][(step(lv) - 3) / 2]] : null;
+    const lit = cast.some(k => k.lv?.some(l => l?.[1] >= 3) || k.attach?.some(a => a.lv >= 3)) ? await loadShine() : null;
+    // Camadas de um item: as do nível e, por cima, a do excelente (6) ou a do conjunto (5). Asa não tem a do excelente.
+    const setOf = (id, v) => { if (!lit || !(v >= 3)) return null; const lv = Math.min(13, step(v) & 15), base = lv && lit.items[id] ? lit.sets[lit.items[id][(lv - 3) / 2]] : [0]; return v & 16 && id >> 9 < 12 ? [...base, [6, -1, 1, 1, 1]] : v & 32 && lit.ancient[id] ? [...base, [5, -1, ...lit.ancient[id]]] : base; };
     const files_ = new Map(), get = url => { if (!files_.has(url)) files_.set(url, load(url)); return files_.get(url); };
     const urls = [...new Set(cast.flatMap(k => [k.skeleton, ...k.parts, ...(k.attach ?? []).map(a => a.file)]))], bytes = new Map((await Promise.all(urls.map(get))).map((r, i) => [urls[i], r.bytes]));
-    const dirs = [], bright = new Set(), base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
+    const dirs = [], bright = new Set(), crystal = new Set(), base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
     const glaze = (mesh, i, [tint, ...list]) => { if (BARE.test(m.UTF8ToString(m._poc_mesh_texture(mesh)).split('\\').pop().toLowerCase().replace(/\.[^.]+$/, ''))) return; m._poc_mesh_tint(mesh, tint); for (const [wave, at, ...rgb] of list) if (at < 0 || at === i) m._poc_mesh_layer(mesh, wave, ...rgb); };
     const skeleton = url => { if (!skeletons.has(url)) skeletons.set(url, withBytes(bytes.get(url), (p, n) => check(m._poc_skeleton(p, n)))); return skeletons.get(url); };
     for (const k of cast) {
       const id = check(m._poc_kind(skeleton(k.skeleton), k.idle, k.walk, k.scale ?? 1, k.idleKeys ?? 0, k.walkKeys ?? 0, k.z ?? 0)); ids.push(id);
-      for (const [part, base, light = -1, set] of [...k.parts.map((p, i) => [p, 0, k.glow, k.lv?.[i] && setOf(...k.lv[i])]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow, setOf(a.id, a.lv)])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) bright.add(base0 + dirs.length); if (set) glaze(base0 + dirs.length, i, set); dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } }
+      for (const [part, base, light = -1, set, piece] of [...k.parts.map((p, i) => [p, 0, k.glow, k.lv?.[i] && setOf(...k.lv[i])]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow, a.piece ? null : setOf(a.id, a.lv), a.piece])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) bright.add(base0 + dirs.length); if (set) glaze(base0 + dirs.length, i, set); if (piece) { crystal.add(base0 + dirs.length); for (const w of [7, 8, 4]) m._poc_mesh_layer(base0 + dirs.length, w, 1, 1, 1); } dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } if (piece) m._poc_kind_spot(id, base, 0, 0, 0, 0); }
+      for (const s of k.spots ?? []) m._poc_kind_spot(id, ...s); if (k.aura) m._poc_kind_aura(id, k.aura);
       if (k.armed) m._poc_kind_armed(id, ...k.armed);
     }
     files_.clear();
@@ -61,7 +66,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     dirs.forEach(([dir, cls], i) => { const name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = (cls !== undefined && skin(cls, name)) || dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
-      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, bright.has(i) || BRIGHT.test(base) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
+      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
     return ids;
   }
@@ -87,12 +92,12 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     const cls = m._poc_type_of(actor); if (cls < 0 || cls > 15) return; ids = tidy(ids); const key = cls + ':' + ids; worn.set(actor, key);
     try { const [id] = await Promise.all([dressed(cls, ids), type(cls)]); await new Promise(requestAnimationFrame); if (worn.get(actor) === key) m._poc_dress(actor, id); } catch { /* fica com a roupa anterior */ }
   };
-  const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => items?.[p]?.lv ?? 0)]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
+  const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => mark(items?.[p]))]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
   const strip = actor => worn.delete(actor);
   // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.
   const HEIGHT = { 7: -160, 8: -100, 9: -50, 10: -70, 11: 0 }, goods = new Map();
   const good = (it, cls) => {
-    const key = `${it.model.toLowerCase()}:${cls}:${step(it.lv)}`; if (!goods.has(key)) { const f = ITEM + it.model, g = it.id >> 9; goods.set(key, loadCast([{ skeleton: g >= 7 && g <= 11 ? PLAYER + 'player.bmd' : f, idle: 0, walk: 0, parts: [f], cls, glow: glow(it.id), lv: [[it.id, it.lv]] }]).then(([id]) => id)); goods.get(key).catch(() => goods.delete(key)); }
+    const key = `${it.model.toLowerCase()}:${cls}:${step(mark(it))}`; if (!goods.has(key)) { const f = ITEM + it.model, g = it.id >> 9; goods.set(key, loadCast([{ skeleton: g >= 7 && g <= 11 ? PLAYER + 'player.bmd' : f, idle: 0, walk: 0, parts: [f], cls, glow: glow(it.id), lv: [[it.id, mark(it)]] }]).then(([id]) => id)); goods.get(key).catch(() => goods.delete(key)); }
     return goods.get(key);
   };
   // Devolve os pixels do item num retângulo de w x h pontos, com folga em volta; k são pixels por ponto e turn, o giro sob o ponteiro.

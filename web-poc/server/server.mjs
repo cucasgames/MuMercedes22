@@ -9,13 +9,14 @@ import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
 import { loadItems } from './items.mjs';
 import { dirOf, loadMobs } from './mobs.mjs';
 import { loadStatus } from './status.mjs';
-import { findPath, loadWorld, stepTime } from './world.mjs';
+import { findNear, findPath, loadWorld, stepTime } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(ROOT, '..');
 const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELINE); // pasta "motor" da versão anterior, só leitura
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
+const TALK = 5; // distância da conversa com o NPC, em casas para cada lado
 const VIEW = 15; // ViewRange de Lorencia em MapAttribute.xml: cada um só recebe o que está a até 15 casas
 const MAX_CHAT = 60; // MaxInputSize da caixa de conversa: 0x009C9156 no main.exe
 const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
@@ -100,6 +101,10 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const near = (p, e) => Math.abs(p.x - e.x) <= VIEW && Math.abs(p.y - e.y) <= VIEW;
   const text = (type, id, t) => msg(type, id, Buffer.from(t, 'utf8'));
   const looks = p => { const b = Buffer.alloc(24); items.look(p.char).forEach(([v, lv], i) => { b.writeUInt16LE(v, i * 2); b[16 + i] = lv; }); return msg(9, p.id, b); };
+  // Mensagens com dados para a página: 11 mochila e zen, 12 loja aberta, 13 aviso.
+  const purse = p => p.ws.send(text(11, p.id, JSON.stringify({ items: items.bag(p.char), zen: p.char.zen })));
+  const tell = (p, t) => p.ws.send(text(13, p.id, t));
+  const show = p => { const b = looks(p); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); };
   const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
   const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); } } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
@@ -112,11 +117,24 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   // Sem ninguém no mundo não há para quem andar.
   const clock = setInterval(() => { if (players.size) mobs.tick(Date.now(), walk); }, 50);
 
+  const close = (p, n, d = TALK) => Math.abs(p.x - n.x) <= d && Math.abs(p.y - n.y) <= d;
+  // Conversa com um NPC: por enquanto, só os que têm loja.
+  function talk(p, n) {
+    const tabs = items.shops.get(n.type - 256); if (!tabs?.length) return tell(p, `${mobs.names[n.type - 256] ?? 'NPC'}: esta conversa ainda não existe na versão web.`);
+    p.shop = n; p.ws.send(text(12, p.id, JSON.stringify({ npc: n.id, name: mobs.names[n.type - 256], tabs: items.counter(n.type - 256) })));
+  }
+  // Anda até o NPC se estiver longe e conversa ao chegar.
+  function approach(p, n) {
+    if (close(p, n)) return talk(p, n); const route = findNear(world, p.x, p.y, n.x, n.y, TALK);
+    if (!route?.length) return p.ws.send(Buffer.from([6, 1])); p.goal = n; p.path = route; if (!p.timer) step(p);
+  }
+
   function step(p) {
     p.timer = null;
     const next = p.path.shift(); if (!next) return;
     const [x, y] = next, ms = stepTime(x - p.x, y - p.y);
-    walk(p, x, y, ms); p.timer = setTimeout(step, ms, p);
+    walk(p, x, y, ms); if (p.shop && !close(p, p.shop)) p.shop = null, p.ws.send(text(12, p.id, 'null')); if (p.goal && close(p, p.goal, 2)) p.path = []; if (p.goal && !p.path.length) { const n = p.goal; p.goal = null; if (close(p, n)) talk(p, n); }
+    p.timer = setTimeout(step, ms, p);
   }
 
   wss.on('connection', (ws, req) => {
@@ -127,7 +145,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
     let { x, y } = char; const s = world.spawn;
     if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, account, char, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    const p = { id: nextId++, ws, account, char, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
     players.set(p.id, p); for (const o of players.values()) { sight(p, o); if (o !== p) sight(o, p); } for (const m of mobs.list) sight(p, m);
 
@@ -137,16 +155,23 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       if (binary && d[0] === 2 && d.length === 9) { const r = Buffer.from(d); r[0] = 5; return ws.send(r); }
       if (binary && d[0] === 3 && d.length > 1) { // fala: chega a quem enxerga o personagem
         const t = d.toString('utf8', 1).replace(/[\u0000-\u001f\u007f\ufffd]/g, '').trim(); if ([...t].length > MAX_CHAT) return ws.close(1003, 'mensagem invalida');
+        // Só na PoC: /teste 13, /teste 15 exc ou /teste 15 set mudam o que está vestido, para ver os brilhos.
+        const trial = /^\/teste (\d{1,2})(?: (exc|set))?$/.exec(t); if (trial && +trial[1] <= 15) { items.polish(char, +trial[1], trial[2]); accounts.save(); purse(p); show(p); return tell(p, `Teste: tudo que você veste agora é +${+trial[1]}${{ exc: ' excelente', set: ' de conjunto' }[trial[2]] ?? ''}.`); }
         if (t) for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(text(7, p.id, t)); return;
       }
       if (binary && d[0] === 4 && d.length === 3) { // muda um item de casa: quem decide é o servidor
         const [, from, to] = d, why = items.move(char, from, to); ws.send(msg(10, p.id, [why ? 1 : 0, from, to])); if (!why) accounts.save();
-        if (!why && (from < 8 || to < 8)) { const b = looks(p); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); } return;
+        if (!why && (from < 8 || to < 8)) show(p); return;
       }
+      if (binary && d[0] === 5 && d.length === 5) { const n = mobs.list.find(m => m.id === d.readUInt32LE(1)); if (n && n.type >= 456 && near(p, n)) approach(p, n); return; }
+      if (binary && ((d[0] === 6 && d.length === 3) || (d[0] === 7 && d.length === 2))) { // compra: aba e casa; venda: casa da mochila
+        const why = !p.shop || !close(p, p.shop) ? 'Fale com o vendedor primeiro.' : d[0] === 6 ? items.buy(char, p.shop.type - 256, d[1], d[2]) : items.sell(char, d[1]); if (why) tell(p, why); else accounts.save(); return purse(p);
+      }
+      if (binary && d[0] === 8 && d.length === 1) { p.shop = null; return; }
       if (!binary || d[0] !== 1 || d.length !== 3) return ws.close(1003, 'mensagem invalida');
       const route = findPath(world, p.x, p.y, d[1], d[2]);
       if (!route) return ws.send(Buffer.from([6, 1]));
-      p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
+      p.goal = null; p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
     });
     ws.on('error', () => {});
     ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); });

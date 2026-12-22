@@ -109,11 +109,23 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   assert.equal(big.two, true); assert.equal(refusal({ 12: big, 1: small && I(6 * 512) }, 12, 0, who), 'duas mãos'); assert.equal(refusal({ 12: I(6 * 512), 0: big }, 12, 1, who), 'duas mãos'); assert.equal(refusal({ 0: big }, 0, 1, who), ''); assert.equal(refusal({ 12: bow }, 12, 0, who), 'classe');
   for (const c of s.rules.classes) { const h = { ...c, cls: c.id, level: 1 }; s.items.equip(h); const B = s.items.bag(h); assert.ok(h.items[3] && h.items[4] && h.items[7], c.name); for (const p of Object.keys(B)) if (+p >= 12) { const o = { ...B }; o[-1] = o[p]; delete o[p]; assert.equal(refusal(o, -1, +p, h), '', c.name + ' ' + p); } } }
 
+// Lojas: preços de CItem::Value, distância da conversa, compra, pilha, venda e recusas.
+{ const I = s.items, id = (g, i) => g * 512 + i, cost = (g, i, lv = 0, dur = 1, o = {}) => { const p = I.price({ id: id(g, i), lv, dur, opt: 0, ...o }); return [p.buy, p.sell]; };
+  assert.deepEqual([...I.shops.keys()].sort(), [230, 250, 251, 253, 254, 255, 891]); assert.deepEqual(cost(14, 3), [1500, 500]); assert.deepEqual(cost(14, 1, 1, 3), [498, 160]); assert.deepEqual(cost(14, 13), [3000000, 1000000]); assert.deepEqual(cost(13, 7, 1, 255), [1200000, 400000]); assert.equal(I.price({ id: id(13, 20), lv: 0, dur: 1 }), null);
+  const amy = s.mobs.list.find(m => m.type === 256 + 253), P = [...s.players.values()].find(p => p.id === a.id), c = P.char, was = { x: P.x, y: P.y, items: c.items, zen: c.zen }, out = []; a.ws.on('message', d => { if (d[0] >= 11 && d[0] <= 13) out.push([d[0], d.toString('utf8', 5)]); }); const ask = async (...b) => { out.length = 0; a.ws.send(Buffer.from(b)); await wait(60); return out.map(o => o[0]).join(); }, hail = () => { const b = Buffer.alloc(4); b.writeUInt32LE(amy.id); return ask(5, ...b); };
+  c.items = {}; c.zen = 10000; assert.equal(await ask(6, 0, 3), '13,11'); assert.equal(c.zen, 10000); // sem conversar, não compra
+  Object.assign(P, { x: amy.x + 5, y: amy.y - 2, path: [] }); assert.equal(await hail(), '12'); assert.equal(JSON.parse(out[0][1]).tabs[0].find(i => i.place === 3).buy, 1500);
+  await ask(6, 0, 3); await ask(6, 0, 3); assert.deepEqual(Object.entries(c.items).map(([k, i]) => [+k, i.id, i.dur]), [[12, id(14, 3), 2]]); assert.equal(c.zen, 7000); assert.equal(I.shops.get(253)[0].find(i => i.place === 3).it.dur, 1); // o estoque da loja não muda
+  assert.equal(await ask(6, 0, 119), '13,11'); assert.equal(await ask(6, 9, 0), '13,11'); assert.equal(await ask(6, 0, 38), '13,11'); assert.equal(c.zen, 7000);
+  assert.equal(await ask(7, 12), '11'); assert.equal(c.zen, 8000); assert.deepEqual(c.items, {}); assert.equal(await ask(7, 12), '13,11'); assert.equal(c.zen, 8000);
+  c.items[12] = { id: id(14, 13), lv: 0, dur: 1, opt: 0 }; c.zen = 1999999999; assert.equal(await ask(7, 12), '13,11'); assert.ok(c.items[12]); // teto de 2 bilhões
+  P.x += 1; assert.equal(await ask(7, 12), '13,11'); assert.ok(c.items[12]); P.x -= 1; await ask(8); assert.equal(await ask(7, 12), '13,11'); Object.assign(P, { x: was.x, y: was.y }); Object.assign(c, { items: was.items, zen: was.zen }); }
+
 const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); assert.equal(bad.closed, 1003);
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
 const back = await call('enter', { name: a.t.name }, a.t.c); assert.equal(back.items[0].name, 'Short Sword'); assert.deepEqual([back.zen, back.ruud], [1000, 100]);
 const again = await connect({ ...a.t, kept: true, ticket: back.ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar`);
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar; lojas, preços, compra e venda`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);

@@ -14,4 +14,9 @@ void Draw(const world::View& v, const float* right, const float* up);
 int Lights(const float** place, const float** color); // vec4 (x, y, alcance em casas) e vec3, para o chão
 float Glow(int type); float Scroll(int type);           // brilho e deslize da malha de luz de cada objeto
 int Particles();
+// Luzes soltas do quadro e aura dos conjuntos completos.
+enum Glare { FLARE, MAGIC, SHINY4, PIN, SHINY5, FLARE1, RED, LASER, GLARES };
+void Sprite(int tex, const float* pos, float scale, float r, float g, float b, float turn = 0);
+void Aura(uint32_t owner, int level, const float* at);
+void Trail(uint32_t owner, int side, const float* at);
 }

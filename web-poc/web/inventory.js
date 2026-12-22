@@ -2,7 +2,7 @@
 // Chamadas e alinhamento lidos do main.exe: janela em 0x008EB39B e dica em 0x00CA4B01.
 import { call, get, lift, path } from './avm1.js';
 import { font } from './gfx.js';
-import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, refusal, ROWS } from './rules.js';
+import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, refusal, ROWS } from './rules.js';
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
 const TEXT = { Title: 'Inventário', Zen: '0', Ruud: '0', PrivateStore: 'Loja', ExtensionBag: 'Expandir', Repair: 'Consertar', Disassemble: 'Desmontar', Divide: 'Dividir', Bundle: 'Juntar', Artifact: 'Artefato' };
@@ -13,10 +13,11 @@ const VACANT = 1, FITS = 2, HELD = 3, UNDER = 4, BLOCKED = 5; // quadros de cada
 const WHY = { classe: 'Sua classe não pode usar este item.', requisito: 'Você ainda não atende aos requisitos deste item.', 'duas mãos': 'Uma arma de duas mãos precisa das duas mãos livres.', 'só um': 'Só é possível usar um destes por vez.' };
 
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
-const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
+const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
 const NEED = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando' };
-export function describe(it, who, classes) {
-  const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', out = [line(it.lv ? `${it.name} +${it.lv}` : it.name, it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
+export function describe(it, who, classes, price = '') {
+  const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', full = it.exc ? 'Excellent ' + it.name : it.name, out = [line(it.lv ? `${full} +${it.lv}` : full, it.exc || it.set ? GREEN : it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
+  if (price) out.push(line(price, GOLD), gap);
   if (it.dmg[1]) out.push(line(`${it.two ? 'Dano com duas mãos' : 'Dano com uma mão'}: ${it.dmg[0]} ~ ${it.dmg[1]}`)); if (it.def) out.push(line(`Defesa: ${it.def}`)); if (it.block) out.push(line(`Taxa de defesa: ${it.block}`)); if (it.speed) out.push(line(`Velocidade de ataque: ${it.speed}`));
   if (it.stack > 0) out.push(line(`Quantidade: ${it.dur}`)); else if (it.max > 1) out.push(line(`Durabilidade: [${it.dur}/${it.max}]`));
   const miss = lacks(it, who); if (it.req.level) out.push(line(`Nível mínimo: ${it.req.level}`, miss.level ? RED : WHITE)); if (miss.level) out.push(line(`(faltam ${miss.level})`, RED));
@@ -28,7 +29,7 @@ export function describe(it, who, classes) {
   return out.join('');
 }
 
-export async function inventory({ cli, S, system }) {
+export async function inventory({ cli, S, system, store }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
   let bag = {}, who = null, classes = [], open = false, held = null, over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0];
@@ -48,13 +49,13 @@ export async function inventory({ cli, S, system }) {
     e.node.art = [{ fill: { bitmap: e.im, m: [1 / k, 0, 0, 1 / k, x0, y0], scaled: true }, paths: [[[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]] }]; S.dirty = true;
   }
   // O brilho dos itens +3 em diante se mexe: redesenha um por quadro, em rodízio.
-  let round = 0; const shimmer = skip => { const l = [...icons.values()].filter(e => e !== skip && e.kind >= 0 && cli.step(e.it.lv)); if (l.length) paint(l[round++ % l.length]); };
+  let round = 0; const shimmer = skip => { const l = [...icons.values()].filter(e => e !== skip && e.kind >= 0 && cli.step(mark(e.it))); if (l.length) paint(l[round++ % l.length]); };
   const make = (parent, name, depth, it, r) => {
-    const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, it.lv, it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
+    const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, mark(it), it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
     cli.good(it, who.cls).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
   };
   function sync() { // deixa as imagens iguais ao conteúdo da mochila
-    for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, it.lv, it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
+    for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, mark(it), it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
     if (open) for (const [k, it] of Object.entries(bag)) { const p = +k, r = area(p, it); if (r && !icons.has(p) && held?.from !== p) icons.set(p, make(goods, 'i' + p, p, it, r)); }
     states();
   }
@@ -77,7 +78,7 @@ export async function inventory({ cli, S, system }) {
   function locate() { const [x, y] = local(...S.mouse), c = Math.floor((x - GRID[0]) / CELL), r = Math.floor((y - GRID[1]) / CELL); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) return BAG + r * COLS + c; for (const [p, [a, b, w, h]] of rects) if (x >= a && y >= b && x < a + w && y < b + h) return p; return null; }
 
   // ---- pegar e soltar
-  const hint = p => { const it = p === null ? null : bag[p]; if (!it || held) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = home.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes)); };
+  const hint = p => { const it = p === null ? null : bag[p]; if (!it || held) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = home.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes, !store()?.open || !isBag(p) ? '' : it.sell === null ? 'Este item não pode ser vendido aqui' : `Preço de venda: ${it.sell.toLocaleString('en-US')} zen`)); };
   const under = p => isBag(p) ? (h => h < 0 ? null : h)(holder(p)) : bag[p] ? p : null;
   let lit = null; const light = p => { if (p === lit) return; const e = icons.get(lit); if (e && e.kind >= 0 && e.turn !== null) paint(e); lit = p; hint(p); };
   function lift_(p) { const it = bag[p], r = isBag(p) ? area(p, it) : [0, 0, it.w * CELL, it.h * CELL]; light(null); held = { from: p, it, icon: make(carry, 'item', 1, it, [0, 0, r[2], r[3]]) }; held.w = r[2]; held.h = r[3]; moved = false; from = [...S.mouse]; follow(); sync(); }
@@ -95,7 +96,7 @@ export async function inventory({ cli, S, system }) {
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }
-  S.listeners.Mouse.add({ onMouseMove() { if (held) { moved ||= Math.hypot(S.mouse[0] - from[0], S.mouse[1] - from[1]) > 8; over = locate(); follow(); states(); } }, onMouseUp() { if (held && moved && (over = locate()) !== null && target() !== held.from) drop(); } }); // arrastar também vale
+  S.listeners.Mouse.add({ onMouseMove() { if (held) { moved ||= Math.hypot(S.mouse[0] - from[0], S.mouse[1] - from[1]) > 8; over = locate(); follow(); states(); } }, onMouseUp() { if (held && moved && store()?.inside()) return store().sell(); if (held && moved && (over = locate()) !== null && target() !== held.from) drop(); } }); // arrastar também vale
 
   // ---- chamadas da tela
   const slot = { Over: p => { over = p; if (held) states(); else light(under(p)); }, Out: p => { if (over !== p) return; over = null; if (held) states(); else light(null); }, Click: (p) => click(p), ClickR: p => quick(p) };
@@ -116,7 +117,11 @@ export async function inventory({ cli, S, system }) {
   }
   return {
     external, start, toggle, release, get open() { return open; }, get held() { return held; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
+    // Usados pela janela da loja.
+    make, paint, width: () => S.w - home.world()[4], tip(html, r, node) { if (!html) return send(tip.o, 'SetInfoPopupClose'); const m = node.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], html); },
     show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },
+    // Conteúdo novo mandado pelo servidor.
+    refresh(data) { bag = { ...data.items }; waiting = null; release(); send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); sync(); },
     hide() { toggle(false); bag = {}; who = null; sync(); },
     // Resposta do servidor a uma troca: [recusado, de, para].
     answer(no, a, b) { if (!waiting) return; waiting = null; if (!no) return; bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },

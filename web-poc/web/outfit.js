@@ -32,6 +32,12 @@ export function onBack(item, kb, second) {
   if (!second || g === 6 || item === id(4, 20) || kb === 8) return M; return times(M, kb === 11 || kb === 75 ? angle(45, 0, 0) : angle(145, 0, 275, 0, 10, -30));
 }
 
+// Capas: presas ao osso 19 e viradas (0x01180673 e 0x01092369); as demais asas ficam no osso 47. As capas de pano (12.49, 12.135, 12.426, 12.428 e 13.30) são simuladas pelo cliente, ainda não aqui: não aparecem.
+const CAPE = new Set([id(12, 40), id(12, 50), ...range(12, 154, 161), ...range(12, 172, 193), id(12, 198), id(12, 262), id(12, 269), id(12, 270), id(12, 278), id(12, 279), id(12, 284), id(12, 418), id(12, 420), id(12, 421), id(12, 429), id(12, 434), id(12, 436), id(12, 437), id(12, 442), id(12, 444), id(12, 445), ...range(21, 0, 5)]), CLOTH = new Set([id(12, 49), id(12, 135), id(12, 426), id(12, 428), id(13, 30)]);
+// As do Illusion Knight e a 12.154 têm giro e deslocamento próprios (0x01091CBA e 0x01091EE8). A 12.50 e a 12.436 são pano no cliente (0x01138963): aqui o modelo parado vai virado para as costas, uma aproximação.
+const KNIGHT = [[-12, -5], [-12, -5], [-37, -15], [-37, -15], [-30, -25], [-30, -25], [-145, 0], [-145, 0]];
+const cape = n => n >= id(12, 172) && n <= id(12, 179) ? angle(0, -90, -180, ...KNIGHT[n - id(12, 172)]) : n === id(12, 154) ? angle(0, 90, 0, -30, -12, 0) : n === id(12, 50) || n === id(12, 436) ? times(angle(0, 90, 0, 10, -15, 0), angle(0, 0, 180)) : angle(0, 90, 0, -47, -7, 0);
+
 // Parado e andando de cada classe sem arma na mão.
 const STAND = { 2: 2, 5: 3, 7: 5, 8: 6, 9: 6, 10: 1, 11: 1, 12: 2, 14: 6, 15: 8 }, WALK51 = new Set([2, 5, 7, 8, 9, 12, 14]);
 export const bare = cls => [STAND[cls] ?? 1, WALK51.has(cls) ? 51 : 50];
@@ -45,6 +51,11 @@ export function armed(cls, right, left) {
   if (g === 5) return n >= id(5, 14) && n <= id(5, 20) ? [17, 58] : two ? [14, 55] : [11, 52]; return bare(cls);
 }
 
+// Peças de cristal que cada parte da armadura ganha no +15: 0x014D7A04. Arquivo, osso, giro e deslocamento.
+const CRYSTAL = [[['head', 20, 180, -90, 0, 28, 20, 0]], [['bodyleft', 35, 0, -90, 0, 5, -20, 0], ['bodyright', 26, 0, -90, 0, 5, -20, 0]], [['pantleft', 3, 0, 90, 180, 25, 5, -5], ['pantright', 10, 0, 90, 180, 25, 5, 5]], [['armleft', 36, 0, -90, 0, 30, 0, 20], ['armright', 27, 0, -90, 0, 30, 0, -20]], [['bootleft', 4, 0, 90, 180, 20, 15, -10], ['bootright', 11, 0, 90, 180, 20, 15, 10]]];
+// Nível do conjunto completo, que decide a aura: 0x0115A9CA. O Magic Gladiator não usa elmo e o Rage Fighter não usa luvas. Abaixo de +9 não conta.
+export function fullSet(cls, ids, lv) { const use = [2, 3, 4, 5, 6].filter(p => !(cls === 3 && p === 2) && !(cls === 6 && p === 5)), low = Math.min(...use.map(p => ids[p] === NONE ? 0 : (lv[p] ?? 0) & 15)); return low >= 9 && use.every(p => ids[p] % 512 === ids[6] % 512) ? low : 0; }
+
 // Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; lv: o nível de cada uma; items: id -> [modelo, KindB, duas mãos].
 export function outfit(cls, body, ids, items, lv = []) {
   const at = p => ids[p] === NONE || !items[ids[p]] ? null : [ids[p], items[ids[p]][1], !!items[ids[p]][2]], file = p => ITEM + items[ids[p]][0], attach = [], both = (bone, m) => ({ use: [bone, m], town: [bone, m] });
@@ -52,7 +63,10 @@ export function outfit(cls, body, ids, items, lv = []) {
     const it = at(p); if (!it) continue; const [n, kb] = it, second = kb === 8 || (p === 1 && kb !== 10), back = [47, onBack(n, kb, second)], hand = [second ? 42 : 33, ME];
     attach.push({ file: file(p), id: n, lv: lv[p] ?? 0, glow: glow(n), ...(kb === 89 ? both(17, times(angle(0, 0, 0, 26, 20, 25), grow(1.12))) : kb === 90 ? both(33, ME) : kb === 114 ? both(42, ME) : n === id(4, 7) || n === id(4, 15) || kb === 75 ? { use: back, town: back } : kb === 14 ? { use: hand, town: [-1, ME] } : { use: hand, town: back }) });
   }
-  if (at(7)) attach.push({ file: file(7), id: ids[7], lv: lv[7] ?? 0, glow: glow(ids[7]), bone: 47, z: 15, keys: .25 * T });
-  return { ...body, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)) };
+  if (at(7) && !CLOTH.has(ids[7])) attach.push({ file: file(7), id: ids[7], lv: lv[7] ?? 0, glow: glow(ids[7]), ...(CAPE.has(ids[7]) ? { use: [19, cape(ids[7])] } : { bone: 47, z: 15 }), keys: .25 * T });
+  for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
+  // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
+  const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
+  return { ...body, spots, aura, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

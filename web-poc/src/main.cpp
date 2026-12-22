@@ -7,7 +7,9 @@
 #include "world.h"
 #include <GLES3/gl3.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <emscripten/emscripten.h>
 #include <emscripten/heap.h>
@@ -27,13 +29,14 @@ constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // PlaySpeed 0,28 das ações do jogador (0x01641BCA) a 25 quadros por segundo; a base 25 é ESTIMADA
 
 struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; }; // mode: 0 opaca, 1 recorte, 2 luz somada
-struct Layer { int mesh, wave; float rgb[3]; }; std::vector<Layer> layers; GLuint waveTex[5] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4
+struct Layer { int mesh, wave; float rgb[3]; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 // Arma ou asa: modelo próprio preso a um osso; os ossos dela vêm depois dos do corpo.
 // Cada uma tem dois lugares: [0] em uso, fora da cidade; [1] guardada, na área segura. Osso -1 esconde.
+struct Spot { int bone, type; float at[3]; }; // ponto de luz preso a um osso, ver Sparks
 struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; };
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; }; // walkKeys 0: pelo passo do pé
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
 struct Actor {
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
@@ -65,7 +68,9 @@ void main(){
   // BMD::Transform, 0x01084C62: direcao, fator 0.8, base 0.4 e minimo 0.2. So a cor final do vertice para em 1.
   vec3 lum=texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0).rgb; uv=t;
   light=min(max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2)*lum*tint,1.);
-  if(wave>0){ // brilho dos itens: RenderMesh, 0x01087FDE. A imagem escorrega conforme a normal.
+  if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
+  else if(wave==5){ float d=dot(vec3(0.,-.1,-.8),N); uv=vec2(d,1.-d); light=min(tint*lum,1.); }
+  else if(wave>0){ // brilho dos itens: RenderMesh, 0x01087FDE. A imagem escorrega conforme a normal.
     float w=mod(time,10.)*.1, v=mod(time,4.)*.25-.4; vec3 L=vec3(cos(time),sin(time*2.),1.); light=min(wave>2?tint*lum:tint,1.);
     if(wave==1) uv=vec2(N.z*.5+w,N.y*.5+w*2.); else if(wave==2) uv=vec2(N.z*.5+.2,N.y*.5+.5);
     else if(wave==3) uv=vec2((N.z+N.x)*.8+v*2.,N.y+N.x+v*3.); else { float d=dot(L,N); uv=vec2(N.y*.5+L.y*3.+d,1.-d-(N.z*.5+w*3.)); }
@@ -147,6 +152,28 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
 void Tint(int t) {
     const float k = .6f + .15f * (float)std::sin(clock_ * 4), c[5][3] = {{1, 1, 1}, {k, k * .6f, k * .6f}, {k * .5f, k * .7f, k}, {.8f, .8f, .8f}, {.9f, .9f, .9f}}; glUniform3fv(uTint, 1, c[t]);
 }
+// Cor da camada neste instante. 5: conjunto, 0x015F2788; 6: excelente, 0x015EF772; 7 e 8: peças do +15, 0x014FF3E1.
+void Pulse(const Layer& l, float* c) {
+    const float t = (float)std::fmod(clock_, 6283.185307), s = .5f * std::sin(t * 2) + .5f, piece = .7f - std::abs(.5f * std::sin(1.8f * t));
+    if (l.wave == 6) { c[0] = s; c[1] = s * .3f; c[2] = 1 - s; return; }
+    const float k = l.wave == 5 ? std::max(0.f, .4f + .5f * std::sin(t)) : l.wave == 7 ? piece : l.wave == 8 ? std::max(0.f, piece - .2f) : 1; for (int i = 0; i < 3; i++) c[i] = l.rgb[i] * k;
+}
+// Luzes do +15 e aura do conjunto completo de um personagem recém-posado (ossos em scratch).
+void Sparks(uint32_t id, const Actor& a) {
+    const Kind& k = kinds[a.kind]; if (!k.aura && k.spots.empty()) return;
+    const float at[3] = {a.x, a.y, world::terrain.HeightAt(a.x, a.y)}; if (k.aura >= 10) fx::Aura(id, k.aura, at);
+    const float t = (float)std::fmod(clock_, 6283.185307), p = std::abs(std::sin(10 * t)), w = std::abs(std::sin(2 * t));
+    for (auto& s : k.spots) { if (a.town && (s.type == 1 || s.type == 2)) continue; // a luz das armas acompanha a mão: na cidade elas ficam nas costas
+        const auto& m = scratch[s.bone]; float o[3]; for (int i = 0; i < 3; i++) o[i] = m[i][0] * s.at[0] + m[i][1] * s.at[1] + m[i][2] * s.at[2] + m[i][3];
+        using namespace fx;
+        switch (s.type) {
+            case 0: Sprite(MAGIC, o, .12f, .2f * p, .4f * p, p); Sprite(SHINY4, o, .4f, .4f, .7f, 1); Sprite(PIN, o, .6f, .1f, .3f, 1, 90); break; // peça do +15, 0x014FF3E1
+            case 1: Sprite(FLARE1, o, .6f, 1, .6f, 0); break;                                                                                  // ao longo da mão, 0x014D7B97
+            case 2: Sprite(MAGIC, o, .35f, .3f + .7f * w, .1f + .1f * w, 0); Sprite(RED, o, .4f + .006f * (std::rand() % 60), 1, 1, 1); break;
+            case 3: Sprite(SHINY5, o, .5f, .2f, .4f, .8f); Sprite(PIN, o, 1.3f * w + .5f, .1f, .15f, 1); fx::Trail(id, s.at[2] > 0, o); break; // olhos do conjunto +15, 0x01155BFA
+        }
+    }
+}
 void Shape(const GpuMesh& g, int count) { glBindVertexArray(g.vao); glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count; }
 // Desenha as malhas: primeiro o que é sólido, depois as que são luz e por último o brilho dos itens. range(tipo) diz a linha de ossos e quantos são.
 template <class R> void DrawParts(R range, bool icon = false) {
@@ -155,14 +182,14 @@ template <class R> void DrawParts(R range, bool icon = false) {
     for (int pass = 0; pass < 2; pass++) {
         if (pass) add();
         for (auto& g : gpu) {
-            if (!g.tex || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
+            if (!g.tex || g.mode == 3 || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
             auto [base, count] = range(g.kind); if (!count) continue;
             glUniform1i(uBase, base); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); Shape(g, count);
         }
     }
     glUniform1f(uCut, 0);
-    for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; if (!g.tex || !waveTex[l.wave]) continue; auto [base, count] = range(g.kind); if (!count) continue;
-        glUniform1i(uBase, base); glUniform1i(uWave, l.wave); glUniform3fv(uTint, 1, l.rgb); glBindTexture(GL_TEXTURE_2D, waveTex[l.wave]); Shape(g, count); }
+    for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; const GLuint tex = l.wave == 6 || l.wave == 7 ? g.tex : waveTex[l.wave]; if (!g.tex || !tex) continue; auto [base, count] = range(g.kind); if (!count) continue;
+        glUniform1i(uBase, base); glUniform1i(uWave, l.wave); float c[3]; Pulse(l, c); glUniform3fv(uTint, 1, c); glBindTexture(GL_TEXTURE_2D, tex); Shape(g, count); }
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
@@ -223,7 +250,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) statRejects++;
-    else if (d[0] >= 7 && d[0] <= 10) ToPage(d, (int)n);
+    else if (d[0] >= 7 && d[0] <= 13) ToPage(d, (int)n);
     return true;
 }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
@@ -269,6 +296,9 @@ API int poc_attach(int kind, int skeleton, const float* place, float keys) {
 }
 // Ações com a arma na mão, usadas fora da área segura.
 API void poc_kind_armed(int kind, int idle, int walk) { Kind& k = kinds[kind]; const Model& m = skeletons[k.skeleton].model; if (std::max(idle, walk) >= (int)m.actions.size()) return; k.armedIdle = idle; k.armedWalk = walk; k.armedUnits = MeasureStride(m, walk) * k.scale; }
+// Aura do conjunto completo (nível) e pontos de luz presos aos ossos.
+API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
+API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) { if (bone < kinds[kind].bones) kinds[kind].spots.push_back({bone, type, {x, y, z}}); }
 // Solta as malhas de um tipo que ninguém mais usa.
 API void poc_kind_drop(int kind) {
     for (auto& [id, a] : actors) if (a.kind == kind) return;
@@ -314,7 +344,7 @@ API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
 // Brilho de uma malha pelo nível do item: cor da base e, em seguida, cada camada.
 API void poc_mesh_tint(int mesh, int tint) { gpu[mesh].tint = tint; }
 API void poc_mesh_layer(int mesh, int wave, float r, float g, float b) { layers.push_back({mesh, wave, {r, g, b}}); }
-API void poc_waves(int chrome, int metal, int chrome2) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = textures[chrome2]; }
+API void poc_waves(int chrome, int metal, int chrome2, int mix) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = waveTex[5] = textures[chrome2]; waveTex[8] = textures[mix]; }
 API void poc_mesh_use(int mesh, int texture, int mode) { gpu[mesh].tex = textures[texture]; gpu[mesh].mode = mode; }
 API void poc_texture_free(int i) { gpuBytes -= textureBytes[textures[i]]; textureBytes.erase(textures[i]); glDeleteTextures(1, &textures[i]); textures[i] = 0; }
 API int poc_texture_rgba(const uint8_t* px, int w, int h) { textures.push_back(Texture(w, h, px, true)); return (int)textures.size() - 1; }
@@ -375,7 +405,7 @@ API void poc_frame(float dt, int w, int h) {
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[a.kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(a.x, a.y, l); for (int i = 0; i < 3; i++) l[i] += .3f; } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) { pose(a); const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
     }
@@ -436,6 +466,9 @@ API void poc_ping() { if (!online) return; uint8_t b[9] = {2}; double t = emscri
 API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint8_t b[3] = {1, (uint8_t)x, (uint8_t)y}; emscripten_websocket_send_binary(sock, b, 3); }
 
 API void poc_item(int from, int to) { if (!online) return; uint8_t b[3] = {4, (uint8_t)from, (uint8_t)to}; emscripten_websocket_send_binary(sock, b, 3); }
+
+// Pedido já montado pela página (loja).
+API void poc_send(const uint8_t* d, int n) { if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
 
 API void poc_say(const uint8_t* text, int n) { if (!online || n < 1 || n > 250) return; uint8_t b[256] = {3}; std::memcpy(b + 1, text, n); emscripten_websocket_send_binary(sock, b, n + 1); }
 

@@ -1,6 +1,8 @@
 // Regras de lugar dos itens, usadas pelos dois lados: o servidor decide com elas e a página pinta as casas.
 // Origem: gObjIsItemPut e gObjInventoryMoveItem (user.cpp) e CItem::IsClass (zzzitem.cpp).
 export const BAG = 12, COLS = 8, ROWS = 8, BAG_END = BAG + COLS * ROWS, BODY = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 236, 237, 238]);
+// Nível e marcas do item num só byte, como a mensagem 9: 16 é excelente e 32 é de conjunto (ancião).
+export const mark = it => it ? (it.lv ?? 0) | (it.exc ? 16 : 0) | (it.set ? 32 : 0) : 0;
 export const isBag = p => p >= BAG && p < BAG_END;
 const AMMO = new Set([10, 11, 75]), id = (g, i) => g * 512 + i; // ITEM_KIND_B: flecha, virote e aljava
 // Marca da classe no ItemList: 0 não usa; de 2 a 5 pede evolução, que ainda não existe aqui.

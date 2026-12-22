@@ -300,3 +300,35 @@ Leitura estática por desmontagem; ids de modelo = id do item (grupo * 512 + ín
 | `0x00AAA797`, `0x00AAA816`, `0x00AAA914` | desenho próprio das luvas do Rage Fighter (não portado) |
 
 `itemtooltip.bmd` e `itemtooltiptext.bmd`: registros de 136 e 260 bytes, XOR `FC CF AB` seguido do XOR com `F1` conforme lido; textos em coreano.
+
+## Luz, brilho, auras e capas (`unpacked_main.exe`)
+
+Leitura estática por desmontagem, base `0x400000`. Conferido por fotos na PoC web; não comparado com o cliente original em execução.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01084C62`, `0x015F93CF` | `BMD::Transform` (base 0,4; fator 0,8; mínimo 0,2; direção (1.3, 0, 2)) e `BodyLight` |
+| `0x0115F314`, `0x0106CB71` | luz 0,3 somada aos personagens; construtor de `OBJECT` |
+| `0x014DAD70`, `~0x014DC300` | `CreateObject` e `OpenObjects` (`.obj` versão 0: 30 bytes, sem luz por objeto) |
+| `0x014CA964`, `0x014CADF6` | luz do relevo |
+| `0x01089C74` | texturas das ondas; +3/+4 = (k, 0,6k, 0,6k), k = 0,6 + 0,15·sen(4t); +5/+6 = (0,5k, 0,7k, k); +7 CHROME (`0x44`); +9 METAL (`0x48`); +11 CHROME2 (`0x240`); +13 CHROME4 (`0x1040`) |
+| `0x0165BB3A`, `0x0165BC55` | misturas ONE/ONE e ONE/ONE_MINUS_SRC_COLOR |
+| `0x00EB1E23`, `0x07475DE8`, `0x0108B3EB`, `0x014DE43C` | `EnchantEffect`: montagem, mapa, uso e segunda cor |
+| `0x015EF772`, `0x015791E8` | excelente e `RenderPartObjectEffect` |
+| `0x015F2788`–`0x015F2CEF` | itens de conjunto (`0x840` = CHROME3); onda própria nos índices 284–299, 314, 349 e 403 |
+| `0x014D7A04` (chamada em `0x01149B01`), `0x014FF3E1` | cristais do +15 e seu material |
+| `0x014D7B97` | armas +15; partículas `lighting_mega01`–`03` = `0x8081`–`0x8083` |
+| `0x0115A9CA`, `0x0A857CD8` | nível do conjunto completo e onde fica guardado |
+| `0x011553A0`–`0x0115613D` | criação das auras de +10 a +15 e dos olhos |
+| `0x01180340`–`0x01180A75`, `0x0108D134` | capas no osso 19 |
+| `0x01091CBA`, `0x01091EE8` | capas 12.154 e 12.172–179 (tabela lida por `0x01135E30`, a reconferir) |
+| `0x011367C9`, `0x01138963` | pano simulado; caso da 12.50 |
+
+Texturas das auras: `0x7F78` `Effect/Flare.jpg`, `0x7F79` `Flare02.jpg`, `0x7FD6` `JointLaser01.jpg`, `0x7F6C` `shiny05`.
+
+## Loja dos NPCs (`unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01D6BDE8` | vtable de `CGFxNpcShop` (`NpcShop.ozg`, clip `g_mcNpcShop`): grade 8x15, 5 abas |
+| `0x0094F625` | textos: `InitTitle` 230, `SetZenStatic` 3790, `InitBtnTitle` 1559, 239 e 4485, `InitTax` 1623 |

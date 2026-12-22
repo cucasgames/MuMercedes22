@@ -4,6 +4,7 @@
 #include "mu_math.h"
 #include <algorithm>
 #include <array>
+#include <map>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +23,14 @@ struct Particle { int kind, sub, life, frame; float pos[3], vel[3], gravity, sca
 struct Leaf { bool live = false; float pos[3], from[3], vel[3], angle[3], turn[3], light; };
 std::vector<Source> sources; std::vector<Particle> parts; std::vector<Leaf> leaves;
 std::vector<float> lightPlace, lightColor; GLuint prog = 0, vao = 0, vbo = 0, texFire = 0, texSmoke = 0, texLeaf = 0; bool on = false; float rest = 0; double ticks = 0;
+// Aura dos conjuntos completos: faíscas que sobem em espiral e fitas (CreateParticle 0x013A94A2 e CreateJoint 0x0132CF10 com Effect/Flare.jpg).
+struct Point { float at[3], half, light; };
+struct Spark { uint32_t owner; int life = 60; float height = 0, phase, rise, scale; };
+struct Ribbon { uint32_t owner; int kind, life, tails; float from[3], height = 0, radius, rise, half, phase, sign = 1, light = 1; std::vector<Point> path; }; // kind 0: espiral em volta de quem veste; 1: onda que sobe parada
+struct Owner { float at[3]; int seen; }; struct Eye { std::vector<Point> path; int seen; };
+struct Glint { int tex; float pos[3], w, h, turn, rgb[3]; };
+constexpr int SIZE[GLARES][2] = {{64, 64}, {128, 128}, {64, 128}, {16, 128}, {64, 64}, {64, 64}, {64, 64}, {64, 16}}; // as placas têm o tamanho da imagem vezes a escala
+std::vector<Spark> sparks; std::vector<Ribbon> ribbons; std::map<uint32_t, Owner> owners; std::map<uint64_t, Eye> eyes; std::vector<Glint> glints; GLuint glare[GLARES] = {}; int steps = 0, auraTick = 0; float auraRest = 0;
 float glow52 = 1, glowHouse = 1;
 int R(int n) { return std::rand() % n; }
 
@@ -51,6 +60,21 @@ void Move(Particle& q) {
     else if (q.kind == SMOKE) { float l = q.life / 8.f; for (float& c : q.light) c = l; q.gravity += .2f; q.pos[2] += q.gravity; q.scale += .05f; }
     else { float l = q.life / 50.f; for (float& c : q.light) c = l; q.gravity -= .1f; q.pos[0] -= q.gravity * .2f; q.pos[2] += q.gravity; q.scale -= .01f; }
     q.life--;
+}
+
+// MoveJoint, 0x0136E5B3 (espiral) e 0x013735BA (onda), e MoveParticles do tipo 32632.
+void MoveAura() {
+    for (auto& s : sparks) { s.life--; s.height += s.rise; s.scale -= .002f; }
+    std::erase_if(sparks, [](auto& s) { return s.life <= 0; });
+    for (auto& r : ribbons) {
+        Point p; p.half = r.half; p.light = 1;
+        if (r.kind == 0) { const Owner& o = owners[r.owner]; const float a = (r.life * (r.sign ? 2 : 1) + r.phase) * .1f * (r.sign ? r.sign : 1); p.at[0] = o.at[0] + std::cos(a) * r.radius; p.at[1] = o.at[1] - std::sin(a) * r.radius; p.at[2] = o.at[2] + (r.height += r.rise); if (r.sign) { r.radius += .1f; r.half += .1f; } }
+        else { p.at[0] = r.from[0] + std::sin(r.life / 2.5f) * r.radius; p.at[1] = r.from[1]; p.at[2] = r.from[2] + (r.height += r.rise); r.rise -= .1f; r.radius -= .1f; if (r.life < 15) r.light /= 1.2f; }
+        r.path.insert(r.path.begin(), p); if ((int)r.path.size() > r.tails) r.path.pop_back(); r.life--;
+    }
+    std::erase_if(ribbons, [](auto& r) { return r.life < 0; });
+    for (auto i = owners.begin(); i != owners.end();) i = auraTick - i->second.seen > 120 ? owners.erase(i) : std::next(i);
+    for (auto i = eyes.begin(); i != eyes.end();) i = auraTick - i->second.seen > 10 ? eyes.erase(i) : std::next(i);
 }
 
 // Folhas de Lorencia, 0x0132B3F1 (criação) e 0x0132C6CE (movimento).
@@ -116,7 +140,31 @@ precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform f
 std::vector<float> buf;
 void Quad(const float (*c)[3], const float* uv, const float* rgb) { for (int k : {0, 1, 2, 0, 2, 3}) { for (int i = 0; i < 3; i++) buf.push_back(c[k][i]); buf.push_back(uv[(k == 1 || k == 2) ? 2 : 0]); buf.push_back(uv[k > 1 ? 1 : 3]); for (int i = 0; i < 3; i++) buf.push_back(rgb[i]); } }
 void Flush(GLuint tex) { if (buf.empty()) return; glBufferData(GL_ARRAY_BUFFER, buf.size() * 4, buf.data(), GL_STREAM_DRAW); glBindTexture(GL_TEXTURE_2D, tex); glDrawArrays(GL_TRIANGLES, 0, (int)buf.size() / 8); statDraws++; statTris += (int)buf.size() / 24; buf.clear(); }
+void Card(const Glint& g, const float* right, const float* up) {
+    const float a = g.turn * .0174532925f, s = std::sin(a), k = std::cos(a), uv[] = {0, 0, 1, 1}, q[4][2] = {{-g.w, -g.h}, {g.w, -g.h}, {g.w, g.h}, {-g.w, g.h}}; float c[4][3];
+    for (int n = 0; n < 4; n++) { const float x = q[n][0] * k - q[n][1] * s, y = q[n][0] * s + q[n][1] * k; for (int i = 0; i < 3; i++) c[n][i] = g.pos[i] + right[i] * x + up[i] * y; } Quad(c, uv, g.rgb);
+}
+// Fita: duas tiras cruzadas, uma deitada e outra em pé, 0x01380200.
+void Strip(const std::vector<Point>& p, int tails, float r, float g, float b) {
+    const int n = (int)p.size() - 1; for (int j = 0; j < n; j++) for (int side = 0; side < 2; side++) { const Point &o = p[j], &q = p[j + 1]; float c[4][3]; const float uv[] = {(n - j) / (tails - 1.f), 0, (n - j - 1) / (tails - 1.f), 1}, rgb[] = {r, g, b};
+        for (int i = 0; i < 3; i++) { const float h = i == (side ? 2 : 0) ? o.half : 0, k = h ? q.half : 0; c[0][i] = o.at[i] - h; c[1][i] = q.at[i] - k; c[2][i] = q.at[i] + k; c[3][i] = o.at[i] + h; } Quad(c, uv, rgb); }
+}
 } // namespace
+
+void Sprite(int tex, const float* pos, float scale, float r, float g, float b, float turn) { if (glare[tex]) glints.push_back({tex, {pos[0], pos[1], pos[2]}, SIZE[tex][0] * scale / 2, SIZE[tex][1] * scale / 2, turn, {r, g, b}}); }
+// Aura do conjunto completo de +10 a +15: 0x011553A0. Uma chamada por quadro; cria conforme os passos dados.
+void Aura(uint32_t owner, int level, const float* at) {
+    Owner& o = owners[owner]; std::memcpy(o.at, at, 12); o.seen = auraTick; if (!glare[FLARE] || ribbons.size() > 600) return;
+    for (int s = 0; s < steps; s++) {
+        const int t = auraTick - s; auto spark = [&] { Spark q; q.owner = owner; q.phase = (float)R(360); q.rise = (R(150) + 100) * .01f; q.scale = .19f + R(6) * .01f; sparks.push_back(q); };
+        auto turn = [&](float sign) { Ribbon r; r.owner = owner; r.kind = 0; r.life = 50; r.tails = 20; r.radius = 40; r.rise = (R(250) + 200) * .011f; r.half = 10; r.phase = (float)(R(500) - 250); r.sign = sign; ribbons.push_back(r); };
+        if (level < 12) { if (R(20)) continue; if (level == 11 && !R(8)) { turn(0); Ribbon& r = ribbons.back(); r.life = 100; r.half = 5; r.rise = R(150) * .01f; } else spark(); continue; }
+        if (t % 6 == 0) { turn(1); turn(-1); } if (level == 12) { if (t % 6 && t % 3 == 0) spark(); continue; }
+        if (t % 4 == 0) { spark(); Ribbon r; r.owner = owner; r.kind = 1; r.life = 40; r.tails = 16; r.radius = 15; r.rise = 10; r.half = 10; const float a = (float)R(360), b = (float)R(360); r.from[0] = at[0] + std::cos(a) * 40; r.from[1] = at[1] - std::sin(b) * 40; r.from[2] = at[2]; ribbons.push_back(r); }
+    }
+}
+// Rastro azul dos olhos do conjunto +15: Effect/JointLaser01, 8 pontos, largura 6.
+void Trail(uint32_t owner, int side, const float* at) { Eye& e = eyes[(uint64_t)owner << 1 | side]; e.seen = auraTick; if (!steps && !e.path.empty()) return; e.path.insert(e.path.begin(), Point{{at[0], at[1], at[2]}, 3, 1}); if (e.path.size() > 8) e.path.pop_back(); }
 
 bool Init() {
     prog = Program(VS, FS); glGenVertexArrays(1, &vao); glBindVertexArray(vao); glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -129,6 +177,7 @@ float Scroll(int type) { return type == 118 || type == 119 ? -(float)std::fmod(t
 int Lights(const float** p, const float** c) { *p = lightPlace.data(); *c = lightColor.data(); return (int)lightPlace.size() / 4; }
 
 void Step(float dt, const float* hero, int standing) {
+    glints.clear(); steps = 0; auraRest = std::min(auraRest + dt * 25, 5.f); for (; auraRest >= 1; auraRest -= 1) { steps++; auraTick++; MoveAura(); }
     if (!on) return; rest = std::min(rest + dt * 25, 5.f);
     for (; rest >= 1; rest -= 1) {
         ticks++; lightPlace.clear(); lightColor.clear(); glow52 = (R(6) + 4) * .1f; glowHouse = (R(4) + 4) * .1f;
@@ -144,7 +193,7 @@ void Step(float dt, const float* hero, int standing) {
 }
 
 void Draw(const world::View& v, const float* right, const float* up) {
-    if (!on) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
+    if (!on && glints.empty() && sparks.empty() && ribbons.empty() && eyes.empty()) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
     // Folhas: placas de 3x3 no chão da própria folha, 0x0132AA4C.
     glUniform1f(cut, .25f); for (auto& f : leaves) if (f.live) { float m[3][4], c[4][3]; AngleMatrix(f.angle, m); const float q[4][2] = {{-3, -3}, {3, -3}, {3, 3}, {-3, 3}}, uv[] = {0, 0, 1, 1}, rgb[] = {f.light, f.light, f.light};
         for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) c[k][i] = f.pos[i] + m[i][0] * q[k][0] + m[i][1] * q[k][1]; Quad(c, uv, rgb); }
@@ -156,6 +205,10 @@ void Draw(const world::View& v, const float* right, const float* up) {
         const float at[4][2] = {{-k + s, -s - k}, {k + s, s - k}, {k - s, s + k}, {-k - s, -s + k}}; for (int n = 0; n < 4; n++) for (int i = 0; i < 3; i++) c[n][i] = q.pos[i] + right[i] * at[n][0] + up[i] * at[n][1];
         Quad(c, uv, q.light); }
         Flush(pass ? texSmoke : texFire); }
+    for (auto& s : sparks) { const Owner& o = owners[s.owner]; const float a = (s.life + s.phase) * .1f, l = s.life < 20 ? std::pow(1.1f, (float)(s.life - 20)) : 1, h = 32 * s.scale; Card({FLARE, {o.at[0] + std::cos(a) * 40, o.at[1] - std::sin(a) * 40, o.at[2] + s.height}, h, h, 0, {l, l, l}}, right, up); }
+    Flush(glare[FLARE]);
+    for (int t = 0; t < GLARES; t++) { for (auto& g : glints) if (g.tex == t) Card(g, right, up); if (t == LASER) for (auto& [k, e] : eyes) Strip(e.path, 8, .09f, .09f, .8f); Flush(glare[t]); }
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); for (auto& r : ribbons) Strip(r.path, r.tails, r.light, r.light, r.light); Flush(glare[FLARE]); // 0x0165BC55
     glDisable(GL_BLEND); glDepthMask(1);
 }
 } // namespace fx
@@ -172,5 +225,7 @@ API void fx_start(int fire, int smoke, int leaf) {
     }
     on = true;
 }
+// Imagens das luzes e auras, na ordem de Glare.
+API void fx_glare(int i, int tex) { glare[i] = textures[tex]; }
 API void fx_stop() { Reset(); }
 API int fx_count(int i) { int n = 0; if (i == 0) return (int)parts.size(); if (i == 1) return (int)lightPlace.size() / 4; for (auto& b : boids) n += b.live && b.bird == (i == 2); return n; }
