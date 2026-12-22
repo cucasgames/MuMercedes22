@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
 import { dirOf, loadMobs } from './mobs.mjs';
+import { loadStatus } from './status.mjs';
 import { findPath, loadWorld, stepTime } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,11 +16,12 @@ const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELI
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
 const VIEW = 15; // ViewRange de Lorencia em MapAttribute.xml: cada um só recebe o que está a até 15 casas
+const MAX_CHAT = 60; // MaxInputSize da caixa de conversa: 0x009C9156 no main.exe
 const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
 
 export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
   const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
-  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0);
+  const world = loadWorld(dataDir), mobs = loadMobs(dataDir, world, 0), hud = loadStatus(dataDir, 0);
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
 
   const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1; for (const m of mobs.list) m.id = nextId++;
@@ -53,7 +55,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       const char = a.chars.find(c => c.name === b.name); if (!char) return [404, { error: 'Personagem não encontrado.' }];
       if (inWorld(a)) return [409, { error: 'Esta conta já está no jogo.' }];
       for (const [k, t] of tickets) if (t.until < Date.now()) tickets.delete(k);
-      const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket }];
+      const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket, status: hud.status(char), names: mobs.names, marks: hud.marks(n => mobs.list.find(m => m.type === 256 + n)) }];
     },
   };
   async function callApi(name, req, res, send) {
@@ -84,14 +86,15 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   });
 
   const wss = new WebSocketServer({
-    server, path: '/world', maxPayload: 64,
+    server, path: '/world', maxPayload: 256,
     verifyClient: ({ origin, req }) => local(req.headers.host) && players.size < MAX_CLIENTS && (!origin || new URL(origin).host === req.headers.host),
   });
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const near = (p, e) => Math.abs(p.x - e.x) <= VIEW && Math.abs(p.y - e.y) <= VIEW;
+  const text = (type, id, t) => msg(type, id, Buffer.from(t, 'utf8'));
   const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
-  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
+  const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) p.ws.send(text(8, e.id, e.name)); } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };
   function walk(e, x, y, ms) {
     const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8]), from = [...players.values()].filter(p => p.seen.has(e.id));
     for (const p of from) p.ws.send(b); e.dir = dirOf(x - e.x, y - e.y); e.x = x; e.y = y;
@@ -116,7 +119,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
     let { x, y } = char; const s = world.spawn;
     if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, account, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    const p = { id: nextId++, ws, account, name: char.name, type: cls, dir: 1, seen: new Set(), x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
     players.set(p.id, p); for (const o of players.values()) { sight(p, o); if (o !== p) sight(o, p); } for (const m of mobs.list) sight(p, m);
 
@@ -124,6 +127,10 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
       if (--p.budget < 0) return ws.close(1008, 'excesso de mensagens');
       if (binary && d[0] === 2 && d.length === 9) { const r = Buffer.from(d); r[0] = 5; return ws.send(r); }
+      if (binary && d[0] === 3 && d.length > 1) { // fala: chega a quem enxerga o personagem
+        const t = d.toString('utf8', 1).replace(/[\u0000-\u001f\u007f\ufffd]/g, '').trim(); if ([...t].length > MAX_CHAT) return ws.close(1003, 'mensagem invalida');
+        if (t) for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(text(7, p.id, t)); return;
+      }
       if (!binary || d[0] !== 1 || d.length !== 3) return ws.close(1003, 'mensagem invalida');
       const route = findPath(world, p.x, p.y, d[1], d[2]);
       if (!route) return ws.send(Buffer.from([6, 1]));

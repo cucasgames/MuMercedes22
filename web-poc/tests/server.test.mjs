@@ -45,10 +45,10 @@ assert.deepEqual([dirOf(0, -1), dirOf(1, 0), dirOf(0, 1), dirOf(-1, 0)], [1, 3, 
   assert.ok(steps > 500, 'monstros parados: ' + steps); M.forEach((m, i) => { if (m.type - 256 >= 200 && !m.guard) assert.deepEqual([m.x, m.y], home[i]); m.next = Date.now(); }); }
 
 const spot = { x: 135, y: 128 }; // todos nascem na praça para se enxergarem
-let seq = 0;
-async function newTicket() { const n = 'jog' + ++seq; await s.accounts.add('acc' + n, PASS); const c = (await call('login', { account: 'acc' + n, password: PASS, server: 0 })).cookie; await call('create', { name: 'P' + n, cls: 1 }, c); return { c, name: 'P' + n, ticket: (await call('enter', { name: 'P' + n }, c)).ticket }; }
+let seq = 0, E; // E: última resposta de entrada
+async function newTicket() { const n = 'jog' + ++seq; await s.accounts.add('acc' + n, PASS); const c = (await call('login', { account: 'acc' + n, password: PASS, server: 0 })).cookie; await call('create', { name: 'P' + n, cls: 1 }, c); return { c, name: 'P' + n, ticket: (E = await call('enter', { name: 'P' + n }, c)).ticket }; }
 const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assign(s.accounts.data['acc' + t.name.slice(1).toLowerCase()].chars[0], spot); return new Promise(ok => {
-  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), types: new Map(), steps: [], rejects: 0, closed: 0, t };
+  const ws = new WebSocket(url + '?ticket=' + t.ticket), c = { ws, pos: new Map(), types: new Map(), steps: [], said: [], names: new Map(), rejects: 0, closed: 0, t };
   ws.on('close', code => { c.closed = code; });
   ws.on('message', d => {
     if (d[0] === 1) c.id = d.readUInt32LE(1);
@@ -56,6 +56,8 @@ const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assi
     if (d[0] === 4) c.pos.delete(d.readUInt32LE(1));
     if (d[0] === 2) { const id = d.readUInt32LE(1); c.steps.push({ id, from: [d[5], d[6]], to: [d[7], d[8]], ms: d.readUInt16LE(9), at: performance.now() }); c.pos.set(id, [d[7], d[8]]); }
     if (d[0] === 6) c.rejects++;
+    if (d[0] === 7) c.said.push([d.readUInt32LE(1), d.toString('utf8', 5)]);
+    if (d[0] === 8) c.names.set(d.readUInt32LE(1), d.toString('utf8', 5));
   });
 }); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -84,10 +86,19 @@ for (let i = 1; i < mine(a).length; i++) assert.ok(mine(a)[i].at - mine(a)[i - 1
 let blocked; for (let i = 0; i < 65536 && !blocked; i++) if (!w.walkable(i & 255, i >> 8)) blocked = [i & 255, i >> 8];
 b.ws.send(Buffer.from([1, ...blocked])); await wait(50); assert.equal(b.rejects, 1);
 
+// Conversa e nomes: o texto vai só a quem enxerga, sem caracteres de controle; mais de 60 letras derruba.
+const say = (c, t) => c.ws.send(Buffer.concat([Buffer.from([3]), Buffer.from(t)]));
+say(a, ' Olá\u0007, <b>! '); say(a, '   '); say(a, '😀'.repeat(60)); await wait(60);
+for (const c of [a, b]) assert.deepEqual(c.said, [[a.id, 'Olá, <b>!'], [a.id, '😀'.repeat(60)]]);
+assert.equal(b.names.get(a.id), a.t.name); assert.equal(a.names.get(b.id), b.t.name);
+const long = await connect(); say(long, 'x'.repeat(61)); await wait(50); assert.equal(long.closed, 1003);
+// Dark Knight de nível 1, pelas fórmulas e configurações do servidor.
+assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110, 20, 25, 102]); assert.ok(E.marks.length > 10); assert.ok(Object.keys(E.names).length > 10);
+
 const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); assert.equal(bad.closed, 1003);
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
 const again = await connect({ ...a.t, kept: true, ticket: (await call('enter', { name: a.t.name }, a.t.c)).ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados`);
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);

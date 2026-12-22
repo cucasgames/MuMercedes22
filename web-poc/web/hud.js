@@ -1,0 +1,110 @@
+// HUD do jogo: abre as telas GFx originais do cliente na ordem do main.exe (0x009F9AC0) e as liga aos dados do servidor.
+import { call, G, get, lift, path, set, vm } from './avm1.js';
+import { Stage } from './gfx.js';
+import { dds } from './images.js';
+
+const DIR = '/assets/Interface/GFx/';
+// Lista que o main.exe envia em LoadFrameFiles.
+const FRAMES = { mcData: ['datas\\ImageData'], mcTopLevel: ['frame\\Tooltip', 'frame\\Popups'], mcBottomFrame: ['frame\\main'], mcBottom: ['frame\\ItemDurability', 'frame\\Chat', 'frame\\AlarmFrame', 'frame\\topmenu', 'frame\\bufflist'], mcBottomHud: ['frame\\hudPlayerName', 'frame\\hudMap', 'frame\\hudNotice'] };
+// Menus e teclas de InitMenuInfo (0x009DAC90); os rótulos do Text.txt do cliente aqui estão em português.
+const item = (key, label, keyCode = key.length === 1 ? key.charCodeAt(0) : 0) => ({ keyCode, key, label }), menu = (label, ...subMenu) => ({ label, subMenu });
+const MENU = {
+  IngameShop: item('X', 'Loja do jogo'), CharacterInfo: item('C', 'Personagem'),
+  Inventory: menu('Inventário', item('I', 'Inventário'), item('Y', 'Inventário de MUUN'), item('K', 'Baú de Gremory')),
+  Quest: menu('Missões', item('T', 'Missões'), item('CTRL+T', 'Eventos')),
+  Community: menu('Comunidade', item('F', 'Amigos'), item('G', 'Guild'), item('B', 'Gens'), item('N', 'Procurar grupo')),
+  System: menu('Sistema', item('M', 'Mover'), item('O', 'Opções'), item('P', 'Lojas pessoais'), item('ESC', 'Sistema', 27)),
+};
+const CHAT = { typeFormatWHISPER: 'Sussurro', typeFormatPARTY: 'Grupo', typeFormatGUILD: 'Guild', typeFormatGENS: 'Gens', typeFormatUNION: 'Aliança', strNormal: 'Geral', strParty: 'Grupo', strGuild: 'Guild', strGens: 'Gens', strWhisper: 'Sussurro', strSystem: 'Sistema', strBlock: 'Bloquear', MaxInputSize: 60, MaxUsetNameSize: 10 };
+const MAP = { MaxPartyCount: 5, txAlphaControl: 'Transparência', txAlphaDownKey: ' [ ', txAlphaDownText: 'Menos', txAlphaUpKey: ' ] ', txAlphaUpText: 'Mais', txSizeControl: 'Tamanho', txSizeDownKey: ' - ', txSizeDownText: 'Reduzir', txSizeUpKey: ' + ', txSizeUpText: 'Ampliar' };
+const NORMAL = 1, SYSTEM = 3, BALLOON = 5000; // tempo do balão de fala: ESTIMADO
+const plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+export async function hud(cli, canvas) {
+  const { m, load, withBytes } = cli, open = async f => { const { bytes } = await load(DIR + f), n = withBytes(bytes, (p, k) => m._poc_decrypt(p, k)); if (n < 0) throw new Error(f); const at = m._poc_plain(); return m.HEAPU8.slice(at, at + n); };
+  const bitmap = (w, h, px) => { const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); return c; };
+  const fetchImage = async f => { const im = dds(await open(f.replace(/\.\w+$/, '.ozd'))); return bitmap(im.w, im.h, im.o); };
+  const fetchPicture = async f => createImageBitmap(new Blob([new Uint8Array((await load(DIR + f)).bytes).subarray(4)])); // .OZP: quatro bytes repetidos e um PNG
+  const mc = {}; let ready; const done = new Promise(r => { ready = r; });
+  const send = (key, f, ...a) => { const o = key.split('.').reduce((n, k, i) => i ? get(n, k) : mc[k], null); return call(get(o, f), o, ...a.map(lift)); }; // chama uma função de uma tela, ou de uma peça dela, pelo nome
+  const system = msg => send('chat', 'AddChatInfo', { type: SYSTEM, msg });
+
+  // ---- nomes sobre a cabeça e balões de fala
+  let info = null; const tags = new Map(), names = new Map();
+  const tag = (id, type) => {
+    const mob = type >= 256, name = mob ? info.names[type - 256] ?? '' : names.get(id) ?? ''; const t = { id, kind: mob ? 2 : 1, mc: null, x: NaN, y: NaN }; tags.set(id, t);
+    const own = id === m._poc_stat(15), at = { key: id, type: t.kind, name: plain(name), x: -999, y: 0, isShow: mob, hp: 100, elemental: 0 };
+    send('hudPlayerName', 'addInfo', mob ? { ...at, visibleHpInfo: false, attArray: [], damageTypeArray: [] } : { ...at, GuildName: '', ServerName: '', isPlayerNameShow: !own, isPlayerHpShow: false, isStrifeGens: false, GensFrame: 29 });
+    // GensFrame 29 é o quadro vazio: sem facção. Só monstro tem barra de vida; NPCs vão de 200 em diante no MonsterList de Lorencia.
+    if (type >= 456) { const bar = path('_info._hp', t.mc); if (bar) set(bar, '_visible', false); } return t;
+  };
+  const drop = t => { tags.delete(t.id); send('hudPlayerName', 'removeInfo', { key: t.id, type: t.kind }); };
+  function labels(target) {
+    let p = m._poc_labels(target) >> 3; const n = m.HEAPF64[p++], seen = new Set();
+    for (let i = 0; i < n; i++, p += 4) {
+      const [id, type, fx, fy] = m.HEAPF64.subarray(p, p + 4), t = tags.get(id) ?? tag(id, type); seen.add(id); if (!t.mc || get(t.mc, '_initData') !== undefined) continue; // o onLoad do filme repõe a posição inicial
+      const x = fx < -.5 ? NaN : Math.round(fx * S.w), y = Math.round(fy * S.h), on = !Number.isNaN(x); if (on !== t.on) set(t.mc, '_visible', t.on = on);
+      if (on && x !== t.x) set(t.mc, '_x', t.x = x); if (on && y !== t.y) set(t.mc, '_y', t.y = y);
+    }
+    for (const t of [...tags.values()]) if (!seen.has(t.id)) drop(t);
+  }
+  const utf8 = new TextDecoder(), packet = d => {
+    const id = new DataView(d.buffer, d.byteOffset).getUint32(1, true), text = utf8.decode(d.subarray(5));
+    if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); }
+    if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >
+      const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setMessage'), t.mc, lift({ msg: text, time: BALLOON })); }
+  };
+  const say = ({ wisper, text, type }) => {
+    text = String(text ?? '').trim(); if (!text) return; if (wisper || Number(type) !== NORMAL) return system('Por enquanto só a conversa geral funciona na versão web.');
+    withBytes(new TextEncoder().encode(text), (p, n) => m._poc_say(p, n));
+  };
+
+  const external = (key, cmd, arg) => {
+    const at = k => get(arg, k);
+    if (cmd === 'onLoad') { mc[key] = typeof arg === 'string' ? path(arg, vm.root) : arg; if (key === 'UIFrame') send('UIFrame', 'LoadFrameFiles', FRAMES); }
+    else if (key === 'UIFrame' && cmd === 'onFileLoad') ready();
+    else if (key === 'hudPlayerName' && cmd === 'addMC') { const t = tags.get(at('key')); if (t) t.mc = at('mc'); }
+    else if (key === 'hudMap' && cmd === 'baseMovie') { mc.hero = at('hero'); mc.map = at('map'); }
+    else if (key === 'hudMap' && cmd === 'showMap') { S.map = !!arg && !!info; send('hudMap', 'setShowMap', S.map); }
+    else if (key === 'chat' && cmd === 'onFocuseText') send('chat', at('focused') ? 'OpenEditText' : 'CloseEditText');
+    else if (key === 'chat' && cmd === 'onEnterText') say({ wisper: at('wisper'), text: at('text'), type: at('type') });
+    else if (key === 'main' && cmd === 'onHotKey') system(`${at('label')}: esta janela ainda não existe na versão web.`);
+    else if (key === 'topmenu' && cmd === 'MacroMenu') system('O MU Helper ainda não existe na versão web.');
+  };
+  const S = new Stage({ canvas, fetchMovie: f => open(f + '.ozg'), fetchImage, fetchPicture, external });
+  vm.root.isClient = true; await S.load('base.swf', S.root, null); let last = 0; const pump = setInterval(() => S.advance(performance.now()), 20); // as telas carregam mesmo fora do jogo
+  try { await Promise.race([done, new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O HUD não respondeu.')); })]); } finally { clearInterval(pump); clearTimeout(last); }
+
+  send('main', 'InitMenuInfo', MENU); send('main.mcExpBar', 'InitExpText', { titleText: '' }); send('main', 'setStamina', { show: false, rate: 0 }); send('main', 'setQuestAlarm', false);
+  send('chat', 'InitData', CHAT); send('hudMap', 'InitData', MAP); send('topmenu', 'useSubMenu', 0);
+  send('topmenu', 'InitTooltipText', { MacroStop: 'Parar o MU Helper (Home)', MacroStart: 'Ligar o MU Helper (Home)', AutomaticMacroStop: 'Parar o Helper Plus', AutomaticMacroStart: 'Ligar o Helper Plus', MacroRecord: 'Registro de caça (End)', MacroOption: 'Opções do MU Helper (Z)', MacroGauge: '', DisabledAutomaticMacroStart: 'Helper Plus indisponível' });
+  // Sem montaria, os dois botões dela somem: 0x009DA6C0 e 0x009DA900.
+  send('main.mcRide', 'setRideInfo', { PetType: 0, ButtonType: 'non', isRide: false, isDisable: false }); send('main.mcGiantRide', 'setRideInfo', { bVisible: false, bDisabled: false, ButtonType: 'none' });
+  // Placar, sala de PC e tempo de jogo vêm com valores de exemplo do arquivo: ficam escondidos.
+  send('alarmframe', 'SetRankingScoreVisible', false); send('alarmframe', 'setPCRoomInfo', { enable: false }); send('alarmframe', 'setPlayTimeInfo', { enable: false });
+
+  let where = '', turn = NaN, safe = -1;
+  return {
+    S, send, mc, G, vm, packet, system, get on() { return !!info; },
+    // data: resposta de "enter" do servidor.
+    show(data, map) {
+      info = { ...data, map }; const s = data.status, step = (s.nextExp - s.prevExp) / 10, gained = Math.max(0, s.exp - s.prevExp), page = Math.floor(gained / step); // dez barras por nível: 0x009B775D
+      send('UIFrame', 'changeScene', G.enum.GameScene.Main);
+      send('main', 'setHPMP', { isToxic: false, hp: s.life, maxHp: s.life, mp: s.mana, maxMp: s.mana, Shield: s.sd, ShieldMax: s.sd, SkillMana: s.ag, SkillManaMax: s.ag });
+      send('main.mcExpBar', 'setExpData', { ClassLevel: 1, rate: Math.trunc((gained - page * step) / step * 100), curExp: String(gained), maxExp: String(s.nextExp - s.prevExp), page });
+      send('topmenu', 'setMapName', map.name); where = ''; turn = NaN; safe = -1;
+      send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of data.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); // 0x009D402C
+    },
+    hide() { if (!info) return; for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
+    // Um quadro. mouse: fração da tela, ou null quando o ponteiro está no HUD ou fora da janela.
+    frame(now, mouse) {
+      const x = m._poc_stat(9), y = m._poc_stat(10); if (x >= 0) {
+        const w = `${x | 0},${y | 0}`; if (w !== where) { where = w; send('topmenu', 'setPosition', { x: x | 0, y: y | 0 }); }
+        labels(mouse ? m._poc_pick(...mouse) : 0);
+        const zone = m._poc_stat(17); if (zone !== safe) { safe = zone; send('hudMap', 'onEnterSafeZone', !!zone); }
+        if (S.map) { set(mc.map, '_x', -x * 2); set(mc.map, '_y', -(256 - y) * 2); const a = 225 - m._poc_stat(16); if (a !== turn) set(mc.hero, '_rotation', turn = a); } // 0x009D33E3 e 0x009D34FF
+      }
+      S.advance(now);
+    },
+  };
+}

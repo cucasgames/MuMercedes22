@@ -172,3 +172,31 @@ Fotos em `web-poc/results/`: `moradores-1.png` a `moradores-3.png`, `praca.png`,
 - Brilho de nível e aura do Shadow Phantom Soldier.
 - A luz dos fogos ilumina cada objeto por igual, pelo centro dele; no chão ela é por ponto.
 - O busto animado aparece na criação, como no `main.exe`; na escolha o personagem fica no pedestal.
+
+## 11. HUD
+
+Fotos em `web-poc/results/`: `hud-lorencia.png`, `hud-npc.png`, `hud-minimapa.png` e `hud-conversa.png`.
+
+**Como funciona.** O HUD da S22 são telas Flash (Scaleform) em `MuClient/Data/Interface/GFx/*.ozg`. O navegador não executa Flash, então a versão web tem um executor próprio: `swf.js` lê o arquivo, `avm1.js` roda o código das telas, `gfxlib.js` e `gfx.js` cuidam de botões, textos e desenho. A arte, as posições e as animações são as do cliente; nenhuma imagem dos HUDs antigos é usada. As janelas que faltam (inventário, loja) são telas do mesmo tipo e podem usar o mesmo executor.
+
+**O que mostra.** Vida, mana, AG, SD, experiência, mapa e posição, menus suspensos, minimapa com 22 marcas (Tab), conversa com balão (Enter) e nomes sobre os personagens. A conversa passa pelo servidor, chega só a quem enxerga quem falou e aceita até 60 letras.
+
+**De onde vêm os números.** O servidor calcula AG, defesa, SD e experiência com as fórmulas lidas dos scripts e do `CalcCharacter.ini` de `MuServer/Data`, sem itens nem magias. As marcas do minimapa vêm de `MiniMap.xml`.
+
+**Medição** (mesmo computador, Chrome sem janela, personagem em Lorencia): 0,5 a 0,6 ms por quadro em média e até 1,9 ms em 95% dos quadros, a 57 quadros por segundo. Conferido por foto em janelas de 820, 1280 e 1920 pontos de largura.
+
+**Correção no servidor.** Monstros podiam atravessar uma casa com atributo 2 no meio do caminho. O original recusa (`zzzpath.h`, `CanWeMoveForward`); agora a versão web também.
+
+**Estimado ou escolhido, não comprovado:**
+
+- Balão de conversa por 5 segundos, distância entre o nome e a cabeça, e largura da área em que o ponteiro acha um personagem.
+- Nome de jogador sempre visível; nome de NPC e monstro só sob o ponteiro.
+- Textos dos menus em português, escritos para a versão web. Nomes de NPC seguem os arquivos do servidor.
+- Letra Arial, a que o `fontconfig.txt` do cliente indica.
+
+**Não feito:**
+
+- As janelas dos menus: o clique avisa que ainda não existem.
+- Magias e poções nos espaços Q, W, E, R e 1 a 5, efeitos ativos, grupo e montaria.
+- Vida e experiência só mudam quando houver combate; a barra de vida do monstro aparece sempre cheia.
+- Comparação lado a lado com o cliente original em execução.

@@ -255,3 +255,26 @@ Velocidade das ações: jogador 0,28; NPC 0,25; monstro parado 0,25 e 0,2, andan
 | `0x00A0BF80`, `0x00A0CF78` | peixes (até 3; 10 nos mapas 8 e 34), só onde a primeira camada do chão é 5 |
 | `0x0107E42A` | `MoveBoid`: alcance 400, separação 80, giro máximo de 13 graus |
 | `0x00F9D720`, `0x0166CB40` | tela de carregamento: arte `lo_back_s5_im01` a `06` (1280x735), faixa `lo_back_s5_03` e `04`, barra `lo_lo` em (72, 540) com 656x15, em 800x600 |
+
+## HUD Scaleform (`unpacked_main.exe`)
+
+Análise estática do desmonte, base `0x400000`. Usado na PoC web e conferido por fotos; não comparado com o cliente original em execução. As telas ficam em `Data/Interface/GFx/*.ozg` (`ModulusDecrypt` + Flash/GFx, ActionScript 2).
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x009F9AC0`–`0x009F9D50` | `mcUIFrame`, `LoadFrameFiles`: mcData = ImageData; mcTopLevel = Tooltip, Popups; mcBottomFrame = main; mcBottom = ItemDurability, Chat, AlarmFrame, topmenu, bufflist; mcBottomHud = hudPlayerName, hudMap, hudNotice |
+| `0x009FA0B0` | `mcWinMan`: winPet, winParty, winQuestSummary, winOption, winSystemMenu |
+| `0x009DA3C0`–`0x009DA600` | `setHPMP` |
+| `0x009DA6C0`, `0x009DA900` | `setRideInfo` (mcRide e mcGiantRide); `ButtonType` "non" esconde |
+| `0x009DAC90`–`0x009DB161` | `InitMenuInfo`: menus e atalhos |
+| `0x009B738F`, `0x009B7400`–`0x009B78E0` | `InitExpText` e `setExpData` em `main.mcExpBar`: dez páginas; passo = faixa / 10 |
+| `0x009F80BE`, `0x009F977F` | `setPosition` e `setMapName` |
+| `0x009F8800`–`0x009F8A82` | `InitTooltipText` |
+| `0x009D3580`–`0x009D3770` | `LoadWorldMap`: `Interface/GFx/Navimap/navimap%02d.ozp` |
+| `0x009D402C`, `0x009D404D`, `0x009D33E3` | minimapa: x * 2, (256 - y) * 2 e giro = 225 - ângulo |
+| `0x009D3DEC`, `0x009D3E70`, `0x009D4076` | `onEnterSafeZone`, `InitData` e `addUnit` (pacote `0xE7/0x03`: +4 chave, +5 tipo, +6 ícone, +7 remover, +8 x, +9 y, +10 nome) |
+| `0x009ED300`–`0x009ED994`, `0x009EDE18` | hudPlayerName: `addInfo` e `setMessage` |
+| `0x009C8F40`–`0x009C9180`, `0x009C9156` | `InitData` da conversa; `MaxInputSize` 60 ou 33 |
+| `0x00D96E5E`, `0x01D8A19C` | leitura do `Data/Lang.mpr` e texto da senha: ZIP com senha coberto por XOR `20 13 77` (`web-poc/tools/lang.mjs`) |
+
+`Data/Local/minimap.bmd` e `World*/Minimap.bmd` são do formato antigo e não alimentam este minimapa.

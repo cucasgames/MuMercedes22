@@ -19,7 +19,7 @@ $EMCC -std=c++17 -O3 -msimd128 -flto $CDEF -c src/decrypt.cpp -o dist/obj/decryp
 $EMCC $FLAGS src/main.cpp src/world.cpp src/fx.cpp src/terrain.cpp src/bmd.cpp $OBJS -o dist/cliente.js \
   -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=criarCliente -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFILESYSTEM=0 -lwebsocket.js \
-  -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF32
+  -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF32,HEAPF64
 $EMCC $FLAGS tests/core.cpp src/bmd.cpp $OBJS -o dist/core_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -fexceptions
 $EMCC $FLAGS tests/info.cpp src/bmd.cpp $OBJS -o dist/info.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/terrain.cpp src/terrain.cpp $OBJS -o dist/terrain_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB

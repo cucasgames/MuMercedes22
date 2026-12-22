@@ -22,9 +22,9 @@ export function loadWorld(dataDir) {
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-// Menor caminho em passos (busca em largura), sem cortar quinas. maxNodes limita o custo por pedido.
-export function findPath(world, sx, sy, tx, ty, maxNodes = 20000) {
-  if (!world.walkable(tx, ty)) return null;
+// Menor caminho em passos (busca em largura), sem cortar quinas. maxNodes limita o custo por pedido; open diz quais casas servem.
+export function findPath(world, sx, sy, tx, ty, maxNodes = 20000, open = world.walkable) {
+  if (!open(tx, ty)) return null;
   const start = sy * 256 + sx, goal = ty * 256 + tx;
   if (start === goal) return [];
   const prev = new Int32Array(65536).fill(-1), queue = [start]; prev[start] = start;
@@ -32,8 +32,8 @@ export function findPath(world, sx, sy, tx, ty, maxNodes = 20000) {
     const c = queue[i], x = c & 255, y = c >> 8;
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy, k = ny * 256 + nx;
-      if (!world.walkable(nx, ny) || prev[k] !== -1) continue;
-      if (dx && dy && !(world.walkable(nx, y) && world.walkable(x, ny))) continue;
+      if (!open(nx, ny) || prev[k] !== -1) continue;
+      if (dx && dy && !(open(nx, y) && open(x, ny))) continue;
       prev[k] = c;
       if (k === goal) { const p = []; for (let q = k; q !== start; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse(); }
       queue.push(k);

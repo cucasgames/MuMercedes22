@@ -32,7 +32,7 @@ Teste em todas: `node web-poc/dist/files_test.cjs MuClient/Data`. 18 não foram 
 | `.ozg` | `ModulusDecrypt` e Flash/GFx | 182 |
 | `.ozp` | 4 bytes extras e PNG | 91 |
 
-As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash: o caminho é usar as imagens originais e refazer o comportamento.
+As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso a versão web tem um executor próprio (`web-poc/web/swf.js`, `avm1.js`, `gfxlib.js` e `gfx.js`), já em uso no HUD. `web-poc/tools/as2.mjs` mostra o código de uma tela já decifrada.
 
 ## Mapas
 
@@ -46,7 +46,7 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash: o caminh
 ## Ordem sugerida
 
 1. `Logo`, `World95` e `World94` para login e seleção: **feito**.
-2. `Interface` para o HUD.
+2. `Interface` para o HUD: **feito**. Faltam as janelas (inventário, loja e outras).
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`, começando por armas e conjuntos iniciais, e o restante de `Player`.
 5. `Skill`, `Effect`, `Sound` e `Music`.

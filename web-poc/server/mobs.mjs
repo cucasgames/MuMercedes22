@@ -27,6 +27,7 @@ export function loadMobs(dataDir, world, map) {
   }
   for (const [tag] of read(dataDir, 'ShopList.xml').matchAll(/<Shop [^>]*>/g)) { const s = attrs(tag); if (+s.NPCIndex >= 0 && +s.MapNumber === map) add(+s.NPCIndex, +s.PosX, +s.PosY, +s.Dir, 0); }
 
+  const open = (x, y) => world.walkable(x, y) && !(world.attr(x, y) & 2); // zzzpath.h, CanWeMoveForward: o caminho todo evita a casa com atributo 2
   // Um pensamento por vez: metade das vezes descansa; senão sorteia até dez destinos perto, sem se afastar do nascimento.
   function think(m, now) {
     if (rand(2) === 0) { m.next = now + 500; return; }
@@ -35,7 +36,7 @@ export function loadMobs(dataDir, world, map) {
       const x = m.x + rand(m.range * 2 + 1) - m.range, y = m.y + rand(m.range * 2 + 1) - m.range; if (x < 0 || y < 0 || x > 255 || y > 255 || (x === m.x && y === m.y)) continue;
       const a = world.attr(x, y); if (m.guard ? a & 2 : a & 15 || taken[y * 256 + x]) continue;
       if (Math.trunc(Math.hypot(x - m.x0, y - m.y0)) > m.dist) continue;
-      const p = findPath(world, m.x, m.y, x, y, 300); if (!p || p.length > 14) continue;
+      const p = findPath(world, m.x, m.y, x, y, 300, open); if (!p || p.length > 14) continue;
       taken[m.y * 256 + m.x]--; taken[y * 256 + x]++; m.path = p; m.next = now; return;
     }
   }
@@ -49,7 +50,8 @@ export function loadMobs(dataDir, world, map) {
       m.next = now + ms + (m.path.length ? 0 : m.guard ? 3000 : 500);
     }
   }
-  return { list, tick, lost };
+  const names = Object.fromEntries([...new Set(list.map(m => m.type - 256))].map(n => [n, info.get(n)?.Name ?? '']));
+  return { list, tick, lost, names };
 }
 const DIRS = [0, 1, 2, 7, 0, 3, 6, 5, 4]; // RoadPathTable: 0 é (-1,-1) e segue no sentido horário
 export const dirOf = (dx, dy) => DIRS[(dy + 1) * 3 + dx + 1];

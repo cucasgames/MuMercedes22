@@ -36,6 +36,7 @@ struct Actor {
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
+    float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
 
 struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
@@ -48,7 +49,7 @@ std::vector<float> boneData; float scratch[MAX_BONES][3][4];
 uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
 float camAz_ = -0.7853982f, camInc_ = 0.7243116f, camDist_ = 1300, look[2] = {-1, -1}, view[7] = {}; // view: olho, ângulos X e Z, campo de visão e opções (1 cobre telas largas, 2 sem capim) de uma cena fixa
 double clock_ = 0;
-float invPV[16], eye[3]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
+float invPV[16], eye[3], lastPV[16]; int lastW = 1, lastH = 1; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
 
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
@@ -168,6 +169,9 @@ float MeasureStride(const Model& m, int action) {
 }
 float Center(uint8_t t) { return (t + .5f) * TILE; }
 
+// Conversa e nomes são texto: só o HUD usa.
+EM_JS(void, ToPage, (const uint8_t* d, int n), { if (Module['onpacket']) Module['onpacket'](HEAPU8.slice(d, d + n)); });
+
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     if (e->isText || e->numBytes < 1) return true;
     const uint8_t* d = e->data; uint32_t n = e->numBytes;
@@ -185,6 +189,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) statRejects++;
+    else if (d[0] == 7 || d[0] == 8) ToPage(d, (int)n);
     return true;
 }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
@@ -318,13 +323,13 @@ API void poc_frame(float dt, int w, int h) {
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[a.kind].bones * 48); world::terrain.LightAt(a.x, a.y, row + stride - 4); fx::AddLight(a.x, a.y, row + stride - 4); } };
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) { pose(a); if (id == SCENE) { float* l = &boneData[(size_t)n * stride - 4]; l[0] = l[1] = l[2] = 1; } } // luz cheia na cena: ESTIMADO
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { pose(a); const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); if (id == SCENE) { float* l = &boneData[(size_t)n * stride - 4]; l[0] = l[1] = l[2] = 1; } } // luz cheia na cena: ESTIMADO
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
-    float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV);
+    float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV); std::memcpy(lastPV, PV, sizeof PV); lastW = w; lastH = std::max(1, h);
     glActiveTexture(GL_TEXTURE0);
     world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
     if (bust.kind >= 0) PoseBust(&boneData[(size_t)n * stride], stride, dt);
@@ -366,6 +371,35 @@ API int poc_connect(const char* url) {
 API void poc_ping() { if (!online) return; uint8_t b[9] = {2}; double t = emscripten_get_now(); std::memcpy(b + 1, &t, 8); emscripten_websocket_send_binary(sock, b, 9); }
 API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint8_t b[3] = {1, (uint8_t)x, (uint8_t)y}; emscripten_websocket_send_binary(sock, b, 3); }
 
+API void poc_say(const uint8_t* text, int n) { if (!online || n < 1 || n > 250) return; uint8_t b[256] = {3}; std::memcpy(b + 1, text, n); emscripten_websocket_send_binary(sock, b, n + 1); }
+
+// Ponto do mundo em fração da tela (0 a 1, y para baixo). Devolve a distância à câmera, ou 0 se está atrás dela.
+static float Project(float x, float y, float z, float* o) {
+    float c[4]; for (int i = 0; i < 4; i++) c[i] = lastPV[i] * x + lastPV[4 + i] * y + lastPV[8 + i] * z + lastPV[12 + i];
+    if (c[3] < 20) return 0; o[0] = .5f + c[0] / c[3] * .5f; o[1] = .5f - c[1] / c[3] * .5f; return c[3];
+}
+// Personagem, NPC ou monstro sob o ponto (fração da tela): o mais próximo da câmera. 0 se não há.
+API uint32_t poc_pick(float x, float y) {
+    uint32_t best = 0; float near = 1e9f;
+    for (auto& [id, a] : actors) {
+        if (id == myId || id == SCENE || a.top <= 0) continue; const float g = world::terrain.HeightAt(a.x, a.y); float f[2], t[2]; float w = Project(a.x, a.y, g, f);
+        if (!w || w >= near || !Project(a.x, a.y, g + a.top, t)) continue;
+        const float h = (f[1] - t[1]) * lastH, dx = std::abs(x - (f[0] + t[0]) / 2) * lastW; // largura do alvo: um terço da altura, ESTIMADA
+        if (h > 0 && dx < h / 3 && y > t[1] && y < f[1]) { best = id; near = w; }
+    }
+    return best;
+}
+// Onde escrever os nomes: quantidade e, para cada jogador e para o alvo, id, tipo, x e y (x -1: fora da tela).
+API double* poc_labels(uint32_t target) {
+    static std::vector<double> out; out.assign(1, 0);
+    for (auto& [id, a] : actors) {
+        if (id == SCENE || (a.type >= 256 && id != target)) continue; float p[2];
+        const bool seen = a.top > 0 && Project(a.x, a.y, world::terrain.HeightAt(a.x, a.y) + a.top + 25, p) && p[0] > -.1f && p[0] < 1.1f && p[1] > -.1f && p[1] < 1.1f; // folga de 25: ESTIMADA
+        out.insert(out.end(), {(double)id, (double)a.type, seen ? p[0] : -1., seen ? p[1] : -1.}); out[0]++;
+    }
+    return out.data();
+}
+
 // x e y entre -1 e 1. Manda ao servidor só o pedido; quem decide é ele.
 API void poc_click(float x, float y) {
     float d[3]; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y;
@@ -382,6 +416,8 @@ API double poc_stat(int i) {
         case 7: return online; case 8: return statRtt; case 9: return me == actors.end() ? -1 : me->second.x / TILE;
         case 10: return me == actors.end() ? -1 : me->second.y / TILE; case 11: return (double)actors.size();
         case 12: return statSteps; case 13: return statRejects;
+        case 15: return myId; case 17: return me == actors.end() ? 0 : world::terrain.wall[(size_t)(me->second.y / TILE) * 256 + (size_t)(me->second.x / TILE)] & 1; // área segura
+        case 16: return me == actors.end() ? 0 : me->second.angle;
         case 14: { int k = 0; for (auto& [id, a] : actors) k += id != SCENE && a.type < 256; return k; } // jogadores à vista
     }
     return 0;
