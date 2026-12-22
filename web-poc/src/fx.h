@@ -11,7 +11,6 @@ void Reset();
 void Step(float dt, const float* hero, int standing);
 void Draw(const world::View& v, const float* right, const float* up);
 // Soma a luz dos fogos e lampiões no ponto.
-void AddLight(float x, float y, float* rgb);
 int Lights(const float** place, const float** color); // vec4 (x, y, alcance em casas) e vec3, para o chão
 float Glow(int type); float Scroll(int type);           // brilho e deslize da malha de luz de cada objeto
 int Particles();

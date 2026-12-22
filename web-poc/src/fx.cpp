@@ -127,10 +127,6 @@ int Particles() { return (int)parts.size(); }
 float Glow(int type) { return type == 52 ? glow52 : type == 117 || type == 122 ? glowHouse : 1; }
 float Scroll(int type) { return type == 118 || type == 119 ? -(float)std::fmod(ticks * .04, 1.) : 0; }
 int Lights(const float** p, const float** c) { *p = lightPlace.data(); *c = lightColor.data(); return (int)lightPlace.size() / 4; }
-// AddTerrainLight, 0x014CCB85: cai em linha reta até o alcance, medido em casas.
-void AddLight(float x, float y, float* rgb) {
-    for (size_t i = 0; i < lightPlace.size() / 4; i++) { float dx = lightPlace[i * 4] - x / 100, dy = lightPlace[i * 4 + 1] - y / 100, r = lightPlace[i * 4 + 2], f = (r - std::sqrt(dx * dx + dy * dy)) / r; if (f > 0) for (int k = 0; k < 3; k++) rgb[k] += lightColor[i * 3 + k] * f; }
-}
 
 void Step(float dt, const float* hero, int standing) {
     if (!on) return; rest = std::min(rest + dt * 25, 5.f);

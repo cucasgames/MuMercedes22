@@ -47,12 +47,14 @@ export async function inventory({ cli, S, system }) {
     const x0 = -PAD, y0 = -PAD, x1 = x0 + img.width / k, y1 = y0 + img.height / k; e.k = k; e.turn = turn;
     e.node.art = [{ fill: { bitmap: e.im, m: [1 / k, 0, 0, 1 / k, x0, y0], scaled: true }, paths: [[[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]] }]; S.dirty = true;
   }
+  // O brilho dos itens +3 em diante se mexe: redesenha um por quadro, em rodízio.
+  let round = 0; const shimmer = skip => { const l = [...icons.values()].filter(e => e !== skip && e.kind >= 0 && cli.step(e.it.lv)); if (l.length) paint(l[round++ % l.length]); };
   const make = (parent, name, depth, it, r) => {
-    const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
+    const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, it.lv, it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
     cli.good(it, who.cls).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
   };
   function sync() { // deixa as imagens iguais ao conteúdo da mochila
-    for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
+    for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, it.lv, it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
     if (open) for (const [k, it] of Object.entries(bag)) { const p = +k, r = area(p, it); if (r && !icons.has(p) && held?.from !== p) icons.set(p, make(goods, 'i' + p, p, it, r)); }
     states();
   }
@@ -120,6 +122,6 @@ export async function inventory({ cli, S, system }) {
     answer(no, a, b) { if (!waiting) return; waiting = null; if (!no) return; bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },
     // Fora da janela não há onde soltar: o item volta para o lugar.
     outside() { if (!held) return false; release(); system('Largar itens no chão ainda não existe na versão web.'); return true; },
-    tick(now) { if (!open) return; fit(); const e = held ? null : icons.get(lit); if (e && e.kind >= 0) paint(e, now * .2 % 360); },
+    tick(now) { if (!open) return; fit(); const e = held ? null : icons.get(lit); if (e && e.kind >= 0) paint(e, now * .2 % 360); shimmer(e); },
   };
 }

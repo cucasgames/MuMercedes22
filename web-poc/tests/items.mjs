@@ -37,7 +37,7 @@ const code = await withChrome(async open => {
     const cost = await a.ev(`(async()=>{const f=H.frame,t=[];H.frame=(...x)=>{const s=performance.now();f(...x);t.push(performance.now()-s)};await new Promise(r=>setTimeout(r,2000));H.frame=f;t.sort((p,q)=>p-q);return {quadros:t.length,mediaMs:t.reduce((p,q)=>p+q,0)/t.length,p95Ms:t[t.length*.95|0]}})()`); console.log('janela aberta:', cost);
     await key(a, 'Escape', 27); await wait(300); assert.equal(await a.ev('H.bag.open'), false);
     // As 16 classes com o conjunto de teste: na cidade (armas nas costas) e no campo (armas na mão).
-    const sets = s.rules.classes.map(c => { const h = { ...c, cls: c.id, level: 1 }; s.items.equip(h); return s.items.look(h); });
+    const sets = s.rules.classes.map(c => { const h = { ...c, cls: c.id, level: 1 }; s.items.equip(h); const l = s.items.look(h); return [...l.map(v => v[0]), ...l.map(v => v[1])]; });
     for (const [p, file] of [[a, 'itens-classes-cidade.jpg'], [await join(open, 'hudc'), 'itens-classes-campo.jpg']]) { await p.front(); await p.ev(`(async()=>{const m=cli.m,me=m._poc_stat(15),sheet=document.createElement('canvas');sheet.width=1280;sheet.height=1280;const g=sheet.getContext('2d'),sets=${JSON.stringify(sets)};m._poc_camera(0,0,.45);
       for(let c=0;c<16;c++){m._poc_dress(me,await cli.dressed(c,sets[c]));await new Promise(r=>setTimeout(r,350));m._poc_frame(0,tela.width,tela.height);const n=Math.min(tela.width,tela.height)*.62;g.drawImage(tela,(tela.width-n)/2,(tela.height-n)*.5,n,n,c%4*320,(c>>2)*320,320,320)}
       return sheet.toDataURL('image/jpeg',.9)})()`).then(d => fs.writeFileSync('results/' + file, Buffer.from(d.split(',')[1], 'base64'))); }

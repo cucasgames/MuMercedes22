@@ -99,7 +99,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const near = (p, e) => Math.abs(p.x - e.x) <= VIEW && Math.abs(p.y - e.y) <= VIEW;
   const text = (type, id, t) => msg(type, id, Buffer.from(t, 'utf8'));
-  const looks = p => { const b = Buffer.alloc(16); items.look(p.char).forEach((v, i) => b.writeUInt16LE(v, i * 2)); return msg(9, p.id, b); };
+  const looks = p => { const b = Buffer.alloc(24); items.look(p.char).forEach(([v, lv], i) => { b.writeUInt16LE(v, i * 2); b[16 + i] = lv; }); return msg(9, p.id, b); };
   const appear = e => msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
   const sight = (p, e) => { const n = p === e || near(p, e); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); } } else { p.seen.delete(e.id); p.ws.send(msg(4, e.id)); } };

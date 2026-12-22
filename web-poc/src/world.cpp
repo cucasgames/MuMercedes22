@@ -58,7 +58,7 @@ void main(){
   int i=int(bone)*3; vec4 a=texelFetch(bones,ivec2(i,row),0), b=texelFetch(bones,ivec2(i+1,row),0), c=texelFetch(bones,ivec2(i+2,row),0), q=vec4(p,1.);
   q=vec4(dot(a,q),dot(b,q),dot(c,q),1.); vec3 m=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n));
   pos=vec3(dot(A,q),dot(B,q),dot(C,q)); m=normalize(vec3(dot(A.xyz,m),dot(B.xyz,m),dot(C.xyz,m)));
-  light=l*min(max(dot(vec3(1.3,0.,2.),m)*.8+.4,.2),1.); uv=vec2(t.x,t.y+scroll); gl_Position=pv*vec4(pos,1.);
+  light=min(l*max(dot(vec3(1.3,0.,2.),m)*.8+.4,.2),1.); uv=vec2(t.x,t.y+scroll); gl_Position=pv*vec4(pos,1.);
 })";
 const char* FS_OBJ = "#version 300 es\nprecision highp float; in vec2 uv; in vec3 light, pos; uniform sampler2D tex; uniform float cut, bright; out vec4 o;\n" FADE
     "void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(Fade(bright>0.?c.rgb*bright:c.rgb*light,pos),c.a); }";
@@ -133,7 +133,7 @@ void Draw(const View& v) {
     for (auto& [id, t] : types) {
         t.first = (int)buf.size(); t.visible = 0; if (inside && (id == 125 || id == 126)) continue;
         for (int k : t.placed) { const Placed& p = placed[k]; float x = p.i.m[0][3], y = p.i.m[1][3], z = p.i.m[2][3], d = std::hypot(x - v.eye[0], y - v.eye[1], z - v.eye[2]);
-            if (d - p.radius < v.fade[1] && fr.Sphere(x, y, z, p.radius)) { buf.push_back(p.i); fx::AddLight(x, y, buf.back().light); } }
+            if (d - p.radius < v.fade[1] && fr.Sphere(x, y, z, p.radius)) buf.push_back(p.i); } // a luz do objeto é a do terreno, sem as lâmpadas (0x015F93CF)
         t.visible = (int)buf.size() - t.first; if (!t.visible) continue;
         int span = std::max(1, t.model.actions[0].keys - 1); float f = (float)std::fmod(v.time * t.keys, span); int k = (int)f;
         t.model.Animate(0, 0, (float)std::min(k + 1, t.model.actions[0].keys - 1) + (f - k), (float)k, Body(), pose);

@@ -19,6 +19,12 @@ const BUST = [[-40, 0, 0, 0, 4.9], [-12, 0, 0, 0, 5], [5, 8, 4.8, 0, 8], [-13, 8
 // Malhas de luz: somadas à cena em vez de cobrir. O sufixo _R é a convenção do jogo; as demais foram escolhidas pela imagem (fundo preto).
 const BRIGHT = /(_r|^light\d?|^light_\d+|^fire_\d+|^streetlight_brightness\d*|^candle2|^horse_drawn_03|^tile_space01)$/;
 
+// O brilho muda em +3, +5, +7, +9, +11 e +13; níveis do mesmo degrau são iguais.
+export const step = lv => lv < 3 ? 0 : Math.min(13, lv - 1 | 1);
+const tidy = ids => [...ids.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => step(ids[8 + i] ?? 0))];
+// Malhas que não recebem camada: pele, cabelo e as marcadas no nome com _R, _N ou _S.
+const BARE = /^(skin|level|hqskin|hqlevel|hair|hqhair)|_[rns]+$/;
+
 export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const t0 = performance.now(), worker = new Worker('/decoder.js'), wait = new Map(); let seq = 0, hits = 0, files = 0;
   worker.onmessage = ({ data }) => { const [ok, no] = wait.get(data.id); wait.delete(data.id); files++; if (data.hit) hits++; data.error ? no(new Error(data.error)) : ok(data); };
@@ -36,14 +42,18 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     if (!textures.has(key)) textures.set(key, (async () => { const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga'), ext = tga ? '.OZT' : '.OZJ', own = () => load(base + ext, !tga), r = await (base.startsWith(ITEM) ? load(base.replace(ITEM, ITEM + 'texture/') + ext, !tga).catch(own) : own()), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw new Error(key); return t; })());
     return textures.get(key);
   };
+  // Brilho por nível, lido do main.exe por tools/shine.mjs: cor da base e camadas (1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4). As imagens de cada camada: RenderMesh, 0x01089C74.
+  let shine = null; const loadShine = () => (shine ??= Promise.all([fetch('/shine.json').then(r => { if (!r.ok) throw new Error('/shine.json'); return r.json(); }), ...['Chrome01', 'Shiny01', 'Chrome02'].map(n => texture('/assets/Effect/' + n + '.jpg'))]).then(([j, ...t]) => { m._poc_waves(...t); return j; }).catch(e => { shine = null; throw e; }));
   async function loadCast(cast) {
+    const lit = cast.some(k => k.lv?.some(l => l?.[1] >= 3) || k.attach?.some(a => a.lv >= 3)) ? await loadShine() : null, setOf = (id, lv) => lit && lv >= 3 && lit.items[id] ? lit.sets[lit.items[id][(step(lv) - 3) / 2]] : null;
     const files_ = new Map(), get = url => { if (!files_.has(url)) files_.set(url, load(url)); return files_.get(url); };
     const urls = [...new Set(cast.flatMap(k => [k.skeleton, ...k.parts, ...(k.attach ?? []).map(a => a.file)]))], bytes = new Map((await Promise.all(urls.map(get))).map((r, i) => [urls[i], r.bytes]));
-    const dirs = [], shine = new Set(), base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
+    const dirs = [], bright = new Set(), base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
+    const glaze = (mesh, i, [tint, ...list]) => { if (BARE.test(m.UTF8ToString(m._poc_mesh_texture(mesh)).split('\\').pop().toLowerCase().replace(/\.[^.]+$/, ''))) return; m._poc_mesh_tint(mesh, tint); for (const [wave, at, ...rgb] of list) if (at < 0 || at === i) m._poc_mesh_layer(mesh, wave, ...rgb); };
     const skeleton = url => { if (!skeletons.has(url)) skeletons.set(url, withBytes(bytes.get(url), (p, n) => check(m._poc_skeleton(p, n)))); return skeletons.get(url); };
     for (const k of cast) {
       const id = check(m._poc_kind(skeleton(k.skeleton), k.idle, k.walk, k.scale ?? 1, k.idleKeys ?? 0, k.walkKeys ?? 0, k.z ?? 0)); ids.push(id);
-      for (const [part, base, light = -1] of [...k.parts.map(p => [p, 0, k.glow]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) shine.add(base0 + dirs.length); dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } }
+      for (const [part, base, light = -1, set] of [...k.parts.map((p, i) => [p, 0, k.glow, k.lv?.[i] && setOf(...k.lv[i])]), ...(k.attach ?? []).map(a => [a.file, withBytes(place(a).buffer, p => check(m._poc_attach(id, skeleton(a.file), p, a.keys ?? 1))), a.glow, setOf(a.id, a.lv)])]) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n, base))); for (let i = 0; i < n; i++) { if (i === light) bright.add(base0 + dirs.length); if (set) glaze(base0 + dirs.length, i, set); dirs.push([part.slice(0, part.lastIndexOf('/') + 1), k.cls]); } }
       if (k.armed) m._poc_kind_armed(id, ...k.armed);
     }
     files_.clear();
@@ -51,7 +61,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     dirs.forEach(([dir, cls], i) => { const name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = (cls !== undefined && skin(cls, name)) || dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
-      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, shine.has(i) || BRIGHT.test(base) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
+      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, bright.has(i) || BRIGHT.test(base) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
     return ids;
   }
@@ -66,23 +76,23 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   // Roupa: cada combinação de classe e peças vira um tipo próprio. As mais antigas que ninguém usa são soltas.
   const looks = new Map(), worn = new Map(); let items = null;
   const dressed = (cls, ids) => {
-    const key = cls + ':' + ids; let l = looks.get(key); if (l) { looks.delete(key); looks.set(key, l); return l; }
-    l = (async () => { items ??= fetch('/api/outfits').then(r => { if (!r.ok) throw new Error('/api/outfits'); return r.json(); }).catch(e => { items = null; throw e; }); const [id] = await loadCast([outfit(cls, CLASSES[cls], ids, await items)]); l.id = id; return id; })();
+    ids = tidy(ids); const key = cls + ':' + ids; let l = looks.get(key); if (l) { looks.delete(key); looks.set(key, l); return l; }
+    l = (async () => { items ??= fetch('/api/outfits').then(r => { if (!r.ok) throw new Error('/api/outfits'); return r.json(); }).catch(e => { items = null; throw e; }); const [id] = await loadCast([outfit(cls, CLASSES[cls], ids.slice(0, 8), await items, ids.slice(8))]); l.id = id; return id; })();
     looks.set(key, l); l.catch(e => { missing.push('roupa ' + key + ': ' + e.message); looks.delete(key); });
     if (looks.size > 40) for (const [k, o] of looks) { if (looks.size <= 32) break; if (o.id === undefined || [...worn.values()].includes(k)) continue; looks.delete(k); m._poc_kind_drop(o.id); }
     return l;
   };
   // Veste um personagem que está à vista. Até a roupa chegar ele continua com a anterior.
   const dress = async (actor, ids) => {
-    const cls = m._poc_type_of(actor); if (cls < 0 || cls > 15) return; const key = cls + ':' + ids; worn.set(actor, key);
+    const cls = m._poc_type_of(actor); if (cls < 0 || cls > 15) return; ids = tidy(ids); const key = cls + ':' + ids; worn.set(actor, key);
     try { const [id] = await Promise.all([dressed(cls, ids), type(cls)]); await new Promise(requestAnimationFrame); if (worn.get(actor) === key) m._poc_dress(actor, id); } catch { /* fica com a roupa anterior */ }
   };
-  const look = items => Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF); // casas 0 a 7, como a mensagem 9 do servidor
+  const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => items?.[p]?.lv ?? 0)]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
   const strip = actor => worn.delete(actor);
   // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.
   const HEIGHT = { 7: -160, 8: -100, 9: -50, 10: -70, 11: 0 }, goods = new Map();
   const good = (it, cls) => {
-    const key = it.model.toLowerCase() + ':' + cls; if (!goods.has(key)) { const f = ITEM + it.model, g = it.id >> 9; goods.set(key, loadCast([{ skeleton: g >= 7 && g <= 11 ? PLAYER + 'player.bmd' : f, idle: 0, walk: 0, parts: [f], cls, glow: glow(it.id) }]).then(([id]) => id)); goods.get(key).catch(() => goods.delete(key)); }
+    const key = `${it.model.toLowerCase()}:${cls}:${step(it.lv)}`; if (!goods.has(key)) { const f = ITEM + it.model, g = it.id >> 9; goods.set(key, loadCast([{ skeleton: g >= 7 && g <= 11 ? PLAYER + 'player.bmd' : f, idle: 0, walk: 0, parts: [f], cls, glow: glow(it.id), lv: [[it.id, it.lv]] }]).then(([id]) => id)); goods.get(key).catch(() => goods.delete(key)); }
     return goods.get(key);
   };
   // Devolve os pixels do item num retângulo de w x h pontos, com folga em volta; k são pixels por ponto e turn, o giro sob o ponteiro.
@@ -142,5 +152,5 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, withBytes, loadCast, look, dressed, dress, strip, worn, good, icon, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, withBytes, loadCast, look, dressed, dress, strip, worn, good, icon, step, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }

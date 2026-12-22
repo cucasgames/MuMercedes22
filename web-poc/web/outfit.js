@@ -45,14 +45,14 @@ export function armed(cls, right, left) {
   if (g === 5) return n >= id(5, 14) && n <= id(5, 20) ? [17, 58] : two ? [14, 55] : [11, 52]; return bare(cls);
 }
 
-// Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; items: id -> [modelo, KindB, duas mãos].
-export function outfit(cls, body, ids, items) {
+// Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; lv: o nível de cada uma; items: id -> [modelo, KindB, duas mãos].
+export function outfit(cls, body, ids, items, lv = []) {
   const at = p => ids[p] === NONE || !items[ids[p]] ? null : [ids[p], items[ids[p]][1], !!items[ids[p]][2]], file = p => ITEM + items[ids[p]][0], attach = [], both = (bone, m) => ({ use: [bone, m], town: [bone, m] });
   for (const p of [0, 1]) {
     const it = at(p); if (!it) continue; const [n, kb] = it, second = kb === 8 || (p === 1 && kb !== 10), back = [47, onBack(n, kb, second)], hand = [second ? 42 : 33, ME];
-    attach.push({ file: file(p), glow: glow(n), ...(kb === 89 ? both(17, times(angle(0, 0, 0, 26, 20, 25), grow(1.12))) : kb === 90 ? both(33, ME) : kb === 114 ? both(42, ME) : n === id(4, 7) || n === id(4, 15) || kb === 75 ? { use: back, town: back } : kb === 14 ? { use: hand, town: [-1, ME] } : { use: hand, town: back }) });
+    attach.push({ file: file(p), id: n, lv: lv[p] ?? 0, glow: glow(n), ...(kb === 89 ? both(17, times(angle(0, 0, 0, 26, 20, 25), grow(1.12))) : kb === 90 ? both(33, ME) : kb === 114 ? both(42, ME) : n === id(4, 7) || n === id(4, 15) || kb === 75 ? { use: back, town: back } : kb === 14 ? { use: hand, town: [-1, ME] } : { use: hand, town: back }) });
   }
-  if (at(7)) attach.push({ file: file(7), glow: glow(ids[7]), bone: 47, z: 15, keys: .25 * T });
-  return { ...body, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), attach, armed: armed(cls, at(0), at(1)) };
+  if (at(7)) attach.push({ file: file(7), id: ids[7], lv: lv[7] ?? 0, glow: glow(ids[7]), bone: 47, z: 15, keys: .25 * T });
+  return { ...body, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

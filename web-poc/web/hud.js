@@ -50,7 +50,7 @@ export async function hud(cli, canvas) {
     for (const t of [...tags.values()]) if (!seen.has(t.id)) drop(t);
   }
   const utf8 = new TextDecoder(), packet = d => {
-    const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 8 }, (_, i) => v.getUint16(5 + i * 2, true))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
+    const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 16 }, (_, i) => i < 8 ? v.getUint16(5 + i * 2, true) : v.getUint8(13 + i))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
     const text = utf8.decode(d.subarray(5));
     if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); }
     if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >

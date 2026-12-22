@@ -56,7 +56,7 @@ export function loadItems(dataDir, clientData) {
   function put(char, it) { const b = bag(char); b[-1] = view(it); for (let p = BAG; p < BAG_END; p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
   // Devolve '' e muda de lugar, ou o motivo da recusa.
   function move(char, from, to) { const why = refusal(bag(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
-  // O que os outros veem: mãos, armadura e asa (casas 0 a 7). 0xFFFF é vazio.
-  const look = char => Array.from({ length: 8 }, (_, p) => char.items[p]?.id ?? 0xFFFF);
+  // O que os outros veem: mãos, armadura e asa (casas 0 a 7), com o nível, que decide o brilho. 0xFFFF é vazio.
+  const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, char.items[p]?.lv ?? 0]);
   return { defs, view, bag, equip, put, move, look };
 }

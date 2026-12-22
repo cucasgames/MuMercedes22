@@ -58,7 +58,7 @@ const connect = async (t) => { t ??= await newTicket(); if (!t.kept) Object.assi
     if (d[0] === 2) { const id = d.readUInt32LE(1); c.steps.push({ id, from: [d[5], d[6]], to: [d[7], d[8]], ms: d.readUInt16LE(9), at: performance.now() }); c.pos.set(id, [d[7], d[8]]); }
     if (d[0] === 6) c.rejects++;
     if (d[0] === 7) c.said.push([d.readUInt32LE(1), d.toString('utf8', 5)]);
-    if (d[0] === 9) c.looks.set(d.readUInt32LE(1), Array.from({ length: 8 }, (_, i) => d.readUInt16LE(5 + i * 2)));
+    if (d[0] === 9) c.looks.set(d.readUInt32LE(1), Array.from({ length: 16 }, (_, i) => i < 8 ? d.readUInt16LE(5 + i * 2) : d[13 + i]));
     if (d[0] === 10) c.moves.push([...d.subarray(5)]);
     if (d[0] === 8) c.names.set(d.readUInt32LE(1), d.toString('utf8', 5));
   });
@@ -100,7 +100,7 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
 
 // Itens: 0 a 11 é o corpo, 12 a 75 a mochila. O cavaleiro nível 1 veste a armadura de volta, mas não a espada que pede 203 de força.
 { const mv = async (from, to) => { const n = a.moves.length; a.ws.send(Buffer.from([4, from, to])); for (let i = 0; i < 40 && a.moves.length === n; i++) await wait(10); assert.deepEqual(a.moves.at(-1).slice(1), [from, to]); return a.moves.at(-1)[0]; };
-  const me = s.accounts.data['acc' + a.t.name.slice(1)].chars[0], it = me.items, [sword, armor, short, small] = [it[0], it[3], it[12], it[13]]; assert.deepEqual([sword.id, armor.id, short.id, small.id], [14, 8 * 512 + 62, 1, 6 * 512]); assert.equal(b.looks.get(a.id)[3], armor.id);
+  const me = s.accounts.data['acc' + a.t.name.slice(1)].chars[0], it = me.items, [sword, armor, short, small] = [it[0], it[3], it[12], it[13]]; assert.deepEqual([sword.id, armor.id, short.id, small.id], [14, 8 * 512 + 62, 1, 6 * 512]); assert.equal(b.looks.get(a.id)[3], armor.id); assert.equal(b.looks.get(a.id)[11], armor.lv);
   assert.equal(await mv(3, 52), 0); await wait(30); assert.equal(b.looks.get(a.id)[3], 0xFFFF); assert.equal(it[52], armor); assert.equal(it[3], undefined);
   assert.equal(await mv(52, 2), 1); assert.equal(await mv(52, 53), 0); assert.equal(await mv(53, 3), 0); await wait(30); assert.equal(b.looks.get(a.id)[3], armor.id); // sobrepor a si mesmo pode
   assert.equal(await mv(0, 12), 1); assert.equal(await mv(0, 75), 1); assert.equal(await mv(0, 99), 1); assert.equal(await mv(40, 41), 1); // ocupado, fora, inexistente e vazio
