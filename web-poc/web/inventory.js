@@ -2,6 +2,7 @@
 // Chamadas e alinhamento lidos do main.exe: janela em 0x008EB39B e dica em 0x00CA4B01.
 import { call, get, lift, path } from './avm1.js';
 import { font } from './gfx.js';
+import { groupOf } from './hotkeys.js';
 import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, refusal, ROWS } from './rules.js';
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
@@ -15,6 +16,8 @@ const WHY = { classe: 'Sua classe não pode usar este item.', requisito: 'Você 
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
 const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
 const NEED = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando' };
+// Opções de um excelente, na ordem de ExcellentOptions.xml; cada uma é um bit, a primeira no 32.
+const EXC_ARMS = ['Chance de dano excelente +10%', 'Dano +1 a cada 20 níveis', 'Dano +2%', 'Velocidade de ataque +7', 'Vida recuperada ao matar: vida/8', 'Mana recuperada ao matar: mana/8'], EXC_WEAR = ['Vida máxima +4%', 'Mana máxima +4%', 'Dano recebido -4%', 'Reflete 5% do dano', 'Taxa de defesa +10%', 'Zen dos monstros +30%'];
 export function describe(it, who, classes, price = '') {
   const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', full = it.exc ? 'Excellent ' + it.name : it.name, out = [line(it.lv ? `${full} +${it.lv}` : full, it.exc || it.set ? GREEN : it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
   if (price) out.push(line(price, GOLD), gap);
@@ -24,12 +27,13 @@ export function describe(it, who, classes, price = '') {
   for (const k in NEED) if (it.req[k]) { out.push(line(`${NEED[k]}: ${it.req[k]}`, miss[k] ? RED : WHITE)); if (miss[k]) out.push(line(`(faltam ${miss[k]})`, RED)); }
   if (it.part >= 0 && it.classes.some(c => !c)) { out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${classes[i]}${c > 1 && c <= 5 ? ` (evolução ${c})` : ''}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
   if (it.luck || it.opt) out.push(gap);
+  if (it.exc) { const list = [1, 2].includes(it.ka) ? EXC_ARMS : [3, 4].includes(it.ka) ? EXC_WEAR : []; if (list.length) out.push(gap); list.forEach((t, i) => { if (it.exc & 32 >> i) out.push(line(t, BLUE)); }); }
   if (it.luck) out.push(line('Sorte (Jewel of Soul: +25% de chance)', BLUE), line('Sorte (dano crítico: +5%)', BLUE));
   if (it.opt) out.push(line(wing ? `Opção adicional: nível ${it.opt}` : g < 6 ? `Dano adicional +${it.opt * 4}` : g === 6 ? `Taxa de defesa adicional +${it.opt * 5}` : g < 12 ? `Defesa adicional +${it.opt * 4}` : `Recuperação automática de vida ${it.opt}%`, BLUE));
   return out.join('');
 }
 
-export async function inventory({ cli, S, system, store }) {
+export async function inventory({ cli, S, system, store, use, changed }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
   let bag = {}, who = null, classes = [], open = false, held = null, over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0];
@@ -54,7 +58,7 @@ export async function inventory({ cli, S, system, store }) {
     const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, mark(it), it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
     cli.good(it, who.cls).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
   };
-  function sync() { // deixa as imagens iguais ao conteúdo da mochila
+  function sync() { changed(); // deixa as imagens iguais ao conteúdo da mochila
     for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, mark(it), it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
     if (open) for (const [k, it] of Object.entries(bag)) { const p = +k, r = area(p, it); if (r && !icons.has(p) && held?.from !== p) icons.set(p, make(goods, 'i' + p, p, it, r)); }
     states();
@@ -92,7 +96,7 @@ export async function inventory({ cli, S, system, store }) {
   function click(p) { if (held) return drop(); const at = under(p); if (at !== null && !waiting) lift_(at); }
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
-    if (held) return void release(); const a = under(p); if (a === null || waiting) return; light(null);
+    if (held) return void release(); const a = under(p); if (a === null || waiting) return; if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null);
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }
@@ -116,17 +120,19 @@ export async function inventory({ cli, S, system, store }) {
     if (on === open || (on && !who)) return; if (!on) { light(null); release(); over = null; } open = on; win.o._visible = on; send(frame.o, 'SetVisible', on); painted.clear(); if (on) { size = ''; fit(); } sync(); S.move(...S.mouse);
   }
   return {
-    external, start, toggle, release, get open() { return open; }, get held() { return held; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
+    external, start, toggle, release, get open() { return open; }, get held() { return held; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
     make, paint, width: () => S.w - home.world()[4], tip(html, r, node) { if (!html) return send(tip.o, 'SetInfoPopupClose'); const m = node.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], html); },
     show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },
     // Conteúdo novo mandado pelo servidor.
-    refresh(data) { bag = { ...data.items }; waiting = null; release(); send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); sync(); },
+    refresh(data) {
+      bag = { ...data.items }; if (waiting && bag[waiting[0]] && !bag[waiting[1]]) { bag[waiting[1]] = bag[waiting[0]]; delete bag[waiting[0]]; } else waiting = null; // a troca pedida ainda não chegou lá
+      if (held) { if (bag[held.from]?.id === held.it.id) held.it = bag[held.from]; else release(); } send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); sync(); },
     hide() { toggle(false); bag = {}; who = null; sync(); },
     // Resposta do servidor a uma troca: [recusado, de, para].
     answer(no, a, b) { if (!waiting) return; waiting = null; if (!no) return; bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },
-    // Fora da janela não há onde soltar: o item volta para o lugar.
-    outside() { if (!held) return false; release(); system('Largar itens no chão ainda não existe na versão web.'); return true; },
+    // Fora da janela: larga no chão, na casa sob o ponteiro. O servidor decide e manda a mochila de volta.
+    outside(tile) { if (!held) return false; const p = held.from; release(); if (tile >= 0) cli.withBytes(new Uint8Array([11, p, tile & 255, tile >> 8]), (q, n) => cli.m._poc_send(q, n)); return true; },
     tick(now) { if (!open) return; fit(); const e = held ? null : icons.get(lit); if (e && e.kind >= 0) paint(e, now * .2 % 360); shimmer(e); },
   };
 }

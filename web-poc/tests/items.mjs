@@ -33,7 +33,7 @@ const code = await withChrome(async open => {
     await click(12, 2); assert.equal(mine[0]?.id, 1); assert.ok(await has(0)); // a espada curta da loja serve
     // Arrastar sem soltar o botão, largar fora da janela e fechar com Esc.
     const small = +Object.keys(mine).find(k => mine[k].id === 14 * 512); await fire(['pointermove', 'pointerdown'], await at(small)); await move(await at(75)); await fire(['pointerup'], await at(75)); await wait(400); assert.equal(mine[75]?.id, 14 * 512);
-    await click(75); await fire(['pointermove', 'pointerdown', 'pointerup'], [300, 200]); await wait(300); assert.equal(await a.ev('H.bag.held'), null); assert.equal(mine[75]?.id, 14 * 512); assert.equal(await a.ev('cli.m._poc_stat(12)'), steps, 'andou com a janela aberta');
+    await click(75); await fire(['pointermove', 'pointerdown', 'pointerup'], [300, 200]); await wait(300); assert.equal(await a.ev('H.bag.held'), null); assert.equal(mine[75], undefined); assert.ok([...s.loots.values()].some(l => l.it?.id === 14 * 512), 'não caiu no chão'); assert.equal(await a.ev('cli.m._poc_stat(12)'), steps, 'andou com a janela aberta');
     const cost = await a.ev(`(async()=>{const f=H.frame,t=[];H.frame=(...x)=>{const s=performance.now();f(...x);t.push(performance.now()-s)};await new Promise(r=>setTimeout(r,2000));H.frame=f;t.sort((p,q)=>p-q);return {quadros:t.length,mediaMs:t.reduce((p,q)=>p+q,0)/t.length,p95Ms:t[t.length*.95|0]}})()`); console.log('janela aberta:', cost);
     await key(a, 'Escape', 27); await wait(300); assert.equal(await a.ev('H.bag.open'), false);
     // As 16 classes com o conjunto de teste: na cidade (armas nas costas) e no campo (armas na mão).

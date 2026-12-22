@@ -20,6 +20,7 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/items.mjs     # inventário, dica, troca de lugar e roupa das 16 classes
     node tests/shop.mjs      # lojas: conversa, preço, compra e venda
     node tests/combat.mjs    # combate: golpes, dano, morte, nível, revide e volta
+    node tests/drops.mjs     # itens no chão, poções e atalhos
     node tests/colors.mjs    # brilho por conjunto e capas
     node tests/auras.mjs     # excelentes, conjuntos e auras de +9 a +15
     node tools/lang.mjs ../MuClient "Text(kor).txt"   # textos do cliente (sem o nome, lista os arquivos)

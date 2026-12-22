@@ -305,3 +305,35 @@ Fotos: `loja-npc.png`, `loja-pocoes.png`, `loja-dica.png` e `loja-ferreiro.png`.
 **Nível máximo.** O combate usa `MaxNormalLevel` do `Common.ini`, que é 400. Os níveis seguintes, até o total de 1800, são de outra árvore e ainda não existem aqui.
 
 **Provas.** `npm test` confere as contas e uma luta completa pela rede. `node tests/combat.mjs` faz a mesma luta na tela e fotografa em `results/combate-*.png`. Nada foi comparado com o cliente original em execução.
+
+## 16. Itens no chão e poções
+
+Monstro morto pode largar um item, uma maçã ou zen. O jogador pega com clique (o personagem anda até lá) ou com a barra de espaço. Pode largar no chão o que está na mochila ou no corpo e beber poções pela mochila ou pelos atalhos Q, W, E e R.
+
+| Regra | Origem | Onde está |
+| :--- | :--- | :--- |
+| Sorteio da queda (maçã até o nível 20, lista geral, lista por monstro, zen) | `ItemDropControl.cpp` e `Data/Items/Drop` | `server/drops.mjs` |
+| Opções de um item excelente | `ExcellentOptions.xml` | `server/drops.mjs` |
+| Prazo no chão (item 20 s, zen 15 s), dono por 10 s, alcance de 2 casas | `MapClass.cpp` e os arquivos de `Data/Items/Drop` | `server/server.mjs` |
+| O que não pode ser largado | `CGItemDropRequest` e `ItemList.xml` | `server/drops.mjs` |
+| Quanto cada poção recupera e em quantos segundos | `CGUseItemRecv` e `Common.ini` | `server/drops.mjs` |
+| Queda, giro e escala no chão, moedas, cor do nome, sons, grupos dos atalhos | `main.exe` (endereços em `wiki/Main_EXE.md`) | `src/main.cpp`, `web/loot.js`, `web/ground.json`, `web/hotkeys.js` |
+
+**Mensagens novas.** Para o servidor: 10 pegar, 11 largar, 12 usar, 13 registrar atalho. Para a página: 17 item no chão, 18 item some.
+
+**Zen.** Como no servidor, só cai se o monstro já perseguia quem o matou. Monstro morto no primeiro golpe não larga zen.
+
+**Diferença do cliente original.** Lá o atalho se registra com Ctrl + tecla. No navegador, Ctrl+W fecha a aba. Aqui basta apontar para o item na mochila aberta e apertar Q, W, E ou R. Sem item sob o ponteiro, a tecla usa o atalho.
+
+**Estimado ou escolhido:**
+
+- a caixa onde o clique acerta o item;
+- a escala no chão dos itens sem escala própria (0,8, ou 0,7 nos grupos 3 e 4 e em parte do 5), lida da criação do objeto e não vista em execução;
+- largar a até 3 casas do personagem; mais longe, o item cai nos pés dele (o servidor original não confere a distância);
+- os nomes começam visíveis e a tecla Alt os esconde;
+- a barra de espaço pega o item mais próximo; o cliente pega o primeiro da tabela dele, no mesmo alcance;
+- o momento do som de beber e os avisos em português.
+
+**Não feito:** efeito das opções excelentes no combate (só aparecem na dica), pergaminho de volta à cidade, Ale, caixas e fogos com efeito próprio, itens de evento, juntar pilhas ao pegar, divisão com o grupo. O antídoto é gasto, mas veneno ainda não existe. Nada gasta mana ou SD por enquanto.
+
+**Provas.** `npm test` confere sorteio, dono, prazo, espaço, recusas, poções e atalhos pela rede. `node tests/drops.mjs` repete na tela, inclusive com um monstro morto de verdade, e fotografa em `results/chao-*.png`. Nada foi comparado com o cliente original em execução.

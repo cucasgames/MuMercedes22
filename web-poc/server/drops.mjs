@@ -1,0 +1,71 @@
+// O que cai dos monstros, o que as poções fazem e o que pode ser largado. Sorteios de ItemDropControl.cpp; poções de CGUseItemRecv (protocol.cpp) e gObjRestPotionFill (user.cpp).
+import fs from 'node:fs';
+import path from 'node:path';
+const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= a && v <= b;
+const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
+const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.random() * n)) {
+  const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
+  const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
+  const all = rows('Items/Drop/AllMonsterBag.xml'), each = rows(`Items/Drop/EachMonsterMapDrop/MonsterMap_(${map})_Bag.xml`), common = ini('Common.ini');
+  const xml = read('Items/ExcellentOptions.xml'), section = xml.match(/<Common>[\s\S]*?<\/Common>/g); // o primeiro bloco traz as opções; o segundo, quantas cada item recebe
+  const options = [...section[0].matchAll(/<Option ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ n: +a.Number, kinds: Array.from({ length: 9 }, (_, i) => +a['ItemKindA_' + (i + 1)]), rate: +a.Rate }));
+  const amounts = new Map([...section[1].matchAll(/<Kind ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => [+a.A, COUNT.map(c => +a[c] || 0)])), TOP = common('Is28Option') ? 8 : 5;
+
+  const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(p.level, e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
+  const pick = list => { let n = 1 + roll(1000000); for (const e of list) if ((n -= e.Rate) <= 0) return e; return null; };
+  const grade = e => e.MaxLevel <= 0 ? 0 : e.MaxLevel <= e.MinLevel ? e.MinLevel : e.MinLevel + roll(e.MaxLevel - e.MinLevel + 1);
+  // Opções de um excelente sorteado: MakeRandomExcOption. Cada uma é um bit, na ordem do protocolo.
+  function excellent(kind) {
+    const table = amounts.get(kind); if (!table) return 0; let r = roll(10001), n = table.findIndex(v => (r -= v) <= 0) + 1; const open = options.filter((o, i) => o.rate && o.n < 6 && o.kinds.includes(kind) && options.findIndex(q => q.n === o.n && q.kinds.includes(kind)) === i); let bits = 0;
+    n = Math.min(n, open.length); while (n > 0) { const i = roll(open.length); if (roll(10000) + 1 > open[i].rate) continue; bits |= 1 << (5 - open[i].n); open.splice(i, 1); n--; } return bits;
+  }
+  function forge(e) {
+    const d = items.defs.get(id(e.Cat, e.Index)), exc = e.Exc === -2 ? excellent(d.ka) : 0, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
+    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; if (exc) it.exc = exc; it.dur = e.Durability || items.durability(d, it.lv, it); return it;
+  }
+  // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
+  function fall(p, m, exp) {
+    const out = []; if (p.level <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
+    const r = roll(2396); let e = null;
+    if (r < 180) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < 2180) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
+    else if (r < 2393 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
+    if (e) out.push({ it: forge(e) }); return out;
+  }
+
+  // Largar no chão: devolve o motivo da recusa ou ''.
+  const NO = new Set([id(12, 30), id(12, 31), id(13, 36), id(13, 37), id(13, 39), id(14, 13), id(14, 14), id(14, 16), id(12, 15)]), MAX_LEVEL = +/MaxItemLevelDrop="(\d+)"/.exec(read('PlayerKillSystem.xml'))[1];
+  const SPECIAL = new Set([id(14, 11), id(14, 51), id(14, 63)]); // caixas e fogos têm efeito próprio ao cair
+  function bound(it) {
+    const d = items.defs.get(it.id); if (SPECIAL.has(it.id)) return 'Este item ainda não pode ser largado na versão web.';
+    return !d.dump || d.ka === 6 || NO.has(it.id) || between(it.id, id(13, 0), id(13, 3)) || between(it.id, id(12, 0), id(12, 6)) || between(it.id, id(12, 36), id(12, 40)) || (it.lv > MAX_LEVEL && it.id < id(12, 0)) || it.exc || it.set ? 'Este item não pode ser largado no chão.' : '';
+  }
+  const open = i => between(i, id(14, 0), id(14, 10)) || i === id(4, 7) || i === id(4, 15) || i === id(14, 64); // largados, já nascem sem dono
+
+  // ---- poções
+  const rate = k => common(k), HEAL = ['AppleRecRate', 'SmallHealingPotionRecRate', 'HealingPotionRecRate', 'LargeHealingPotionRecRate'].map(rate), MANA = ['Small', '', 'Large'].map(s => rate(s + 'ManaPotionRecRate')), SD = ['Small', '', 'Large'].map(s => rate(s + 'SDPotionRecRate'));
+  const BOTH = ['Small', '', 'Large'].map(s => [rate(s + 'ComplexPotionShieldRecRate'), rate(s + 'ComplexPotionHPRecRate')]), MORE = rate('HealPotionsRecBonus'), MORE_MANA = rate('ManaPotionsRecBonus');
+  const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : null;
+  // p: jogador no mundo (hp, mp, sd atuais e fill, o que ainda falta entrar); max: { life, mana, sd }. Devolve false se não bebeu.
+  function drink(p, it, max, now) {
+    const f = family(it.id); if (!f || now - (p.drank[f] ?? 0) < 100) return false; p.drank[f] = now; const i = it.id & 511, value = items.defs.get(it.id).value;
+    const pour = (k, top, t, left) => { const was = p.fill[k]; if (was?.left > 0) p[k] = Math.min(top, p[k] + was.left); p.fill[k] = { max: t, left: t, count: left }; };
+    if (f === 'hp') {
+      let t = Math.max(0, value * 10 - it.lv * 2) + int(int(max.life) * (HEAL[i] + (it.lv > 0 ? MORE : 0)) / 100);
+      if (i === 0 && it.lv < 2) { const rest = p.fill.hp?.left ?? 0; p.hp = Math.min(max.life, p.hp + rest + t); p.fill.hp = null; } // a maçã entra toda na hora
+      else pour('hp', max.life, t, it.lv === 1 ? 2 : 3);
+    } else if (f === 'mp') p.mp = Math.min(max.mana, p.mp + Math.max(0, value * 10 - it.lv) + int(max.mana * (MANA[i - 4] + (it.lv > 0 ? MORE_MANA : 0)) / 100));
+    else if (f === 'sd') pour('sd', max.sd, int(max.sd * SD[i - 35] / 100), 2);
+    else if (f === 'both') { pour('sd', max.sd, int(max.sd * BOTH[i - 38][0] / 100), 4); pour('hp', max.life, int(int(max.life) * BOTH[i - 38][1] / 100), 4); }
+    return true;
+  }
+  // Uma vez por segundo: a vida e o SD da poção entram aos poucos. Devolve true se mudou algo.
+  function soak(p, max) {
+    let did = false; for (const [k, top] of [['hp', max.life], ['sd', max.sd]]) { const f = p.fill[k]; if (!f || f.left <= 0) continue;
+      const part = k === 'hp' ? int(f.max * ({ 2: 54, 4: 25 }[f.count] ?? 34) / 100) : int(f.max / f.count), n = Math.min(f.left, Math.max(1, part)); f.left -= n; p[k] += n; if (p[k] >= top) { p[k] = top; f.left = 0; } did = true; }
+    return did;
+  }
+  return { fall, bound, open, family, drink, soak, excellent };
+}

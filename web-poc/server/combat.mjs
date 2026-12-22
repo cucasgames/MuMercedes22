@@ -66,7 +66,9 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, m.level); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, 0)) / 100); return { kind: NORMAL, dmg: Math.max(0, dmg) };
   }
   // Experiência de um monstro para quem fez a parte `share` do dano.
-  function reward(level, m, share) { const L = m.expLevel || m.level * 4; let e = int(level <= m.level ? base[0]([level, level, L, level]) : base[1]([L, level, L, level])); if (e <= 0) e = int(base[2]([level, L])); return int(int(e * share) * rate); }
+  // worth é o valor antes do multiplicador do servidor: é dele que sai o zen.
+  function worth(level, m, share) { const L = m.expLevel || m.level * 4; let e = int(level <= m.level ? base[0]([level, level, L, level]) : base[1]([L, level, L, level])); if (e <= 0) e = int(base[2]([level, L])); return int(e * share); }
+  const reward = (level, m, share) => int(worth(level, m, share) * rate);
   // Soma a experiência (gObjLevelUp): passa no máximo um nível por vez e o excesso se perde. next(L): total que o nível L pede.
   function gain(c, exp, next) {
     if (c.level >= maxLevel) return false; c.exp = (c.exp ?? 0) + exp; if (c.exp < next(c.level)) return false;
@@ -79,5 +81,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   }
   // Recuperação por segundo, conforme o tempo desde o último golpe dado ou recebido, até o nível 100.
   const heal = (level, idle) => level > 100 || idle < 10000 ? 0 : idle < 15000 ? 1 : idle < 25000 ? 5 : 10;
-  return { stats, strike, suffer, reward, gain, lose, heal, maxLevel };
+  return { stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
 }

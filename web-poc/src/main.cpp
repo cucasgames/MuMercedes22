@@ -48,12 +48,16 @@ struct Actor {
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
 
+// Item ou zen no chão. No ar gira e cai; no chão fica no ângulo do item. zen: valor, que decide quantas moedas se veem.
+struct Loot { int kind = 0, group = 0, zen = 0; float x = 0, y = 0, z = 0, speed = 0, rest[3] = {}, scale = 1; bool air = false; double wait = 0; };
+constexpr float LIFT[] = {-160, -100, -50, -70, 0}; // grupos 7 a 11, modelados sobre o corpo: 0x016148C4
+
 struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
 GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint;
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
-std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
+std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
 uint32_t myId = 0, prey = 0; // prey: monstro que o jogador mandou atacar
 EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
@@ -150,6 +154,21 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
     // Animate mistura prior -> inteiro(frame) pela fração, então o destino é k+1.
     model.Animate(a.action, a.action, (float)std::min(k + 1, model.actions[a.action].keys - 1) + (f - k), (float)k, b, out);
     if (!kind.extra.empty()) PoseExtras(kind, a.town, out);
+}
+
+float LootGround(const Loot& l) { return world::terrain.HeightAt(l.x, l.y) + (l.group < 6 ? 70 : 30); }
+// Queda: MoveItems, 0x015F70E9, a 25 passos por segundo.
+void Fall(Loot& l, float dt) {
+    if (!l.air) return; const float floor = LootGround(l); for (l.wait += dt; l.wait >= .04 && l.air; l.wait -= .04) { l.z += l.speed; l.speed -= 6; if (l.z <= floor) { l.z = floor; l.air = false; } }
+}
+// Moedas de um monte: 0x015F6553. As demais coisas são uma peça só.
+template <class F> void EachPiece(uint32_t id, const Loot& l, F pose) {
+    static int dice[100]; static bool cast = false; if (!cast) { cast = true; for (int& d : dice) d = std::rand(); }
+    Body b; for (int i = 0; i < 3; i++) b.angle[i] = l.rest[i]; b.scale = l.scale; b.origin[0] = l.x; b.origin[1] = l.y; b.origin[2] = l.z;
+    if (l.air) { b.angle[0] = l.group == 6 ? 0 : -l.speed * 10; b.angle[1] = l.group == 6 ? -l.speed * 10 : 0; }
+    if (l.zen) { const int n = std::clamp((int)(std::sqrt((float)l.zen) / 2), 3, 80); for (uint32_t j = 1; j < (uint32_t)n; j++) { Body c = b; c.angle[2] = (float)(dice[(id * 20 + j) % 100] % 360); const float r = c.angle[2] * .01745329f, d = (float)(dice[(id + j) % 100] % (n + 20)); c.origin[0] += std::cos(r) * d; c.origin[1] += std::sin(r) * d; pose(c); } return; }
+    if (l.group >= 7 && l.group <= 11) { float R[3][4]; AngleMatrix(b.angle, R); for (int i = 0; i < 3; i++) b.origin[i] += R[i][2] * LIFT[l.group - 7] * l.scale; }
+    pose(b);
 }
 
 // Cor do item conforme o nível: RenderPartObjectEffect, 0x015EDF9B a 0x015EE3E1. 1: +3 e +4; 2: +5 e +6; 3: +7 e +8; 4: +9 em diante.
@@ -285,12 +304,12 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
-    else if ((d[0] >= 7 && d[0] <= 13) || d[0] == 16) ToPage(d, (int)n);
+    else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18)) ToPage(d, (int)n);
     return true;
 }
 void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
-bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); myId = prey = 0; return true; }
+bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); loots.clear(); myId = prey = 0; return true; }
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -343,6 +362,7 @@ API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) 
 // Solta as malhas de um tipo que ninguém mais usa.
 API void poc_kind_drop(int kind) {
     for (auto& [id, a] : actors) if (a.kind == kind) return;
+    for (auto& [id, l] : loots) if (l.kind == kind) return;
     for (auto& g : gpu) if (g.kind == kind && g.vao) { glDeleteVertexArrays(1, &g.vao); glDeleteBuffers(1, &g.vbo); gpuBytes -= (size_t)g.count * sizeof(Vertex); g.vao = g.vbo = g.tex = 0; g.count = 0; }
     std::erase_if(layers, [&](const Layer& l) { return gpu[l.mesh].kind == kind; });
 }
@@ -441,14 +461,17 @@ API void poc_frame(float dt, int w, int h) {
     fx::Step(dt, hero, me != actors.end() ? (int)(me->second.still * 25) : look[0] >= 0 ? 0 : -1); std::vector<Actor> animals;
     for (auto& b : fx::boids) if (b.live && boidKind[b.bird] >= 0) { Actor a; a.kind = boidKind[b.bird]; a.x = b.pos[0]; a.y = b.pos[1]; a.lift = b.pos[2]; a.angle = b.angle; a.anim = b.anim; a.size = b.scale; animals.push_back(a); }
     for (auto& a : crowd) a.anim += dt * IDLE_KEYS;
+    for (auto& [id, l] : loots) Fall(l, dt);
     // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.
     std::vector<int> first(kinds.size() + 1);
-    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[a.kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(a.x, a.y, l); for (int i = 0; i < 3; i++) l[i] += .3f; } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
+    auto store = [&](int kind, float x, float y) { float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(x, y, l); for (int i = 0; i < 3; i++) l[i] += .3f; };
+    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) { if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
+        for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
@@ -509,7 +532,7 @@ API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint
 API void poc_item(int from, int to) { if (!online) return; uint8_t b[3] = {4, (uint8_t)from, (uint8_t)to}; emscripten_websocket_send_binary(sock, b, 3); }
 
 // Pedido já montado pela página (loja).
-API void poc_send(const uint8_t* d, int n) { if (n > 0 && d[0] == 5) prey = 0; if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
+API void poc_send(const uint8_t* d, int n) { if (n > 0 && (d[0] == 5 || d[0] == 10)) prey = 0; if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
 
 // Ataca um monstro: o servidor leva o personagem até ele e bate uma vez. Repete ao fim de cada golpe, até o monstro morrer ou o jogador mandar outra coisa.
 API void poc_attack(uint32_t id) { if (!online) return; prey = id; Send(9, id); }
@@ -533,6 +556,35 @@ API uint32_t poc_pick(float x, float y) {
         if (x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1]) { best = id; near = w; }
     }
     return best;
+}
+// ---- itens no chão. O giro e a escala vêm da página; zen maior que zero desenha um monte de moedas.
+API void poc_loot(uint32_t id, int kind, int group, int tx, int ty, int fresh, float ax, float ay, float az, float scale, int zen) {
+    if (kind < 0 || kind >= (int)kinds.size()) return; Loot l; l.kind = kind; l.group = group; l.zen = zen; l.x = Center((uint8_t)tx); l.y = Center((uint8_t)ty); l.rest[0] = ax; l.rest[1] = ay; l.rest[2] = az; l.scale = scale;
+    if (fresh) { l.z = world::terrain.HeightAt(l.x, l.y) + 180; l.speed = 20; l.air = true; } else l.z = LootGround(l); loots[id] = l; // 0x014DD3E7
+}
+API void poc_loot_drop(uint32_t id) { loots.erase(id); }
+// Item sob o ponto. A caixa é escolha nossa: 35 para cada lado e 40 de altura.
+API uint32_t poc_loot_pick(float x, float y) {
+    uint32_t best = 0; float near = 1e9f;
+    for (auto& [id, l] : loots) {
+        const float g = world::terrain.HeightAt(l.x, l.y); float f[2], lo[2] = {9, 9}, hi[2] = {-9, -9}; const float w = Project(l.x, l.y, g, f); if (!w || w >= near) continue;
+        for (int k = 0; k < 8; k++) if (Project(l.x + (k & 1 ? 35 : -35), l.y + (k & 2 ? 35 : -35), g + (k & 4 ? 40 : 0), f)) for (int i = 0; i < 2; i++) { lo[i] = std::min(lo[i], f[i]); hi[i] = std::max(hi[i], f[i]); }
+        if (x > lo[0] && x < hi[0] && y > lo[1] && y < hi[1]) { best = id; near = w; }
+    }
+    return best;
+}
+// Item mais próximo do personagem até a distância dada, ou 0.
+API uint32_t poc_loot_near(float reach) { auto me = actors.find(myId); if (me == actors.end()) return 0; uint32_t best = 0; for (auto& [id, l] : loots) { const float d = std::hypot(l.x - me->second.x, l.y - me->second.y); if (d < reach) { reach = d; best = id; } } return best; }
+// Quantidade e, para cada item, id, x e y do nome na tela (x -1: fora dela).
+API double* poc_loots() {
+    static std::vector<double> out; out.assign(1, (double)loots.size());
+    for (auto& [id, l] : loots) { float p[2]; const bool seen = Project(l.x, l.y, l.z + 30, p) && p[0] > -.1f && p[0] < 1.1f && p[1] > -.1f && p[1] < 1.1f; out.insert(out.end(), {(double)id, seen ? p[0] : -1., seen ? p[1] : -1.}); } // 0x015F618D
+    return out.data();
+}
+// Casa do mapa sob o ponto da tela (y * 256 + x), ou -1.
+API int poc_tile(float x, float y) {
+    float d[3], hit[2]; x = x * 2 - 1; y = 1 - y * 2; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y; if (!world::Ray(eye, d, hit)) return -1;
+    const int tx = (int)std::floor(hit[0] / TILE), ty = (int)std::floor(hit[1] / TILE); return tx < 0 || ty < 0 || tx > 255 || ty > 255 ? -1 : ty * 256 + tx;
 }
 // Onde escrever os nomes: quantidade e, para cada jogador e para o alvo, id, tipo, x e y (x -1: fora da tela).
 API double* poc_labels(uint32_t target) {

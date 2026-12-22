@@ -86,6 +86,7 @@ try {
   })().catch(e => { window.telas = null; throw e; }));
   const key = (e, down) => {
     if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    if (e.key === 'Alt') { e.preventDefault(); if (down && !e.repeat) H.drops.toggle(); return; } // mostra ou esconde os nomes dos itens no chão
     if (e.ctrlKey || e.altKey || e.metaKey) return; if (['Tab', 'Enter', 'ArrowUp', 'ArrowDown', ' ', '/', "'"].includes(e.key)) e.preventDefault(); if (down && e.repeat && e.key === 'Enter') return;
     if (e.key === 'Escape' && !field.hidden) { if (down) H.send('chat', 'CloseEditText'); return; }
     if (down && !e.repeat && field.hidden) H.hotkey(e.keyCode); H.S.press(e.keyCode, down, e.key.length === 1 ? e.key.charCodeAt(0) : 0); if (!field.hidden && H.S.focus) field.value = H.S.focus.plain;
@@ -95,7 +96,7 @@ try {
   $('colisao').onchange = () => m._world_show_wall($('colisao').checked ? 1 : 0);
   const free = () => playing || visit;
   c.oncontextmenu = e => e.preventDefault();
-  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.outside()) return; if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else { const fx = e.clientX / c.clientWidth, fy = e.clientY / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0; if (type >= 456) H.talk(id); else if (type >= 256) m._poc_attack(id); else m._poc_click(fx * 2 - 1, 1 - fy * 2); } }; // NPC: conversa; monstro: ataca; chão: anda
+  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.held && H.bag.outside(m._poc_tile(e.clientX / c.clientWidth, e.clientY / c.clientHeight))) return; if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else { const fx = e.clientX / c.clientWidth, fy = e.clientY / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0, thing = active() && !(type >= 256) ? m._poc_loot_pick(fx, fy) : 0; if (thing) H.pick(thing); else if (type >= 456) H.talk(id); else if (type >= 256) m._poc_attack(id); else m._poc_click(fx * 2 - 1, 1 - fy * 2); } }; // NPC: conversa; monstro: ataca; item: pega; chão: anda
   c.onpointermove = e => { pointer = [e.clientX, e.clientY]; if (active() && !drag) { over = H.S.move(...at(e)); c.style.cursor = H.S.over ? 'pointer' : ''; if (held) return; } if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
   c.onpointerup = e => { if (held && H) H.S.up(...at(e), e.button === 2 ? 1 : 0); held = false; drag = null; }; c.onpointerleave = () => { pointer = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); if (active() && H.S.wheel(...at(e), -Math.sign(e.deltaY) * 3)) return; if (free()) m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
@@ -118,7 +119,7 @@ try {
           ui.hide(); scene = false; sound(); J.hidden = false; H.S.fit = 0; place(); H.show(data, { name: 'Lorencia', file: 'Navimap01.OZP' }); playing = true;
         });
         const watch = setInterval(async () => { if (m._poc_stat(7)) return; clearInterval(watch); playing = false; H.hide(); J.hidden = field.hidden = true; c.style.cursor = ''; scene = true; try { await ui.login('A conexão com o servidor caiu.'); sound(); } catch { fail('O servidor não responde. Recarregue a página.'); } }, 500);
-      } catch (e) { await ui.select(await post('characters'), name); const box = document.querySelector('#ui .aviso'); if (box) box.textContent = e.message; }
+      } catch (e) { console.error(e); await ui.select(await post('characters'), name); const box = document.querySelector('#ui .aviso'); if (box) box.textContent = e.message; }
     };
     ui = await screens(cli, $('ui'), { play, loading }); scene = true; sound();
     let data = null; try { data = await post('characters'); } catch (e) { if (e.status !== 401) throw e; } // recarregar a página mantém a sessão

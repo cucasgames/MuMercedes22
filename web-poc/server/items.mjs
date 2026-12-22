@@ -17,7 +17,7 @@ export function loadItems(dataDir, clientData) {
     for (const m of s.matchAll(/<Item ([^>]*)\/>/g)) {
       const a = attrs(m[1]); defs.set(id(g, +a.Index), {
         id: id(g, +a.Index), name: text(a.Name), part: +a.Slot, w: +a.Width, h: +a.Height, two: a.TwoHand === '1', ka: n(a.KindA), kb: n(a.KindB), stack: n(a.Overlap), classes: CLASSES.map(c => n(a[c])), model: a.ModelFile,
-        dmg: [n(a.DamageMin), n(a.DamageMax)], speed: n(a.AttackSpeed), drop: n(a.DropLevel), value: g === 14 || (g === 12 && +a.KindB === 56) ? n(a.Money) : 0, buyMoney: (g === 12 && +a.KindB !== 56) || g === 15 ? n(a.Money) : 0, type: n(a.Type), skill: n(a.SkillIndex), noSell: a.SellToNPC !== '1', noValue: a.NonValue === '1', def: n(a.Defense), block: n(a.SuccessfulBlocking), dur: n(a.Durability) + (g < 6 ? n(a.MagicDurability) : 0),
+        dmg: [n(a.DamageMin), n(a.DamageMax)], speed: n(a.AttackSpeed), dump: a.Dump === '1', drop: n(a.DropLevel), value: g === 14 || (g === 12 && +a.KindB === 56) ? n(a.Money) : 0, buyMoney: (g === 12 && +a.KindB !== 56) || g === 15 ? n(a.Money) : 0, type: n(a.Type), skill: n(a.SkillIndex), noSell: a.SellToNPC !== '1', noValue: a.NonValue === '1', def: n(a.Defense), block: n(a.SuccessfulBlocking), dur: n(a.Durability) + (g < 6 ? n(a.MagicDurability) : 0),
         req: { level: n(a.ReqLevel), str: n(a.ReqStrength), agi: n(a.ReqDexterity), vit: n(a.ReqVitality), ene: n(a.ReqEnergy), cmd: n(a.ReqCommand) },
       });
     }
@@ -25,15 +25,15 @@ export function loadItems(dataDir, clientData) {
   // Como o cliente põe cada modelo na casa: deslocamento, giro e escala.
   const pose = new Map(openLang(path.dirname(clientData)).read('itemtrsdata.txt').toString('latin1').split('\n').map(l => l.trim().split(/\s+/).map(Number)).filter(v => v.length >= 7).map(v => [v[0], v.slice(1, 7)]));
 
-  // ItemGetDurability, sem os itens excelentes e de conjunto.
-  const durability = (d, lv) => ONE.has(d.id) || [51, 71, 72].includes(d.kb) ? 1 : Math.min(255, d.dur + (lv < 5 ? lv : lv < 10 ? lv * 2 - 4 : lv * 2 + [-3, -1, 2, 6, 11, 17][Math.min(lv, 15) - 10]));
-  const quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id); return quote(d, it, durability(d, it.lv)); };
+  // ItemGetDurability. it traz as marcas: conjunto soma 20 e excelente, 15, menos em asas, brincos e itens de anjo.
+  const durability = (d, lv, it) => ONE.has(d.id) || [51, 71, 72].includes(d.kb) ? 1 : Math.min(255, d.dur + ([6, 8].includes(d.type) || [6, 19].includes(d.ka) ? 0 : it?.set ? 20 : it?.exc ? 15 : 0) + (lv < 5 ? lv : lv < 10 ? lv * 2 - 4 : lv * 2 + [-3, -1, 2, 6, 11, 17][Math.min(lv, 15) - 10]));
+  const quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id); return quote(d, it, durability(d, it.lv, it)); };
   const grown = (v, lv) => v > 0 ? v + lv * 3 + (lv >= 10 ? (lv - 9) * (lv - 8) / 2 : 0) : 0;
   const level = (d, lv) => !d.req.level ? 0 : d.id === id(13, 10) ? (lv <= 2 ? 20 : 50) : d.req.level + lv * ([23, 26, 27, 28].includes(d.kb) || d.ka === 2 || d.ka === 4 || (d.kb === 43 && d.ka !== 25) ? 4 : d.kb === 24 ? 5 : 0);
   // O que a página precisa saber de um item, já com os números do nível dele.
   const view = it => {
     const d = defs.get(it.id), shield = it.id >> 9 === 6;
-    return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: d.model, pose: pose.get(it.id) ?? null, speed: d.speed, max: durability(d, it.lv),
+    return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: d.model, pose: pose.get(it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
       dmg: d.dmg.map(v => grown(v, it.lv)), block: grown(d.block, it.lv), def: !d.def ? 0 : shield ? d.def + it.lv : grown(d.def, it.lv), req: { ...d.req, level: level(d, it.lv) } };
   };
   const bag = char => Object.fromEntries(Object.entries(char.items).map(([p, it]) => [p, view(it)]));
@@ -85,6 +85,6 @@ export function loadItems(dataDir, clientData) {
   // O que os outros veem: mãos, armadura e asa (casas 0 a 7), com o nível, que decide o brilho. 0xFFFF é vazio.
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
-  const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 1; it.dur = durability(defs.get(it.id), it.lv); } } };
-  return { defs, view, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
+  const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 1; it.dur = durability(defs.get(it.id), it.lv, it); } } };
+  return { defs, durability, MAX_ZEN, view, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
 }

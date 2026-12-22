@@ -14,7 +14,7 @@ Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhec
 | `Effect` | 1.598 | Modelos e texturas; 415 `.ein` não | Não |
 | `Interface` | 2.266 | Imagens `.ozd` (DDS) e telas `.ozg` (GFx) abrem | Não |
 | `Logo` | 206 | Imagens e modelos | Não |
-| `Sound`, `Music` | 1.461 | WAV, MP3 e OGG comuns, não testados no navegador | Não |
+| `Sound`, `Music` | 1.461 | WAV, MP3 e OGG comuns | Em parte: música do login e seis sons de itens (WAV) |
 | `Local` | 76 | Tabelas ainda não decodificadas | Não |
 | `Custom` | 134 | Imagens; scripts cifrados não | Não |
 | `InGameShop*`, `Facebook`, `launcher`, `Meta` | 25 | Não se aplica ou não avaliado | Não |

@@ -350,3 +350,23 @@ Leitura estática (desmontagem). Uso na versão web: `docs/WEB_POC_RESULTADOS.md
 | `0x0148FB7B`, `0x0148FC79` | passo (sobe 10, −0,3 por quadro; encolhe 5 até 15) e desenho |
 | `0x0165DF28` | algarismos de `Interface/Font_Damage` (11 por imagem), vírgula de `FontSC`; o erro usa `font_miss` |
 | `0x0072EA48` | caixa (-60, -60, 0) a (50, 50, 150) de uma família de personagens |
+
+## Itens no chão e atalhos (`unpacked_main.exe`)
+
+Leitura estática; nada foi visto em execução.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x0B932840` | tabela de itens no chão: 1000 entradas de `0x560` bytes |
+| `0x014DD3E7` | `CreateItem`: queda nova começa 180 acima do terreno, com velocidade 20; escolhe o som (`pDropMoney`, `eGem`, `pDropItem`) |
+| `0x015F70E9` | `MoveItems`: z soma a velocidade, que perde 6 por passo; para 30 acima do terreno (70 nos grupos 0 a 5); no ar gira em X (em Y no grupo 6) |
+| `0x016113BC` | `ItemAngle`: giro e escala finais de cada item. Executada fora do jogo para os 4974 itens; resultado em `web-poc/web/ground.json` (chave: ângulos X, Y, Z e escala) |
+| `0x014DCAF1`, `0x014DCB2B` | escala inicial do objeto: 0,8; 0,7 para os modelos `0x10ED` a `0x14FA` |
+| `0x016148C4` | altura das peças modeladas sobre o corpo: grupo 7 −160, 8 −100, 9 −50, 10 −70, 11 zero |
+| `0x015F618D` | `RenderItems`; em `0x015F6553` o monte de zen: clamp(raiz(valor)/2, 3, 80) moedas espalhadas; o nome fica em z + 30 |
+| `0x015F736C` | tipo de cor do nome: joias, zen e +7 em diante 3; +3/+4 13; +5/+6, sorte, skill ou opção 1; comum 10; +1/+2 0; excelente 4; conjunto 9 |
+| `0x009EF1F9` | as 22 cores: 0 `#FFFFFF`, 1 `#7FB2FF`, 3 `#FFCC19`, 4 `#19FF7F`, 9 `#00FF00`, 10 `#B2B2B2`, 13 `#E56B0A` … |
+| `0x00C95A87` | barra de espaço: pega o primeiro item a menos de 300 unidades |
+| `0x008C4FA4` | Ctrl + Q, W, E ou R sobre um item da mochila registra o atalho |
+| `0x009BC8B7` | grupo do item no atalho: 3 vida (14.0–3), 4 mana (14.4–6), 5 antídoto (14.8), 6 SD (14.35–37), 7 compostas (14.38–40). Posições sem registro usam 3, 4, 5 e 6 |
+| `0x009BBE1E` | contagem do atalho: do grupo 3 em diante soma o grupo todo e usa o item de maior número |
