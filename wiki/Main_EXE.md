@@ -407,3 +407,9 @@ Quadros por passo de 1/25 s (o segundo número é somado por ponto de velocidade
 | 169 | 0,5 | 0,002 |
 
 Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill00`, `newui_skillbox` e `newui_skillbox2`. Ícones de 20×28, 25 por linha; o índice é o `IconNumber`. Modelos, vidas e cores de cada magia estão em `web-poc/src/magic.cpp`.
+
+**Arquivos de dados das magias (abertos em 2026-12-22):**
+
+- `Data/Local/skill.bmd`: 750 registros de 120 bytes, cifrados com XOR `FC CF AB` (a chave recomeça a cada registro), mais 4 bytes finais. O índice é o código da magia; 514 têm nome. Os campos conferidos por amostra são nome (EUC-KR), nível, dano, mana, alcance e o código. Não foi achado campo de modelo ou efeito. As magias 240, 241, 245 e 283 estão vazias nele.
+- `Data/Effect/*.ein`: 415 arquivos, todos JSON válido. Descrevem partículas: textura, cor, vida, velocidade, tamanho, giro e emissão. O executável cita 13 pelo nome completo; quem usa os demais não foi localizado.
+- `Data/Skill` e `Data/Effect`: 499 dos 583 modelos `.bmd` têm o nome no executável.
