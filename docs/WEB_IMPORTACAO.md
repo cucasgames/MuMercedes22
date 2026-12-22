@@ -1,0 +1,53 @@
+# Importação das pastas de MuClient/Data
+
+Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhecido. "No jogo" quer dizer que aparece na PoC. Nada é copiado: a PoC lê a pasta original.
+
+| Pasta | Arquivos | Lido | No jogo |
+| :--- | ---: | :--- | :--- |
+| `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 87 mapas abrem com `?mundo=N`; só Lorencia tem servidor |
+| `Object*` (85 pastas) | 18.650 | Modelos e texturas | Junto com cada mapa |
+| `Player` | 1.318 | Sim | Corpo inicial de 3 classes |
+| `Monster` | 2.243 | Sim | 1 monstro |
+| `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Não |
+| `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Não |
+| `Skill` | 652 | Sim, menos `CW_Bow_Skill.bmd` | Não |
+| `Effect` | 1.598 | Modelos e texturas; 415 `.ein` não | Não |
+| `Interface` | 2.266 | Imagens `.ozd` (DDS) e telas `.ozg` (GFx) abrem | Não |
+| `Logo` | 206 | Imagens e modelos | Não |
+| `Sound`, `Music` | 1.461 | WAV, MP3 e OGG comuns, não testados no navegador | Não |
+| `Local` | 76 | Tabelas ainda não decodificadas | Não |
+| `Custom` | 134 | Imagens; scripts cifrados não | Não |
+| `InGameShop*`, `Facebook`, `launcher`, `Meta` | 25 | Não se aplica ou não avaliado | Não |
+
+## Imagens
+
+Teste em todas: `node web-poc/dist/files_test.cjs MuClient/Data`. 18 não foram reconhecidas.
+
+| Extensão | Conteúdo | Quantidade |
+| :--- | :--- | ---: |
+| `.ozj` | 24 bytes extras e JPEG (12 são TGA e 1 é BMP) | 22.384 |
+| `.ozt` | 4 bytes extras e TGA (1 é JPEG) | 4.340 |
+| `.ozd` | `ModulusDecrypt` e DDS | 1.269 |
+| `.ozb` | 4 bytes extras e BMP | 187 |
+| `.ozg` | `ModulusDecrypt` e Flash/GFx | 182 |
+| `.ozp` | 4 bytes extras e PNG | 91 |
+
+As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash: o caminho é usar as imagens originais e refazer o comportamento.
+
+## Mapas
+
+87 de 88 pastas abrem no navegador, 23 sem nenhum arquivo ausente. A lista de ausentes de cada mapa está em `web-poc/results/mapas.json`.
+
+- **Relevo:** há dois formatos (8 e 24 bits). Em 74 mapas a altura bate com a dos objetos. Nos 13 restantes a diferença passa de 60 unidades (World11, 25, 34, 39, 40, 58, 64, 66, 92, 94, 133, 135 e 138); pode ser só objeto suspenso, falta olhar.
+- **Nomes dos objetos:** a tabela de Lorencia veio do `main.exe`. Nos outros mapas foi usado `Object{número+1}.bmd`; 281 modelos não foram achados, o que pode indicar nomes próprios.
+- **Mais incompletos:** World130, 6, 129 e 131. `World6` não tem pasta `Object6`.
+- **Efeitos por mapa:** luzes, brilhos e partículas ainda não seguem as regras de cada mapa. Alguns objetos aparecem pretos ou brancos demais.
+
+## Ordem sugerida
+
+1. `Logo`, `World95` e `World94` para login e seleção.
+2. `Interface` para o HUD.
+3. `NPC` e `Monster` de Lorencia.
+4. `Item`, começando por armas e conjuntos iniciais, e o restante de `Player`.
+5. `Skill`, `Effect`, `Sound` e `Music`.
+6. Demais mapas, um por um, com colisão e portões no servidor.

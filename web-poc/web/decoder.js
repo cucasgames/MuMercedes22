@@ -5,14 +5,14 @@ async function load(url) {
   if (!r) { r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); await c.put(url, r.clone()); }
   return { bytes: await r.arrayBuffer(), hit };
 }
-onmessage = async ({ data: { id, url, jpeg } }) => {
+onmessage = async ({ data: { id, url, jpeg, size } }) => {
   try {
     const { bytes, hit } = await load(url);
     if (!jpeg) return postMessage({ id, bytes, hit }, [bytes]);
     // OZJ: 24 bytes repetidos e um JPEG comum.
     const bmp = await createImageBitmap(new Blob([bytes.slice(24)], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
-    const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d'); g.drawImage(bmp, 0, 0);
-    const px = g.getImageData(0, 0, bmp.width, bmp.height).data.buffer;
+    const w = size || bmp.width, h = size || bmp.height, g = new OffscreenCanvas(w, h).getContext('2d'); g.drawImage(bmp, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data.buffer;
     postMessage({ id, bytes: px, w: bmp.width, h: bmp.height, hit }, [px]);
   } catch (e) { postMessage({ id, error: String(e) }); }
 };

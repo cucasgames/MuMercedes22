@@ -4,7 +4,7 @@ Data: 22/12/2026. Branch: `arch/web-client-wasm`. Código: `web-poc/`. Mediçõe
 
 ## 1. Conclusão
 
-A arquitetura C++/WebAssembly/WebGL2 **funciona** e aproveita código C++ do repositório. O jogo completo ainda não existe nela: a PoC cobre três classes, um monstro, um chão de teste e movimento.
+A arquitetura C++/WebAssembly/WebGL2 **funciona** e aproveita código C++ do repositório. O jogo completo ainda não existe nela: a PoC cobre três classes, um monstro, movimento e o mapa de Lorencia desenhado com os arquivos originais (`results/lorencia.png`).
 
 O bloqueio dos **modelos cifrados foi resolvido**: `player.bmd` e 16.226 dos 16.234 modelos do cliente são lidos.
 
@@ -16,7 +16,7 @@ O bloqueio dos **modelos cifrados foi resolvido**: `player.bmd` e 16.226 dos 16.
 | Renderização 3D | Feito | Dark Wizard, Dark Knight, Fairy Elf e Bull Fighter com as texturas originais (`results/personagem.png`) |
 | Câmera | Feito | Giro, inclinação e distância |
 | Animação esquelética | Feito | Porte de `ModelAnimation.cpp`; ossos na CPU, vértices na GPU |
-| Carregamento de recursos | Feito | Web Worker e Cache Storage; na segunda carga, 34 de 34 arquivos do cache |
+| Carregamento de recursos | Feito | Web Worker e Cache Storage; na segunda carga, 254 de 254 arquivos do cache |
 | Comunicação com servidor | Feito | WebSocket binário, só local. **Sem TLS e sem login** |
 | Movimento sincronizado | Feito | Dois clientes receberam os mesmos passos; o servidor decide caminho e tempo |
 | FPS e memória | Feito | Seção 3 |
@@ -40,8 +40,8 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 | Motor JS anterior | 10,8 µs |
 
 - **Mesma animação:** a posição dos ossos difere em média 0,0009 e no máximo 0,21 unidade (uma casa tem 100).
-- **Memória da PoC** (quatro personagens carregados): 19,4 MB reservados pelo WASM, 11,6 MB em uso, cerca de 4,8 MB na GPU (estimativa).
-- **Página da PoC:** 60 FPS de 1 a 901 personagens, com 1,2 milhão de triângulos no pior caso. O limite foi a cadência do navegador (2,3 ms de CPU com 901).
+- **Memória da PoC** (Lorencia e quatro personagens): 33,7 MB reservados pelo WASM, 13,8 MB em uso, cerca de 38 MB na GPU (estimativa).
+- **Página da PoC:** 60 FPS em Lorencia de 1 a 901 personagens, com 1,3 milhão de triângulos no pior caso e 2,6 ms de CPU. Lorencia abre em 1,0 s na primeira vez e 0,4 s com cache, no servidor local.
 
 **Como ler:** a comparação não isola a linguagem. A PoC desenha todos de uma vez (instancing), e o motor JS desenha um por vez e cria objetos a cada pose. Um motor JS otimizado reduziria a diferença. Com poucos personagens, não há ganho. As duas cenas têm iluminação e chão diferentes. Foi medido um computador, um modelo e uma execução; celular e GPU integrada não foram testados.
 
@@ -51,7 +51,13 @@ Ryzen 5 5600G, Radeon RX 6750 XT, Chrome sem janela, 960x540, `Monster01.bmd`. T
 - Ritmo de 7 quadros por segundo na ação parada. O ritmo de andar é calculado pela passada medida no modelo, para o pé não deslizar.
 - Luz base 0,4 e fator 0,8. A direção da luz e a fórmula vêm de `ModelTransform.cpp`; esses dois valores são passados pelo `main.exe`.
 - Conversão de ângulo em quaternion: fórmula padrão, porque a do `main.exe` não tem fonte.
-- O chão colorido só mostra a colisão. Não é o terreno do jogo.
+- Distância da câmera. Os ângulos (-45 e -48,5 graus) e o campo de visão (39 graus) vêm de `CameraNew.cpp` e do `main.exe`.
+- Direção da luz sobre o relevo, balanço da grama, velocidade da água e dos objetos animados (4 quadros por segundo).
+- Quais malhas são de luz (fogo, janelas): pelo sufixo `_R` e pela imagem.
+- Telhado que some: objetos 125 e 126 quando o herói está no piso 4.
+- Escurecimento ao longe: escolha da PoC, não é do jogo.
+
+**Falta em Lorencia:** partículas de fogo e fumaça, sombras, pássaros e peixes, música, NPCs e monstros. Algumas texturas de `Object1`, como as da fonte, parecem trocadas por um pack; foram usadas como estão neste cliente.
 
 Vêm dos arquivos e do código: colisão (`00_Lorencia.att`), área de nascimento (`GateSettings.xml`, portão 17) e tempo do passo (`PathSystem.cpp`: `distância × 40 / velocidade`, velocidade 12 a pé; 333 ms reto e 471 ms na diagonal). Corrida, montarias, asas e efeitos ainda não entram.
 
@@ -71,13 +77,15 @@ Vêm dos arquivos e do código: colisão (`00_Lorencia.att`), área de nasciment
 | Animação de ossos, matemática | **Adaptado e testado** | `ModelAnimation.cpp`, `MathOptimizer.cpp` |
 | Leitor BMD (todas as versões), OZJ, OZT | **Próprio e testado** | Formatos conferidos nos arquivos |
 | Colisão, velocidade, portões | **Reutilizado direto** | Dados de `MuServer/Data` |
-| Luz e materiais, sombra, grama, efeitos | Adaptar | `ModelTransform.cpp`, `Mesh*.cpp`, `ShadowRenderer.cpp`, `GrassRenderer.cpp` |
+| Grama (modo original) | **Adaptado e testado** | `GrassRenderer.cpp` e `main.exe` |
+| Terreno, objetos do mapa, câmera | **Próprio e testado** | Formatos e valores conferidos no `main.exe` |
+| Luz e materiais, sombra, efeitos | Adaptar | `ModelTransform.cpp`, `Mesh*.cpp`, `ShadowRenderer.cpp` |
 | Scripts Lua do cliente | Adaptar | Lua 5.1 puro no lugar do LuaJIT; `.usc`/`.gsc` são cifrados |
 | Pugixml, Lua | Recompilar (não testado) | `zSources/Library` |
 | `GameServer`, `DataServer`, `ConnectServer`, `ChatServer` | Manter nativos | Não foram compilados nesta etapa |
 | Decifragem de BMD, `.map`, `.att`, `.obj` | **Adaptado e testado** | `MuCrypto::ModulusDecrypt` com a Crypto++ do repositório; LEA e XOR próprios |
 | Ganchos, anti-hack, `MainPatch`, MinHook, GLee | Descartar | Só fazem sentido dentro do `main.exe` |
-| Interface, terreno, áudio, entrada, câmera do jogo | Implementação própria | A fonte está no `main.exe` |
+| Interface, áudio | Implementação própria | A fonte está no `main.exe` |
 
 ## 7. Formatos decifrados
 
@@ -98,7 +106,9 @@ A LEA foi conferida com o vetor de teste oficial. A chave não aparece por exten
 ## 8. Ordem definida pelo proprietário
 
 1. Personagem (`player.bmd`): **feito** para três classes, sem arma nem equipamento.
-2. Lorencia: dados abertos, falta desenhar.
+2. Lorencia: **feito** o cenário; faltam os itens listados na seção 4.
 3. Tela de login.
 4. Seleção de personagem.
 5. HUD.
+
+Por pedido do proprietário, as pastas de `Data` são importadas uma a uma: ver `docs/WEB_IMPORTACAO.md`.

@@ -19,6 +19,8 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node dist/terrain_test.cjs ../MuClient/Data ../MuServer/Data/Map/Terrains/00_Lorencia.att
     node dist/info.cjs arquivo.bmd    # malhas, ossos e ações
 
-Escolha a classe na página ou por `?classe=0`, `1` ou `2`.
+    node dist/files_test.cjs ../MuClient/Data    # imagens e interface
+
+Escolha a classe na página ou por `?classe=0`, `1` ou `2`. `?mundo=3` visita outro mapa, sem servidor: o clique move a câmera. Com o servidor ligado, `node tests/tour.mjs 2 3 4` abre vários mapas e anota o que falta.
 
 Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELINE` apontando para a pasta `motor` da versão anterior e rode `node tests/browser.mjs`.

@@ -1,6 +1,8 @@
 // Cliente da PoC: WebGL2, câmera, skinning na GPU e rede. Roda no navegador via WebAssembly.
 #include "bmd.h"
+#include "gl_util.h"
 #include "mu_math.h"
+#include "world.h"
 #include <GLES3/gl3.h>
 #include <algorithm>
 #include <cstdio>
@@ -14,6 +16,8 @@
 
 using namespace mu;
 #define API extern "C" EMSCRIPTEN_KEEPALIVE
+
+std::vector<GLuint> textures; size_t gpuBytes = 0; int statDraws = 0, statTris = 0;
 
 namespace {
 constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGame.h
@@ -29,37 +33,31 @@ struct Actor {
     double start = 0, dur = 0; float anim = 0; int action = 0;
 };
 
-std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; std::vector<GLuint> textures; int strideBones = 0;
-GLuint progModel, progGround, boneTex, groundVao, groundTex;
-GLint uPV, uBase, uBones, uTex, uCut, gPV, gTex, gTarget;
+std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
+GLuint progModel, boneTex;
+GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade;
 std::map<uint32_t, Actor> actors; std::vector<Actor> crowd;
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
 uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
-float camAz = -2.36f, camInc = 0.85f, camDist = 1100, target[2] = {-1, -1};
-float invPV[16], eye[3]; double statPose = 0, statRtt = -1; int statDraws = 0, statTris = 0, statInst = 0, statSteps = 0, statRejects = 0; size_t gpuBytes = 0;
+float camAz = -0.7853982f, camInc = 0.7243116f, camDist = 1300, look[2] = {-1, -1}; double clock_ = 0;
+float invPV[16], eye[3]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
 
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in float bone;
-uniform mat4 pv; uniform int base; uniform sampler2D bones; out vec2 uv; out float light;
+uniform mat4 pv; uniform int base; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
 void main(){
   int i=int(bone)*3; ivec2 r=ivec2(0,base+gl_InstanceID);
   vec4 a=texelFetch(bones,r+ivec2(i,0),0), b=texelFetch(bones,r+ivec2(i+1,0),0), c=texelFetch(bones,r+ivec2(i+2,0),0), q=vec4(p,1.);
   vec3 N=normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)));
   // Direcao da luz e formula: ModelTransform.cpp. A base 0.4 e o fator 0.8 chegam do main.exe por parametro: ESTIMADOS.
-  light=max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2);
-  uv=t; gl_Position=pv*vec4(dot(a,q),dot(b,q),dot(c,q),1.);
+  light=min(max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2),1.)*texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0).rgb;
+  uv=t; pos=vec3(dot(a,q),dot(b,q),dot(c,q)); gl_Position=pv*vec4(pos,1.);
 })";
 const char* FS_MODEL = R"(#version 300 es
-precision mediump float; in vec2 uv; in float light; uniform sampler2D tex; uniform float cut; out vec4 o;
-void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*min(light,1.),1.); })";
-const char* VS_GROUND = R"(#version 300 es
-precision highp float; uniform mat4 pv; out vec2 w;
-void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*256.; w=q; gl_Position=pv*vec4(q*100.,0.,1.); })";
-const char* FS_GROUND = R"(#version 300 es
-precision highp float; in vec2 w; uniform sampler2D tex; uniform vec2 target; out vec4 o;
-void main(){ vec3 c=texture(tex,w/256.).rgb; vec2 f=abs(fract(w)-.5); float g=smoothstep(.47,.5,max(f.x,f.y));
- c=mix(c,c*.7,g); if(floor(w)==target) c=vec3(1.,.8,.2); o=vec4(c,1.); })";
+precision highp float; in vec2 uv; in vec3 light, pos; uniform sampler2D tex; uniform float cut; uniform vec3 eye; uniform vec2 fade; out vec4 o;
+void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*light*(1.-smoothstep(fade.x,fade.y,distance(pos,eye))),1.); })";
+} // namespace
 
 GLuint Program(const char* vs, const char* fs) {
     GLuint p = glCreateProgram();
@@ -74,8 +72,17 @@ GLuint Program(const char* vs, const char* fs) {
     return p;
 }
 
-void BuildCamera(float cx, float cy, float aspect, float* PV) {
-    const float fov = 0.6f, zn = 20, zf = 12000, c[3] = {cx, cy, 60};
+GLuint VertexArray(const std::vector<Vertex>& v, GLuint* vbo) {
+    GLuint vao; size_t bytes = v.size() * sizeof(Vertex); gpuBytes += bytes; glGenVertexArrays(1, &vao); glBindVertexArray(vao); glGenBuffers(1, vbo); glBindBuffer(GL_ARRAY_BUFFER, *vbo);
+    glBufferData(GL_ARRAY_BUFFER, bytes, v.data(), GL_STATIC_DRAW); const int comps[] = {3, 3, 2, 1}, offs[] = {0, 12, 24, 32};
+    for (int i = 0; i < 4; i++) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, comps[i], GL_FLOAT, 0, sizeof(Vertex), (void*)(intptr_t)offs[i]); }
+    return vao;
+}
+
+namespace {
+void BuildCamera(float cx, float cy, float cz, float aspect, float* PV) {
+    // Ângulos -45 e -48,5 graus: 0x0C280050 e 0x01DA6C60 no main.exe. Campo de visão de 39 graus: CameraNew.cpp. A distância é ESTIMADA.
+    const float fov = 0.6806784f, zn = 20, zf = 12000, c[3] = {cx, cy, cz + 60};
     float d[3] = {std::cos(camInc) * std::cos(camAz), std::cos(camInc) * std::sin(camAz), std::sin(camInc)};
     for (int i = 0; i < 3; i++) eye[i] = c[i] + d[i] * camDist;
     float f[3] = {-d[0], -d[1], -d[2]}, s[3] = {f[1], -f[0], 0};
@@ -95,7 +102,7 @@ const Model& ModelOf(const Actor& a) { return skeletons[kinds[a.kind].skeleton].
 
 void PoseActor(const Actor& a, float (*out)[3][4]) {
     const Model& model = ModelOf(a);
-    Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y;
+    Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y);
     // O último quadro repete o primeiro no ciclo de andar: percorre keys-1 intervalos.
     int span = std::max(1, model.actions[a.action].keys - 1);
     float f = std::fmod(a.anim, (float)span); int k = (int)f;
@@ -165,10 +172,9 @@ API int poc_init(const char* canvas) {
     at.majorVersion = 2; at.antialias = true; at.alpha = false; at.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
     auto ctx = emscripten_webgl_create_context(canvas, &at); if (ctx <= 0) return 0;
     emscripten_webgl_make_context_current(ctx);
-    progModel = Program(VS_MODEL, FS_MODEL); progGround = Program(VS_GROUND, FS_GROUND); if (!progModel || !progGround) return 0;
+    progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init()) return 0;
     uPV = glGetUniformLocation(progModel, "pv"); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
-    gPV = glGetUniformLocation(progGround, "pv"); gTex = glGetUniformLocation(progGround, "tex"); gTarget = glGetUniformLocation(progGround, "target");
-    glGenVertexArrays(1, &groundVao);
+    uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade");
     return 1;
 }
 
@@ -188,11 +194,7 @@ API int poc_part(int kind, const uint8_t* data, int size) {
     Model part; if (!part.Load(data, size, lastError)) return -1;
     if (part.bones.size() > skeletons[kinds[kind].skeleton].model.bones.size()) { lastError = "a peca tem mais ossos que o esqueleto"; return -1; }
     for (auto& m : part.meshes) {
-        GpuMesh g; g.kind = kind; g.texture = m.texture; g.count = (int)m.vertices.size(); size_t bytes = m.vertices.size() * sizeof(Vertex); gpuBytes += bytes;
-        glGenVertexArrays(1, &g.vao); glBindVertexArray(g.vao); glGenBuffers(1, &g.vbo); glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
-        glBufferData(GL_ARRAY_BUFFER, bytes, m.vertices.data(), GL_STATIC_DRAW);
-        const int comps[] = {3, 3, 2, 1}, offs[] = {0, 12, 24, 32};
-        for (int i = 0; i < 4; i++) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, comps[i], GL_FLOAT, 0, sizeof(Vertex), (void*)(intptr_t)offs[i]); }
+        GpuMesh g; g.kind = kind; g.texture = m.texture; g.count = (int)m.vertices.size(); g.vao = VertexArray(m.vertices, &g.vbo);
         gpu.push_back(g);
     }
     return (int)part.meshes.size();
@@ -200,9 +202,9 @@ API int poc_part(int kind, const uint8_t* data, int size) {
 // Depois de carregar os esqueletos.
 API void poc_ready() {
     glGenTextures(1, &boneTex); glBindTexture(GL_TEXTURE_2D, boneTex);
-    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3, MAX_INSTANCES);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3 + 1, MAX_INSTANCES);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    boneData.resize((size_t)strideBones * 12 * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
+    boneData.resize(((size_t)strideBones * 12 + 4) * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
 }
 API int poc_mesh_count() { return (int)gpu.size(); }
 API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
@@ -222,19 +224,10 @@ API int poc_texture_ozt(const uint8_t* d, int n) {
     textures.push_back(Texture(w, h, o.data(), true)); return (int)textures.size() - 1;
 }
 
-// Chão de teste: só mostra os atributos de colisão. Não é o terreno gráfico do jogo.
-API int poc_ground(const uint8_t* att, int n) {
-    if (n != 3 + 65536) return 0;
-    std::vector<uint8_t> px(65536 * 4);
-    for (int i = 0; i < 65536; i++) {
-        uint8_t a = att[3 + i]; const uint8_t *c, blocked[] = {52, 50, 56}, safe[] = {84, 110, 122}, open[] = {92, 104, 74};
-        c = (a & 12) ? blocked : (a & 1) ? safe : open; std::memcpy(&px[i * 4], c, 3); px[i * 4 + 3] = 255;
-    }
-    groundTex = Texture(256, 256, px.data(), false); return 1;
-}
+API void poc_camera(float az, float inc, float dist) { camAz += az; camInc = std::clamp(camInc + inc, .15f, 1.5f); camDist = std::clamp(camDist * dist, 250.f, 4000.f); }
 
-API void poc_camera(float az, float inc, float dist) { camAz += az; camInc = std::clamp(camInc + inc, .15f, 1.5f); camDist = std::clamp(camDist * dist, 250.f, 6000.f); }
-
+// Câmera solta, para visitar o mapa. x negativo volta ao personagem.
+API void poc_look(float x, float y, float dist, float az, float inc) { look[0] = x * TILE; look[1] = y * TILE; camDist = dist; camAz = az; camInc = inc; }
 API void poc_crowd(int n) {
     crowd.clear(); int side = (int)std::ceil(std::sqrt((float)n));
     for (int i = 0; i < std::min(n, MAX_INSTANCES - 64); i++) {
@@ -245,14 +238,15 @@ API void poc_crowd(int n) {
 
 API void poc_frame(float dt, int w, int h) {
     double now = emscripten_get_now(); statDraws = statTris = 0;
-    glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glClearColor(.09f, .10f, .13f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    int stride = strideBones * 12, n = 0;
+    glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    int stride = strideBones * 12 + 4, n = 0; clock_ += dt; if (kinds.empty()) return;
     float cx = 14200, cy = 12700;
     for (auto& [id, a] : actors) { Advance(a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
+    if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
     for (auto& a : crowd) a.anim += dt * IDLE_KEYS;
     // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.
     std::vector<int> first(kinds.size() + 1);
-    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); std::memcpy(&boneData[(size_t)n++ * stride], scratch, ModelOf(a).bones.size() * 48); } };
+    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, ModelOf(a).bones.size() * 48); world::terrain.LightAt(a.x, a.y, row + stride - 4); } };
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) pose(a);
@@ -260,14 +254,11 @@ API void poc_frame(float dt, int w, int h) {
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
-    float PV[16]; BuildCamera(cx, cy, (float)w / std::max(1, h), PV);
+    float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV);
     glActiveTexture(GL_TEXTURE0);
-    if (groundTex) {
-        glUseProgram(progGround); glUniformMatrix4fv(gPV, 1, 0, PV); glUniform1i(gTex, 0); glUniform2f(gTarget, target[0], target[1]);
-        glBindTexture(GL_TEXTURE_2D, groundTex); glBindVertexArray(groundVao); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); statDraws++;
-    }
+    world::View view{PV, eye, {camDist + 2200, camDist + 3600}, clock_, {cx, cy}}; world::Draw(view);
     if (!n) return;
-    glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1);
+    glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, view.fade);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n, GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
     for (auto& g : gpu) {
@@ -285,13 +276,13 @@ API int poc_connect(const char* url) {
     emscripten_websocket_set_onclose_callback(sock, nullptr, OnClose); return 1;
 }
 API void poc_ping() { if (!online) return; uint8_t b[9] = {2}; double t = emscripten_get_now(); std::memcpy(b + 1, &t, 8); emscripten_websocket_send_binary(sock, b, 9); }
-API void poc_move(int x, int y) { if (!online) return; target[0] = x; target[1] = y; uint8_t b[3] = {1, (uint8_t)x, (uint8_t)y}; emscripten_websocket_send_binary(sock, b, 3); }
+API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint8_t b[3] = {1, (uint8_t)x, (uint8_t)y}; emscripten_websocket_send_binary(sock, b, 3); }
 
 // x e y entre -1 e 1. Manda ao servidor só o pedido; quem decide é ele.
 API void poc_click(float x, float y) {
     float d[3]; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y;
-    if (d[2] >= -1e-4f) return; float k = -eye[2] / d[2];
-    int tx = (int)std::floor((eye[0] + d[0] * k) / TILE), ty = (int)std::floor((eye[1] + d[1] * k) / TILE);
+    float hit[2]; if (!world::Ray(eye, d, hit)) return; int tx = (int)std::floor(hit[0] / TILE), ty = (int)std::floor(hit[1] / TILE);
+    if (!online && look[0] >= 0) { look[0] = hit[0]; look[1] = hit[1]; return; }
     if (tx >= 0 && ty >= 0 && tx < 256 && ty < 256) poc_move(tx, ty);
 }
 

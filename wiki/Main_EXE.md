@@ -200,3 +200,14 @@ Confirmados em `MuClient/unpacked_main.exe` apontando para wrappers `.text` que 
 | Chave de 32 bytes do `ModulusDecrypt` | `0x01DA72A8`, `0x01DA72CC` | Observado (busca de bytes) | BMD `0x0E`, `EncTerrain*.map` e `.att` |
 
 Implementação e validação: `web-poc/src/decrypt.cpp` e `docs/WEB_POC_RESULTADOS.md`, seção 7.
+
+## Terreno, objetos e câmera (`unpacked_main.exe`)
+
+| Item | Endereço (VA) | Origem | Observação |
+| :--- | :--- | :--- | :--- |
+| Tabela de modelos de Lorencia | `0x0165320F`..`0x01653922` | Observado (chamadas com nome, número inicial e quantidade) | Ex.: `Tree` 0..12, `Grass` 20..27, `House` 115..119. Lista completa em `web-poc/src/terrain.cpp` |
+| Ordem dos pisos | `0x01639767`..`0x01639BBF` | Observado | Grass01, Grass02, Ground01..03, Water01, Wood01, Rock01..07; `ExtTile` a partir de 14 é inferência |
+| Geometria da grama | `0x014D35A0`..`0x014D373B` | Observado (disassembly) | Base da quina 0 à quina 2; topo com altura somada e X deslocado em `-50` (`0x01D764A0`) |
+| Inclinação da câmera | `0x01DA6C60` | Observado | `-48.5` |
+| Campo de visão gravado | `0x0209A5FC` | Observado no dump | `55`; `CameraNew.cpp` usa 39 por padrão |
+| Luz e relevo do mapa | nomes `TerrainLight.bmp` e `TerrainHeight.ozb` | Observado (textos) | Arquivos `.OZB`; relevo de 24 bits com bytes em ordem alta, média, baixa e base -500, conferido nos dados |

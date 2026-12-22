@@ -1,0 +1,1178 @@
+{
+ "1": {
+  "ms": 1072,
+  "arquivos": 254,
+  "gpuMB": 38,
+  "fps": 65,
+  "objetos": 138,
+  "ausentes": []
+ },
+ "2": {
+  "ms": 849,
+  "arquivos": 137,
+  "gpuMB": 35,
+  "fps": 60,
+  "objetos": 187,
+  "ausentes": []
+ },
+ "3": {
+  "ms": 793,
+  "arquivos": 305,
+  "gpuMB": 43,
+  "fps": 60,
+  "objetos": 346,
+  "ausentes": [
+   "sword14.jpg",
+   "sword14.tga",
+   "sword11.jpg",
+   "sword11.tga",
+   "sword06.jpg",
+   "hound_sword1.jpg",
+   "hound_shield1.tga",
+   "shield05.jpg",
+   "sword03.jpg"
+  ]
+ },
+ "4": {
+  "ms": 418,
+  "arquivos": 126,
+  "gpuMB": 36,
+  "fps": 60,
+  "objetos": 302,
+  "ausentes": []
+ },
+ "5": {
+  "ms": 407,
+  "arquivos": 108,
+  "gpuMB": 31,
+  "fps": 60,
+  "objetos": 306,
+  "ausentes": []
+ },
+ "6": {
+  "ms": 382,
+  "arquivos": 127,
+  "gpuMB": 24,
+  "fps": 60,
+  "objetos": 0,
+  "ausentes": [
+   "Object01.bmd",
+   "Object02.bmd",
+   "Object03.bmd",
+   "Object04.bmd",
+   "Object05.bmd",
+   "Object06.bmd",
+   "Object07.bmd",
+   "Object08.bmd",
+   "Object09.bmd",
+   "Object10.bmd",
+   "Object11.bmd",
+   "Object12.bmd",
+   "Object13.bmd",
+   "Object14.bmd",
+   "Object15.bmd",
+   "Object16.bmd",
+   "Object17.bmd",
+   "Object18.bmd",
+   "Object19.bmd",
+   "Object20.bmd",
+   "Object21.bmd",
+   "Object22.bmd",
+   "Object23.bmd",
+   "Object24.bmd",
+   "Object26.bmd",
+   "Object25.bmd",
+   "Object27.bmd",
+   "Object28.bmd",
+   "Object29.bmd",
+   "Object30.bmd",
+   "Object31.bmd",
+   "Object32.bmd",
+   "Object33.bmd",
+   "Object34.bmd",
+   "Object35.bmd",
+   "Object36.bmd",
+   "Object37.bmd",
+   "Object38.bmd",
+   "Object39.bmd",
+   "Object40.bmd",
+   "Object41.bmd",
+   "Object42.bmd",
+   "Object43.bmd",
+   "Object44.bmd",
+   "Object45.bmd",
+   "Object46.bmd",
+   "Object47.bmd",
+   "Object48.bmd",
+   "Object49.bmd",
+   "Object50.bmd",
+   "Object51.bmd",
+   "Object52.bmd",
+   "Object53.bmd",
+   "Object54.bmd",
+   "Object56.bmd",
+   "Object55.bmd",
+   "Object57.bmd",
+   "Object58.bmd",
+   "Object61.bmd",
+   "Object62.bmd",
+   "Object63.bmd",
+   "Object64.bmd",
+   "Object66.bmd",
+   "Object67.bmd",
+   "Object68.bmd",
+   "Object70.bmd",
+   "Object71.bmd",
+   "Object72.bmd",
+   "Object74.bmd",
+   "Object75.bmd",
+   "Object76.bmd",
+   "Object77.bmd",
+   "Object78.bmd",
+   "Object79.bmd",
+   "Object185.bmd"
+  ]
+ },
+ "7": {
+  "ms": 392,
+  "arquivos": 111,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 252,
+  "ausentes": []
+ },
+ "8": {
+  "ms": 453,
+  "arquivos": 113,
+  "gpuMB": 31,
+  "fps": 65,
+  "objetos": 335,
+  "ausentes": [
+   "TileWater01"
+  ]
+ },
+ "9": {
+  "ms": 814,
+  "arquivos": 228,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 153,
+  "ausentes": [
+   "ExtTile03"
+  ]
+ },
+ "10": {
+  "ms": 327,
+  "arquivos": 66,
+  "gpuMB": 37,
+  "fps": 60,
+  "objetos": 84,
+  "ausentes": []
+ },
+ "11": {
+  "ms": 316,
+  "arquivos": 65,
+  "gpuMB": 37,
+  "fps": 60,
+  "objetos": 122,
+  "ausentes": []
+ },
+ "12": {
+  "ms": 399,
+  "arquivos": 98,
+  "gpuMB": 41,
+  "fps": 64,
+  "objetos": 127,
+  "ausentes": []
+ },
+ "19": {
+  "ms": 327,
+  "arquivos": 79,
+  "gpuMB": 39,
+  "fps": 60,
+  "objetos": 180,
+  "ausentes": []
+ },
+ "25": {
+  "ms": 410,
+  "arquivos": 123,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 231,
+  "ausentes": []
+ },
+ "31": {
+  "ms": 603,
+  "arquivos": 216,
+  "gpuMB": 36,
+  "fps": 60,
+  "objetos": 357,
+  "ausentes": [
+   "Object36.bmd"
+  ]
+ },
+ "32": {
+  "ms": 451,
+  "arquivos": 146,
+  "gpuMB": 30,
+  "fps": 60,
+  "objetos": 198,
+  "ausentes": []
+ },
+ "34": {
+  "ms": 632,
+  "arquivos": 212,
+  "gpuMB": 50,
+  "fps": 60,
+  "objetos": 347,
+  "ausentes": []
+ },
+ "35": {
+  "ms": 501,
+  "arquivos": 180,
+  "gpuMB": 32,
+  "fps": 60,
+  "objetos": 351,
+  "ausentes": [
+   "bons.jpg"
+  ]
+ },
+ "38": {
+  "ms": 862,
+  "arquivos": 289,
+  "gpuMB": 65,
+  "fps": 60,
+  "objetos": 351,
+  "ausentes": []
+ },
+ "39": {
+  "ms": 573,
+  "arquivos": 190,
+  "gpuMB": 51,
+  "fps": 60,
+  "objetos": 574,
+  "ausentes": [
+   "Object22.bmd",
+   "Object23.bmd",
+   "Object26.bmd",
+   "Object29.bmd",
+   "Object41.bmd",
+   "Object40.bmd",
+   "Object43.bmd",
+   "Object44.bmd",
+   "Object70.bmd"
+  ]
+ },
+ "40": {
+  "ms": 551,
+  "arquivos": 184,
+  "gpuMB": 51,
+  "fps": 60,
+  "objetos": 539,
+  "ausentes": [
+   "TileGround02",
+   "TileWater01",
+   "TileWood01",
+   "TileRock05"
+  ]
+ },
+ "41": {
+  "ms": 476,
+  "arquivos": 140,
+  "gpuMB": 41,
+  "fps": 60,
+  "objetos": 243,
+  "ausentes": []
+ },
+ "42": {
+  "ms": 471,
+  "arquivos": 157,
+  "gpuMB": 39,
+  "fps": 60,
+  "objetos": 299,
+  "ausentes": [
+   "TileRock05",
+   "bons.jpg"
+  ]
+ },
+ "43": {
+  "ms": 431,
+  "arquivos": 128,
+  "gpuMB": 38,
+  "fps": 60,
+  "objetos": 176,
+  "ausentes": [
+   "TileRock05",
+   "bons.jpg"
+  ]
+ },
+ "47": {
+  "ms": 534,
+  "arquivos": 177,
+  "gpuMB": 42,
+  "fps": 60,
+  "objetos": 586,
+  "ausentes": [
+   "Object82.bmd",
+   "TileWood01"
+  ]
+ },
+ "52": {
+  "ms": 856,
+  "arquivos": 316,
+  "gpuMB": 63,
+  "fps": 64,
+  "objetos": 449,
+  "ausentes": [
+   "TileGround01",
+   "ExtTile02",
+   "sword02.jpg",
+   "shield02.jpg",
+   "shield03.jpg",
+   "sword08.jpg",
+   "medicine2.jpg",
+   "medicine1.jpg",
+   "bottle.tga"
+  ]
+ },
+ "57": {
+  "ms": 578,
+  "arquivos": 218,
+  "gpuMB": 35,
+  "fps": 65,
+  "objetos": 335,
+  "ausentes": [
+   "Object59.bmd",
+   "Object60.bmd",
+   "Object65.bmd",
+   "bons.jpg"
+  ]
+ },
+ "58": {
+  "ms": 592,
+  "arquivos": 190,
+  "gpuMB": 47,
+  "fps": 60,
+  "objetos": 141,
+  "ausentes": [
+   "Object248.bmd"
+  ]
+ },
+ "59": {
+  "ms": 370,
+  "arquivos": 98,
+  "gpuMB": 35,
+  "fps": 65,
+  "objetos": 134,
+  "ausentes": [
+   "Object84.bmd",
+   "Object248.bmd"
+  ]
+ },
+ "63": {
+  "ms": 442,
+  "arquivos": 139,
+  "gpuMB": 32,
+  "fps": 66,
+  "objetos": 397,
+  "ausentes": [
+   "Object38.bmd",
+   "Object41.bmd",
+   "Object52.bmd"
+  ]
+ },
+ "64": {
+  "ms": 573,
+  "arquivos": 173,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 226,
+  "ausentes": [
+   "TileRock05",
+   "TileRock06",
+   "bons.jpg"
+  ]
+ },
+ "65": {
+  "ms": 354,
+  "arquivos": 99,
+  "gpuMB": 29,
+  "fps": 60,
+  "objetos": 275,
+  "ausentes": [
+   "Object40.bmd"
+  ]
+ },
+ "66": {
+  "ms": 396,
+  "arquivos": 114,
+  "gpuMB": 37,
+  "fps": 60,
+  "objetos": 135,
+  "ausentes": [
+   "TerrainLight.OZB",
+   "Object07.bmd",
+   "Object33.bmd",
+   "Object97.bmd",
+   "Object248.bmd"
+  ]
+ },
+ "67": {
+  "ms": 324,
+  "arquivos": 82,
+  "gpuMB": 30,
+  "fps": 65,
+  "objetos": 136,
+  "ausentes": [
+   "TerrainLight.OZB"
+  ]
+ },
+ "68": {
+  "ms": 394,
+  "arquivos": 106,
+  "gpuMB": 33,
+  "fps": 64,
+  "objetos": 90,
+  "ausentes": [
+   "TerrainLight.OZB",
+   "TileWater01",
+   "bons.jpg"
+  ]
+ },
+ "69": {
+  "ms": 456,
+  "arquivos": 130,
+  "gpuMB": 46,
+  "fps": 60,
+  "objetos": 102,
+  "ausentes": [
+   "TerrainLight.OZB",
+   "Object35.bmd",
+   "Object176.bmd"
+  ]
+ },
+ "70": {
+  "ms": 624,
+  "arquivos": 173,
+  "gpuMB": 45,
+  "fps": 60,
+  "objetos": 267,
+  "ausentes": [
+   "Object96.bmd",
+   "Object127.bmd"
+  ]
+ },
+ "71": {
+  "ms": 619,
+  "arquivos": 173,
+  "gpuMB": 46,
+  "fps": 60,
+  "objetos": 223,
+  "ausentes": []
+ },
+ "72": {
+  "ms": 552,
+  "arquivos": 168,
+  "gpuMB": 45,
+  "fps": 60,
+  "objetos": 96,
+  "ausentes": []
+ },
+ "73": {
+  "ms": 684,
+  "arquivos": 231,
+  "gpuMB": 51,
+  "fps": 65,
+  "objetos": 192,
+  "ausentes": [
+   "Object76.bmd",
+   "Object160.bmd",
+   "Object161.bmd",
+   "Object164.bmd"
+  ]
+ },
+ "74": {
+  "ms": 506,
+  "arquivos": 158,
+  "gpuMB": 42,
+  "fps": 60,
+  "objetos": 225,
+  "ausentes": [
+   "TerrainLight.OZB",
+   "Object02.bmd",
+   "Object49.bmd",
+   "Object76.bmd",
+   "Object161.bmd",
+   "Object163.bmd",
+   "Object164.bmd",
+   "Object165.bmd"
+  ]
+ },
+ "75": {
+  "ms": 380,
+  "arquivos": 99,
+  "gpuMB": 31,
+  "fps": 65,
+  "objetos": 89,
+  "ausentes": [
+   "TerrainLight.OZB",
+   "Object12.bmd",
+   "Object125.bmd",
+   "Object127.bmd",
+   "Object133.bmd"
+  ]
+ },
+ "80": {
+  "ms": 585,
+  "arquivos": 170,
+  "gpuMB": 39,
+  "fps": 60,
+  "objetos": 358,
+  "ausentes": [
+   "Object01.bmd",
+   "Object61.bmd",
+   "Object62.bmd",
+   "ExtTile02",
+   "hound_shield2.jpg",
+   "wand04.jpg"
+  ]
+ },
+ "81": {
+  "ms": 793,
+  "arquivos": 265,
+  "gpuMB": 50,
+  "fps": 60,
+  "objetos": 253,
+  "ausentes": [
+   "medicine2.jpg",
+   "medicine1.jpg",
+   "sword02.jpg",
+   "shield03.jpg",
+   "sword08.jpg",
+   "shield02.jpg"
+  ]
+ },
+ "82": {
+  "ms": 584,
+  "arquivos": 193,
+  "gpuMB": 41,
+  "fps": 65,
+  "objetos": 142,
+  "ausentes": [
+   "sword02.jpg"
+  ]
+ },
+ "83": {
+  "ms": 368,
+  "arquivos": 98,
+  "gpuMB": 32,
+  "fps": 60,
+  "objetos": 144,
+  "ausentes": [
+   "Object69.bmd",
+   "Object77.bmd"
+  ]
+ },
+ "92": {
+  "ms": 759,
+  "arquivos": 273,
+  "gpuMB": 51,
+  "fps": 60,
+  "objetos": 313,
+  "ausentes": [
+   "TileRock06",
+   "sword02.jpg",
+   "hound_shield2.jpg",
+   "sword08.jpg",
+   "shield02.jpg",
+   "maul03.jpg"
+  ]
+ },
+ "94": {
+  "ms": 427,
+  "arquivos": 114,
+  "gpuMB": 42,
+  "fps": 60,
+  "objetos": 191,
+  "ausentes": [
+   "TileRock06"
+  ]
+ },
+ "95": {
+  "ms": 407,
+  "arquivos": 107,
+  "gpuMB": 39,
+  "fps": 60,
+  "objetos": 23,
+  "ausentes": [
+   "Object01.bmd",
+   "Object16.bmd"
+  ]
+ },
+ "96": {
+  "ms": 562,
+  "arquivos": 174,
+  "gpuMB": 35,
+  "fps": 60,
+  "objetos": 205,
+  "ausentes": [
+   "ExtTile07"
+  ]
+ },
+ "99": {
+  "ms": 552,
+  "arquivos": 177,
+  "gpuMB": 42,
+  "fps": 60,
+  "objetos": 586,
+  "ausentes": [
+   "Object82.bmd",
+   "TileWood01"
+  ]
+ },
+ "101": {
+  "ms": 627,
+  "arquivos": 236,
+  "gpuMB": 39,
+  "fps": 60,
+  "objetos": 458,
+  "ausentes": [
+   "Object29.bmd",
+   "Object99.bmd",
+   "Object100.bmd",
+   "Object101.bmd",
+   "ExtTile01",
+   "bons.jpg"
+  ]
+ },
+ "103": {
+  "ms": 295,
+  "arquivos": 68,
+  "gpuMB": 36,
+  "fps": 60,
+  "objetos": 117,
+  "ausentes": [
+   "javelins03.jpg",
+   "shield06.jpg",
+   "upper_11.jpg",
+   "head_11.jpg",
+   "guard_hair.tga",
+   "lower_11.jpg",
+   "boots_11.jpg",
+   "gloves_11.jpg"
+  ]
+ },
+ "111": {
+  "ms": 926,
+  "arquivos": 322,
+  "gpuMB": 46,
+  "fps": 64,
+  "objetos": 349,
+  "ausentes": [
+   "Object118.bmd",
+   "ExtTile11"
+  ]
+ },
+ "113": {
+  "ms": 922,
+  "arquivos": 351,
+  "gpuMB": 61,
+  "fps": 60,
+  "objetos": 227,
+  "ausentes": [
+   "ExtTile11"
+  ]
+ },
+ "114": {
+  "ms": 960,
+  "arquivos": 373,
+  "gpuMB": 55,
+  "fps": 60,
+  "objetos": 337,
+  "ausentes": []
+ },
+ "115": {
+  "ms": 524,
+  "arquivos": 174,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 359,
+  "ausentes": [
+   "Object01.bmd",
+   "TileRock05",
+   "ExtTile02",
+   "hound_shield2.jpg",
+   "sword02.jpg",
+   "sword06.jpg",
+   "wand04.jpg"
+  ]
+ },
+ "116": {
+  "falha": "Falha: Error: 404 /assets/World116/EncTerrain116.map"
+ },
+ "117": {
+  "ms": 428,
+  "arquivos": 131,
+  "gpuMB": 37,
+  "fps": 60,
+  "objetos": 283,
+  "ausentes": [
+   "Object80.bmd",
+   "deep_wall01.jpg",
+   "bons.jpg"
+  ]
+ },
+ "118": {
+  "ms": 429,
+  "arquivos": 130,
+  "gpuMB": 34,
+  "fps": 60,
+  "objetos": 288,
+  "ausentes": [
+   "Object80.bmd",
+   "deep_wall01.jpg",
+   "bons.jpg"
+  ]
+ },
+ "119": {
+  "ms": 439,
+  "arquivos": 142,
+  "gpuMB": 30,
+  "fps": 60,
+  "objetos": 268,
+  "ausentes": [
+   "Object80.bmd",
+   "TileRock05",
+   "deep_wall01.jpg",
+   "bons.jpg"
+  ]
+ },
+ "120": {
+  "ms": 452,
+  "arquivos": 149,
+  "gpuMB": 30,
+  "fps": 60,
+  "objetos": 409,
+  "ausentes": [
+   "TileRock05",
+   "deep_wall01.jpg",
+   "bons.jpg"
+  ]
+ },
+ "121": {
+  "ms": 428,
+  "arquivos": 141,
+  "gpuMB": 31,
+  "fps": 60,
+  "objetos": 357,
+  "ausentes": [
+   "Object80.bmd",
+   "deep_wall01.jpg",
+   "bons.jpg"
+  ]
+ },
+ "122": {
+  "ms": 621,
+  "arquivos": 60,
+  "gpuMB": 29,
+  "fps": 59,
+  "objetos": 12,
+  "ausentes": [
+   "Object248.bmd"
+  ]
+ },
+ "123": {
+  "ms": 839,
+  "arquivos": 331,
+  "gpuMB": 47,
+  "fps": 60,
+  "objetos": 289,
+  "ausentes": [
+   "Object176.bmd",
+   "ExtTile05"
+  ]
+ },
+ "124": {
+  "ms": 786,
+  "arquivos": 313,
+  "gpuMB": 44,
+  "fps": 65,
+  "objetos": 125,
+  "ausentes": []
+ },
+ "129": {
+  "ms": 309,
+  "arquivos": 106,
+  "gpuMB": 26,
+  "fps": 60,
+  "objetos": 14,
+  "ausentes": [
+   "Object01.bmd",
+   "Object02.bmd",
+   "Object03.bmd",
+   "Object04.bmd",
+   "Object05.bmd",
+   "Object06.bmd",
+   "Object08.bmd",
+   "Object07.bmd",
+   "Object09.bmd",
+   "Object10.bmd",
+   "Object11.bmd",
+   "Object12.bmd",
+   "Object13.bmd",
+   "Object15.bmd",
+   "Object14.bmd",
+   "Object16.bmd",
+   "Object17.bmd",
+   "Object18.bmd",
+   "Object19.bmd",
+   "Object20.bmd",
+   "Object21.bmd",
+   "Object22.bmd",
+   "Object25.bmd",
+   "Object23.bmd",
+   "Object24.bmd",
+   "Object26.bmd",
+   "Object27.bmd",
+   "Object28.bmd",
+   "Object29.bmd",
+   "Object30.bmd",
+   "Object31.bmd",
+   "Object32.bmd",
+   "Object33.bmd",
+   "Object34.bmd",
+   "Object37.bmd",
+   "Object35.bmd",
+   "Object36.bmd",
+   "Object39.bmd",
+   "Object41.bmd",
+   "Object42.bmd",
+   "Object43.bmd",
+   "Object44.bmd",
+   "Object48.bmd",
+   "Object49.bmd",
+   "Object50.bmd",
+   "Object51.bmd",
+   "Object53.bmd",
+   "Object80.bmd",
+   "Object162.bmd",
+   "Object163.bmd",
+   "sdwood052e_r.jpg",
+   "sdwood052c_r.jpg",
+   "sd_wood05.jpg",
+   "sdwood052a_r.jpg",
+   "sdwood052b_r.jpg",
+   "sdwood052d_r.jpg"
+  ]
+ },
+ "130": {
+  "ms": 320,
+  "arquivos": 119,
+  "gpuMB": 10,
+  "fps": 65,
+  "objetos": 0,
+  "ausentes": [
+   "Object02.bmd",
+   "Object01.bmd",
+   "Object03.bmd",
+   "Object04.bmd",
+   "Object05.bmd",
+   "Object06.bmd",
+   "Object07.bmd",
+   "Object08.bmd",
+   "Object09.bmd",
+   "Object10.bmd",
+   "Object11.bmd",
+   "Object12.bmd",
+   "Object15.bmd",
+   "Object14.bmd",
+   "Object13.bmd",
+   "Object16.bmd",
+   "Object18.bmd",
+   "Object17.bmd",
+   "Object19.bmd",
+   "Object20.bmd",
+   "Object21.bmd",
+   "Object22.bmd",
+   "Object23.bmd",
+   "Object24.bmd",
+   "Object25.bmd",
+   "Object26.bmd",
+   "Object27.bmd",
+   "Object28.bmd",
+   "Object29.bmd",
+   "Object30.bmd",
+   "Object31.bmd",
+   "Object32.bmd",
+   "Object33.bmd",
+   "Object34.bmd",
+   "Object35.bmd",
+   "Object36.bmd",
+   "Object37.bmd",
+   "Object39.bmd",
+   "Object41.bmd",
+   "Object42.bmd",
+   "Object44.bmd",
+   "Object45.bmd",
+   "Object46.bmd",
+   "Object47.bmd",
+   "Object48.bmd",
+   "Object49.bmd",
+   "Object51.bmd",
+   "Object52.bmd",
+   "Object56.bmd",
+   "Object54.bmd",
+   "Object57.bmd",
+   "Object58.bmd",
+   "Object59.bmd",
+   "Object60.bmd",
+   "Object63.bmd",
+   "Object61.bmd",
+   "Object64.bmd",
+   "Object65.bmd",
+   "Object66.bmd",
+   "Object67.bmd",
+   "Object68.bmd",
+   "Object69.bmd",
+   "Object70.bmd",
+   "Object71.bmd",
+   "Object80.bmd",
+   "Object158.bmd",
+   "Object161.bmd",
+   "Object162.bmd",
+   "Object163.bmd",
+   "TileGrass01",
+   "TileGround01",
+   "TileGround03",
+   "TileWater01",
+   "TileRock01",
+   "TileRock02",
+   "TileRock03",
+   "TileRock04",
+   "TileRock05"
+  ]
+ },
+ "131": {
+  "ms": 457,
+  "arquivos": 172,
+  "gpuMB": 16,
+  "fps": 66,
+  "objetos": 322,
+  "ausentes": [
+   "Object22.bmd",
+   "Object80.bmd",
+   "Object161.bmd",
+   "TileGrass02",
+   "TileGrass01",
+   "TileGround01",
+   "TileGround03",
+   "TileWater01",
+   "TileWood01",
+   "TileRock01",
+   "TileRock03",
+   "TileRock04",
+   "bons.jpg"
+  ]
+ },
+ "132": {
+  "ms": 911,
+  "arquivos": 365,
+  "gpuMB": 53,
+  "fps": 60,
+  "objetos": 435,
+  "ausentes": [
+   "ExtTile16",
+   "bons.jpg"
+  ]
+ },
+ "133": {
+  "ms": 412,
+  "arquivos": 97,
+  "gpuMB": 35,
+  "fps": 65,
+  "objetos": 164,
+  "ausentes": [
+   "Object24.bmd",
+   "Object25.bmd",
+   "Object26.bmd",
+   "Object28.bmd",
+   "TileRock07",
+   "ExtTile01"
+  ]
+ },
+ "134": {
+  "ms": 841,
+  "arquivos": 313,
+  "gpuMB": 49,
+  "fps": 60,
+  "objetos": 443,
+  "ausentes": [
+   "TileGround03"
+  ]
+ },
+ "135": {
+  "ms": 544,
+  "arquivos": 200,
+  "gpuMB": 34,
+  "fps": 64,
+  "objetos": 337,
+  "ausentes": [
+   "Object101.bmd",
+   "Object135.bmd",
+   "ExtTile03"
+  ]
+ },
+ "136": {
+  "ms": 830,
+  "arquivos": 301,
+  "gpuMB": 56,
+  "fps": 60,
+  "objetos": 326,
+  "ausentes": [
+   "Object15.bmd",
+   "Object153.bmd"
+  ]
+ },
+ "137": {
+  "ms": 1012,
+  "arquivos": 373,
+  "gpuMB": 64,
+  "fps": 60,
+  "objetos": 238,
+  "ausentes": [
+   "Object15.bmd",
+   "bons.jpg"
+  ]
+ },
+ "138": {
+  "ms": 758,
+  "arquivos": 264,
+  "gpuMB": 50,
+  "fps": 60,
+  "objetos": 861,
+  "ausentes": [
+   "Object124.bmd",
+   "ExtTile01"
+  ]
+ },
+ "139": {
+  "ms": 1067,
+  "arquivos": 393,
+  "gpuMB": 68,
+  "fps": 60,
+  "objetos": 422,
+  "ausentes": []
+ },
+ "140": {
+  "ms": 286,
+  "arquivos": 59,
+  "gpuMB": 26,
+  "fps": 60,
+  "objetos": 28,
+  "ausentes": [
+   "Object80.bmd"
+  ]
+ },
+ "141": {
+  "ms": 586,
+  "arquivos": 205,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 161,
+  "ausentes": [
+   "Object04.bmd",
+   "Object05.bmd",
+   "Object06.bmd",
+   "ExtTile09"
+  ]
+ },
+ "142": {
+  "ms": 1382,
+  "arquivos": 401,
+  "gpuMB": 80,
+  "fps": 60,
+  "objetos": 325,
+  "ausentes": [
+   "Object163.bmd",
+   "ExtTile04",
+   "ExtTile23",
+   "ExtTile25"
+  ]
+ },
+ "143": {
+  "ms": 1070,
+  "arquivos": 354,
+  "gpuMB": 75,
+  "fps": 60,
+  "objetos": 526,
+  "ausentes": []
+ },
+ "144": {
+  "ms": 1001,
+  "arquivos": 349,
+  "gpuMB": 80,
+  "fps": 60,
+  "objetos": 404,
+  "ausentes": [
+   "Object32.bmd",
+   "Object201.bmd",
+   "ExtTile11"
+  ]
+ },
+ "145": {
+  "ms": 983,
+  "arquivos": 375,
+  "gpuMB": 57,
+  "fps": 60,
+  "objetos": 408,
+  "ausentes": [
+   "Object155.bmd",
+   "bons.jpg"
+  ]
+ },
+ "146": {
+  "ms": 1171,
+  "arquivos": 401,
+  "gpuMB": 108,
+  "fps": 60,
+  "objetos": 535,
+  "ausentes": []
+ },
+ "147": {
+  "ms": 781,
+  "arquivos": 262,
+  "gpuMB": 73,
+  "fps": 60,
+  "objetos": 197,
+  "ausentes": [
+   "Object90.bmd",
+   "Object193.bmd"
+  ]
+ },
+ "148": {
+  "ms": 1673,
+  "arquivos": 520,
+  "gpuMB": 182,
+  "fps": 64,
+  "objetos": 483,
+  "ausentes": []
+ },
+ "161": {
+  "ms": 612,
+  "arquivos": 228,
+  "gpuMB": 40,
+  "fps": 60,
+  "objetos": 153,
+  "ausentes": [
+   "ExtTile03"
+  ]
+ },
+ "200": {
+  "ms": 593,
+  "arquivos": 201,
+  "gpuMB": 38,
+  "fps": 60,
+  "objetos": 493,
+  "ausentes": []
+ }
+}
