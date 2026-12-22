@@ -1,0 +1,6 @@
+// Converte OZT/TGA e DDS (já decifrado) em PNG, para conferência. Uso: node tests/png.mjs pasta_de_saida arquivo...
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import { dds, tga } from '../web/images.js';
+export function png({ w, h, o: px }) { const o = Buffer.from(px.buffer); const crc = b => zlib.crc32(b), chunk = (t, b) => { const l = Buffer.alloc(4), c = Buffer.alloc(4), x = Buffer.concat([Buffer.from(t), b]); l.writeUInt32BE(b.length); c.writeUInt32BE(crc(x)); return Buffer.concat([l, x, c]); }, hd = Buffer.alloc(13); hd.writeUInt32BE(w); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 6; const raw = Buffer.alloc(h * (w * 4 + 1)); for (let y = 0; y < h; y++) o.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4); return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', hd), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); }
+const [out, ...files] = process.argv.slice(2);
+for (const f of files) try { const b = fs.readFileSync(f), im = b.toString('latin1', 0, 4) === 'DDS ' ? dds(b) : tga(b.subarray(4)), n = path.join(out, path.basename(f).replace(/\.[^.]+$/, '.png')); fs.writeFileSync(n, png(im)); console.log(n, im.w, im.h); } catch (e) { console.log(f, String(e)); }

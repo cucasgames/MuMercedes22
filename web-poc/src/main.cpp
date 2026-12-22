@@ -1,5 +1,6 @@
 // Cliente da PoC: WebGL2, câmera, skinning na GPU e rede. Roda no navegador via WebAssembly.
 #include "bmd.h"
+#include "decrypt.h"
 #include "gl_util.h"
 #include "mu_math.h"
 #include "world.h"
@@ -17,7 +18,7 @@
 using namespace mu;
 #define API extern "C" EMSCRIPTEN_KEEPALIVE
 
-std::vector<GLuint> textures; size_t gpuBytes = 0; int statDraws = 0, statTris = 0;
+std::vector<GLuint> textures; std::map<GLuint, size_t> textureBytes; size_t gpuBytes = 0; int statDraws = 0, statTris = 0;
 
 namespace {
 constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGame.h
@@ -36,10 +37,12 @@ struct Actor {
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
 GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade;
+const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, Actor> actors; std::vector<Actor> crowd;
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
 uint32_t myId = 0; EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
-float camAz = -0.7853982f, camInc = 0.7243116f, camDist = 1300, look[2] = {-1, -1}; double clock_ = 0;
+float camAz_ = -0.7853982f, camInc_ = 0.7243116f, camDist_ = 1300, look[2] = {-1, -1}, view[7] = {}; // view: olho, ângulos X e Z, campo de visão e opções (1 cobre telas largas, 2 sem capim) de uma cena fixa
+double clock_ = 0;
 float invPV[16], eye[3]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
 
 const char* VS_MODEL = R"(#version 300 es
@@ -81,8 +84,10 @@ GLuint VertexArray(const std::vector<Vertex>& v, GLuint* vbo) {
 
 namespace {
 void BuildCamera(float cx, float cy, float cz, float aspect, float* PV) {
+    const bool fixed = view[5] > 0; float camAz = camAz_, camInc = camInc_, camDist = camDist_;
     // Ângulos -45 e -48,5 graus: 0x0C280050 e 0x01DA6C60 no main.exe. Campo de visão de 39 graus: CameraNew.cpp. A distância é ESTIMADA.
-    const float fov = 0.6806784f, zn = 20, zf = 12000, c[3] = {cx, cy, cz + 60};
+    const float fov = fixed ? view[5] * .01745329f : 0.6806784f, zn = 20, zf = fixed ? 60000 : 12000; float c[3] = {cx, cy, cz + 60};
+    if (fixed) { camInc = (90 + view[3]) * .01745329f; camAz = std::atan2(-std::cos(view[4] * .01745329f), -std::sin(view[4] * .01745329f)); camDist = 1000; float d[3] = {std::cos(camInc) * std::cos(camAz), std::cos(camInc) * std::sin(camAz), std::sin(camInc)}; for (int i = 0; i < 3; i++) c[i] = view[i] - d[i] * camDist; }
     float d[3] = {std::cos(camInc) * std::cos(camAz), std::cos(camInc) * std::sin(camAz), std::sin(camInc)};
     for (int i = 0; i < 3; i++) eye[i] = c[i] + d[i] * camDist;
     float f[3] = {-d[0], -d[1], -d[2]}, s[3] = {f[1], -f[0], 0};
@@ -90,7 +95,8 @@ void BuildCamera(float cx, float cy, float cz, float aspect, float* PV) {
     float u[3];
     u[0] = s[1] * f[2] - s[2] * f[1]; u[1] = s[2] * f[0] - s[0] * f[2]; u[2] = s[0] * f[1] - s[1] * f[0];
     auto dot = [](const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
-    float t = 1 / std::tan(fov / 2), A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf);
+    float t = (fixed && (int)view[6] & 1 ? std::max(1.f, aspect * 9 / 16) : 1) / std::tan(fov / 2), // opção 1: em telas mais largas que 16:9 corta em cima, para o fundo cobrir tudo
+          A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf);
     float ds = -dot(s, eye), du = -dot(u, eye), df = dot(f, eye);
     for (int i = 0; i < 3; i++) { PV[i * 4] = s[i] * t / aspect; PV[i * 4 + 1] = u[i] * t; PV[i * 4 + 2] = -f[i] * A; PV[i * 4 + 3] = f[i]; }
     PV[12] = ds * t / aspect; PV[13] = du * t; PV[14] = df * A + B; PV[15] = -df;
@@ -159,7 +165,7 @@ bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false;
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += (size_t)w * h * 4 * (mip ? 4 : 3) / 3;
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += textureBytes[t] = (size_t)w * h * 4 * (mip ? 4 : 3) / 3;
     if (mip) glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mip ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mip ? GL_LINEAR : GL_NEAREST);
@@ -201,14 +207,20 @@ API int poc_part(int kind, const uint8_t* data, int size) {
 }
 // Depois de carregar os esqueletos.
 API void poc_ready() {
+    if (kinds.empty()) return;
     glGenTextures(1, &boneTex); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3 + 1, MAX_INSTANCES);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     boneData.resize(((size_t)strideBones * 12 + 4) * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
 }
+// Decifra uma imagem da interface (.ozd). O conteúdo fica em poc_plain até a próxima chamada.
+std::vector<uint8_t> plain;
+API int poc_decrypt(const uint8_t* d, int n) { return DecryptModulus(d, n, plain) ? (int)plain.size() : -1; }
+API const uint8_t* poc_plain() { return plain.data(); }
 API int poc_mesh_count() { return (int)gpu.size(); }
 API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
 API void poc_mesh_use(int mesh, int texture, int alpha) { gpu[mesh].tex = textures[texture]; gpu[mesh].alpha = alpha; }
+API void poc_texture_free(int i) { gpuBytes -= textureBytes[textures[i]]; textureBytes.erase(textures[i]); glDeleteTextures(1, &textures[i]); textures[i] = 0; }
 API int poc_texture_rgba(const uint8_t* px, int w, int h) { textures.push_back(Texture(w, h, px, true)); return (int)textures.size() - 1; }
 
 // OZT: quatro bytes repetidos e um TGA sem compressão. Devolve o número da textura, ou -1.
@@ -224,10 +236,17 @@ API int poc_texture_ozt(const uint8_t* d, int n) {
     textures.push_back(Texture(w, h, o.data(), true)); return (int)textures.size() - 1;
 }
 
-API void poc_camera(float az, float inc, float dist) { camAz += az; camInc = std::clamp(camInc + inc, .15f, 1.5f); camDist = std::clamp(camDist * dist, 250.f, 4000.f); }
+API void poc_camera(float az, float inc, float dist) { camAz_ += az; camInc_ = std::clamp(camInc_ + inc, .15f, 1.5f); camDist_ = std::clamp(camDist_ * dist, 250.f, 4000.f); }
 
+// Cena fixa (login, seleção), com os valores de Camera_Angle_Position.bmd. fov 0 volta à câmera do jogo.
+API void poc_view(float x, float y, float z, float ax, float az, float fov, float options) { float v[] = {x, y, z, ax, az, fov, options}; std::memcpy(view, v, sizeof v); }
+// Personagem local de uma cena, sem servidor. kind -1 tira.
+API void poc_scene_actor(int kind, float x, float y, float angle) {
+    actors.erase(SCENE); if (kind < 0 || kind >= (int)kinds.size()) return;
+    Actor a; a.kind = kind; a.x = a.tx = x; a.y = a.ty = y; a.angle = angle; a.action = kinds[kind].idle; actors[SCENE] = a;
+}
 // Câmera solta, para visitar o mapa. x negativo volta ao personagem.
-API void poc_look(float x, float y, float dist, float az, float inc) { look[0] = x * TILE; look[1] = y * TILE; camDist = dist; camAz = az; camInc = inc; }
+API void poc_look(float x, float y, float dist, float az, float inc) { look[0] = x * TILE; look[1] = y * TILE; camDist_ = dist; camAz_ = az; camInc_ = inc; }
 API void poc_crowd(int n) {
     crowd.clear(); int side = (int)std::ceil(std::sqrt((float)n));
     for (int i = 0; i < std::min(n, MAX_INSTANCES - 64); i++) {
@@ -239,7 +258,7 @@ API void poc_crowd(int n) {
 API void poc_frame(float dt, int w, int h) {
     double now = emscripten_get_now(); statDraws = statTris = 0;
     glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    int stride = strideBones * 12 + 4, n = 0; clock_ += dt; if (kinds.empty()) return;
+    int stride = strideBones * 12 + 4, n = 0; clock_ += dt;
     float cx = 14200, cy = 12700;
     for (auto& [id, a] : actors) { Advance(a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
     if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
@@ -249,16 +268,16 @@ API void poc_frame(float dt, int w, int h) {
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, ModelOf(a).bones.size() * 48); world::terrain.LightAt(a.x, a.y, row + stride - 4); } };
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) pose(a);
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { pose(a); if (id == SCENE) { float* l = &boneData[(size_t)n * stride - 4]; l[0] = l[1] = l[2] = 1; } } // luz cheia na cena: ESTIMADO
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
     float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV);
     glActiveTexture(GL_TEXTURE0);
-    world::View view{PV, eye, {camDist + 2200, camDist + 3600}, clock_, {cx, cy}}; world::Draw(view);
+    world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
     if (!n) return;
-    glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, view.fade);
+    glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, wv.fade);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n, GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
     for (auto& g : gpu) {

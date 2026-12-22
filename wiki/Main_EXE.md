@@ -211,3 +211,14 @@ Implementação e validação: `web-poc/src/decrypt.cpp` e `docs/WEB_POC_RESULTA
 | Inclinação da câmera | `0x01DA6C60` | Observado | `-48.5` |
 | Campo de visão gravado | `0x0209A5FC` | Observado no dump | `55`; `CameraNew.cpp` usa 39 por padrão |
 | Luz e relevo do mapa | nomes `TerrainLight.bmp` e `TerrainHeight.ozb` | Observado (textos) | Arquivos `.OZB`; relevo de 24 bits com bytes em ordem alta, média, baixa e base -500, conferido nos dados |
+
+## Login e seleção (`unpacked_main.exe`)
+
+| Item | Endereço (VA) | Origem | Observação |
+| :--- | :--- | :--- | :--- |
+| vtable de `CLoginWin` | `0x01D78198` | Observado (RTTI) | Criação dos campos `0x00A4B2C0` (conta até 10, senha até 20), posição `0x00A4B596`, textos `0x00A4B943` |
+| Posições de `CLoginWin` | `0x00A4B596` | Observado | Campos em (109,106) e (109,131); botões em (150,178) e (211,178). A janela Flash `ServerSelect.ozg` tem outras medidas |
+| `CServerSelWin` | posição `0x00E1F76E`, desenho `0x00E20B7C` | Observado (RTTI) | Botões 108x26 (textura `0x7B0E`) e 193x26 (`0x7B0F`) |
+| `CCharMakeWin` / `CCharSelMainWin` | posição `0x006E0AE4` / `0x006E2E66` | Observado (RTTI) | Janelas clássicas; a versão atual das telas está em `CharacterSelect.ozg` |
+| Desenho do logotipo | `0x01669B3F`..`0x01669EE4` | Observado | Texturas `0x7B1E` e `0x7B1F`, centrado, topo em 5% da altura em unidades de 640x480 |
+| `Camera_Angle_Position.bmd` | arquivos em `World94` e `World95` | Observado | "MAP" + versão, `ModulusDecrypt` a partir do byte 4; o conteúdo é texto INI com câmera, personagem e campo de visão (35) |

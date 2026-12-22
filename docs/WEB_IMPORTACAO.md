@@ -6,7 +6,7 @@ Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhec
 | :--- | ---: | :--- | :--- |
 | `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 87 mapas abrem com `?mundo=N`; só Lorencia tem servidor |
 | `Object*` (85 pastas) | 18.650 | Modelos e texturas | Junto com cada mapa |
-| `Player` | 1.318 | Sim | Corpo inicial de 3 classes |
+| `Player` | 1.318 | Sim | Corpo inicial das 16 classes |
 | `Monster` | 2.243 | Sim | 1 monstro |
 | `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Não |
 | `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Não |
@@ -45,7 +45,7 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash: o caminh
 
 ## Ordem sugerida
 
-1. `Logo`, `World95` e `World94` para login e seleção.
+1. `Logo`, `World95` e `World94` para login e seleção: **feito**.
 2. `Interface` para o HUD.
 3. `NPC` e `Monster` de Lorencia.
 4. `Item`, começando por armas e conjuntos iniciais, e o restante de `Player`.

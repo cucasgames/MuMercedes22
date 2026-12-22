@@ -2,3 +2,5 @@
 node_modules/
 dist/
 results/*.tmp
+dados/
+results/*.tmp.png

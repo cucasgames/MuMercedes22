@@ -59,12 +59,13 @@ void main(){
 const char* FS_OBJ = "#version 300 es\nprecision highp float; in vec2 uv; in vec3 light, pos; uniform sampler2D tex; uniform float cut, bright; out vec4 o;\n" FADE
     "void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(Fade(bright>0.?c.rgb*bright:c.rgb*light,pos),c.a); }";
 
-GLuint Buffer(GLenum kind, const void* d, size_t n) { GLuint b; glGenBuffers(1, &b); glBindBuffer(kind, b); glBufferData(kind, n, d, GL_STATIC_DRAW); gpuBytes += n; return b; }
+size_t ownBytes = 0; std::vector<GLuint> ownBuffers, ownArrays, ownTextures; // para trocar de mapa
+GLuint Buffer(GLenum kind, const void* d, size_t n) { GLuint b; glGenBuffers(1, &b); ownBuffers.push_back(b); glBindBuffer(kind, b); glBufferData(kind, n, d, GL_STATIC_DRAW); gpuBytes += n; return b; }
 void Attribs(int stride, std::initializer_list<int> sizes) {
     int i = 0; size_t off = 0; for (int n : sizes) { glEnableVertexAttribArray(i); glVertexAttribPointer(i++, n, GL_FLOAT, 0, stride, (void*)off); off += n * 4; }
 }
 GLuint Cells(const uint8_t* px, GLenum filter) {
-    GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, MAP, MAP, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += CELLS * 4;
+    GLuint t; glGenTextures(1, &t); ownTextures.push_back(t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, MAP, MAP, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += CELLS * 4; ownBytes += CELLS * 4;
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter); return t;
 }
 void Common(GLuint p, const View& v) { glUseProgram(p); glUniformMatrix4fv(U(p, "pv"), 1, 0, v.pv); glUniform3fv(U(p, "eye"), 1, v.eye); glUniform2fv(U(p, "fade"), 1, v.fade); }
@@ -76,7 +77,7 @@ void BuildGround() {
     for (int by = 0; by < MAP; by += 16) for (int bx = 0; bx < MAP; bx += 16)
         for (int y = by; y < by + 16; y++) for (int x = bx; x < bx + 16; x++) { if (x == 255 || y == 255) { for (int k = 0; k < 6; k++) ix.push_back(0); continue; }
             uint32_t i = y * MAP + x; for (uint32_t k : {i, i + 1, i + 257, i, i + 257, i + 256}) ix.push_back(k); }
-    glGenVertexArrays(1, &vaoGround); glBindVertexArray(vaoGround); Buffer(GL_ARRAY_BUFFER, v.data(), v.size() * 4); Attribs(24, {3, 3}); Buffer(GL_ELEMENT_ARRAY_BUFFER, ix.data(), ix.size() * 4);
+    glGenVertexArrays(1, &vaoGround); ownArrays.push_back(vaoGround); glBindVertexArray(vaoGround); Buffer(GL_ARRAY_BUFFER, v.data(), v.size() * 4); Attribs(24, {3, 3}); Buffer(GL_ELEMENT_ARRAY_BUFFER, ix.data(), ix.size() * 4);
     std::vector<uint8_t> px(CELLS * 4), wp(CELLS * 4);
     for (int i = 0; i < CELLS; i++) {
         uint8_t* p = &px[i * 4]; p[0] = terrain.layer1[i]; p[1] = terrain.layer2[i]; p[2] = terrain.alpha[i]; p[3] = 255;
@@ -97,7 +98,7 @@ void BuildGrass() {
         }
     }
     grassCount[0] = (int)v[0].size() / 9; grassCount[1] = (int)v[1].size() / 9; v[0].insert(v[0].end(), v[1].begin(), v[1].end()); if (v[0].empty()) return;
-    glGenVertexArrays(1, &vaoGrass); glBindVertexArray(vaoGrass); Buffer(GL_ARRAY_BUFFER, v[0].data(), v[0].size() * 4); Attribs(36, {3, 3, 3}); glBindVertexArray(0);
+    glGenVertexArrays(1, &vaoGrass); ownArrays.push_back(vaoGrass); glBindVertexArray(vaoGrass); Buffer(GL_ARRAY_BUFFER, v[0].data(), v[0].size() * 4); Attribs(36, {3, 3, 3}); glBindVertexArray(0);
 }
 struct Frustum { float p[6][4];
     explicit Frustum(const float* m) { for (int i = 0; i < 6; i++) { float s = i & 1 ? -1.f : 1.f, l = 0; for (int k = 0; k < 4; k++) p[i][k] = m[k * 4 + 3] + s * m[k * 4 + i / 2]; l = std::sqrt(p[i][0] * p[i][0] + p[i][1] * p[i][1] + p[i][2] * p[i][2]); for (float& f : p[i]) f /= l; } }
@@ -155,7 +156,7 @@ void Draw(const View& v) {
         if (!seen(b)) { b++; continue; } int e = b + 1; while (e < 256 && seen(e)) e++;
         glDrawElements(GL_TRIANGLES, (e - b) * 1536, GL_UNSIGNED_INT, (void*)(intptr_t)(b * 1536 * 4)); statDraws++; statTris += (e - b) * 512; b = e;
     }
-    if (vaoGrass) { Common(progGrass, v); glUniform1f(U(progGrass, "time"), (float)std::fmod(v.time, 3600)); glUniform1i(U(progGrass, "tex"), 0); glBindVertexArray(vaoGrass);
+    if (vaoGrass && v.grass) { Common(progGrass, v); glUniform1f(U(progGrass, "time"), (float)std::fmod(v.time, 3600)); glUniform1i(U(progGrass, "tex"), 0); glBindVertexArray(vaoGrass);
         for (int i = 0; i < 2; i++) if (grassTex[i] && grassCount[i]) { glBindTexture(GL_TEXTURE_2D, grassTex[i]); glDrawArrays(GL_TRIANGLES, i ? grassCount[0] : 0, grassCount[i]); statDraws++; statTris += grassCount[i] / 3; } }
     useBones(); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); objects([](ObjMesh& g) { return g.alpha && !g.bright; }, 0);
     glDepthMask(0); glBlendFunc(GL_ONE, GL_ONE); objects([](ObjMesh& g) { return g.bright; }, 1); glDepthMask(1); glDisable(GL_BLEND);
@@ -164,6 +165,14 @@ void Draw(const View& v) {
 
 using namespace world;
 static std::string error;
+// Solta tudo do mapa atual, menos as texturas de modelo, que o carregador solta com poc_texture_free.
+API void world_reset() {
+    ready = false; gpuBytes -= ownBytes; ownBytes = 0;
+    for (GLuint b : ownBuffers) if (b != vboInst) { GLint n = 0; glBindBuffer(GL_ARRAY_BUFFER, b); glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &n); gpuBytes -= n; }
+    glDeleteTextures((GLsizei)ownTextures.size(), ownTextures.data()); glDeleteBuffers((GLsizei)ownBuffers.size(), ownBuffers.data()); glDeleteVertexArrays((GLsizei)ownArrays.size(), ownArrays.data());
+    ownTextures.clear(); ownBuffers.clear(); ownArrays.clear(); types.clear(); meshes.clear(); placed.clear(); terrain = Terrain();
+    texTiles = texCells = texWall = texBones = vaoGround = vaoGrass = vboInst = 0; grassTex[0] = grassTex[1] = 0; grassCount[0] = grassCount[1] = 0; boneWidth = 1; Target(-1, -1);
+}
 API const char* world_error() { return error.c_str(); }
 API int world_map(const uint8_t* d, int n) { return terrain.LoadMap(d, n, error); }
 API int world_wall(const uint8_t* d, int n) { return terrain.LoadWall(d, n, error); }
@@ -183,7 +192,7 @@ API int world_model(int type, const uint8_t* d, int n) {
     static float pose[MAX_BONES][3][4]; t.model.Animate(0, 0, 0, 0, Body(), pose);
     for (auto& m : t.model.meshes) {
         for (auto& x : m.vertices) { auto& b = pose[(int)x.bone]; float r = 0; for (int i = 0; i < 3; i++) { float c = b[i][0] * x.pos[0] + b[i][1] * x.pos[1] + b[i][2] * x.pos[2] + b[i][3]; r += c * c; } t.radius = std::max(t.radius, r); }
-        ObjMesh g; g.texture = m.texture; g.count = (int)m.vertices.size(); if (g.count) { g.vao = VertexArray(m.vertices, &g.vbo); for (int i = 4; i < 8; i++) { glEnableVertexAttribArray(i); glVertexAttribDivisor(i, 1); } }
+        ObjMesh g; g.texture = m.texture; g.count = (int)m.vertices.size(); if (g.count) { g.vao = VertexArray(m.vertices, &g.vbo); ownArrays.push_back(g.vao); ownBuffers.push_back(g.vbo); for (int i = 4; i < 8; i++) { glEnableVertexAttribArray(i); glVertexAttribDivisor(i, 1); } }
         t.meshes.push_back((int)meshes.size()); meshes.push_back(g); std::vector<Vertex>().swap(m.vertices);
     }
     t.radius = std::sqrt(t.radius) * 1.2f; types[type] = std::move(t); return (int)meshes.size();
@@ -192,7 +201,7 @@ API int world_mesh_count() { return (int)meshes.size(); }
 API const char* world_mesh_texture(int i) { return meshes[i].texture.c_str(); }
 API void world_mesh_use(int i, int tex, int alpha, int bright) { if (!meshes[i].count) return; meshes[i].tex = textures[tex]; meshes[i].alpha = alpha; meshes[i].bright = bright; }
 API void world_tile(int i, const uint8_t* rgba, int width) { // sempre 256x256; width é a largura original
-    if (!texTiles) { glGenTextures(1, &texTiles); glBindTexture(GL_TEXTURE_2D_ARRAY, texTiles); glTexStorage3D(GL_TEXTURE_2D_ARRAY, 9, GL_RGBA8, TILE_PX, TILE_PX, TILES); gpuBytes += (size_t)TILE_PX * TILE_PX * 4 * TILES * 4 / 3; for (float& s : tileScale) s = .25f; }
+    if (!texTiles) { glGenTextures(1, &texTiles); ownTextures.push_back(texTiles); glBindTexture(GL_TEXTURE_2D_ARRAY, texTiles); glTexStorage3D(GL_TEXTURE_2D_ARRAY, 9, GL_RGBA8, TILE_PX, TILE_PX, TILES); gpuBytes += (size_t)TILE_PX * TILE_PX * 4 * TILES * 4 / 3; ownBytes += (size_t)TILE_PX * TILE_PX * 4 * TILES * 4 / 3; for (float& s : tileScale) s = .25f; }
     glBindTexture(GL_TEXTURE_2D_ARRAY, texTiles); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, TILE_PX, TILE_PX, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba); tileScale[i] = 64.f / width;
 }
 API int world_tile_used(int i) { for (int c = 0; c < CELLS; c++) if (terrain.layer1[c] == i || (terrain.layer2[c] == i && terrain.alpha[c])) return 1; return 0; }
@@ -202,6 +211,6 @@ API void world_ready() {
     int row = 0; for (auto& [id, t] : types) { t.row = row++; boneWidth = std::max(boneWidth, (int)t.model.bones.size() * 3); }
     for (auto& o : terrain.objects) { auto it = types.find(o.type); if (it == types.end()) continue; Placed p; p.type = o.type; AngleMatrix(o.angle, p.i.m);
         for (int r = 0; r < 3; r++) { for (int c = 0; c < 3; c++) p.i.m[r][c] *= o.scale; p.i.m[r][3] = o.pos[r]; } terrain.LightAt(o.pos[0], o.pos[1], p.i.light); p.radius = it->second.radius * o.scale; it->second.placed.push_back((int)placed.size()); placed.push_back(p); }
-    glGenTextures(1, &texBones); glBindTexture(GL_TEXTURE_2D, texBones); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, boneWidth, std::max(1, row)); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glGenBuffers(1, &vboInst); BuildGround(); BuildGrass(); ready = true;
+    glGenTextures(1, &texBones); ownTextures.push_back(texBones); glBindTexture(GL_TEXTURE_2D, texBones); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, boneWidth, std::max(1, row)); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenBuffers(1, &vboInst); ownBuffers.push_back(vboInst); BuildGround(); BuildGrass(); ready = true;
 }

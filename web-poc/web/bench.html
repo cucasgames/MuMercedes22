@@ -6,7 +6,7 @@ const out = document.getElementById('saida'), I = new Float32Array([1,0,0,0, 0,1
 const median = a => a.sort((x, y) => x - y)[a.length >> 1], tick = () => new Promise(r => setTimeout(r));
 try {
   const { lerBMD, posar, compor, quadrosDoCiclo } = await import('/baseline/bmd.js'), { criarCena, camera } = await import('/baseline/cena.js');
-  const cli = await boot(document.getElementById('wasm'), [BULL], 0); await cli.textures; const m = cli.m;
+  const cli = await boot(document.getElementById('wasm'), [BULL], 0); const m = cli.m;
   const file = await fetch(BULL.skeleton).then(r => r.arrayBuffer()), J = lerBMD(file), nb = J.ossos.length, R = { gpu: '', modelo: BULL.skeleton };
 
   // 1. Mesma pose nos dois motores.

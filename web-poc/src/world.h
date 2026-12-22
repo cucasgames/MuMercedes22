@@ -2,7 +2,7 @@
 #pragma once
 #include "terrain.h"
 namespace world {
-struct View { const float *pv, *eye; float fade[2]; double time; float hero[2]; };
+struct View { const float *pv, *eye; float fade[2]; double time; float hero[2]; bool grass = true; };
 extern mu::Terrain terrain; extern int visibleObjects;
 bool Init(); bool Ready();
 void Draw(const View& v);

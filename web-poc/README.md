@@ -14,7 +14,8 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
 
     npm run build     # gera dist/
     npm start         # http://localhost:8090, só neste computador
-    npm test          # regras do servidor
+    npm test          # regras do servidor, contas e criação
+    node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
     node dist/core_test.cjs ../MuClient/Data    # todos os modelos; 8 falhas conhecidas
     node dist/terrain_test.cjs ../MuClient/Data ../MuServer/Data/Map/Terrains/00_Lorencia.att
     node dist/info.cjs arquivo.bmd    # malhas, ossos e ações
@@ -24,3 +25,10 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
 Escolha a classe na página ou por `?classe=0`, `1` ou `2`. `?mundo=3` visita outro mapa, sem servidor: o clique move a câmera. Com o servidor ligado, `node tests/tour.mjs 2 3 4` abre vários mapas e anota o que falta.
 
 Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELINE` apontando para a pasta `motor` da versão anterior e rode `node tests/browser.mjs`.
+
+## Contas de teste
+
+Na primeira execução o servidor cria a conta `teste` com senha sorteada e a anota em `dados/conta-de-teste.txt`.
+A pasta `dados/` fica fora do Git. Nada disso lê ou grava os bancos do servidor de verdade.
+
+`/?medir=1` mostra as medições durante o jogo e `/?mundo=N` visita um mapa sem login.

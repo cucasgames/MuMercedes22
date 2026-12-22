@@ -105,10 +105,42 @@ A LEA foi conferida com o vetor de teste oficial. A chave não aparece por exten
 
 ## 8. Ordem definida pelo proprietário
 
-1. Personagem (`player.bmd`): **feito** para três classes, sem arma nem equipamento.
+1. Personagem (`player.bmd`): **feito** para as 16 classes, sem arma nem equipamento.
 2. Lorencia: **feito** o cenário; faltam os itens listados na seção 4.
-3. Tela de login.
-4. Seleção de personagem.
+3. Tela de login: **feita**, com contas de teste (seção 9).
+4. Escolha, criação e exclusão de personagem: **feita**, com contas de teste (seção 9).
 5. HUD.
 
 Por pedido do proprietário, as pastas de `Data` são importadas uma a uma: ver `docs/WEB_IMPORTACAO.md`.
+
+## 9. Login, escolha e criação de personagem
+
+Fluxo: servidor, conta e senha, escolha ou criação do personagem, Lorencia. Fotos em `web-poc/results/`: `login.png`, `selecao.png`, `criacao.png` e `classes.png`.
+
+**Arte da Season 22.** O navegador não executa Flash, então as telas foram refeitas com as imagens e as posições lidas dos arquivos do cliente:
+
+| Tela | Arquivos |
+| :--- | :--- |
+| Cenário do login | `World95`, `Object95` e `World95/Camera_Angle_Position.bmd` |
+| Cenário da seleção | `World94`, `Object94` e `World94/Camera_Angle_Position.bmd` |
+| Janela de login | `ServerSelect.ozg` (posições) e `ServerSelect_I1.ozd` |
+| Criação e lista | `CharacterSelect.ozg` (posições), `CharacterSelect_I1.ozd` e `CharacterSelect_IA1.ozd` |
+| Botões de baixo e servidores | `winLoginSceneBottomUI_I1.ozd` e `server_b2_all.OZT` |
+| Logotipo e música | `Logo/MU-logo.OZT`, `Logo/MU-logo_g.OZT` e `Music/login_theme.mp3` |
+
+`login_back`, `login_me`, `cha_id` e `New_Character*` são de interfaces antigas e não foram usados.
+
+**Regras lidas dos arquivos do servidor.** Atributos iniciais: `Database/08_Seed_DefaultData.sql`. Nível mínimo por classe, quatro criações por dia e exclusão até o nível 40: `MuServer/1. DataServer/config.ini`. Nomes: `ProhibitedSymbols.xml` e `ProhibitedWords.xml`. Servidores visíveis: `ServerList.xml`. Numa conta vazia só Dark Wizard, Dark Knight e Fairy Elf ficam abertas; é assim no DataServer (`DSprotocol.cpp`, `JGPGetCharList`).
+
+**Segurança.** Senha com scrypt, cinco tentativas por minuto por conta, mesma resposta para conta inexistente e senha errada, sessão em cookie `HttpOnly` e `SameSite=Strict`, e entrada no mundo por bilhete de uso único válido por 30 segundos.
+
+**Medição** (mesma máquina da seção 3): tela de login pronta em 1,3 s sem cache; 60 quadros por segundo com até 901 personagens das 16 classes; 45 MB de vídeo estimados em Lorencia.
+
+**Diferenças e pontos não conferidos:**
+
+- As contas são locais, em `web-poc/dados/`. O login ainda não consulta `MEMB_INFO`.
+- Todas as classes entram em Lorencia, o único mapa simulado. No servidor, Fairy Elf, Rune Wizard e Lemuria Mage começam em Noria; Summoner, Gun Crusher e Alchemist, em Elbeland.
+- Só a Fairy Elf usa a pose feminina. As demais usam a ação 1, até conferir no cliente.
+- São escolhas da versão web: textos em português, disposição da lista de personagens e dos botões, lista de servidores dentro da moldura do login, aproximação da câmera na criação, luz cheia no personagem e nome com no mínimo 4 letras.
+- A exclusão pede a senha da conta. No jogo é o código pessoal, que a conta de teste não tem.
+- Faltam no cliente `Object95/Object01.bmd`, `Object95/Object16.bmd` e o piso `TileRock06` de `World94`.

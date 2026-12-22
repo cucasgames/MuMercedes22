@@ -1,25 +1,77 @@
 // Servidor da PoC: arquivos estáticos e mundo autoritativo por WebSocket. Só aceita este computador.
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
 import { findPath, loadWorld, stepTime } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(ROOT, '..');
 const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELINE); // pasta "motor" da versão anterior, só leitura
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
+const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
 
-export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data') } = {}) {
+export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
+  const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
   const world = loadWorld(dataDir);
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
+
+  const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1;
+  const local = host => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
+  const inWorld = a => [...players.values()].some(p => p.account === a) || [...tickets.values()].some(t => t.account === a && t.until > Date.now());
+  const list = a => ({ account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
+
+  // Tudo que muda algo é POST com JSON, da própria página.
+  const api = {
+    login: async (b, _, req, res) => {
+      const now = Date.now(), key = String(b.account).toLowerCase().slice(0, 10); for (const [k, t] of tries) if (t.until < now) tries.delete(k);
+      const t = tries.get(key) ?? { n: 0, until: now + TRY_WINDOW };
+      if (t.n >= TRIES) return [429, { error: 'Muitas tentativas. Espere um minuto.' }];
+      t.n++; tries.set(key, t); // conta antes de conferir: pedidos simultâneos também contam
+      const a = await accounts.check(b.account, b.password); if (!a) return [401, { error: 'Conta ou senha incorreta.' }];
+      if (b.server !== 0) return [409, { error: 'Este servidor ainda não existe na versão web.' }];
+      tries.delete(key); for (const [k, s] of sessions) if (s.account === a || s.until < now) sessions.delete(k);
+      const sid = randomBytes(24).toString('hex'); sessions.set(sid, { account: a, until: now + SESSION_MS });
+      res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Strict; Path=/`); return [200, list(a)];
+    },
+    logout: async (_, a) => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); return [200, {}]; },
+    characters: async (_, a) => [200, list(a)],
+    create: async (b, a) => { const error = accounts.create(a, b.name, b.cls); return error ? [409, { error }] : [200, list(a)]; },
+    delete: async (b, a) => {
+      if (inWorld(a)) return [409, { error: 'Saia do jogo antes de apagar.' }];
+      const now = Date.now(), key = '#' + a.name, t = tries.get(key)?.until > now ? tries.get(key) : { n: 0, until: now + TRY_WINDOW };
+      if (t.n >= TRIES) return [429, { error: 'Muitas tentativas. Espere um minuto.' }]; t.n++; tries.set(key, t);
+      const error = await accounts.remove(a, b.name, b.password); if (error) return [409, { error }]; tries.delete(key); return [200, list(a)];
+    },
+    enter: async (b, a) => {
+      const char = a.chars.find(c => c.name === b.name); if (!char) return [404, { error: 'Personagem não encontrado.' }];
+      if (inWorld(a)) return [409, { error: 'Esta conta já está no jogo.' }];
+      for (const [k, t] of tickets) if (t.until < Date.now()) tickets.delete(k);
+      const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket }];
+    },
+  };
+  async function callApi(name, req, res, send) {
+    const json = (code, o) => send(code, JSON.stringify(o), 'application/json; charset=utf-8');
+    if (!Object.hasOwn(api, name)) return json(404, { error: 'pedido desconhecido' });
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '') || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)) return json(403, { error: 'negado' });
+    let text = ''; for await (const c of req) { text += c; if (text.length > 2048) return json(413, { error: 'pedido grande demais' }); }
+    let body; try { body = JSON.parse(text); } catch { body = null; } if (!body || typeof body !== 'object') return json(400, { error: 'pedido invalido' });
+    const s = sessions.get(/(?:^|;\s*)sid=([0-9a-f]{48})/.exec(req.headers.cookie ?? '')?.[1]);
+    if (name !== 'login' && !(s?.until > Date.now())) return json(401, { error: 'Entre com a sua conta.' });
+    json(...await api[name](body, s?.account, req, res));
+  }
 
   const server = http.createServer((req, res) => {
     const send = (code, body, type = 'text/plain') => res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).end(body);
     let url; try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(400, 'pedido invalido'); }
+    if (!local(req.headers.host)) return send(403, 'negado');
+    if (req.method === 'POST' && url.startsWith('/api/')) return callApi(url.slice(5), req, res, send).catch(e => { console.error(e); if (!res.headersSent) send(500, '{"error":"Erro no servidor."}', 'application/json'); });
     if (req.method !== 'GET') return send(405, 'somente GET');
+    if (url === '/api/servers') return send(200, JSON.stringify(rules.servers.map(s => ({ ...s, open: s.code === 0 }))), 'application/json; charset=utf-8');
     if (url === '/world.att') return send(200, world.att, 'application/octet-stream');
     if (url === '/') url = '/index.html';
     const [prefix, dir] = mounts.find(([p]) => url.startsWith(p));
@@ -29,10 +81,9 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     fs.readFile(file, (e, b) => e ? send(404, 'nao encontrado') : send(200, b, TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'));
   });
 
-  const players = new Map(); let nextId = 1;
   const wss = new WebSocketServer({
     server, path: '/world', maxPayload: 64,
-    verifyClient: ({ origin, req }) => players.size < MAX_CLIENTS && (!origin || new URL(origin).host === req.headers.host),
+    verifyClient: ({ origin, req }) => local(req.headers.host) && players.size < MAX_CLIENTS && (!origin || new URL(origin).host === req.headers.host),
   });
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const all = b => { for (const p of players.values()) p.ws.send(b); };
@@ -46,11 +97,14 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   }
 
   wss.on('connection', (ws, req) => {
-    const cls = Number(new URL(req.url, 'http://x').searchParams.get('class') ?? 1);
-    if (![0, 1, 2].includes(cls)) return ws.close(1008, 'classe invalida');
-    let x, y; const s = world.spawn;
-    do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
-    const p = { id: nextId++, ws, cls, x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
+    // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.
+    const key = new URL(req.url, 'http://x').searchParams.get('ticket'), t = tickets.get(key); tickets.delete(key);
+    if (!t || t.until < Date.now() || !t.account.chars.includes(t.char) || [...players.values()].some(p => p.account === t.account)) return ws.close(1008, 'bilhete invalido');
+    const { account, char } = t, cls = char.cls;
+    // Volta para onde saiu. No primeiro acesso nasce em Lorencia, o único mapa simulado (no jogo, algumas classes começam em outros).
+    let { x, y } = char; const s = world.spawn;
+    if (!(x >= 0 && world.walkable(x, y))) do { x = s.x0 + Math.floor(Math.random() * (s.x1 - s.x0 + 1)); y = s.y0 + Math.floor(Math.random() * (s.y1 - s.y0 + 1)); } while (!world.walkable(x, y));
+    const p = { id: nextId++, ws, account, cls, x, y, path: [], timer: null, budget: MSGS_PER_SECOND, at: Date.now() };
     ws.send(msg(1, p.id));
     for (const o of players.values()) ws.send(msg(3, o.id, [o.x, o.y, o.cls]));
     players.set(p.id, p); all(msg(3, p.id, [x, y, cls]));
@@ -65,12 +119,13 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       p.path = route; if (!p.timer) step(p); // o passo em curso termina no tempo dele
     });
     ws.on('error', () => {});
-    ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); all(msg(4, p.id)); });
+    ws.on('close', () => { clearTimeout(p.timer); players.delete(p.id); char.x = p.x; char.y = p.y; accounts.save(); all(msg(4, p.id)); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, players, port: server.address().port, close: () => { for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ world, players, accounts, rules, port: server.address().port, close: () => { for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await start({ port: Number(process.env.PORT ?? 8090) });
+  const s = await start({ port: Number(process.env.PORT ?? 8090), ...(process.env.POC_ACCOUNTS && { accountsFile: path.resolve(process.env.POC_ACCOUNTS) }) });
+  const note = await ensureTestAccount(s.accounts); if (note) console.log(`Conta de teste criada. A senha está em ${note}`);
   console.log(`PoC em http://localhost:${s.port}`);
 }
