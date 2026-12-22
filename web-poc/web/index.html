@@ -3,7 +3,8 @@
 <style>
  html,body{margin:0;height:100%;background:#17191f;color:#e8e6df;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
  canvas{width:100%;height:100%;display:block;touch-action:none}
- #jogo{position:fixed;inset:0;pointer-events:none} #escrita{position:fixed;border:0;padding:0;margin:0;background:none;outline:0;font-family:Arial,sans-serif}
+ #jogo{position:fixed;inset:0;pointer-events:none} .magias{position:fixed;display:flex;flex-wrap:wrap;transform-origin:bottom left;z-index:3} .magias canvas{cursor:pointer;width:32px;height:38px} .magia-dica{position:fixed;white-space:pre;color:#fff;background:#000c;border:1px solid #665;padding:4px 7px;font:12px Arial,sans-serif;pointer-events:none;z-index:4} .magias[hidden],.magia-dica[hidden]{display:none}
+ #escrita{position:fixed;border:0;padding:0;margin:0;background:none;outline:0;font-family:Arial,sans-serif}
  #hud{position:fixed;left:12px;top:44px;background:#101217dd;border:1px solid #3a3d47;border-radius:6px;padding:10px 12px;max-width:min(330px,calc(100% - 48px))}
  h1{font-size:14px;margin:0 0 6px} pre{margin:0 0 8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
  select{font:inherit;background:#23262f;color:inherit;border:1px solid #4a4e5a;border-radius:4px;padding:3px 6px} small{color:#a9a69c}
@@ -26,7 +27,7 @@
 <canvas id="tela"></canvas><canvas id="jogo" hidden></canvas><input id="escrita" autocomplete="off" spellcheck="false" aria-label="Mensagem" hidden><div id="ui"></div><button id="som" type="button" hidden>Som ligado</button><div id="espera"><canvas id="arte" width="1280" height="735"></canvas><div id="faixa"><div id="trilho"><div id="barra" role="progressbar" aria-label="Carregando"></div></div><div id="aviso" role="status">Carregando…</div></div></div>
 <div id="hud" hidden><h1>PoC C++/WebAssembly</h1><pre id="dados">Carregando…</pre>
 <label>Figurantes <select id="turba"><option>0<option>50<option>200<option>500<option>900</select></label><br>
-<small>Clique anda. Botão direito gira. Roda aproxima. </small><br><label>Mapa <input type="number" id="mundo" min="1" max="200" style="width:4.5em"></label> <label><input type="checkbox" id="colisao"> Mostrar colisão</label></div>
+<small>Clique anda ou ataca. Botão direito lança a magia. Botão do meio gira a câmera. Roda aproxima. </small><br><label>Mapa <input type="number" id="mundo" min="1" max="200" style="width:4.5em"></label> <label><input type="checkbox" id="colisao"> Mostrar colisão</label></div>
 <script type="module">
 import { boot, CAST, CLASSES } from './client.js';
 import { hud } from './hud.js';
@@ -96,9 +97,11 @@ try {
   $('colisao').onchange = () => m._world_show_wall($('colisao').checked ? 1 : 0);
   const free = () => playing || visit;
   c.oncontextmenu = e => e.preventDefault();
-  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.held && H.bag.outside(m._poc_tile(e.clientX / c.clientWidth, e.clientY / c.clientHeight))) return; if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else { const fx = e.clientX / c.clientWidth, fy = e.clientY / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0, thing = active() && !(type >= 256) ? m._poc_loot_pick(fx, fy) : 0; if (thing) H.pick(thing); else if (type >= 456) H.talk(id); else if (type >= 256) m._poc_attack(id); else m._poc_click(fx * 2 - 1, 1 - fy * 2); } }; // NPC: conversa; monstro: ataca; item: pega; chão: anda
-  c.onpointermove = e => { pointer = [e.clientX, e.clientY]; if (active() && !drag) { over = H.S.move(...at(e)); c.style.cursor = H.S.over ? 'pointer' : ''; if (held) return; } if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
-  c.onpointerup = e => { if (held && H) H.S.up(...at(e), e.button === 2 ? 1 : 0); held = false; drag = null; }; c.onpointerleave = () => { pointer = null; };
+  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.held && H.bag.outside(m._poc_tile(e.clientX / c.clientWidth, e.clientY / c.clientHeight))) return; if (e.button === 2 && active()) { spell = [e.clientX, e.clientY]; cast(); casting = setInterval(cast, 120); c.setPointerCapture(e.pointerId); } else if (e.button) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); e.preventDefault(); } else { const fx = e.clientX / c.clientWidth, fy = e.clientY / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0, thing = active() && !(type >= 256) ? m._poc_loot_pick(fx, fy) : 0; if (thing) H.pick(thing); else if (type >= 456) H.talk(id); else if (type >= 256) m._poc_attack(id); else m._poc_click(fx * 2 - 1, 1 - fy * 2); } }; // NPC: conversa; monstro: ataca; item: pega; chão: anda
+  // Botão direito: lança a magia escolhida; segurado, repete. O botão do meio gira a câmera. Quem dita o ritmo é o servidor; aqui só não se pede de novo durante o movimento.
+  let spell = null, casting = 0; const cast = () => { if (!spell || !active() || Math.trunc(m._poc_state(m._poc_stat(15)) / 1000) === 1) return; const x = spell[0] / c.clientWidth, y = spell[1] / c.clientHeight, id = m._poc_pick(x, y), type = id ? m._poc_type_of(id) : 0; if (type < 456) H.spells.cast(id, m._poc_tile(x, y)); };
+  c.onpointermove = e => { if (spell) spell = [e.clientX, e.clientY]; pointer = [e.clientX, e.clientY]; if (active() && !drag) { over = H.S.move(...at(e)); c.style.cursor = H.S.over ? 'pointer' : ''; if (held) return; } if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
+  c.onpointerup = e => { if (held && H) H.S.up(...at(e), e.button === 2 ? 1 : 0); held = false; drag = spell = null; clearInterval(casting); }; c.onpointerleave = () => { pointer = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); if (active() && H.S.wheel(...at(e), -Math.sign(e.deltaY) * 3)) return; if (free()) m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
   setInterval(() => m._poc_ping(), 1000);
 

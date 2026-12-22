@@ -3,6 +3,7 @@
 #include "decrypt.h"
 #include "fx.h"
 #include "gl_util.h"
+#include "magic.h"
 #include "mu_math.h"
 #include "world.h"
 #include <GLES3/gl3.h>
@@ -44,7 +45,8 @@ struct Actor {
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
     bool scene = false, town = true; // town: na área segura, com as armas guardadas
-    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; // ação que toca uma vez; queued: golpe que chegou antes de o anterior acabar, com a velocidade de ataque
+    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; int spell = 0; uint32_t victim = 0; float mark[3] = {}; bool blade = false; // spell: magia que nasce no quadro 5,5 do movimento; blade: a arma deixa rastro
+    // state:  ação que toca uma vez; queued: golpe que chegou antes de o anterior acabar, com a velocidade de ataque
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
 
@@ -55,7 +57,7 @@ constexpr float LIFT[] = {-160, -100, -50, -70, 0}; // grupos 7 a 11, modelados 
 struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
-GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint;
+GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint;
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
@@ -68,14 +70,16 @@ float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int stat
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in float bone;
-uniform mat4 pv; uniform int base, wave; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
+uniform mat4 pv; uniform int base, wave, lit; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
 void main(){
   int i=int(bone)*3; ivec2 r=ivec2(0,base+gl_InstanceID);
   vec4 a=texelFetch(bones,r+ivec2(i,0),0), b=texelFetch(bones,r+ivec2(i+1,0),0), c=texelFetch(bones,r+ivec2(i+2,0),0), q=vec4(p,1.);
   vec3 N=normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)));
   // BMD::Transform, 0x01084C62: direcao, fator 0.8, base 0.4 e minimo 0.2. So a cor final do vertice para em 1.
-  vec3 lum=texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0).rgb; uv=t;
+  vec4 own=texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0); vec3 lum=own.rgb; uv=t;
   light=min(max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2)*lum*tint,1.);
+  // Efeito de magia: own.w traz o brilho das malhas de luz (parte inteira, em 1/64, mais 2) e o deslize da imagem (fração).
+  if(own.w>=2. && lit>0){ light=vec3(min((floor(own.w)-2.)/64.,1.)); uv.x+=fract(own.w); }
   if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
   else if(wave==5){ float d=dot(vec3(0.,-.1,-.8),N); uv=vec2(d,1.-d); light=min(tint*lum,1.); }
   else if(wave>0){ // brilho dos itens: RenderMesh, 0x01087FDE. A imagem escorrega conforme a normal.
@@ -197,28 +201,30 @@ void Sparks(uint32_t id, const Actor& a) {
         }
     }
 }
+// Fio da arma na mão direita, de 20 a 120 do punho; o comprimento é ESTIMADO.
+void Edges(uint32_t id) { const auto& m = scratch[33]; float p[2][3]; for (int k = 0; k < 2; k++) for (int i = 0; i < 3; i++) p[k][i] = m[i][3] - m[i][1] * (k ? 120 : 20); magic::Blade(id, p[0], p[1]); }
 void Shape(const GpuMesh& g, int count) { glBindVertexArray(g.vao); glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count; }
 // Desenha as malhas: primeiro o que é sólido, depois as que são luz e por último o brilho dos itens. range(tipo) diz a linha de ossos e quantos são.
 template <class R> void DrawParts(R range, bool icon = false) {
     glUniform1i(uWave, 0); glUniform1f(uTime, (float)std::fmod(clock_, 6283.185307)); glDepthFunc(GL_LEQUAL);
     auto add = [&] { glEnable(GL_BLEND); if (icon) glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); else glBlendFunc(GL_ONE, GL_ONE); glDepthMask(GL_FALSE); };
     for (int pass = 0; pass < 2; pass++) {
-        if (pass) add();
+        if (pass) add(); glUniform1i(uLit, pass);
         for (auto& g : gpu) {
             if (!g.tex || g.mode == 3 || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
             auto [base, count] = range(g.kind); if (!count) continue;
             glUniform1i(uBase, base); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); Shape(g, count);
         }
     }
-    glUniform1f(uCut, 0);
+    glUniform1f(uCut, 0); glUniform1i(uLit, 0);
     for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; const GLuint tex = l.wave == 6 || l.wave == 7 ? g.tex : waveTex[l.wave]; if (!g.tex || !tex) continue; auto [base, count] = range(g.kind); if (!count) continue;
         glUniform1i(uBase, base); glUniform1i(uWave, l.wave); float c[3]; Pulse(l, c); glUniform3fv(uTint, 1, c); glBindTexture(GL_TEXTURE_2D, tex); Shape(g, count); }
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
-void Swing(Actor& a, int speed) {
-    const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = false;
+void Swing(Actor& a, int speed) { // magia pendente se perde: quem lança chama antes e depois diz qual é
+    const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false; a.spell = 0;
     a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
 void Send(int type, uint32_t id);
@@ -226,10 +232,11 @@ void Advance(uint32_t id, Actor& a, double now, float dt) {
     const Kind& kind = kinds[a.kind];
     if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
         const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
+        if (a.spell && a.state == Actor::SWING && a.anim >= std::min(magic::BIRTH, end)) { const int n = a.spell; a.spell = 0; magic::Cast(n, id, a.victim, a.mark); }
         // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
         if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; Send(9, prey); }
         if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
-        if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
+        if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; a.blade = false; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
     } a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
     const bool armed = !a.town && kind.armedIdle >= 0; const int idle = armed ? kind.armedIdle : kind.idle, walk = armed ? kind.armedWalk : kind.walk; int act = idle;
     if (a.dur > 0) {
@@ -273,7 +280,7 @@ EM_JS(void, ToPage, (const uint8_t* d, int n), { if (Module['onpacket']) Module[
 void Halt(Actor& a) { if (a.dur > 0) { a.x = a.tx; a.y = a.ty; a.dur = 0; } } // termina o passo em curso
 void Blow(const uint8_t* d) {
     const uint32_t from = rd<uint32_t>(d + 1), to = rd<uint32_t>(d + 5); const int kind = d[9], dmg = (int)rd<uint32_t>(d + 10), speed = rd<uint16_t>(d + 15); auto a = actors.find(from), t = actors.find(to);
-    if (a != actors.end() && a->second.kind >= 0) {
+    if (a != actors.end() && a->second.kind >= 0 && !(kind & 32)) { // 32: dano de magia, sem golpe
         Actor& o = a->second; o.turn = o.angle; if (t != actors.end()) { const float dx = t->second.x - o.x, dy = t->second.y - o.y; if (dx || dy) o.turn = std::atan2(dy, dx) * 57.2957795f + 90; }
         if (o.state == Actor::SWING) o.queued = speed; else { Halt(o); Swing(o, speed); }
     }
@@ -282,6 +289,14 @@ void Blow(const uint8_t* d) {
         if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);
+}
+// Magia: quem lança, número, alvo (0: nenhum), casa mirada e velocidade.
+void Spell(const uint8_t* d) {
+    auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end() || it->second.kind < 0) return; Actor& a = it->second; const int n = rd<uint16_t>(d + 5), speed = rd<uint16_t>(d + 13); if (a.state == Actor::DEAD) return;
+    const uint32_t to = rd<uint32_t>(d + 7); auto t = actors.find(to); const float x = t != actors.end() ? t->second.x : Center(d[11]), y = t != actors.end() ? t->second.y : Center(d[12]), dx = x - a.x, dy = y - a.y;
+    Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n, a.type); const Model& model = ModelOf(a);
+    if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.state = Actor::SWING; a.action = m.action; a.anim = 0; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
+    a.blade = m.blade; a.spell = n; a.victim = to; a.mark[0] = Center(d[11]); a.mark[1] = Center(d[12]); a.mark[2] = world::terrain.HeightAt(a.mark[0], a.mark[1]); if (a.state != Actor::SWING) { a.spell = 0; magic::Cast(n, it->first, to, a.mark); }
 }
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     if (e->isText || e->numBytes < 1) return true;
@@ -301,15 +316,16 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) { statRejects++; prey = 0; }
     else if (d[0] == 14 && n == 17) Blow(d);
+    else if (d[0] == 19 && n == 15) { Spell(d); ToPage(d, (int)n); }
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
-    else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18)) ToPage(d, (int)n);
+    else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || d[0] == 20) ToPage(d, (int)n);
     return true;
 }
 void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
-bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); loots.clear(); myId = prey = 0; return true; }
+bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); loots.clear(); magic::Clear(); myId = prey = 0; return true; }
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -328,7 +344,7 @@ API int poc_init(const char* canvas) {
     emscripten_webgl_make_context_current(ctx);
     progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init()) return 0;
     uPV = glGetUniformLocation(progModel, "pv"); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
-    uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint");
+    uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint"); uLit = glGetUniformLocation(progModel, "lit");
     return 1;
 }
 
@@ -458,20 +474,26 @@ API void poc_frame(float dt, int w, int h) {
         if (a.kind >= 0) Advance(id, a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
     if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
     auto me = actors.find(myId); const float hero[3] = {cx, cy, world::terrain.HeightAt(cx, cy)};
+    magic::Step(dt, [](uint32_t id) { auto it = actors.find(id); if (it == actors.end()) return magic::Where{}; const Actor& a = it->second; return magic::Where{true, {a.x, a.y, world::terrain.HeightAt(a.x, a.y)}, a.angle}; });
     fx::Step(dt, hero, me != actors.end() ? (int)(me->second.still * 25) : look[0] >= 0 ? 0 : -1); std::vector<Actor> animals;
     for (auto& b : fx::boids) if (b.live && boidKind[b.bird] >= 0) { Actor a; a.kind = boidKind[b.bird]; a.x = b.pos[0]; a.y = b.pos[1]; a.lift = b.pos[2]; a.angle = b.angle; a.anim = b.anim; a.size = b.scale; animals.push_back(a); }
     for (auto& a : crowd) a.anim += dt * IDLE_KEYS;
     for (auto& [id, l] : loots) Fall(l, dt);
     // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.
     std::vector<int> first(kinds.size() + 1);
-    auto store = [&](int kind, float x, float y) { float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(x, y, l); for (int i = 0; i < 3; i++) l[i] += .3f; };
+    auto store = [&](int kind, float x, float y) { float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(x, y, l); for (int i = 0; i < 3; i++) l[i] += .3f; l[3] = 0; };
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });
+        for (auto& t : magic::Things()) if (magic::KindOf(t.model) == (int)k && n < MAX_INSTANCES) {
+            const Model& m = skeletons[kinds[k].skeleton].model; Body b; const float f = magic::Between(); for (int i = 0; i < 3; i++) { b.angle[i] = t.angle[i]; b.origin[i] = t.was[i] + (t.pos[i] - t.was[i]) * f; } b.scale = t.scale;
+            const int last = std::max(0, m.actions[0].keys - 1); const float q = t.model == 2 ? std::min(t.frame, (float)last) : std::fmod(t.frame, (float)std::max(1, last)); const int i = (int)q; m.Animate(0, 0, (float)std::min(i + 1, last) + (q - i), (float)i, b, scratch); // o gelo (2) para no último quadro
+            store((int)k, t.pos[0], t.pos[1]); boneData[(size_t)n * stride - 1] = 2 + std::round(std::clamp(t.glow, 0.f, 8.f) * 64) + std::min(t.u - std::floor(t.u), .999f);
+        }
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
@@ -480,7 +502,7 @@ API void poc_frame(float dt, int w, int h) {
     world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
     if (bust.kind >= 0) PoseBust(&boneData[(size_t)n * stride], stride, dt);
     const float len = std::sqrt(invPV[0] * invPV[0] + invPV[1] * invPV[1]), up = std::sqrt(invPV[4] * invPV[4] + invPV[5] * invPV[5] + invPV[6] * invPV[6]), sx[3] = {invPV[0] / len, invPV[1] / len, 0}, sy[3] = {invPV[4] / up, invPV[5] / up, invPV[6] / up};
-    if (!n && bust.kind < 0) return fx::Draw(wv, sx, sy);
+    magic::Draw(sx, sy); if (!n && bust.kind < 0) return fx::Draw(wv, sx, sy);
     glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, wv.fade);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n + (bust.kind >= 0), GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);

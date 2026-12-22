@@ -17,7 +17,7 @@ export function loadItems(dataDir, clientData) {
     for (const m of s.matchAll(/<Item ([^>]*)\/>/g)) {
       const a = attrs(m[1]); defs.set(id(g, +a.Index), {
         id: id(g, +a.Index), name: text(a.Name), part: +a.Slot, w: +a.Width, h: +a.Height, two: a.TwoHand === '1', ka: n(a.KindA), kb: n(a.KindB), stack: n(a.Overlap), classes: CLASSES.map(c => n(a[c])), model: a.ModelFile,
-        dmg: [n(a.DamageMin), n(a.DamageMax)], speed: n(a.AttackSpeed), dump: a.Dump === '1', drop: n(a.DropLevel), value: g === 14 || (g === 12 && +a.KindB === 56) ? n(a.Money) : 0, buyMoney: (g === 12 && +a.KindB !== 56) || g === 15 ? n(a.Money) : 0, type: n(a.Type), skill: n(a.SkillIndex), noSell: a.SellToNPC !== '1', noValue: a.NonValue === '1', def: n(a.Defense), block: n(a.SuccessfulBlocking), dur: n(a.Durability) + (g < 6 ? n(a.MagicDurability) : 0),
+        dmg: [n(a.DamageMin), n(a.DamageMax)], speed: n(a.AttackSpeed), dump: a.Dump === '1', drop: n(a.DropLevel), pow: n(a.MagicPower), value: g === 14 || (g === 12 && +a.KindB === 56) ? n(a.Money) : 0, buyMoney: (g === 12 && +a.KindB !== 56) || g === 15 ? n(a.Money) : 0, type: n(a.Type), skill: n(a.SkillIndex), noSell: a.SellToNPC !== '1', noValue: a.NonValue === '1', def: n(a.Defense), block: n(a.SuccessfulBlocking), dur: n(a.Durability) + (g < 6 ? n(a.MagicDurability) : 0),
         req: { level: n(a.ReqLevel), str: n(a.ReqStrength), agi: n(a.ReqDexterity), vit: n(a.ReqVitality), ene: n(a.ReqEnergy), cmd: n(a.ReqCommand) },
       });
     }
@@ -36,6 +36,8 @@ export function loadItems(dataDir, clientData) {
     return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: d.model, pose: pose.get(it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
       dmg: d.dmg.map(v => grown(v, it.lv)), block: grown(d.block, it.lv), def: !d.def ? 0 : shield ? d.def + it.lv : grown(d.def, it.lv), req: { ...d.req, level: level(d, it.lv) } };
   };
+  // Poder mágico da arma no nível dela (CItem::Convert); no excelente soma um quarto do valor pelo nível do item.
+  const power = it => { const d = defs.get(it.id); if (!d.pow) return 0; return grown(d.pow + (it.exc && d.drop ? Math.trunc(d.pow * 25 / d.drop) + 5 : 0), it.lv); };
   const bag = char => Object.fromEntries(Object.entries(char.items).map(([p, it]) => [p, view(it)]));
   const make = a => { const d = defs.get(id(+(a.Cat ?? 0), +a.Index)); if (!d) return null; const lv = n(a.Level); return { id: d.id, lv, skill: n(a.Skill), luck: n(a.Luck), opt: n(a.Option), dur: n(a.Durability) || durability(d, lv) }; };
 
@@ -86,5 +88,5 @@ export function loadItems(dataDir, clientData) {
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
   const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 1; it.dur = durability(defs.get(it.id), it.lv, it); } } };
-  return { defs, durability, MAX_ZEN, view, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
+  return { defs, durability, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
 }

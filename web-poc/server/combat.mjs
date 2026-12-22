@@ -5,7 +5,7 @@ import { fitsClass, lacks } from '../web/rules.js';
 import { lua } from './lua.mjs';
 const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
 const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'];
-const int = Math.trunc, id = (g, i) => g * 512 + i, BOW = 8, CROSSBOW = 9, GUN = 84;
+const MAGIC = n => n.replace('WithoutBow', '') + 'MagicDamageCalc', int = Math.trunc, id = (g, i) => g * 512 + i, BOW = 8, CROSSBOW = 9, GUN = 84;
 const WING_DAMAGE = new Set([id(12, 2), id(12, 134), id(12, 173), id(21, 0), id(13, 30), id(12, 130), id(12, 426), id(12, 480)]); // asas cuja opção soma dano, sem a marca extra: CItem::Convert
 export const NORMAL = 0, EXCELLENT = 2, CRITICAL = 3, MISS = 16; // tipos de dano do protocolo (0x00FE6481 no main.exe lê o tipo nos quatro bits baixos)
 const PAIR = new Set([1, 3, 4, 6, 9, 10]); // classes que batem com as duas mãos
@@ -14,7 +14,7 @@ const COMBO = new Set([1, 3, 4, 9]);
 export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.random() * n)) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = read('CalcCharacter.ini');
   const constant = k => { const m = new RegExp(`^${k}\\s*=\\s*(\\d+)`, 'm').exec(ini); if (!m) throw new Error('Falta no CalcCharacter.ini: ' + k); return +m[1]; };
-  const C = lua(read('Scripts/Character/CalcCharacter.lua'), [...NAMES, 'ElfWithBow'].map(n => n + 'DamageCalc').concat('CalcAttackSpeed', 'CalcAttackSuccessRate_PvM', 'CalcDefenseSuccessRate_PvM', 'CalcDefense', 'CalcTwoSameWeaponBonus', 'CalcTwoDifferentWeaponBonus', 'CalcRageFighterTwoWeaponBonus'));
+  const C = lua(read('Scripts/Character/CalcCharacter.lua'), [...NAMES, 'ElfWithBow'].map(n => n + 'DamageCalc').concat(NAMES.map(n => MAGIC(n)), 'CalcAttackSpeed', 'CalcAttackSuccessRate_PvM', 'CalcDefenseSuccessRate_PvM', 'CalcDefense', 'CalcTwoSameWeaponBonus', 'CalcTwoDifferentWeaponBonus', 'CalcRageFighterTwoWeaponBonus'));
   const W = lua(read('Scripts/Misc/ItemCalc.lua'), ['MakeItemID', 'Wings_CalcAbsorb', 'Wings_CalcIncAttack', 'Wings_DecreaseHP']);
   const cap = PREFIX.map(p => constant(p + 'MaxAttackSpeed')), points = PREFIX.map(p => constant(p + 'LevelUpPoint'));
   // Vida e mana ganhas por nível: DefaultClassType, o primeiro bloco do arquivo.
@@ -45,7 +45,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, 0)) + (group(left) === 6 ? left.block : 0); if (full) block += int(block * 10 / 100);
     const pace = [r, l].filter(Boolean).map(v => v.speed), speed = Math.min(cap[c.cls], int(C.CalcAttackSpeed(c.cls, c.agi)[0]) + (pace.length ? int(pace.reduce((a, b) => a + b) / pace.length) : 0) + (worn[5]?.speed ?? 0));
     // O alcance olha só o tipo da arma, mesmo sem o requisito: CGAttack, protocol.cpp.
-    return { hands, defense: int(defense * 10 / 20), rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, 0)), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length),
+    return { hands, spell: C[MAGIC(NAMES[c.cls])](c.ene, 0).map(int), defense: int(defense * 10 / 20), rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, 0)), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length),
       wait: Math.max(200, int(800 - speed * 5.33)), reach: [0, 1].some(p => [BOW, CROSSBOW, GUN].includes(items.defs.get(c.items?.[p]?.id)?.kb)) ? 6 : 1 };
   }
   // MissCheck: devolve null se erra; true se acerta apesar de a defesa ser maior, e aí o dano cai para 30%.
@@ -53,12 +53,12 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const between = (a, b) => a + (b > a ? roll(b - a + 1) : 0);
   const floor = (dmg, level) => Math.max(1, int(level / 10), dmg);
 
-  // Golpe do jogador. m: atributos do monstro. cost: vida gasta pela asa.
-  function strike(c, s, m) {
+  // Golpe do jogador. m: atributos do monstro. cost: vida gasta pela asa. spell: { range, scale } troca o dano das mãos pelo da magia.
+  function strike(c, s, m, spell) {
     const weak = hits(s.rate, m.block), cost = s.wing ? int(W.Wings_DecreaseHP(s.wing.id, s.wing.dur, c.cls, 0)) : 0; if (weak === null) return { kind: MISS, dmg: 0, cost: 0 };
-    const kind = s.luck && roll(100) < s.luck ? CRITICAL : NORMAL; let dmg = Math.max(0, s.hands.reduce((t, [a, b]) => t + (kind === CRITICAL ? b : between(a, b)), 0) - m.defense);
+    const kind = s.luck && roll(100) < s.luck ? CRITICAL : NORMAL; let dmg = Math.max(0, (spell?.range ?? s.hands).reduce((t, [a, b]) => t + (kind === CRITICAL ? b : between(a, b)), 0) - m.defense);
     if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, c.level); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
-    return { kind, dmg: int(dmg * (100 - m.absorb) / 100), cost };
+    dmg = int(dmg * (100 - m.absorb) / 100); return { kind, dmg: spell ? Math.max(1, spell.scale(dmg)) : dmg, cost };
   }
   // Golpe do monstro.
   function suffer(m, s) {

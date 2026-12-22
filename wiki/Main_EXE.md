@@ -370,3 +370,40 @@ Leitura estática; nada foi visto em execução.
 | `0x008C4FA4` | Ctrl + Q, W, E ou R sobre um item da mochila registra o atalho |
 | `0x009BC8B7` | grupo do item no atalho: 3 vida (14.0–3), 4 mana (14.4–6), 5 antídoto (14.8), 6 SD (14.35–37), 7 compostas (14.38–40). Posições sem registro usam 3, 4, 5 e 6 |
 | `0x009BBE1E` | contagem do atalho: do grupo 3 em diante soma o grupo todo e usa o item de maior número |
+
+## Magias (`unpacked_main.exe`)
+
+Leitura estática; as velocidades foram obtidas executando a rotina `0x0116E98B` fora do jogo.
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x0101BA54` | recepção da magia de alvo único |
+| `0x011758B9` | `SetPlayerMagic`: ação 161 ou 162; montado 300/301; com asa 165 ou 302; classe 14 usa 266/303 |
+| `0x0118A926` → `0x01177E28`, `0x01182597` | golpe: tempo do ataque em c+0x29, magia em c+0x2E, alvo em c+0x48; o efeito nasce perto do quadro 5,5 |
+| `0x011A46C8`, `0x011A4738` | `CreateEffect` |
+| `0x0A984B88` | conjunto de efeitos: 200 entradas de `0x3D8` bytes |
+| `0x0121DB28` | movimento dos efeitos, chamado por `0x012FC1A8` |
+| `0x0130762C` | desenho dos efeitos |
+| `0x0116E98B` | velocidade das ações do personagem |
+
+Ação por magia: 19 a 23 usam 137 a 141; 55 usa 331; 60 usa 144; 61 usa 145.
+
+Campos do efeito: +0x5C tipo, +0x60 subtipo, +0x6C vida, +0x74 malha de luz, +0xA0 velocidade da animação, +0xA8 brilho, +0xAC e +0xB0 deslize u e v, +0xD0 quadro, +0xDC escala, +0xEC cor, +0xF8 direção, +0x158 posição, +0x164 ângulo, +0x34C dono.
+
+Quadros por passo de 1/25 s (o segundo número é somado por ponto de velocidade de ataque, ou de magia de 161 a 165):
+
+| Ações | Base | Por ponto |
+| :--- | :--- | :--- |
+| 137, 138, 140 | 0,3 | 0,004 |
+| 139 | 0,27 | 0,004 |
+| 141, 142 | 0,24 | 0,004 |
+| 144 | 0,18 | 0,003 |
+| 145 | 0,2 | 0,004 |
+| 161 a 164 | 0,29 | 0,002 |
+| 165 | 0,25 | 0,004 |
+| 166 | 0,3 | 0,002 |
+| 167, 331 | 0,4 | 0,002 |
+| 168 | 0,6 | 0,002 |
+| 169 | 0,5 | 0,002 |
+
+Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill00`, `newui_skillbox` e `newui_skillbox2`. Ícones de 20×28, 25 por linha; o índice é o `IconNumber`. Modelos, vidas e cores de cada magia estão em `web-poc/src/magic.cpp`.

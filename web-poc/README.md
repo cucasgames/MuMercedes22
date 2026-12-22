@@ -21,6 +21,7 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/shop.mjs      # lojas: conversa, preço, compra e venda
     node tests/combat.mjs    # combate: golpes, dano, morte, nível, revide e volta
     node tests/drops.mjs     # itens no chão, poções e atalhos
+    node tests/magic.mjs     # magias: barra, teclas, lista e foto de cada efeito (SO=5,9 escolhe quais)
     node tests/colors.mjs    # brilho por conjunto e capas
     node tests/auras.mjs     # excelentes, conjuntos e auras de +9 a +15
     node tools/lang.mjs ../MuClient "Text(kor).txt"   # textos do cliente (sem o nome, lista os arquivos)
@@ -40,6 +41,10 @@ Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELI
 
 Na primeira execução o servidor cria a conta `teste` com senha sorteada e a anota em `dados/conta-de-teste.txt`.
 A pasta `dados/` fica fora do Git. Nada disso lê ou grava os bancos do servidor de verdade.
+
+`node tools/magias.mjs`, com o servidor desligado, cria as contas `magias1` e `magias2`: as 16 classes no nível 300 e com magias. As senhas ficam em `dados/contas-das-magias.txt`.
+
+Controles: clique anda ou ataca; botão direito lança a magia escolhida (segurado, repete); teclas 1 a 0 escolhem a magia da barra; botão do meio gira a câmera; roda aproxima.
 
 `/?medir=1` mostra as medições durante o jogo e `/?mundo=N` visita um mapa sem login.
 

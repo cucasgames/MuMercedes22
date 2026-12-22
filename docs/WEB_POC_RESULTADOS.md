@@ -337,3 +337,37 @@ Monstro morto pode largar um item, uma maçã ou zen. O jogador pega com clique 
 **Não feito:** efeito das opções excelentes no combate (só aparecem na dica), pergaminho de volta à cidade, Ale, caixas e fogos com efeito próprio, itens de evento, juntar pilhas ao pegar, divisão com o grupo. O antídoto é gasto, mas veneno ainda não existe. Nada gasta mana ou SD por enquanto.
 
 **Provas.** `npm test` confere sorteio, dono, prazo, espaço, recusas, poções e atalhos pela rede. `node tests/drops.mjs` repete na tela, inclusive com um monstro morto de verdade, e fotografa em `results/chao-*.png`. Nada foi comparado com o cliente original em execução.
+
+## 17. Magias
+
+O jogador aprende magias com pergaminhos e orbes, escolhe uma na barra ou na lista e a lança com o botão direito. O servidor decide se pode, gasta mana e AG e calcula o dano. São 41 magias, e cada uma das 16 classes tem pelo menos uma.
+
+| Regra | Origem | Onde está |
+| :--- | :--- | :--- |
+| Classe, dano, mana, AG, alcance, espera e requisitos | `SkillList.xml` | `server/skills.mjs` |
+| Fórmulas de dano e de ajuda | `FormulaData.xml` e os scripts Lua do servidor | `server/skills.mjs`, `server/lua.mjs` |
+| Dano mágico e poder do cajado | scripts Lua e `ItemList.xml` | `server/combat.mjs`, `server/items.mjs` |
+| Barra, ícones, lista | interface do cliente e `Interface/newui_skill*` | `web/skills.js` |
+| Movimentos e efeitos | `main.exe` (endereços em `wiki/Main_EXE.md`) | `src/magic.cpp` |
+
+**Mensagens novas.** Para o servidor: 14 lançar, 15 pôr na barra. Para a página: 19 alguém lançou, 20 lista de magias e barra. O dano de magia vai na 14 com o bit 32 no tipo.
+
+**Efeitos lidos do `main.exe`:** 1, 2, 4, 5, 7, 8, 9, 10, 11, 13, 14, 17, 19 a 23, 26, 27, 28 e 60. É leitura estática: modelo, vida, velocidade e cor vêm de lá, e nada foi visto em execução.
+
+**Efeitos ESTIMADOS**, montados com modelos e imagens do próprio cliente, mas sem ler a receita original:
+
+- 3 (raio) e 12 (laser);
+- 24, 41, 56, 214, 240, 241, 245, 260, 261, 271, 274, 283, 292, 2004, 2006, 2028, 2091 e 2105, ou seja, quase todas as magias das classes novas.
+
+**Também estimado ou escolhido:**
+
+- o movimento do corpo em 10, 12, 14, 24, 41, 56 e nas ajudas da elfa foi deduzido;
+- a área atingida das magias marcadas com `est` em `server/skills.mjs`;
+- sete pergaminhos (grupo 15: 37, 47, 51, 54, 55, 56 e 64) foram ligados à magia pelo nome, porque o código do servidor não traz esses itens;
+- a magia nova vai para a primeira casa vazia da barra.
+
+**Diferença do cliente original.** O botão direito antes girava a câmera; agora lança a magia, e quem gira é o botão do meio.
+
+**Não feito:** sons das magias, ícone de ajuda ativa, Soul Barrier, venenos e congelamento contínuos, magias contra jogadores e as demais magias da lista. As magias 292, 2004, 2006 e 2028 não têm item que as ensine; por enquanto só as contas de teste as possuem.
+
+**Provas.** `npm test` confere aprendizado, recusas, gasto, dano e ajuda pela rede. `node tests/magic.mjs` repete na tela com barra, tecla, lista e botão direito, lança as 41 magias e fotografa em `results/magias-*.png`. Nada foi comparado com o cliente original em execução.

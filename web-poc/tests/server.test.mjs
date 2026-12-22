@@ -161,11 +161,39 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   c.items = { 12: apple(2) }; P.hp = 10; await ask(12, 12); assert.equal(c.items[12].dur, 1); assert.ok(P.hp > 10); await wait(120); await ask(12, 12); assert.deepEqual(c.items, {}); await ask(13, 1, 0, 28, 0); assert.deepEqual(c.keys, [null, [id(14, 0), 0], null, null]);
   P.hp = c.life; Object.assign(c, was); for (const l of s.loots.values()) l.until = 0; await wait(80); }
 
+// Magias: contas do servidor, aprendizado, gasto, distância, área, ajuda, lugares da barra e recuperação.
+{ const K = s.skills, id = (g, i) => g * 512 + i, P = [...s.players.values()].find(p => p.id === a.id), c = P.char, was = { ...c }, own = { x: P.x, y: P.y, hp: P.hp, mp: P.mp, ag: P.ag }, out = []; a.ws.on('message', d => out.push(Buffer.from(d))); const got = t => out.filter(d => d[0] === t), until = async (f, ms) => { const end = Date.now() + ms; while (!f()) { assert.ok(Date.now() < end, String(f)); await wait(30); } };
+  Object.assign(c, { cls: 0, level: 200, str: 100, agi: 100, vit: 100, ene: 800, life: 900, mana: 2000, items: {}, skills: [], spells: undefined });
+  const fire = K.defs.get(4), S0 = s.combat.stats(c), [[lo, hi]] = K.range(fire, c, S0); assert.deepEqual(S0.spell, [Math.trunc(800 / 9), Math.trunc(800 / 4)]); assert.deepEqual([lo, hi], [S0.spell[0] + 8 + 26, S0.spell[1] + 12 + 39]); // dano da magia, uma vez e meia no máximo, e energia/30
+  const staff = [...s.items.defs.values()].find(d => d.kb === 12 && d.pow && K.range(fire, { ...c, level: 400, str: 2000, agi: 2000, ene: 800, items: { 0: { id: d.id, lv: 0, dur: 50, opt: 0 } } }, S0)[0][0] > lo); assert.ok(staff, 'cajado aumenta o dano mágico');
+  assert.deepEqual(K.known(c), [17]); assert.equal(K.known({ ...c, cls: 1 }).length, 0); assert.deepEqual(K.known({ ...c, cls: 4 }), [60]);
+  // Aprender com o pergaminho.
+  const use = async (it) => { out.length = 0; c.items[12] = { lv: 0, dur: 1, opt: 0, ...it }; a.ws.send(Buffer.from([12, 12])); await wait(120); return got(13).map(d => d.toString('utf8', 5)).join(); };
+  assert.match(await use({ id: id(15, 3) }), /aprendeu/); assert.equal(c.items[12], undefined); assert.deepEqual(c.skills, [4]); assert.equal(JSON.parse(got(20)[0].toString('utf8', 5)).skills.length, 2); assert.match(await use({ id: id(15, 3) }), /já conhece/); assert.ok(c.items[12]);
+  c.ene = 100; assert.match(await use({ id: id(15, 9) }), /Energia/); c.ene = 800; assert.match(await use({ id: id(12, 7) }), /classe/); delete c.items[12];
+  c.skills = [4, 9, 1]; const foes = M.filter(m => m.foe), m = foes[0]; for (const o of M) { o.next = Infinity; o.prey = null; } m.attack = { ...m.attack, block: 1, defense: 0 };
+  const cast = (n, t, x, y) => { const q = Buffer.alloc(9); q[0] = 14; q.writeUInt16LE(n, 1); q.writeUInt32LE(t?.id ?? 0, 3); q[7] = x ?? t.x; q[8] = y ?? t.y; out.length = 0; P.ready = 0; a.ws.send(q); };
+  const reset = o => Object.assign(o, { hp: 5000, max: 5000, dead: false, gone: false, x: m.x0, y: m.y0 }); let free = null; for (let r = 3; r < 6 && !free; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (!(w.attr(m.x0 + dx, m.y0 + dy) & 13)) { free = [m.x0 + dx, m.y0 + dy]; break; } assert.ok(free);
+  reset(m); Object.assign(P, { x: free[0], y: free[1], path: [], prey: null, mp: 100, ag: 0, hp: 900, dead: false, beat: 0 }); await wait(100); P.seen.add(m.id);
+  cast(4, m); await wait(80); assert.equal(got(19).length, 1); const e = got(19)[0]; assert.deepEqual([e.readUInt32LE(1), e.readUInt16LE(5), e.readUInt32LE(7), e[11], e[12]], [a.id, 4, m.id, m.x, m.y]); assert.ok(P.mp < 100); assert.equal(m.hp, 5000); await wait(400); const h = got(14)[0]; assert.ok(h[9] & 32); assert.equal(m.hp, 5000 - h.readInt32LE(10));
+  cast(5, m); await wait(80); assert.equal(got(19).length, 0); P.mp = 1; cast(4, m); await wait(80); assert.equal(got(19).length, 0); assert.match(got(13)[0].toString('utf8', 5), /Mana/); // desconhecida; sem mana
+  // Área: atinge cinco no máximo, e só quem está no raio.
+  const crowd = foes.slice(0, 7); for (const o of crowd) reset(o); const farm = foes[7]; Object.assign(farm, { hp: 5000, max: 5000, x: P.x + 9, y: P.y }); P.mp = 500; cast(9, null, P.x + 1, P.y); await wait(450); assert.equal(got(19).length, 1); assert.equal(new Set(got(14).map(d => d.readUInt32LE(5))).size, 5); assert.equal(farm.hp, 5000);
+  assert.ok(K.targets(K.defs.get(8), { x: 0, y: 0 }, { x: 5, y: 0 }, null, [{ x: 3, y: 0 }, { x: -3, y: 0 }, { x: 3, y: 4 }]).length === 1); // à frente
+  // Longe: anda até o alcance.
+  let way = null; for (let r = 11; r > 7 && !way; r--) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const p = findPath(w, m.x0 + dx, m.y0 + dy, free[0], free[1]); if (p?.length && p.length < 20) { way = [m.x0 + dx, m.y0 + dy]; break; } } if (way) { Object.assign(P, { x: way[0], y: way[1], path: [] }); await wait(100); P.seen.add(m.id); cast(4, m); await until(() => got(19).length, 9000); assert.ok(Math.hypot(P.x - m.x, P.y - m.y) < 7); }
+  // Ajuda da elfa: cura e defesa por 60 segundos.
+  Object.assign(c, { cls: 2, skills: [26, 27, 28] }); Object.assign(P, { hp: 10, mp: 500, path: [], prey: null }); cast(26, null, P.x, P.y); await wait(100); assert.ok(P.hp >= 10 + 165); cast(27, null, P.x, P.y); await wait(100); assert.equal(P.buffs.def.value, 102); assert.ok(P.buffs.def.until > Date.now() + 58000); P.buffs = {};
+  // Lugares da barra: cada magia ocupa um só, e só entra a que se conhece.
+  const slot = (i, n) => a.ws.send(Buffer.from([15, i, n & 255, n >> 8])); slot(0, 26); slot(3, 27); slot(4, 26); slot(5, 9); await wait(80); assert.deepEqual(c.spells, [0, 0, 0, 27, 26, 0, 0, 0, 0, 0]);
+  assert.deepEqual(K.refill({ cls: 0 }, { mana: 1000, ag: 100 }, false), { mp: 37, ag: 5 }); assert.deepEqual(K.refill({ cls: 1 }, { mana: 1000, ag: 100 }, true), { mp: 37, ag: 10 });
+  for (const k of Object.keys(c)) delete c[k]; Object.assign(c, was); Object.assign(P, own, { path: [], prey: null }); a.pos.set(a.id, [P.x, P.y]); for (const o of crowd.concat(farm)) Object.assign(o, { x: o.x0, y: o.y0 }); for (const o of M) o.next = Date.now(); for (const l of s.loots.values()) l.until = 0; await wait(100); }
+
 const bad = await connect(); bad.ws.send(Buffer.from([9])); await wait(50); assert.equal(bad.closed, 1003);
 const flood = await connect(); for (let i = 0; i < 60; i++) flood.ws.send(Buffer.from([1, ...blocked])); await wait(80); assert.equal(flood.closed, 1008);
 for (const p of ['/assets/..%2f..%2f..%2fAGENTS.md', '/..%2fpackage.json']) assert.notEqual((await fetch(`http://127.0.0.1:${s.port}${p}`)).status, 200);
 const last = a.pos.get(a.id); a.ws.close(); await wait(50); assert.ok(!b.pos.has(a.id));
 const back = await call('enter', { name: a.t.name }, a.t.c); assert.equal(back.items[0].name, 'Short Sword'); assert.deepEqual([back.zen, back.ruud], [1000, 100]);
 const again = await connect({ ...a.t, kept: true, ticket: back.ticket }); assert.deepEqual(again.pos.get(again.id), last); // volta para onde saiu
-console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar; lojas, preços, compra e venda; combate, experiência, morte e volta; itens no chão e poções`);
+console.log(`servidor ok: contas, 16 classes e regras de criação; ${mine(a).length} passos sincronizados, destino bloqueado recusado, excesso e mensagem invalida desconectados; conversa, nomes e valores do HUD; itens e regras de lugar; lojas, preços, compra e venda; combate, experiência, morte e volta; itens no chão e poções; magias`);
 s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);
