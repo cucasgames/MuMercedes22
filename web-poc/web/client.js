@@ -9,6 +9,9 @@ export const BULL = { skeleton: '/assets/Monster/Monster01.bmd', idle: 0, walk: 
 export const CLASSES = Array.from({ length: 16 }, (_, i) => cls(String(i + 1).padStart(2, '0'), ...(FEMALE.has(i) ? [2, 51] : [1, 50])));
 export const CAST = [...CLASSES, BULL];
 
+// Busto de cada classe na criação: giro Z e X, deslocamento da câmera e escala, da tabela em 0x0089FA8D do main.exe.
+const BUST = [[-40, 0, 0, 0, 4.9], [-12, 0, 0, 0, 5], [5, 8, 4.8, 0, 8], [-13, 8, 0, 4.8, 5], [-18, 8, 0, 0, 5.1], [2, 2, 4.8, 0, 8], [0, 0, 2, -7.5, 5.1], [-2, 8, 4.8, -2, 8], [-2, 8, 10.8, 2.8, 8], [-2, 1, 10.8, -1, 8], [-2, 1, 10.8, -1, 5.2], [-2, 1, 14.8, 5, 7.6], [-2, 1, 10.8, 4, .078], [-2, 1, 10.8, 0, 8.6], [-2, 1, 14.8, 0, 7.6], [-2, 1, 12.8, -23, .19]];
+
 // Malhas de luz: somadas à cena em vez de cobrir. O sufixo _R é a convenção do jogo; as demais foram escolhidas pela imagem (fundo preto).
 const BRIGHT = /(_r|^light\d?|^light_\d+|^fire_\d+|^streetlight_brightness\d*|^candle2|^horse_drawn_03|^tile_space01)$/;
 
@@ -22,28 +25,28 @@ export async function boot(canvas, cast = CAST, world = 1) {
   if (!m.ccall('poc_init', 'number', ['string'], ['#' + canvas.id])) throw new Error('WebGL2 indisponível');
   const withBytes = (buf, f) => { const u = new Uint8Array(buf), p = m._malloc(u.length); m.HEAPU8.set(u, p); try { return f(p, u.length); } finally { m._free(p); } };
 
-  const missing = [], check = n => { if (n < 0) throw new Error(m.UTF8ToString(m._poc_error())); return n; };
+  const skeletons = new Map(), missing = [], check = n => { if (n < 0) throw new Error(m.UTF8ToString(m._poc_error())); return n; };
 
   async function loadCast(cast) {
     const files_ = new Map(), get = url => { if (!files_.has(url)) files_.set(url, load(url)); return files_.get(url); };
-    await Promise.all(cast.flatMap(k => [k.skeleton, ...k.parts]).map(get));
-    const skeletons = new Map(), dirs = [];
+    const urls = [...new Set(cast.flatMap(k => [k.skeleton, ...k.parts]))], bytes = new Map((await Promise.all(urls.map(get))).map((r, i) => [urls[i], r.bytes]));
+    const dirs = [], base0 = m._poc_mesh_count(), ids = []; // daqui até as texturas não há espera: duas cargas não se misturam
     for (const k of cast) {
-      if (!skeletons.has(k.skeleton)) skeletons.set(k.skeleton, withBytes((await get(k.skeleton)).bytes, (p, n) => check(m._poc_skeleton(p, n))));
-      const id = check(m._poc_kind(skeletons.get(k.skeleton), k.idle, k.walk));
-      for (const part of k.parts) { const n = withBytes((await get(part)).bytes, (p, n) => check(m._poc_part(id, p, n))); for (let i = 0; i < n; i++) dirs.push(part.slice(0, part.lastIndexOf('/') + 1)); }
+      if (!skeletons.has(k.skeleton)) skeletons.set(k.skeleton, withBytes(bytes.get(k.skeleton), (p, n) => check(m._poc_skeleton(p, n))));
+      const id = check(m._poc_kind(skeletons.get(k.skeleton), k.idle, k.walk)); ids.push(id);
+      for (const part of k.parts) { const n = withBytes(bytes.get(part), (p, n) => check(m._poc_part(id, p, n))); for (let i = 0; i < n; i++) dirs.push(part.slice(0, part.lastIndexOf('/') + 1)); }
     }
-    files_.clear(); m._poc_ready();
-
+    files_.clear();
     const byTexture = new Map();
-    dirs.forEach((dir, i) => { const name = m.UTF8ToString(m._poc_mesh_texture(i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = dir + name; byTexture.has(key) ? byTexture.get(key).push(i) : byTexture.set(key, [i]); });
+    dirs.forEach((dir, i) => { const name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
       try {
         const r = await load(base + (tga ? '.OZT' : '.OZJ'), !tga), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h));
-        if (t < 0) missing.push(key); else for (const i of meshes) m._poc_mesh_use(i, t, tga ? 1 : 0);
+        if (t < 0) missing.push(key); else for (const i of meshes) m._poc_mesh_use(i, t, BRIGHT.test(base) ? 2 : tga ? 1 : 0);
       } catch { missing.push(key); }
     }));
+    return ids;
   }
 
   // Mapa: World{n} traz o chão, Object{n} traz os modelos. O mapa anterior é solto.
@@ -71,8 +74,15 @@ export async function boot(canvas, cast = CAST, world = 1) {
     }));
   }
 
+  // O busto vem do servidor só quando a classe é vista pela primeira vez. rect em pixels da tela, ou null para tirar.
+  const busts = []; let wanted = 0;
+  const bust = async (cls, rect) => {
+    const turn = ++wanted; if (!rect) return m._poc_bust(-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const f = `/assets/Logo/NewFace${String(cls + 1).padStart(2, '0')}.bmd`; busts[cls] ??= loadCast([{ skeleton: f, idle: 0, walk: 1, parts: [f] }]).catch(e => { busts[cls] = null; throw e; });
+    const [id] = await busts[cls], [az, ax, dx, dz, scale] = BUST[cls]; if (turn === wanted) m._poc_bust(id, ...rect(), 5 - dx, -500, 46 - dz, ax, 0, az, scale);
+  };
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, withBytes, loadCast, loadWorld, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, withBytes, loadCast, loadWorld, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }

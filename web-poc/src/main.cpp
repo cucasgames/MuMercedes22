@@ -25,7 +25,7 @@ constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGa
 constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // ESTIMADO: ritmo das ações que não deslocam o personagem
 
-struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0; bool alpha = false; };
+struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0; }; // mode: 0 opaca, 1 recorte, 2 luz somada
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 struct Kind { int skeleton, idle, walk; float unitsPerKey; };
@@ -34,6 +34,7 @@ struct Actor {
     double start = 0, dur = 0; float anim = 0; int action = 0;
 };
 
+struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
 GLint uPV, uBase, uBones, uTex, uCut, uEye, uFade;
@@ -127,6 +128,15 @@ void Advance(Actor& a, double now, float dt) {
     a.anim += dt * (act == kind.walk ? a.speed / kind.unitsPerKey : IDLE_KEYS);
 }
 
+void PoseBust(float* row, int stride, float dt) {
+    constexpr float KEYS = 7.5f; // PlaySpeed 0,3 (0x0163AAFF) a 25 quadros por segundo; a base de 25 é ESTIMADA
+    const Model& m = skeletons[kinds[bust.kind].skeleton].model; bust.anim += dt * KEYS; float span = (float)std::max(1, m.actions[bust.action].keys - 1);
+    if (bust.anim >= span) { bust.anim = std::fmod(bust.anim, span); if (bust.action) { bust.action = 0; bust.anim = 0; } }
+    int k = (int)bust.anim; Body b; std::memcpy(b.angle, bust.angle, 12); b.scale = bust.scale;
+    m.Animate(bust.action, bust.action, (float)std::min(k + 1, m.actions[bust.action].keys - 1) + (bust.anim - k), (float)k, b, scratch);
+    std::memcpy(row, scratch, m.bones.size() * 48); for (int i = 1; i < 5; i++) row[stride - i] = 1;
+}
+
 template <class T> T rd(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
 // Quanto o corpo avança por quadro da ação de andar, medido no pé que está mais baixo. Assim o pé não desliza.
 float MeasureStride(const Model& m, int action) {
@@ -205,13 +215,14 @@ API int poc_part(int kind, const uint8_t* data, int size) {
     }
     return (int)part.meshes.size();
 }
-// Depois de carregar os esqueletos.
-API void poc_ready() {
-    if (kinds.empty()) return;
+// A textura de ossos acompanha o maior esqueleto carregado.
+void EnsureBones() {
+    static int size = 0; if (size == strideBones) return;
+    if (boneTex) { glDeleteTextures(1, &boneTex); gpuBytes -= boneData.size() * 4; } size = strideBones;
     glGenTextures(1, &boneTex); glBindTexture(GL_TEXTURE_2D, boneTex);
-    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3 + 1, MAX_INSTANCES);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, strideBones * 3 + 1, MAX_INSTANCES + 1);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    boneData.resize(((size_t)strideBones * 12 + 4) * MAX_INSTANCES); gpuBytes += boneData.size() * 4;
+    boneData.resize(((size_t)strideBones * 12 + 4) * (MAX_INSTANCES + 1)); gpuBytes += boneData.size() * 4;
 }
 // Decifra uma imagem da interface (.ozd). O conteúdo fica em poc_plain até a próxima chamada.
 std::vector<uint8_t> plain;
@@ -219,7 +230,7 @@ API int poc_decrypt(const uint8_t* d, int n) { return DecryptModulus(d, n, plain
 API const uint8_t* poc_plain() { return plain.data(); }
 API int poc_mesh_count() { return (int)gpu.size(); }
 API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
-API void poc_mesh_use(int mesh, int texture, int alpha) { gpu[mesh].tex = textures[texture]; gpu[mesh].alpha = alpha; }
+API void poc_mesh_use(int mesh, int texture, int mode) { gpu[mesh].tex = textures[texture]; gpu[mesh].mode = mode; }
 API void poc_texture_free(int i) { gpuBytes -= textureBytes[textures[i]]; textureBytes.erase(textures[i]); glDeleteTextures(1, &textures[i]); textures[i] = 0; }
 API int poc_texture_rgba(const uint8_t* px, int w, int h) { textures.push_back(Texture(w, h, px, true)); return (int)textures.size() - 1; }
 
@@ -245,18 +256,24 @@ API void poc_scene_actor(int kind, float x, float y, float angle) {
     actors.erase(SCENE); if (kind < 0 || kind >= (int)kinds.size()) return;
     Actor a; a.kind = kind; a.x = a.tx = x; a.y = a.ty = y; a.angle = angle; a.action = kinds[kind].idle; actors[SCENE] = a;
 }
+// Busto da tela de criação: retângulo em pixels da tela (y de cima), câmera, giro e escala da classe. kind -1 tira.
+API void poc_bust(int kind, float x, float y, float w, float h, float cx, float cy, float cz, float ax, float ay, float az, float scale) {
+    if (kind >= (int)kinds.size()) kind = -1;
+    if (kind != bust.kind) { bust.anim = 0; bust.action = kind >= 0 ? kinds[kind].walk : 0; } // o gesto é a segunda ação; depois fica na primeira
+    bust.kind = kind; float r[] = {x, y, w, h}, c[] = {cx, cy, cz}, a[] = {ax, ay, az}; std::memcpy(bust.rect, r, 16); std::memcpy(bust.cam, c, 12); std::memcpy(bust.angle, a, 12); bust.scale = scale;
+}
 // Câmera solta, para visitar o mapa. x negativo volta ao personagem.
 API void poc_look(float x, float y, float dist, float az, float inc) { look[0] = x * TILE; look[1] = y * TILE; camDist_ = dist; camAz_ = az; camInc_ = inc; }
 API void poc_crowd(int n) {
     crowd.clear(); int side = (int)std::ceil(std::sqrt((float)n));
     for (int i = 0; i < std::min(n, MAX_INSTANCES - 64); i++) {
         Actor a; a.x = 14200 + (i % side - side / 2) * 160.f; a.y = 12700 + (i / side - side / 2) * 160.f;
-        a.kind = i % (int)kinds.size(); const Kind& k = kinds[a.kind]; a.action = i % 3 ? k.idle : k.walk; a.speed = k.unitsPerKey * 7; a.anim = i * .37f; a.angle = i * 37.f; crowd.push_back(a);
+        a.kind = i % std::min(17, (int)kinds.size()); /* 16 classes e um monstro */ const Kind& k = kinds[a.kind]; a.action = i % 3 ? k.idle : k.walk; a.speed = k.unitsPerKey * 7; a.anim = i * .37f; a.angle = i * 37.f; crowd.push_back(a);
     }
 }
 
 API void poc_frame(float dt, int w, int h) {
-    double now = emscripten_get_now(); statDraws = statTris = 0;
+    EnsureBones(); double now = emscripten_get_now(); statDraws = statTris = 0;
     glViewport(0, 0, w, h); glEnable(GL_DEPTH_TEST); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     int stride = strideBones * 12 + 4, n = 0; clock_ += dt;
     float cx = 14200, cy = 12700;
@@ -276,15 +293,31 @@ API void poc_frame(float dt, int w, int h) {
     float PV[16]; BuildCamera(cx, cy, world::terrain.HeightAt(cx, cy), (float)w / std::max(1, h), PV);
     glActiveTexture(GL_TEXTURE0);
     world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
-    if (!n) return;
+    if (bust.kind >= 0) PoseBust(&boneData[(size_t)n * stride], stride, dt);
+    if (!n && bust.kind < 0) return;
     glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, wv.fade);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n, GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
-    for (auto& g : gpu) {
-        int count = first[g.kind + 1] - first[g.kind]; if (!g.tex || !count) continue; // malhas "hide" ficam sem textura
-        glUniform1i(uBase, first[g.kind]);
-        glUniform1f(uCut, g.alpha ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); glBindVertexArray(g.vao);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n + (bust.kind >= 0), GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
+    auto draw = [&](auto range) {
+        for (int pass = 0; pass < 2; pass++) { // a luz somada vem depois do que é sólido
+            if (pass) { glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(GL_FALSE); }
+            for (auto& g : gpu) {
+                if (!g.tex || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
+                auto [base, count] = range(g.kind); if (!count) continue;
+                glUniform1i(uBase, base); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); glBindVertexArray(g.vao);
+                glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count;
+            }
+        }
+        glDepthMask(GL_TRUE); glDisable(GL_BLEND);
+    };
+    if (n) draw([&](int k) { return std::pair{first[k], first[k + 1] - first[k]}; });
+    if (bust.kind >= 0) {
+        // Janela própria por cima da cena, com campo de visão de 10 graus olhando para +Y: 0x0089F727 no main.exe.
+        const float *r = bust.rect, *c = bust.cam, t = 1 / std::tan(5 * .01745329f), zn = 20, zf = 2000, A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf);
+        const float BV[16] = {t * r[3] / r[2], 0, 0, 0, 0, 0, -A, 1, 0, t, 0, 0, -c[0] * t * r[3] / r[2], -c[2] * t, c[1] * A + B, -c[1]};
+        int x = (int)r[0], y = h - (int)(r[1] + r[3]), bw = (int)r[2], bh = (int)r[3];
+        glViewport(x, y, bw, bh); glEnable(GL_SCISSOR_TEST); glScissor(x, y, bw, bh); glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_SCISSOR_TEST);
+        glUniformMatrix4fv(uPV, 1, 0, BV); glUniform3fv(uEye, 1, c); draw([&](int k) { return std::pair{n, k == bust.kind ? 1 : 0}; }); glViewport(0, 0, w, h);
     }
 }
 

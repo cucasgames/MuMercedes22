@@ -25,4 +25,5 @@ $EMCC $FLAGS tests/info.cpp src/bmd.cpp $OBJS -o dist/info.cjs -sENVIRONMENT=nod
 $EMCC $FLAGS tests/terrain.cpp src/terrain.cpp $OBJS -o dist/terrain_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/files.cpp $OBJS -o dist/files_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/dump.cpp $OBJS -o dist/dump.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
+$EMCC $FLAGS tests/objects.cpp src/terrain.cpp $OBJS -o dist/objects.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 ls -l dist

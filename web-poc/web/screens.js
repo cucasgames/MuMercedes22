@@ -3,7 +3,7 @@ import { sheet } from './images.js';
 
 // Camera_Angle_Position.bmd de World95 (login) e World94 (seleção).
 const LOGIN_VIEW = [24475.796875, 7581.581055, 1834.539917, -84.5, -45, 35, 1], SELECT_VIEW = [15215.088867, 12186.536133, 529.371704, -84.5, -80, 35, 0];
-const HERO = [14229.295898, 12360.358398, 158.371628], HERO_ANGLE = 80;
+const HERO = [13629, 12339], HERO_ANGLE = 90; // objeto 14 de EncTerrain94.obj, o pedestal; giro em 0x00B3837D no main.exe
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag), { css, ...rest } = props; Object.assign(e, rest); if (css) e.style.cssText = css; e.append(...kids); return e; };
 const at = (x, y, w, h) => `left:${x}px;top:${y}px;` + (w ? `width:${w}px;` : '') + (h ? `height:${h}px;` : '');
 export const post = async (name, body = {}) => {
@@ -42,7 +42,7 @@ export async function screens(cli, root, { castReady, play }) {
   const show = (layout, ...kids) => { root.replaceChildren(...kids); place = layout; fit(); };
   const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
   const view = v => m._poc_view(...v);
-  const actor = cls => m._poc_scene_actor(cls, HERO[0], HERO[1], HERO_ANGLE);
+  const actor = cls => (cli.bust(0, null),  m._poc_scene_actor(cls, HERO[0], HERO[1], HERO_ANGLE));
 
   // Janela com título, campos e dois botões; serve ao login e à exclusão.
   function form({ title, sub, fields, onOk, onClose }) {
@@ -111,8 +111,9 @@ export async function screens(cli, root, { castReady, play }) {
       if (!data.allowed.includes(i)) { b.classList.add('fechada'); b.style.setProperty('--up', art.cls.off); b.style.setProperty('--down', art.clsShut); b.append(el('i', { css: 'right:12px;top:2px;width:17px;height:20px;background-image:' + art.lock })); }
       p.append(b); return b;
     });
+    view(SELECT_VIEW);
     const pick = i => {
-      cur = i; const c = data.classes[i]; tabs.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); title.textContent = c.name; actor(i);
+      cur = i; const c = data.classes[i]; tabs.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); title.textContent = c.name; cli.bust(i, rect).catch(() => say(msg, 'Não foi possível abrir o rosto desta classe.'));
       [c.str, c.agi, c.vit, c.ene, c.cmd].forEach((v, k) => { stats[k][1].textContent = v; stats[k][0].hidden = k === 4 && !v; });
       ok.disabled = !data.allowed.includes(i); say(msg, ok.disabled ? `Para criar, tenha um personagem de nível ${c.minLevel} na conta.` : '', false);
     };
@@ -120,13 +121,9 @@ export async function screens(cli, root, { castReady, play }) {
       e.preventDefault(); if (ok.disabled) return; ok.disabled = true;
       try { const d = await post('create', { name: name.value, cls: cur }); select(d, name.value); } catch (x) { ok.disabled = false; say(msg, x.message); name.focus(); }
     };
-    // A câmera se aproxima e põe o personagem dentro do vão da moldura (mcCharacterRender: 360x360 em 11,8 e 88,4).
-    show((w, h) => {
-      const x = (w - 692) / 2, y = (h - 712) / 2, D = 760, tan = Math.tan(35 * Math.PI / 360), yaw = 170 * Math.PI / 180, dip = 5.5 * Math.PI / 180; put(p, x, y);
-      const f = [Math.cos(yaw) * Math.cos(dip), Math.sin(yaw) * Math.cos(dip), -Math.sin(dip)], r = [Math.sin(yaw), -Math.cos(yaw), 0], u = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-      const nx = (x + 190) / w * 2 - 1, ny = 1 - (y + 260) / h * 2, t = [HERO[0], HERO[1], HERO[2] + 95];
-      view([...t.map((v, i) => v - f[i] * D - r[i] * nx * tan * D * w / h - u[i] * ny * tan * D), -84.5, -80, 35, 2]); // sem o capim, que taparia a câmera
-    }, p); pick(cur); name.focus();
+    // O busto fica no vão da moldura (mcCharacterRender: 360x360 em 11,8 e 88,4). O personagem da conta continua no pedestal, atrás.
+    let k = 1, left = 0, top = 0; const rect = () => { const c = Math.min(2, devicePixelRatio); return [(left + 11.8) * k * c, (top + 88.4) * k * c, 360 * k * c, 360 * k * c]; };
+    show((w, h) => { left = (w - 692) / 2; top = (h - 712) / 2; k = innerHeight / h; put(p, left, top); cli.bust(cur, rect).catch(() => {}); }, p); pick(cur); name.focus();
   }
 
   return { select, login: async note => { actor(-1); if (cli.world !== 95) await cli.loadWorld(95); await login(note); }, hide: () => show(() => {}) };
