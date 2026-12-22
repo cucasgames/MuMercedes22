@@ -1,0 +1,18 @@
+// Worker: busca, guarda em Cache Storage e decodifica fora da linha principal.
+const cache = 'mu-poc-v1';
+async function load(url) {
+  const c = await caches.open(cache); let r = await c.match(url), hit = !!r;
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); await c.put(url, r.clone()); }
+  return { bytes: await r.arrayBuffer(), hit };
+}
+onmessage = async ({ data: { id, url, jpeg } }) => {
+  try {
+    const { bytes, hit } = await load(url);
+    if (!jpeg) return postMessage({ id, bytes, hit }, [bytes]);
+    // OZJ: 24 bytes repetidos e um JPEG comum.
+    const bmp = await createImageBitmap(new Blob([bytes.slice(24)], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
+    const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d'); g.drawImage(bmp, 0, 0);
+    const px = g.getImageData(0, 0, bmp.width, bmp.height).data.buffer;
+    postMessage({ id, bytes: px, w: bmp.width, h: bmp.height, hit }, [px]);
+  } catch (e) { postMessage({ id, error: String(e) }); }
+};

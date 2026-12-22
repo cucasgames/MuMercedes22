@@ -1,0 +1,50 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Medição</title><style>body{font:14px system-ui;margin:16px}canvas{width:960px;height:540px;display:block;margin:8px 0}pre{white-space:pre-wrap}</style>
+<h1>WASM contra o motor JavaScript anterior</h1><pre id="saida">Medindo…</pre><canvas id="wasm" width="960" height="540"></canvas><canvas id="js" width="960" height="540"></canvas>
+<script type="module">
+import { boot } from './client.js';
+const out = document.getElementById('saida'), I = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0]);
+const median = a => a.sort((x, y) => x - y)[a.length >> 1], tick = () => new Promise(r => setTimeout(r));
+try {
+  const { lerBMD, posar, compor, quadrosDoCiclo } = await import('/baseline/bmd.js'), { criarCena, camera } = await import('/baseline/cena.js');
+  const cli = await boot(document.getElementById('wasm')); await cli.textures; const m = cli.m;
+  const file = await fetch(cli.bmd).then(r => r.arrayBuffer()), J = lerBMD(file), nb = J.ossos.length, R = { gpu: '', modelo: cli.bmd };
+
+  // 1. Mesma pose nos dois motores.
+  let max = 0, sum = 0, n = 0; const jm = new Float32Array(nb * 12);
+  J.acoes.forEach((ac, a) => { for (let k = 0; k + 1 < quadrosDoCiclo(J, a); k++) for (const t of [0, .25, .5, .9]) {
+    posar(J, a, k + t, I, jm); const p = m._poc_pose(a, k + 1 + t, k) >> 2, w = m.HEAPF32.subarray(p, p + nb * 12);
+    J.ossos.forEach((o, i) => { if (!o.vazio) for (let q = 3; q < 12; q += 4) { const d = Math.abs(w[i * 12 + q] - jm[i * 12 + q]); max = Math.max(max, d); sum += d; n++; } });
+  } });
+  R.diferencaPosicaoOssos = { maxima: max, media: sum / n, comparacoes: n };
+
+  // 2. Custo só da animação (inclui compor a hierarquia), 20 mil poses, mediana de 7.
+  const N = 20000, tw = [], tj = [];
+  for (let r = 0; r < 8; r++) {
+    tw.push(m._poc_bench_pose(N)); const t = performance.now();
+    for (let i = 0; i < N; i++) { const a = i % J.acoes.length, k = Math.max(1, J.acoes[a].quadros - 1); posar(J, a, i % k + .37, I, jm); }
+    tj.push(performance.now() - t); await tick();
+  }
+  tw.shift(); tj.shift(); const pw = median(tw) / N * 1000, pj = median(tj) / N * 1000; R.microssegundosPorPose = { wasm: pw, js: pj, razao: pj / pw };
+
+  // 3. Quadro completo com leitura de um pixel, para esperar a GPU.
+  const cw = document.getElementById('wasm'), gw = cw.getContext('webgl2'), cena = criarCena(document.getElementById('js')), gj = cena.gl, px = new Uint8Array(4);
+  const dbg = gw.getExtension('WEBGL_debug_renderer_info'); R.gpu = dbg ? gw.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gw.getParameter(gw.RENDERER);
+  for (const nome of new Set(J.malhas.map(x => x.textura))) { const b = nome.replace(/\.[^.]+$/, ''); if (nome.endsWith('.tga')) continue;
+    const r = await fetch('/assets/Monster/' + b + '.OZJ'); if (r.ok) cena.textura(b, await createImageBitmap(new Blob([(await r.arrayBuffer()).slice(24)], { type: 'image/jpeg' })), false); }
+  R.quadroMs = {};
+  for (const q of [1, 50, 200, 500]) {
+    m._poc_crowd(q); const a = [], b = []; m._poc_frame(0, 960, 540);
+    const roots = [...Array(q)].map((_, i) => { const c = Math.cos(i), s = Math.sin(i), side = Math.ceil(Math.sqrt(q)); return new Float32Array([c,-s,0,(i%side-side/2)*160, s,c,0,((i/side|0)-side/2)*160, 0,0,1,0]); });
+    for (let f = 0; f < 40; f++) {
+      let t = performance.now(); m._poc_frame(.016, 960, 540); gw.readPixels(0, 0, 1, 1, gw.RGBA, gw.UNSIGNED_BYTE, px); a.push(performance.now() - t);
+      t = performance.now(); cena.limpar(.1, .1, .13); cena.quadro(0, 0, 960, 540); const pv = camera([0, 0, 60], 1100, -2.36, .85, 960 / 540, .6, 12000);
+      roots.forEach((r, i) => { posar(J, i % J.acoes.length, i * .37 + f * .11, r, jm); cena.desenhar(J, jm, pv, false); });
+      gj.readPixels(0, 0, 1, 1, gj.RGBA, gj.UNSIGNED_BYTE, px); b.push(performance.now() - t); if (f % 10 === 9) await tick();
+    }
+    R.quadroMs[q] = { wasm: median(a.slice(5)), js: median(b.slice(5)) };
+  }
+  R.memoria = { wasmHeapMB: m._poc_stat(4) / 1048576, wasmEmUsoMB: m._poc_stat(5) / 1048576, gpuEstimadaMB: m._poc_stat(6) / 1048576, heapJsMB: performance.memory?.usedJSHeapSize / 1048576 };
+  R.carga = { wasmIniciadoMs: cli.info.wasmInit, modeloProntoMs: cli.info.modelReady, texturasProntasMs: cli.info.texturesReady, doCache: `${cli.info.hits}/${cli.info.files}`, ausentes: cli.info.missing };
+  window.resultado = R; out.textContent = JSON.stringify(R, null, 1);
+} catch (e) { window.resultado = { erro: String(e.stack) }; out.textContent = e.stack; }
+</script></html>

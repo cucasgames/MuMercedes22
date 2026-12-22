@@ -1,0 +1,7 @@
+{
+  "name": "mu-mercedes-web-poc",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "bash build.sh", "start": "node server/server.mjs", "test": "node tests/server.test.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}

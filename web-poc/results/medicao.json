@@ -1,0 +1,100 @@
+{
+  "data": "2026-12-22T11:48:19.341Z",
+  "cpu": "AMD Ryzen 5 5600G with Radeon Graphics         ",
+  "sistema": "10.0.26300",
+  "cargaFria": {
+    "modelo": 276.09999999403954,
+    "texturas": 329.59999999403954,
+    "ausentes": []
+  },
+  "movimento": {
+    "de": [
+      136.5,
+      126.5
+    ],
+    "para": [
+      139.5,
+      125.5
+    ],
+    "passos": 3,
+    "recusas": 0,
+    "rttMs": 0.6000000014901161
+  },
+  "fps": {
+    "0": {
+      "fps": 53.989202159568045,
+      "worst": 21.100000000000364,
+      "cpu": 0.08888888993748913,
+      "triangulos": 680
+    },
+    "200": {
+      "fps": 54.21103581800581,
+      "worst": 21.200000000000728,
+      "cpu": 0.6642857135406562,
+      "triangulos": 136680
+    },
+    "500": {
+      "fps": 54.62348809988291,
+      "worst": 21.200000000000728,
+      "cpu": 1.214285715350083,
+      "triangulos": 340680
+    },
+    "900": {
+      "fps": 53.989202159568244,
+      "worst": 21.400000000001455,
+      "cpu": 1.8814814813711025,
+      "triangulos": 612680
+    }
+  },
+  "cargaCache": {
+    "modelo": 141.59999999403954,
+    "texturas": 174.19999999552965,
+    "cache": "15/15"
+  },
+  "comparacao": {
+    "gpu": "ANGLE (AMD, AMD Radeon RX 6750 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "modelo": "/assets/Monster/Monster01.bmd",
+    "diferencaPosicaoOssos": {
+      "maxima": 0.20709228515625,
+      "media": 0.0008923921556241363,
+      "comparacoes": 41760
+    },
+    "microssegundosPorPose": {
+      "wasm": 1.3649999998509885,
+      "js": 10.775,
+      "razao": 7.893772894634625
+    },
+    "quadroMs": {
+      "1": {
+        "wasm": 0.5999999940395355,
+        "js": 0.6000000014901161
+      },
+      "50": {
+        "wasm": 0.8999999985098839,
+        "js": 3.1999999955296516
+      },
+      "200": {
+        "wasm": 1.7000000029802322,
+        "js": 8.399999998509884
+      },
+      "500": {
+        "wasm": 2.399999998509884,
+        "js": 17.600000001490116
+      }
+    },
+    "memoria": {
+      "wasmHeapMB": 16.125,
+      "wasmEmUsoMB": 2.4130401611328125,
+      "gpuEstimadaMB": 2.5986785888671875,
+      "heapJsMB": 3.6877384185791016
+    },
+    "carga": {
+      "wasmIniciadoMs": 4.800000004470348,
+      "modeloProntoMs": 29.399999998509884,
+      "texturasProntasMs": 158.20000000298023,
+      "doCache": "15/15",
+      "ausentes": []
+    }
+  },
+  "errosConsole": []
+}

@@ -1,0 +1,46 @@
+// Regras do movimento. Tudo vem dos arquivos do servidor; o cliente só pede um destino.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function loadWorld(dataDir) {
+  const att = fs.readFileSync(path.join(dataDir, 'Map/Terrains/00_Lorencia.att'));
+  if (att.length !== 3 + 65536) throw new Error('00_Lorencia.att com tamanho inesperado');
+  // MapClass.cpp: índice y*256+x; bits 4 e 8 impedem a passagem.
+  const walkable = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && (att[3 + y * 256 + x] & 12) === 0;
+
+  const attr = (tag, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+  const find = (file, re) => { const m = re.exec(fs.readFileSync(file, 'latin1')); if (!m) throw new Error(`Registro ausente em ${file}`); return m[0]; };
+  const monster = find(path.join(dataDir, 'Monsters/MonsterList.xml'), /<Monster Index="0"[^>]*>/);
+  const gateFile = fs.readdirSync(dataDir, { recursive: true }).find(f => path.basename(f) === 'GateSettings.xml');
+  const gate = find(path.join(dataDir, gateFile), /<Gate Index="17"[^>]*>/);
+  const n = k => Number(attr(gate, k));
+  return {
+    att, walkable, name: attr(monster, 'Name'), stepMs: Number(attr(monster, 'MoveSpeed')),
+    spawn: { x0: n('StartX'), y0: n('StartY'), x1: n('EndX'), y1: n('EndY') },
+  };
+}
+
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]];
+
+// Menor caminho em passos (busca em largura), sem cortar quinas. maxNodes limita o custo por pedido.
+export function findPath(world, sx, sy, tx, ty, maxNodes = 20000) {
+  if (!world.walkable(tx, ty)) return null;
+  const start = sy * 256 + sx, goal = ty * 256 + tx;
+  if (start === goal) return [];
+  const prev = new Int32Array(65536).fill(-1), queue = [start]; prev[start] = start;
+  for (let i = 0; i < queue.length && i < maxNodes; i++) {
+    const c = queue[i], x = c & 255, y = c >> 8;
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy, k = ny * 256 + nx;
+      if (!world.walkable(nx, ny) || prev[k] !== -1) continue;
+      if (dx && dy && !(world.walkable(nx, y) && world.walkable(x, ny))) continue;
+      prev[k] = c;
+      if (k === goal) { const p = []; for (let q = k; q !== start; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse(); }
+      queue.push(k);
+    }
+  }
+  return null;
+}
+
+// TMonsterAI.cpp: passo na diagonal leva 1,3 vez o tempo.
+export const stepTime = (world, dx, dy) => Math.trunc(world.stepMs * (dx && dy ? 1.3 : 1));

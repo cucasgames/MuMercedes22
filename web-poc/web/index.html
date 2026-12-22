@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mu Mercedes: PoC WebAssembly</title>
+<style>
+ html,body{margin:0;height:100%;background:#17191f;color:#e8e6df;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
+ canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+ #hud{position:fixed;left:12px;top:12px;background:#101217dd;border:1px solid #3a3d47;border-radius:6px;padding:10px 12px;max-width:min(330px,calc(100% - 48px))}
+ h1{font-size:14px;margin:0 0 6px} pre{margin:0 0 8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+ select{font:inherit;background:#23262f;color:inherit;border:1px solid #4a4e5a;border-radius:4px;padding:3px 6px} small{color:#a9a69c}
+</style>
+<canvas id="tela"></canvas>
+<div id="hud"><h1>PoC C++/WebAssembly</h1><pre id="dados">Carregando…</pre>
+<label>Figurantes <select id="turba"><option>0<option>50<option>200<option>500<option>900</select></label><br>
+<small>Clique anda. Botão direito gira. Roda aproxima. O chão mostra a colisão do servidor e não é o terreno do jogo.</small></div>
+<script type="module">
+import { boot } from './client.js';
+const $ = i => document.getElementById(i), c = $('tela');
+try {
+  const cli = window.cli = await boot(c), m = cli.m;
+  m.ccall('poc_connect', 'number', ['string'], [location.origin.replace(/^http/, 'ws') + '/world']);
+  $('turba').onchange = () => m._poc_crowd(+$('turba').value);
+  let drag = null;
+  c.oncontextmenu = e => e.preventDefault();
+  c.onpointerdown = e => { if (e.button === 2) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); } else m._poc_click(e.clientX / c.clientWidth * 2 - 1, 1 - e.clientY / c.clientHeight * 2); };
+  c.onpointermove = e => { if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
+  c.onpointerup = () => { drag = null; };
+  c.addEventListener('wheel', e => { e.preventDefault(); m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
+  setInterval(() => m._poc_ping(), 1000);
+  let last = performance.now(), frames = 0, mark = last, worst = 0, cpu = 0;
+  const MB = b => (b / 1048576).toFixed(1) + ' MB', s = i => m._poc_stat(i);
+  (function loop(now = performance.now()) {
+    const dt = now - last; last = now; worst = Math.max(worst, dt); frames++;
+    const r = Math.min(2, devicePixelRatio), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const t = performance.now(); m._poc_frame(Math.min(.1, Math.max(0, dt / 1000)), w, h); cpu += performance.now() - t;
+    if (now - mark > 500) {
+      const fps = frames * 1000 / (now - mark); window.medida = { fps, worst, cpu: cpu / frames };
+      $('dados').textContent = `FPS ${fps.toFixed(0)}  pior quadro ${worst.toFixed(1)} ms\nCPU ${(cpu / frames).toFixed(2)} ms  poses ${s(0).toFixed(2)} ms\nPersonagens ${s(3)}  triângulos ${s(2)}  chamadas ${s(1)}\nMemória WASM ${MB(s(4))} (em uso ${MB(s(5))})\nGPU estimada ${MB(s(6))}\nRede ${s(7) ? 'ligada' : 'desligada'}  ida e volta ${s(8).toFixed(1)} ms\nPosição ${s(9).toFixed(1)}, ${s(10).toFixed(1)}  jogadores ${s(11)}` + (cli.info.missing.length ? `\nTexturas ausentes: ${cli.info.missing}` : '');
+      mark = now; frames = 0; worst = 0; cpu = 0;
+    }
+    requestAnimationFrame(loop);
+  })();
+} catch (e) { $('dados').textContent = 'Falha: ' + e.message; throw e; }
+</script></html>
