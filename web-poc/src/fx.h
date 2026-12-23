@@ -20,6 +20,7 @@ void Sprite(int tex, const float* pos, float scale, float r, float g, float b, f
 void Aura(uint32_t owner, int level, const float* at);
 // Número de dano sobre a cabeça: type é o do protocolo (0 normal, 1 ignora a defesa, 2 excelente, 3 crítico); -1 é MISS. mine: quem recebe é o próprio personagem.
 void Number(const float* ground, int value, int type, bool mine);
+void Elemental(const float* ground, int value, int type);
 void Trail(uint32_t owner, int side, const float* at);
 // Para as magias: placa de luz somada neste quadro (cantos, uv e cor) e luz no chão no próximo passo.
 void Paint(unsigned tex, const float (*corners)[3], const float* uv, const float* rgb);

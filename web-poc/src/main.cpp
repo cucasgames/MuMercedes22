@@ -280,12 +280,12 @@ EM_JS(void, ToPage, (const uint8_t* d, int n), { if (Module['onpacket']) Module[
 void Halt(Actor& a) { if (a.dur > 0) { a.x = a.tx; a.y = a.ty; a.dur = 0; } } // termina o passo em curso
 void Blow(const uint8_t* d) {
     const uint32_t from = rd<uint32_t>(d + 1), to = rd<uint32_t>(d + 5); const int kind = d[9], dmg = (int)rd<uint32_t>(d + 10), speed = rd<uint16_t>(d + 15); auto a = actors.find(from), t = actors.find(to);
-    if (a != actors.end() && a->second.kind >= 0 && !(kind & 32)) { // 32: dano de magia, sem golpe
+    if (a != actors.end() && a->second.kind >= 0 && !(kind & (32 | 64))) { // 32: dano de magia; 64: elemental. Os dois sem golpe
         Actor& o = a->second; o.turn = o.angle; if (t != actors.end()) { const float dx = t->second.x - o.x, dy = t->second.y - o.y; if (dx || dy) o.turn = std::atan2(dy, dx) * 57.2957795f + 90; }
         if (o.state == Actor::SWING) o.queued = speed; else { Halt(o); Swing(o, speed); }
     }
     if (t != actors.end() && t->second.kind >= 0) {
-        Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
+        Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
         if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);

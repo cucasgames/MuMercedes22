@@ -38,7 +38,7 @@ export function describe(it, who, classes, price = '') {
 
 // Preço do conserto na dica: no ferreiro, ou pela mochila, que custa mais.
 const fee = (it, own) => it.mend ? `Conserto: ${it.mend[own ? 1 : 0].toLocaleString('en-US')} zen` : it.max > 1 && it.dur >= it.max ? 'Está inteiro' : 'Este item não pode ser consertado';
-export async function inventory({ cli, S, system, store, stall, use, changed }) {
+export async function inventory({ cli, S, system, store, stall, use, changed, infuse, inspect }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
   let bag = {}, who = null, classes = [], open = false, held = null, lent = new Set(), over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0], zen = 0;
@@ -99,7 +99,7 @@ export async function inventory({ cli, S, system, store, stall, use, changed }) 
   }
   // Joia em cima de um item, ou pilha em cima de pilha igual: o servidor resolve e manda a mochila de volta.
   const JEWELS = [14 * 512 + 13, 14 * 512 + 14, 14 * 512 + 16];
-  function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
+  function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (it.pent && (held.it.ert || held.it.id === 14 * 512 + 316)) { release(); infuse(a, p); return true; } if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
   function drop() { if (waiting || apply()) return; const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
   function click(p) { if (mending) { const at = under(p); if (at !== null) tellFix(at); return; } if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
   // Modo de conserto: cada clique conserta um item. O ponteiro vira o martelo do cliente.
@@ -108,7 +108,7 @@ export async function inventory({ cli, S, system, store, stall, use, changed }) 
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
     if (mending) return void mend(false);
-    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null);
+    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null); if (isBag(a) && bag[a].pent) return inspect(a); // pentagrama: abre a janela dele; arrastar é que veste
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }

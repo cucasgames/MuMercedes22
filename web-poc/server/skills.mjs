@@ -18,6 +18,7 @@ const SHAPE = {
   19: one, 20: one, 21: one, 22: one, 23: one, 24: { kind: 'ahead', wide: 1.5, max: 3, est }, 41: { kind: 'around', r: 2, max: 8 }, 56: { kind: 'ahead', wide: 2, max: 8 },
   260: { kind: 'one', hits: 4 }, 261: { kind: 'one', hits: 4 }, 271: one, 274: { kind: 'ahead', wide: 1.5, max: 5, hits: 3, est }, 283: { kind: 'near', r: 1, max: 5 }, 292: { kind: 'ahead', wide: 1, max: 5, est },
   2004: { kind: 'near', r: 2, max: 8, hits: 2 }, 2006: { kind: 'near', r: 2, max: 8, hits: 2 }, 2028: { kind: 'ahead', wide: 1.5, max: 8, hits: 2 }, 2105: { kind: 'near', max: 6 }, 241: { kind: 'ahead', wide: 2, max: 5, hits: 2, est }, 245: { kind: 'near', r: 2, max: 5 }, 2091: { kind: 'ahead', wide: 2, max: 6 },
+  720: { kind: 'self' }, 721: { kind: 'self' }, 722: { kind: 'self' }, // vêm do errtel de Radiance
   26: { kind: 'help' }, 27: { kind: 'help' }, 28: { kind: 'help' },
   // Segunda leva. sure: quantos alvos são certos (os outros, metade das vezes). gap: tempo entre golpes. cross: a coluna, fila ou diagonal que passa pelo alvo. base: meia largura junto de quem lança. third: três usos seguidos dão um golpe a mais.
   6: { kind: 'spot' }, 15: { kind: 'help' }, 16: { kind: 'help' }, 38: { kind: 'near', r: 4, delay: 250 }, 39: { kind: 'near', r: 2 }, 40: { kind: 'self', delay: 600, blow: { kind: 'around', delay: 600 } }, 45: { kind: 'one', hits: 2, gap: 200 }, 233: { kind: 'self' }, 724: { kind: 'near', r: 1, max: 5, hits: 3 }, 725: { kind: 'around', r: 6, max: 8, hits: 2 }, 726: { kind: 'near', cross: true, hits: 3 }, 740: { kind: 'self' },
@@ -53,7 +54,7 @@ const STAT = { 1: 'str', 2: 'agi', 3: 'ene', 4: 'vit', 5: 'cmd' };
 const STAFF = 12, STAFF2 = 124, GUN = 84;
 
 export function loadSkills(dataDir, items) {
-  const tree = loadTree(dataDir), files = new Map(), read = f => { let t = files.get(f); if (t === undefined) files.set(f, t = fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '')); return t; }, defs = new Map();
+  let api = {}; const tree = loadTree(dataDir), files = new Map(), read = f => { let t = files.get(f); if (t === undefined) files.set(f, t = fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '')); return t; }, defs = new Map();
   for (const m of read('Skills/SkillList.xml').matchAll(/<Skill ([^>]*)\/>/g)) {
     const a = Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(v => [v[1], /^-?\d+$/.test(v[2]) ? +v[2] : v[2]])), shape = SHAPE[a.Index] ?? FIVE[a.Index]?.(() => 0, a.Distance); if (!shape) continue;
     defs.set(a.Index, { id: a.Index, name: a.Name.replace(/&apos;/g, "'"), icon: a.IconNumber, type: a.Type, use: a.UseType, mastery: 0, keep: a.Duration, damage: a.Damage, mana: a.ManaUsage, ag: a.BPUsage, range: a.Distance, delay: a.Delay, classes: COLUMN.map(c => a[c]), req: { level: a.ReqLevel, ene: a.ReqEnergy, str: a.ReqStrength, agi: a.ReqDexterity, vit: a.ReqVitality, cmd: a.ReqCommand }, weapon: !!a.ItemSkill, more: [[a.StatType1, a.StatValue1], [a.StatType2, a.StatValue2]].filter(([t, v]) => t > 0 && v > 0).map(([t, v]) => [STAT[t], v]), shape });
@@ -82,9 +83,9 @@ export function loadSkills(dataDir, items) {
   }
   // Magias da ficha: a de nascença, as da arma vestida e as aprendidas.
   const worn = (c, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; };
-  const allowed = (d, c) => !!d && (FIVE[d.id] ? !!tree.cards.spell(c.cls, d.id) : fitsClass(d, c));
+  const allowed = (d, c) => !!d && (d.id >= 720 && d.id <= 722 ? true : FIVE[d.id] ? !!tree.cards.spell(c.cls, d.id) : fitsClass(d, c));
   const INFINITE = +/^\s*InfinityArrowUseLevel\s*=\s*(\d+)/m.exec(fs.readFileSync(path.join(dataDir, 'Skills/SkillSettings.ini'), 'latin1'))[1]; // a elfa ganha a 77 sozinha: user.cpp:7181
-  function known(c) { const l = [FIRST[c.cls], c.cls === 2 && c.level >= INFINITE && (c.evo ?? 1) >= 2 ? 77 : 0, ...[0, 1].map(p => { const v = worn(c, p), it = c.items?.[p]; return v && it.skill ? items.defs.get(v.id).skill : 0; }), ...(c.skills ?? []), ...tree.born(c)]; return [...new Set(l)].filter(n => allowed(defs.get(n), c)); }
+  function known(c) { const l = [FIRST[c.cls], c.cls === 2 && c.level >= INFINITE && (c.evo ?? 1) >= 2 ? 77 : 0, ...[0, 1].map(p => { const v = worn(c, p), it = c.items?.[p]; return v && it.skill ? items.defs.get(v.id).skill : 0; }), ...(c.skills ?? []), ...tree.born(c), ...(api.lent?.(c) ?? [])]; return [...new Set(l)].filter(n => allowed(defs.get(n), c)); }
   const list = c => known(c).map(n => { const d = up(defs.get(n), c); return { id: n, name: d.name, icon: d.icon, type: d.type, use: d.use, mana: d.mana, ag: d.ag, range: d.range, delay: d.delay, damage: d.damage, kind: d.shape.kind === 'self' ? 'help' : d.shape.kind, ok: !short(d, c) }; });
   const NAME = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando', level: 'Nível' };
   const short = (d, c) => { for (const k of ['str', 'agi', 'vit']) if ((c[k] ?? 0) < d.req[k]) return `${NAME[k]} insuficiente: a magia pede ${d.req[k]}.`; return ''; };
@@ -131,5 +132,5 @@ export function loadSkills(dataDir, items) {
   }
   // Recuperação a cada 3 s: gObjManaPotionFill.
   const refill = (c, tops, safe, t = {}) => ({ mp: int(tops.mana * (3.7 + (t.healMana ?? 0)) / 100) + int(t.restMana ?? 0) || 1, ag: (safe ? 5 : 2) + int(tops.ag * ((c.cls === 1 || c.cls === 10 ? 5 : 3) + (t.healAg ?? 0)) / 100) + int(t.agBack ?? 0) });
-  return { up, defs, list, known, learn, scroll, short, range, rate, wizard, scale, help, run, tome, wand, drain, targets, refill, books: BOOK, has: (id_, cls) => power.has(id_ * 100 + cls) };
+  return api = { up, defs, list, known, learn, scroll, short, range, rate, wizard, scale, help, run, tome, wand, drain, targets, refill, books: BOOK, has: (id_, cls) => power.has(id_ * 100 + cls) };
 }

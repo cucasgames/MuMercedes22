@@ -585,3 +585,17 @@ Grupos: 0 Goblin, 2 itens 380, 3 castelo, 4 corvo e cavalo, 5 a 7 harmonia, 8 ca
 | `0x009DFC71`–`0x009DFDEA` | `setDatas` da `winOption`: `isAutoAttack`, `isWhisperSound`, `isSlideHelp`, `isPlayerInfo`, `isMonsterInfo`, `isMusicPlay`, `isSwitchMode`, `switchModeTime`, `effectLimit`, `volum`, `isMute` |
 
 IDs que as telas anunciam em `UIInit`: `g_mcMyFriend`, `g_mcFriendWindow`, `g_mcPersonalShop`, `g_mcPersonalShopProductList`, `g_mcPersonalShopRegister`, `g_mcPersonalShopPurchase`, `g_mcPersonalShopCaution`, `g_mcGremoryCase`. A `winOption` não anuncia: é uma `KeyWindow`, registrada pelo `winMan`.
+
+### Pentagrama e dano elemental (S22 Part 1-3, leitura estática de `unpacked_main.exe`)
+
+| Endereço (VA) | O que é |
+| :--- | :--- |
+| `0x01490326` (chamada em `0x00745CBD`) | cor do dano elemental: 1 fogo (1, 0, 0); 2 água (0, 0, 1); 3 terra (1, 1, 0); 4 vento (0,08, 0,55, 0,08); 5 trevas (0,19, 0,24, 0,55); 6 excelente (1, 1, 1); 7 crítico (0,5, 0,5, 0,5). Tamanho 15, deslocado 30 em x e y |
+| `0x009544AB` | avisos da janela do pentagrama: 3720 e 3721 (confirmar), 3722 a 3726 (recusas), 4064, 4727, 4921, 4972 e 5879 |
+| `0x009554DA` | casas fechadas: itens 7481 a 7484 abrem Integrity, Divinity, Blessing e Radiance (textos 4735 a 4738); só valem na janela `BackSlotClick` |
+| `0x00956C6C` | `SetAttributeInfo`: cinco colunas, do elemento anterior ao próximo, com 110, 105, 95, 90 e 100 % de ataque (`0x01D6C4F4`) e de defesa (`0x01D6C508`) |
+| `0x009571xx` | chamadas da tela `Pentagram`: `BackSlotClick`, `onClickbtnToggleInfoTap1/2`, `onOverbtnAtrribute*` |
+| `0x0089B065` | cabeçalho elemental da ficha: `SetElementalType` e `SetElementalItemName` (textos 3713 a 3717) |
+| `0x0089B4F5` | linhas 100 a 114 da ficha. Contra o elemento seguinte: 90 % (PvP 234 %); dois adiante: 95 % (246 %); o mesmo: 100 % (260 %); três adiante: 105 % (272 %); o anterior: 110 % (286 %). As duas defesas usam a coluna PvE. O peso incide só sobre os números do próprio pentagrama |
+
+Telas: `ElementalMix` e `Pentagram` não anunciam nome em `UIInit`. Na `Pentagram`, `SetSlotInfo` leva cinco casas (1 aberta) e cinco postos; a casa 5 é a do próprio item.

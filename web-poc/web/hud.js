@@ -19,6 +19,7 @@ import { cards } from './cards.js';
 import { trees } from './tree.js';
 import { people } from './people.js';
 import { chaos } from './chaos.js';
+import { elemental } from './element.js';
 import { forge } from './forge.js';
 import { quest } from './quest.js';
 import { titleOf, total } from './rules.js';
@@ -52,9 +53,12 @@ export async function hud(cli, canvas) {
 
   // ---- nomes sobre a cabeça e balões de fala
   let info = null; const fresh = new Set(), tags = new Map(), names = new Map();
+  // Elemento de cada um, que a tela mostra ao lado do nome.
+  const souls = new Map(), glow = o => { if (o.k !== 'el') return false; for (const [id, v] of o.l) { souls.set(id, v); const t = tags.get(id); if (t?.mc) tint(t); } return true; };
+  const tint = t => { const v = souls.get(t.id) ?? 0, a = path('_info._attribute', t.mc) ?? path('_attribute', t.mc); if (!a) return; if (t.kind === 2) { set(a, '_visible', v > 0); if (v > 0) call(get(a, 'gotoAndStop'), a, v); } else call(get(t.mc, 'setElemental'), t.mc, v); };
   const tag = (id, type) => {
     const mob = type >= 256, name = mob ? info.scene.names[type - 256] ?? '' : names.get(id) ?? ''; const t = { id, kind: mob ? 2 : 1, mc: null, x: NaN, y: NaN }; tags.set(id, t);
-    const own = id === m._poc_stat(15), at = { key: id, type: t.kind, name: plain(name), x: -999, y: 0, isShow: mob, hp: 100, elemental: 0 };
+    const own = id === m._poc_stat(15), at = { key: id, type: t.kind, name: plain(name), x: -999, y: 0, isShow: mob, hp: 100, elemental: souls.get(id) ?? 0 };
     send('hudPlayerName', 'addInfo', mob ? { ...at, mark: 0, visibleHpInfo: false, attArray: [], damageTypeArray: [] } : { ...at, GuildName: '', ServerName: '', isPlayerNameShow: !own, isPlayerHpShow: false, isStrifeGens: false, GensFrame: 29 });
     // GensFrame 29 é o quadro vazio: sem facção. Só monstro tem barra de vida.
     if (npc(type)) { const bar = path('_info._hp', t.mc); if (bar) set(bar, '_visible', false); } return t;
@@ -72,7 +76,7 @@ export async function hud(cli, canvas) {
     if (s.gain > 0) system(`Você ganhou ${s.gain} de experiência.`); if (s.up) system(`Você subiu para o nível ${s.level}! Pontos para distribuir: ${s.points}.`);
     if (s.lost) system('Você morreu.' + (s.lost.exp ? ` Experiência perdida: ${s.lost.exp}.` : '') + (s.lost.zen ? ` Zen perdido: ${s.lost.zen}.` : '') + ' Voltando à cidade…');
   };
-  const drop = t => { tags.delete(t.id); cli.strip(t.id); send('hudPlayerName', 'removeInfo', { key: t.id, type: t.kind }); };
+  const drop = t => { tags.delete(t.id); souls.delete(t.id); cli.strip(t.id); send('hudPlayerName', 'removeInfo', { key: t.id, type: t.kind }); };
   function labels(target) {
     let p = m._poc_labels(target) >> 3; const n = m.HEAPF64[p++], seen = new Set();
     for (let i = 0; i < n; i++, p += 4) {
@@ -85,7 +89,7 @@ export async function hud(cli, canvas) {
   const utf8 = new TextDecoder(), packet = d => {
     const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 16 }, (_, i) => i < 8 ? v.getUint16(5 + i * 2, true) : v.getUint8(13 + i))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
     if (d[0] === 14) { const t = tags.get(v.getUint32(5, true)); if (t?.kind === 2) { t.hp = d[14]; if (t.mc) call(get(t.mc, 'setHp'), t.mc, t.hp); } return; } if (d[0] === 15) return;
-    if (d[0] === 19) { if (id === m._poc_stat(15)) spells.used(v.getUint16(5, true)); return; } if (d[0] === 18) return drops.remove(id, d[5]); const text = utf8.decode(d.subarray(5)); if (d[0] === 17) return void drops.add(id, JSON.parse(text)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text); if (d[0] === 22) return info && void cli.ontravel?.(JSON.parse(text)); if (d[0] === 23) return info && scenery(info.map, JSON.parse(text)); if (d[0] === 24) { const o = JSON.parse(text); return info && (marks?.packet(o) || grove?.packet(o) || pack?.packet(o) || pals?.packet(o) || stalls?.packet(o) || vaults?.packet(o) || quests?.packet(o) || goblin?.packet(o) || anvil?.packet(o) || crowd?.packet(o) || arenas?.packet(o)); } if (d[0] === 21) return info && sheet.refresh(JSON.parse(text)); if (d[0] === 20) { const s = JSON.parse(text); return info && spells.show(s.skills, s.spells); } if (d[0] === 16) return info && vitals(JSON.parse(text));
+    if (d[0] === 19) { if (id === m._poc_stat(15)) spells.used(v.getUint16(5, true)); return; } if (d[0] === 18) return drops.remove(id, d[5]); const text = utf8.decode(d.subarray(5)); if (d[0] === 17) return void drops.add(id, JSON.parse(text)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text); if (d[0] === 22) return info && void cli.ontravel?.(JSON.parse(text)); if (d[0] === 23) return info && scenery(info.map, JSON.parse(text)); if (d[0] === 24) { const o = JSON.parse(text); return info && (marks?.packet(o) || grove?.packet(o) || glow(o) || altar?.packet(o) || pack?.packet(o) || pals?.packet(o) || stalls?.packet(o) || vaults?.packet(o) || quests?.packet(o) || goblin?.packet(o) || anvil?.packet(o) || crowd?.packet(o) || arenas?.packet(o)); } if (d[0] === 21) return info && sheet.refresh(JSON.parse(text)); if (d[0] === 20) { const s = JSON.parse(text); return info && spells.show(s.skills, s.spells); } if (d[0] === 16) return info && vitals(JSON.parse(text));
     if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); crowd?.dress(id); }
     if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >
       const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setMessage'), t.mc, lift({ msg: text, time: BALLOON })); }
@@ -97,9 +101,9 @@ export async function hud(cli, canvas) {
   };
 
   // No cliente quem ouve as teclas das janelas é o main.exe, não a tela.
-  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'C') sheet.toggle(); else if (key === 'M') { store.close(); trip.toggle(); } else if (key === 'CTRL+T') arenas.toggle(); else if (key === 'F') pals.toggle(); else if (key === 'O') choices.toggle(); else if (key === 'P') stalls.toggle(); else if (key === 'K') stalls.gremory(); else if (key === 'G') crowd.toggleGuild(); else if (key === 'D') crowd.toggleCommand(); else if (key === 'ESC' && (choices.close() || pals.close() || stalls.close() || bag.mend(false) || vaults.close() || quests.close() || goblin.close() || anvil.close())); else if (key === 'ESC' && crowd.close()); else if (key === 'ESC' && arenas.open) arenas.toggle(false); else if (key === 'ESC' && trip.open) trip.toggle(false); else if (key === 'ESC' && sheet.open) sheet.toggle(false); else if (key === 'ESC' && bag.open) { store.close(); bag.toggle(false); } else system(`${label}: esta janela ainda não existe na versão web.`); };
+  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'C') sheet.toggle(); else if (key === 'M') { store.close(); trip.toggle(); } else if (key === 'CTRL+T') arenas.toggle(); else if (key === 'F') pals.toggle(); else if (key === 'O') choices.toggle(); else if (key === 'P') stalls.toggle(); else if (key === 'K') stalls.gremory(); else if (key === 'G') crowd.toggleGuild(); else if (key === 'D') crowd.toggleCommand(); else if (key === 'ESC' && (choices.close() || pals.close() || stalls.close() || bag.mend(false) || vaults.close() || quests.close() || goblin.close() || anvil.close() || altar.close())); else if (key === 'ESC' && crowd.close()); else if (key === 'ESC' && arenas.open) arenas.toggle(false); else if (key === 'ESC' && trip.open) trip.toggle(false); else if (key === 'ESC' && sheet.open) sheet.toggle(false); else if (key === 'ESC' && bag.open) { store.close(); bag.toggle(false); } else system(`${label}: esta janela ainda não existe na versão web.`); };
   const KEYS = new Map(Object.values(MENU).flatMap(o => o.subMenu ?? [o]).filter(o => o.keyCode).map(o => [o.keyCode, o]));
-  let marks, pack, grove, pals, choices, stalls, vaults, quests, goblin, anvil, crowd, arenas, trip, sheet, bag, store, keys, drops, spells, bar = null, board = null; const external = (key, cmd, arg, ...rest) => {
+  let marks, pack, grove, pals, choices, stalls, vaults, quests, goblin, anvil, altar, crowd, arenas, trip, sheet, bag, store, keys, drops, spells, bar = null, board = null; const external = (key, cmd, arg, ...rest) => {
     if (drops?.external(key, cmd, arg) || (cmd === 'registItemHotKey' || cmd === 'useItemHotKey' || cmd === 'onItemTooltip' || cmd === 'offItemTooltip') && keys?.external(key, cmd, get(arg, 'slot'))) return;
     if (spells?.external(key, cmd, arg)) return;
     if (marks?.external(key, cmd, arg)) return;
@@ -110,7 +114,7 @@ export async function hud(cli, canvas) {
     if (stalls?.external(key, cmd, arg, ...rest)) return;
     if (vaults?.external(key, cmd, arg, ...rest)) return;
     if (quests?.external(key, cmd, arg, ...rest)) return;
-    if (goblin?.external(key, cmd, arg, ...rest)) return; if (anvil?.external(key, cmd, arg, ...rest)) return;
+    if (goblin?.external(key, cmd, arg, ...rest)) return; if (anvil?.external(key, cmd, arg, ...rest)) return; if (altar?.external(key, cmd, arg, ...rest)) return;
     if (crowd?.external(key, cmd, arg, ...rest)) return;
     if (arenas?.external(key, cmd, arg, ...rest)) return;
     if (trip?.external(key, cmd, arg, ...rest)) return;
@@ -146,11 +150,11 @@ export async function hud(cli, canvas) {
   // Bebe ou usa um item da mochila. Quem decide o efeito é o servidor.
   const use = p => { const it = bag.bag[p]; if (!it) return; withBytes(new Uint8Array([12, p]), (q, n) => m._poc_send(q, n)); const g = groupOf(it.id); if (g > 2 && g < 8) drops.play(it.id === 14 * 512 ? 'pEatApple' : 'pDrink'); };
   drops = loot({ cli, S, send, cls: () => info?.who.cls ?? 1 });
-  bag = await inventory({ cli, S, system, stall: () => stalls.mine(), store: () => stalls?.sink() ?? vaults?.sink() ?? goblin?.sink() ?? anvil?.sink() ?? store, use, changed: () => { keys?.update(); goblin?.changed(); anvil?.changed(); pack?.changed(); } });
+  bag = await inventory({ cli, S, system, stall: () => stalls.mine(), store: () => stalls?.sink() ?? vaults?.sink() ?? goblin?.sink() ?? anvil?.sink() ?? altar?.sink() ?? store, use, infuse: (a, p) => altar?.insert(a, p), inspect: p => altar?.view(p).catch(e => { console.error(e); system('A tela não abriu.'); }), changed: () => { altar?.changed(); keys?.update(); goblin?.changed(); anvil?.changed(); pack?.changed(); } });
   keys = hotkeys({ S, cli, bag, use, system, page: () => bar ??= path('mcItemHotKey', mc.main) });
   spells = skills({ S, cli, system, page: () => board ??= path('mcSkillHotKey', mc.main) }); loadEffects(cli).catch(() => {});
   store = await shop({ cli, S, system, bag, popup: () => mc.popup });
-  marks = buffBar({ S, send }); grove = trees({ cli, S, system, popup: () => mc.popup, info: () => info, titleOf }); pack = cards({ cli, S, system, bag, info: () => info }); sheet = await character({ cli, S, system, branches: n => n === 5 ? pack.toggle() : grove.toggle(n), changed: d => { Object.assign(info.who, d.who); info.status.points = d.points; } }); trip = await travel({ cli, S, system, level: () => ({ lv: total(info.who), zen: bag.zen }) }); arenas = await arena({ cli, S, bag, system, hud: send, play: drops.play }); crowd = await people({ cli, S, system, hud: send, play: drops.play, popup: () => mc.popup, tag: id => tags.get(id), me: () => m._poc_stat(15), names, map: () => info?.map, visit: name => stalls.visit(name) }); goblin = await chaos({ cli, S, system, bag, play: drops.play, popup: () => mc.popup }); anvil = forge({ cli, S, system, bag, play: drops.play, popup: () => mc.popup }); quests = await quest({ cli, S, system, bag, popup: () => mc.popup, evolved: evo => { info.who.evo = evo; sheet.evolved(info.who); api.evolve?.(info.who); system(`Você evoluiu para ${titleOf(info.who)}!`); } }); vaults = await storage({ cli, S, system, bag, play: null, me: () => info?.who.name }); pals = await friends({ cli, S, system, popup: () => mc.popup, invite: name => { const id = [...names].find(([, n]) => n === name)?.[0]; if (id === undefined) system(`${name} não está por perto.`); else social({ k: 'party', id }); } }); choices = options({ S, system }); prefs.on(o => m._poc_options((o.isAutoAttack ? 1 : 0) | (o.isPlayerInfo ? 2 : 0) | (o.isMonsterInfo ? 4 : 0))); stalls = await market({ cli, S, system, bag, popup: () => mc.popup, whisper: name => send('chat', 'SetWhisper', name), letter: name => pals.write(name) }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start().then(store.start).then(sheet.start).then(trip.start).then(arenas.start).then(crowd.start), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
+  marks = buffBar({ S, send }); grove = trees({ cli, S, system, popup: () => mc.popup, info: () => info, titleOf }); pack = cards({ cli, S, system, bag, info: () => info }); sheet = await character({ cli, S, system, branches: n => n === 5 ? pack.toggle() : grove.toggle(n), changed: d => { Object.assign(info.who, d.who); info.status.points = d.points; } }); trip = await travel({ cli, S, system, level: () => ({ lv: total(info.who), zen: bag.zen }) }); arenas = await arena({ cli, S, bag, system, hud: send, play: drops.play }); crowd = await people({ cli, S, system, hud: send, play: drops.play, popup: () => mc.popup, tag: id => tags.get(id), me: () => m._poc_stat(15), names, map: () => info?.map, visit: name => stalls.visit(name) }); goblin = await chaos({ cli, S, system, bag, play: drops.play, popup: () => mc.popup }); anvil = forge({ cli, S, system, bag, play: drops.play, popup: () => mc.popup }); altar = elemental({ cli, S, system, bag, play: drops.play, popup: () => mc.popup }); quests = await quest({ cli, S, system, bag, popup: () => mc.popup, evolved: evo => { info.who.evo = evo; sheet.evolved(info.who); api.evolve?.(info.who); system(`Você evoluiu para ${titleOf(info.who)}!`); } }); vaults = await storage({ cli, S, system, bag, play: null, me: () => info?.who.name }); pals = await friends({ cli, S, system, popup: () => mc.popup, invite: name => { const id = [...names].find(([, n]) => n === name)?.[0]; if (id === undefined) system(`${name} não está por perto.`); else social({ k: 'party', id }); } }); choices = options({ S, system }); prefs.on(o => m._poc_options((o.isAutoAttack ? 1 : 0) | (o.isPlayerInfo ? 2 : 0) | (o.isMonsterInfo ? 4 : 0))); stalls = await market({ cli, S, system, bag, popup: () => mc.popup, whisper: name => send('chat', 'SetWhisper', name), letter: name => pals.write(name) }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start().then(store.start).then(sheet.start).then(trip.start).then(arenas.start).then(crowd.start), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
 
   let where = '', turn = NaN, safe = -1;
   // Nome, mapa pequeno e marcas do mapa atual. Nem todo mapa tem imagem no cliente.
@@ -159,7 +163,7 @@ export async function hud(cli, canvas) {
     if (map.file) { send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of scene.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); } // 0x009D402C
   }
   const api = {
-    S, send, mc, G, vm, bag, marks, grove, store, sheet, trip, arenas, crowd, goblin, anvil, quests, vaults, pals, stalls, choices, npc, scenery, pack, get map() { return info?.map; }, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), pick(i) { withBytes(new Uint8Array([10, i & 255, i >> 8 & 255, i >> 16 & 255, i >>> 24]), (p, n) => m._poc_send(p, n)); }, keys, drops, spells, hotkey(code) { if (spells.press(code) || keys.press(code)) return; if (code === 32) { const i = m._poc_loot_near(300); if (i) this.pick(i); return; } const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
+    S, send, mc, G, vm, tagOf: id => tags.get(id), bag, marks, grove, store, sheet, trip, arenas, crowd, goblin, anvil, altar, quests, vaults, pals, stalls, choices, npc, scenery, pack, get map() { return info?.map; }, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), pick(i) { withBytes(new Uint8Array([10, i & 255, i >> 8 & 255, i >> 16 & 255, i >>> 24]), (p, n) => m._poc_send(p, n)); }, keys, drops, spells, hotkey(code) { if (spells.press(code) || keys.press(code)) return; if (code === 32) { const i = m._poc_loot_near(300); if (i) this.pick(i); return; } const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
     // data: resposta de "enter" do servidor.
     show(data) {
       info = { ...data, map: data.where }; trip.show(data.warps); bag.show(data); sheet.show(data); pals.show(data.who.name); keys.show(data.keys);
@@ -167,7 +171,7 @@ export async function hud(cli, canvas) {
       spells.show(data.skills, data.spells); gauges(data.status);
       scenery(data.where, data.scene);
     },
-    hide() { if (!info) return; store.close(false); trip.hide(); arenas.hide(); crowd.hide(); goblin.hide(); anvil.hide(); quests.hide(); vaults.hide(); pals.hide(); stalls.hide(); choices.hide(); grove.hide(); pack.hide(); fresh.clear(); sheet.hide(); keys.hide(); spells.hide(); drops.clear(); bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
+    hide() { if (!info) return; store.close(false); trip.hide(); arenas.hide(); crowd.hide(); goblin.hide(); anvil.hide(); altar.hide(); quests.hide(); vaults.hide(); pals.hide(); stalls.hide(); choices.hide(); grove.hide(); pack.hide(); fresh.clear(); sheet.hide(); keys.hide(); spells.hide(); drops.clear(); bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
     // Um quadro. mouse: fração da tela, ou null quando o ponteiro está no HUD ou fora da janela.
     frame(now, mouse) {
       const x = m._poc_stat(9), y = m._poc_stat(10); if (x >= 0) {
@@ -176,7 +180,7 @@ export async function hud(cli, canvas) {
         drops.labels(mouse ? m._poc_loot_pick(...mouse) : 0); const zone = m._poc_stat(17); if (zone !== safe) { safe = zone; send('hudMap', 'onEnterSafeZone', !!zone); }
         if (S.map) { set(mc.map, '_x', -x * 2); set(mc.map, '_y', -(256 - y) * 2); const a = 225 - m._poc_stat(16); if (a !== turn) set(mc.hero, '_rotation', turn = a); } // 0x009D33E3 e 0x009D34FF
       }
-      bag.tick(now); store.tick(now); sheet.tick(); trip.tick(); arenas.tick(); crowd.tick(); goblin.tick(); anvil.tick(); quests.tick(); vaults.tick(now); pals.tick(); stalls.tick(); grove.tick(); pack.tick(); S.advance(now);
+      bag.tick(now); store.tick(now); sheet.tick(); trip.tick(); arenas.tick(); crowd.tick(); goblin.tick(); anvil.tick(); altar.tick(); quests.tick(); vaults.tick(now); pals.tick(); stalls.tick(); grove.tick(); pack.tick(); S.advance(now);
     },
   }; return api;
 }

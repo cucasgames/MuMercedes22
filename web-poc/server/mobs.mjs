@@ -17,11 +17,13 @@ export const isNpc = n => NPCS.has(n), isTrap = n => (n >= 100 && n <= 110) || n
 export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs que mudam de mapa, postos por fora
   const block = new RegExp(`<Map Number="${map}"[^>]*>([\\s\\S]*?)</Map>`).exec(read(dataDir, 'Monsters/MonsterSpawn.xml'));
   const info = new Map([...read(dataDir, 'Monsters/MonsterList.xml').matchAll(/<Monster [^>]*>/g)].map(m => { const a = attrs(m[0]); return [+a.Index, a]; }));
-  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, extra: +a.ExtraDefense || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
+  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, extra: +a.ExtraDefense || 0, expLevel: +a.ExpLevel || 0 }, soul: { el: +a.PentagramMainAttrib || 0, pattern: +a.PentagramAttribPattern || 0, min: +a.PentagramDamageMin || 0, max: +a.PentagramDamageMax || 0, rate: +a.PentagramAttackRate || 0, block: +a.PentagramDefenseRate || 0, def: +a.PentagramDefense || 0, stern: a.PunishImmune === '1' }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
   const list = [], taken = new Uint8Array(65536);
-  const add = (n, x, y, dir, dist) => {
+  // Elemento: o do lugar onde nasce vale mais que o do MonsterList; 6 sorteia um dos cinco.
+  const element = (v, own) => (v ||= own) > 5 ? 1 + rand(5) : v;
+  const add = (n, x, y, dir, dist, el = 0) => {
     if (away.has(n)) return; const a = info.get(n) ?? {}; taken[y * 256 + x]++;
-    list.push({ type: 256 + n, x, y, dir: dir === -1 ? rand(8) : dir, x0: x, y0: y, spot: y * 256 + x, dist, ...(isTrap(n) ? { trap: true, attack: fighter(a).attack, reach: +a.AttackRange, pace: +a.AttackSpeed, idle: +a.MoveSpeed } : !isNpc(n) && n !== 200 && a.IsTrap !== '1' && +a.HP > 0 ? fighter(a) : {}), range: isNpc(n) && !GUARDS.has(n) ? 0 : +a.MoveRange || 0, speed: speedOf(n, a), guard: GUARDS.has(n), rest: false, path: [], next: Date.now() + rand(1000) });
+    list.push({ type: 256 + n, x, y, dir: dir === -1 ? rand(8) : dir, x0: x, y0: y, spot: y * 256 + x, dist, ...(isTrap(n) ? { trap: true, attack: fighter(a).attack, reach: +a.AttackRange, pace: +a.AttackSpeed, idle: +a.MoveSpeed } : !isNpc(n) && n !== 200 && a.IsTrap !== '1' && +a.HP > 0 ? fighter(a) : {}), range: isNpc(n) && !GUARDS.has(n) ? 0 : +a.MoveRange || 0, speed: speedOf(n, a), guard: GUARDS.has(n), rest: false, path: [], next: Date.now() + rand(1000) }); const m = list.at(-1); if (m.foe) m.el = element(el, m.soul.el);
   };
   // gObjMonster.cpp e MonsterSetBase.cpp: tipo 0 nasce no ponto exato, 1 em qualquer casa livre da área, 2 a até três casas do ponto.
   const free = (x0, y0, w, h) => { for (let i = 0; i < 100; i++) { const x = x0 + rand(w), y = y0 + rand(h); if (x >= 0 && y >= 0 && x < 256 && y < 256 && !(world.attr(x, y) & 13)) return [x, y]; } return null; };
@@ -29,9 +31,9 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   const ring = (x0, y0) => { for (let r = 4; r <= 24; r++) { const l = []; for (let y = y0 - r; y <= y0 + r; y++) for (let x = x0 - r; x <= x0 + r; x++) if (Math.max(Math.abs(x - x0), Math.abs(y - y0)) === r && !(world.attr(x, y) & 13)) l.push([x, y]); if (l.length) return l[rand(l.length)]; } return null; };
   let lost = 0;
   for (const [, spot, body] of (block?.[1] ?? '').matchAll(/<Spot ([^>]*)>([\s\S]*?)<\/Spot>/g)) for (const [tag] of body.matchAll(/<Spawn [^>]*>/g)) {
-    const kind = { 3: 1, 4: 2 }[attrs(spot).Type] ?? +attrs(spot).Type, s = attrs(tag), x = +s.StartX, y = +s.StartY, dir = +(s.Dir ?? 0), dist = +(s.Distance ?? 0);
-    if (kind === 0) { add(+s.Index, x, y, dir, dist); continue; }
-    for (let i = 0; i < (kind === 1 ? +(s.Count ?? 1) : 1); i++) { const p = kind === 1 ? free(x, y, Math.max(1, s.EndX - x), Math.max(1, s.EndY - y)) : free(x - 3, y - 3, 7, 7); const q = p ?? ring(x, y); q ? add(+s.Index, ...q, dir, dist) : lost++; }
+    const kind = { 3: 1, 4: 2 }[attrs(spot).Type] ?? +attrs(spot).Type, s = attrs(tag), x = +s.StartX, y = +s.StartY, dir = +(s.Dir ?? 0), dist = +(s.Distance ?? 0), el = +(s.Element ?? 0);
+    if (kind === 0) { add(+s.Index, x, y, dir, dist, el); continue; }
+    for (let i = 0; i < (kind === 1 ? +(s.Count ?? 1) : 1); i++) { const p = kind === 1 ? free(x, y, Math.max(1, s.EndX - x), Math.max(1, s.EndY - y)) : free(x - 3, y - 3, 7, 7); const q = p ?? ring(x, y); q ? add(+s.Index, ...q, dir, dist, el) : lost++; }
   }
   for (const [tag] of read(dataDir, 'ShopList.xml').matchAll(/<Shop [^>]*>/g)) { const s = attrs(tag); if (+s.NPCIndex >= 0 && +s.MapNumber === map) add(+s.NPCIndex, +s.PosX, +s.PosY, +s.Dir, 0); }
 
@@ -74,7 +76,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
     const { step } = ground; for (const m of [...list]) {
       if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
       if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
-      if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; }
+      if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; } if (m.buffs?.[241]) { m.path = []; m.next = now + 500; continue; } // preso pela Radiance: bate, mas não anda
       const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed) * (m.slow > now ? 3 : 1); // devagar: um terço da velocidade
       step(m, x, y, ms);
       m.next = now + ms + (m.path.length || m.prey ? 0 : m.guard ? 3000 : 500);

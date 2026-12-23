@@ -185,6 +185,11 @@ void Number(const float* ground, int value, int type, bool mine) {
     static const float C[4][3] = {{1, .6f, 0}, {0, 1, 1}, {0, 1, .6f}, {0, .6f, 1}}; Damage d; d.value = type < 0 ? -1 : value; d.scale = type >= 1 && type <= 3 ? 50 : 15; for (int i = 0; i < 3; i++) d.pos[i] = ground[i]; d.pos[2] += 140;
     for (int i = 0; i < 3; i++) d.rgb[i] = type < 0 ? (mine ? 1 : .5f) : type == 0 && mine ? (i == 0) : C[std::min(type, 3)][i]; if (damages.size() < 1000) damages.push_back(d);
 }
+// Dano elemental: menor, 30 ao lado do comum e com a cor do elemento (1 a 5), do golpe excelente (6) ou do crítico (7). 0x01490326 e 0x00745CBD.
+void Elemental(const float* ground, int value, int type) {
+    static const float C[7][3] = {{1, 0, 0}, {0, 0, 1}, {1, 1, 0}, {.08f, .55f, .08f}, {.19f, .24f, .55f}, {1, 1, 1}, {.5f, .5f, .5f}}; if (value <= 0 || type < 1 || type > 7 || damages.size() >= 1000) return;
+    Damage d; d.value = value; d.scale = 15; for (int i = 0; i < 3; i++) { d.pos[i] = ground[i] + (i < 2 ? 30 : 140); d.rgb[i] = C[type - 1][i]; } damages.push_back(d);
+}
 void Step(float dt, const float* hero, int standing) {
     // Sobe 10 por quadro, perdendo 0,3; some quando para. O número grande encolhe 5 por quadro até 15: 0x0148FB7B.
     damageRest = std::min(damageRest + dt * 25, 5.f); for (; damageRest >= 1; damageRest -= 1) { for (auto& d : damages) { d.pos[2] += d.rise; d.rise -= .3f; if (d.value >= 0) d.scale = std::max(15.f, d.scale - 5); } std::erase_if(damages, [](auto& d) { return d.rise <= 0; }); }

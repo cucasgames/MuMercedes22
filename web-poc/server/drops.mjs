@@ -17,7 +17,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const grade = e => e.MaxLevel <= 0 ? 0 : e.MaxLevel <= e.MinLevel ? e.MinLevel : e.MinLevel + roll(e.MaxLevel - e.MinLevel + 1);
   function forge(e) {
     const d = items.defs.get(id(e.Cat, e.Index)), lot = /^-3;(\d+)/.exec(e.Exc), marks = e.Exc === -2 || lot ? gear.excellent(d, roll, lot ? +lot[1] : undefined) : {}, exc = marks.exc || marks.ext, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
-    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
+    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   function fall(p, m, exp) {
@@ -65,13 +65,13 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : null;
   // p: jogador no mundo (hp, mp, sd atuais e fill, o que ainda falta entrar); max: { life, mana, sd }. Devolve false se não bebeu.
   function drink(p, it, max, now) {
-    const f = family(it.id); if (!f || now - (p.drank[f] ?? 0) < 100) return false; p.drank[f] = now; const i = it.id & 511, value = items.defs.get(it.id).value;
-    const pour = (k, top, t, left) => { const was = p.fill[k]; if (was?.left > 0) p[k] = Math.min(top, p[k] + was.left); p.fill[k] = { max: t, left: t, count: left }; };
+    const lame = p.buffs?.[240] ? 10 : 1, f = family(it.id); if (!f || now - (p.drank[f] ?? 0) < 100) return false; p.drank[f] = now; const i = it.id & 511, value = items.defs.get(it.id).value;
+    const pour = (k, top, t, left) => { t = int(t / lame); const was = p.fill[k]; if (was?.left > 0) p[k] = Math.min(top, p[k] + was.left); p.fill[k] = { max: t, left: t, count: left }; };
     if (f === 'hp') {
       let t = Math.max(0, value * 10 - it.lv * 2) + int(int(max.life) * (HEAL[i] + (it.lv > 0 ? MORE : 0)) / 100);
-      if (i === 0 && it.lv < 2) { const rest = p.fill.hp?.left ?? 0; p.hp = Math.min(max.life, p.hp + rest + t); p.fill.hp = null; } // a maçã entra toda na hora
+      if (i === 0 && it.lv < 2) { const rest = p.fill.hp?.left ?? 0; p.hp = Math.min(max.life, p.hp + int((rest + t) / lame)); p.fill.hp = null; } // a maçã entra toda na hora
       else pour('hp', max.life, t, it.lv === 1 ? 2 : 3);
-    } else if (f === 'mp') p.mp = Math.min(max.mana, p.mp + Math.max(0, value * 10 - it.lv) + int(max.mana * (MANA[i - 4] + (it.lv > 0 ? MORE_MANA : 0)) / 100));
+    } else if (f === 'mp') p.mp = Math.min(max.mana, p.mp + int((Math.max(0, value * 10 - it.lv) + int(max.mana * (MANA[i - 4] + (it.lv > 0 ? MORE_MANA : 0)) / 100)) / lame));
     else if (f === 'sd') pour('sd', max.sd, int(max.sd * SD[i - 35] / 100), 2);
     else if (f === 'both') { pour('sd', max.sd, int(max.sd * BOTH[i - 38][0] / 100), 4); pour('hp', max.life, int(int(max.life) * BOTH[i - 38][1] / 100), 4); }
     return true;

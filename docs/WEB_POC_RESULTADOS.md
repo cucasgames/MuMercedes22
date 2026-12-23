@@ -644,3 +644,31 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 - opções elementais das cartas esperam a etapa 5; zerar as árvores ainda não existe.
 
 **Provas.** `tests/tree.test.mjs` (aprender, contas, circulo, todas, cartas, quinta), `tests/tree.mjs`, `tests/cards.mjs` e `tests/chaos.mjs`.
+
+## 26. Itens avançados: harmonia, encaixes, 380, conjuntos, asas e pentagrama
+
+| Parte | O que funciona | De onde veio |
+| --- | --- | --- |
+| Harmonia, encaixes, itens 380, conjuntos e opções das asas | efeitos nos números e telas `HarmonyMix` e `SocketMix` | arquivos de `MuServer/Data`, `zSources/GameServer` e telas do cliente |
+| Pentagrama e errtels | nascer com elemento e casas, encaixar, tirar com a chance do servidor, opções ativas e conjuntos | `PentagramSystem.cpp`, `Pentagram*.xml`, `Errtel*.xml` |
+| Dano elemental | segundo golpe com a cor do elemento, tabelas de relação PvE e PvP, crítico, males da Radiance e magias 720 a 722 | `PentagramSystem.cpp`, `Skills/Common.lua` e `main.exe` |
+| Misturas do Adniel | 17 combinações: criar, subir nível e posto, casa de Radiance, asa, mestre, opções e trocar elemento | `PentagramMixSystem.cpp` e tela `ElementalMix` |
+| Janela do pentagrama e aba Elemental | encaixes, postos, cinco elementos e linhas 80 a 116 da ficha | telas `Pentagram` e `CharacterInfoFrame`, `CharacterInfoSetup.txt`, `0x00956C6C` e `0x0089B4F5` |
+| Elemento dos monstros | ícone ao lado do nome | `Monster*.xml`, Spawn e tela `hudPlayerName` |
+
+**Escolhido por nós**
+
+- botão direito num pentagrama da mochila abre a janela dele; para vestir, arraste;
+- botão direito num errtel encaixado pede para tirá-lo;
+- só se encaixa ou tira com o pentagrama na mochila: é o que diz o texto 3725 do cliente, embora o servidor original não confira;
+- elementos diferentes nunca se encaixam, também na casa de Radiance: recusa do cliente aplicada a todas as casas;
+- paralisia deixa a pessoa a um terço da velocidade (ESTIMADO); o servidor original só corta a cura e a recuperação.
+
+**Falta no pentagrama**
+
+- marca elemental (linha 85 da ficha) e as opções estendidas;
+- brincos, Guardião e cavalo ainda não somam;
+- as magias 720 a 722 funcionam, mas o desenho delas não foi conferido;
+- nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/gear.test.mjs`, `tests/element.test.mjs`, `tests/forge.mjs` e `tests/elemental.mjs`.
