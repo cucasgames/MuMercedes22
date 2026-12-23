@@ -14,6 +14,7 @@ const MIGHT = { 1: [9, 'str', 'agi'], 2: [18, 'agi'], 3: [10, 'str', 'agi'], 4: 
 
 import { isLegend, loadGear, wingOption } from './gear.mjs';
 import { loadCores } from './cores.mjs';
+import { loadMounts } from './mounts.mjs';
 import { loadTree } from './tree.mjs';
 export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.random() * n)) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = read('CalcCharacter.ini');
@@ -35,7 +36,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const book = read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''), made = new Map(), formula = (tag, n, ...v) => {
     const k = tag + n; let f = made.get(k); if (!f) { const t = new RegExp(`<${tag}>[\\s\\S]*?ID="${n}"\\s+Data="([^"]*)"[\\s\\S]*?</${tag}>`).exec(book)?.[1]; if (!t || /[^\d+\-*/().%d^\s]/.test(t)) throw new Error('Fórmula não entendida: ' + k); let i = 0; made.set(k, f = new Function('a', `return ${t.replace(/%d/g, () => `(a[${i++}])`).replace(/\^/g, '**')};`)); f.count = i; }
     if (v.length < f.count) throw new Error('Faltam valores para a fórmula ' + k); return f(v);
-  }; items.formula = formula; const gear = tree.gear = loadGear(dataDir, items, formula, () => growth), cores = tree.cores = loadCores(dataDir, { items, formula }); { const tips = items.tips; items.coreLines = c => tree.cores.tips(c); items.tips = (it, c) => [...tips(it, c), ...cores.tips(it), ...gear.ears.tips(it, c)]; }
+  }; items.formula = formula; const gear = tree.gear = loadGear(dataDir, items, formula, () => growth), cores = tree.cores = loadCores(dataDir, { items, formula }), mounts = tree.mounts = loadMounts(dataDir, { items, formula, tree, roll }); { const tips = items.tips; items.coreLines = c => tree.cores.tips(c); items.tips = (it, c) => [...tips(it, c), ...cores.tips(it), ...gear.ears.tips(it, c)]; }
   const push = (T, kind, lo, hi) => { for (const [to, o] of T.boosts ?? []) if (to === kind) { const up = v => v + (o.pct ? int(v * o.pct / 100) : o.add); if (o.end !== 1) lo = up(lo); if (o.end !== 0) hi = up(hi); } return [lo, hi]; }; // aumentos dos itens, na ordem
   // O que as asas da 4ª e da 5ª classe e duas especiais somam a todo dano.
   const wingPower = (w, cls) => !w ? 0 : w.id === id(12, 268) ? 100 + w.lv * 5 : w.id === id(12, 480) ? 300 : w.kb === 76 ? int(formula('Wing4thDamage', cls, w.lv)) : w.kb === 106 ? int(formula('Wing5thDamage', w.id === id(12, 185) ? 1 : 0, w.lv)) : 0;
@@ -78,7 +79,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const hands = both ? [[minR, maxR], [minL, maxL]] : [l && [BOW, CROSSBOW].includes(l.kb) && !r ? [minL, maxL] : melee(r) || group(r) === 5 || r?.two || [BOW, CROSSBOW].includes(r?.kb) ? [minR, maxR] : [minL, maxL]];
     // Defesa das casas 1 a 7; conjunto do mesmo índice todo em +10 ou mais aumenta de 5% a 30%.
     let defense = int(C.CalcDefense(c.cls, c.str, c.agi, stance)); for (let p = 1; p < 8; p++) if (worn[p]) defense += worn[p].def + (group(worn[p]) >= 7 && group(worn[p]) <= 11 && worn[p].def ? plus(worn[p]) : 0);
-    if (wk === 83) defense += wo; defense += tr('def') + tr('defense') + (kb === 25 ? tr('wingDef') : kb === 76 ? tr('wing4Def') : 0) + (T.vitDef > 0 ? int(c.vit / T.vitDef) : 0);
+    if (wk === 83) defense += wo; defense += tr('def') + tr('defense') + (kb === 25 ? tr('wingDef') : kb === 76 ? tr('wing4Def') : 0) + (T.vitDef > 0 ? int(c.vit / T.vitDef) : 0); if (T.steed) defense += Math.min(T.steed[1], int(defense * T.steed[0] / 100));
     const suit = [2, 3, 4, 5, 6].filter(p => !(c.cls === 3 && p === 2) && !(c.cls === 6 && p === 5)), full = suit.every(p => worn[p] && worn[p].id % 512 === worn[6]?.id % 512), low = full ? Math.min(...suit.map(p => worn[p].lv)) : 0;
     if (low >= 10) defense += int(defense * ([5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] + (T.suit ?? 0)) / 100);
     let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, c.ml ?? 0)) + (group(left) === 6 ? left.block + (isLegend(left) ? 0 : 5 * (left.opt ?? 0)) : 0); if (full) block += int(block * 10 / 100); block += (more[6]?.[0] ?? 0) + tr('block') + int(H.b); for (const p of T.blockPct ?? []) block += int(block * p / 100);
@@ -101,8 +102,8 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   function strike(c, s, m, spell) {
     const weak = hits(s.rate, m.block), cost = s.wing ? int(W.Wings_DecreaseHP(s.wing.id, s.wing.dur, c.cls, 0)) : 0; if (weak === null) return { kind: MISS, dmg: 0, cost: 0 };
     const no = m.resist ?? {}, may = (v, k) => (v = (v ?? 0) - (no[k] ?? 0)) > 0 && roll(100) < v, kind = may(s.exc, 'exc') ? EXCELLENT : may(s.luck, 'crit') ? CRITICAL : NORMAL, armor = may(s.ignore, 'perfect') ? 0 : Math.max(0, m.defense - (s.pierce ?? 0)); let dmg = Math.max(0, (spell?.range ?? s.hands).reduce((t, [a, b]) => t + (kind === EXCELLENT ? b + int(b * 20 / 100) : kind === CRITICAL ? b : between(a, b)), 0) + (kind === EXCELLENT ? s.tree.excDmg ?? 0 : kind === CRITICAL ? s.tree.critDmg ?? 0 : 0) - armor + (spell?.magic ? 0 : s.bonus) + (m.person ? s.versus : 0) + (s.gap <= 2 ? s.tree.close ?? 0 : s.gap >= 4 ? s.tree.far ?? 0 : 0)); if (s.grip) dmg += int(dmg * s.grip / 100);
-    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, total(c)); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
-    dmg = int(dmg * (100 - m.absorb) / 100); if (spell) dmg = Math.max(1, spell.scale(dmg)); if (s.rise) dmg += dmg * s.rise / 100; if (may(s.double, 'double')) dmg *= 2; else if (s.triple && roll(100) < s.triple) dmg *= 3; return { kind, dmg: int(dmg + (s.tree.doubled ?? 0)), cost };
+    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, total(c)); let toll = 0; if (s.tree.satan) { toll = Math.min(mounts.toll(c.cls, spell?.id), s.life ?? Infinity); if (toll === mounts.toll(c.cls, spell?.id)) dmg += int(dmg * s.tree.satan / 100); } if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
+    if (s.tree.dinoUp) { dmg = int(dmg * (100 + s.tree.dinoUp) / 100); toll++; } dmg = int(dmg * (100 - m.absorb) / 100); if (s.tree.dinoUp && !spell) dmg = int(dmg * 130 / 100); if (s.tree.fenUp) dmg += int(dmg * s.tree.fenUp / 100); if (spell) dmg = Math.max(1, spell.scale(dmg)); if (s.rise) dmg += dmg * s.rise / 100; if (may(s.double, 'double')) dmg *= 2; else if (s.triple && roll(100) < s.triple) dmg *= 3; return { kind, dmg: int(dmg + (s.tree.doubled ?? 0)), cost: cost + toll };
   }
   // Golpe de uma invocação em um monstro.
   function beast(a, m) { const weak = hits(a.rate, m.block); if (weak === null) return { kind: MISS, dmg: 0, cost: 0 }; let dmg = Math.max(0, between(a.min, a.max) - m.defense); if (weak) dmg = int(dmg * 30 / 100); return { kind: NORMAL, dmg: int(floor(dmg, a.level) * (100 - m.absorb) / 100), cost: 0 }; }
@@ -142,9 +143,9 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
     c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
   }
-  // Opções que diminuem o dano (em % e fixas) e a asa de quem recebe o golpe.
-  const shelter = (s, dmg) => (dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0)) <= 0 ? 0 : s.wing ? int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100) : dmg;
+  // Opções que diminuem o dano (em % e fixas), o ajudante, a asa e a montaria de quem recebe o golpe.
+  const shelter = (s, dmg) => { const t = s.tree ?? {}, cut = v => { if (v && dmg > 1) dmg = int(dmg * (100 - v) / 100); }; dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0); if (dmg <= 0) return 0; cut(t.petCut); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); cut(t.dinoCut); if (!(s.life < 1)) cut(t.horseCut); cut(t.fenCut); return dmg; };
   // Escudo e arma que seguram o golpe: ObjAttack.cpp:3575. spell: o golpe foi magia que não é de mãos.
   function ward(s, dmg, spell) { const t = s.tree, lucky = v => v > 0 && v * 100 > roll(10000); if (dmg <= 0 || !t) return dmg; if (s.shield && lucky(t.protect)) { if ((dmg -= 10 * s.shield) <= 0) return 0; } if (s.armedBlock && !spell && lucky(t.stopWeapon) || s.shield && lucky(t.stopShield)) return 0; return dmg; }
-  return loaded = { loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, ward, shelter, rate, raise, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
+  return loaded = { loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, ward, shelter, rate, raise, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }

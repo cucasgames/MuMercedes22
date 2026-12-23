@@ -700,3 +700,24 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 - nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/refine.test.mjs` e `tests/refine.mjs`.
+
+## 27. Etapa 6 — montarias, ajudantes, corvo e Guardiões
+
+**O que funciona.** Uniria, Dinorant, cavalo negro, Divine Horse, os quatro Fenrir e os 16 Guardiões carregam a pessoa na tela. Oito ajudantes acompanham a pessoa e o corvo pousa no ombro e luta em três modos. Montar e descer: botão direito no item da mochila, botão ao lado da barra ou Ctrl+Z.
+
+- Bônus, desgaste, experiência dos bichos, velocidade, mapas proibidos e requisitos vêm de `PetSettings.ini`, `GuardianItemOption.xml`, `FormulaData.xml` e `PathSystem.cpp`.
+- **Treinador** (NPC 226), na tela `GuardianMix` do cliente: reviver cavalo e corvo, criar, subir, evoluir e trocar o conjunto do Guardião, e evoluir para os bichos divinos. Receitas: `GuardianItemMix.xml`, comparado linha a linha com `GuardianMix.txt` do cliente.
+- **Goblin do Chaos**: Dinorant (10 Unirias cheias) e as quatro etapas do Fenrir, com o preto (armas) e o azul (armaduras).
+- **Conserto com Jewel of Bless**: enche o Guardião; no Fenrir tem 60 % de chance de recuperar de 50 a 199.
+- Atacar montado faz a montaria sumir por 3 segundos e a pessoa lutar a pé, como no cliente (`0x01173ED0`).
+
+**Estimado ou escolhido por nós.**
+- Assento do Fenrir (o modelo não tem o osso que o cliente procura); ritmo da pessoa montada, 7,5 quadros por segundo; movimento e tamanho do anjo e do diabinho; voo do corvo até o alvo.
+- Correr montado começa com velocidade acima de 15; toda magia de ataque faz descer (no original, só parte delas); entrar no Chaos Castle desmonta sozinho.
+- Com cavalo e Guardião em uso ao mesmo tempo, aparece o Guardião. Item em uso não sai da mochila. O modo do corvo não fica gravado.
+- O botão da montaria usa a última montaria usada; o original guarda essa escolha de outra forma.
+- A tabela de experiência dos bichos divinos usa `FormulaData.xml`, porque a rotina original está protegida.
+
+**Falta.** Poeira e brilhos das montarias, Dinorant voando com animação própria, ajudante que recolhe zen, resistências do conjunto elite (só aparecem na dica) e o imposto do castelo nas misturas (etapa 9). Nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/mounts.test.mjs`, `tests/trainer.test.mjs`, `tests/chaos.test.mjs`, `tests/mounts.mjs` e `tests/trainer.mjs`.

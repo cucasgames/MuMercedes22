@@ -86,6 +86,8 @@ export function loadArts(dataDir, h) {
     65: { after: p => { for (const o of kin(p)) if (o !== p) { o.hp -= int(o.hp * 20 / 100); o.mp -= int(o.mp * 5 / 100); h.vital(o); } } },
     78: { hit: (p, m, r, d) => { const { rate, more, reach } = SCREAM; if (roll(10000) <= rate && r.dmg >= 10) for (const o of foes(p.zone, m, reach)) if (o !== m) h.wound(p, o, { kind: 32, dmg: int(r.dmg / 10) + more, cost: 0 }, 0); } },
     2097: { use: p => { const v = int((sum(p).cmd ?? 0) / 100) + int(V(p, 912)); for (const o of kin(p)) give(o, 427, int(F(49, 0, 0)), { all: v }, { power: v }); } },
+    // Bênçãos do Divine Horse e do espírito divino: três segundos para o grupo. SkillDivineBuff, ObjUseSkill.cpp:8967.
+    ...Object.fromEntries([[2098, 50, 428, 913, 'atk'], [2099, 51, 429, 914, 'def']].map(([n, form, buff, up, key]) => [n, { check: p => { const u = tree.mounts.used(p.char, true), id = n === 2098 ? u.ride?.id : u.soul?.id; return id >= 20 * 512 && (n === 2099 || id === 20 * 512 + 247) ? '' : n === 2098 ? 'É preciso estar montado no Divine Horse.' : 'É preciso ter um espírito divino em uso.'; }, use: p => { const c = sum(p), v = int(F(form, c.str, c.agi, c.cmd ?? 0) + V(p, up)); for (const o of kin(p)) give(o, buff, 3, { [key]: v }, { power: v }); } }])),
     2100: own(p => { const c = sum(p); give(p, 436, FOREVER, { atk: int(((c.cmd ?? 0) + c.agi) / 3), might: V(p, 915) }); }),
     // ---- Summoner
     215: { aim: (p, d, t, at, l) => { const hit = [t], next = r => { const o = l.find(m => !hit.includes(m) && far(m, t) <= r); if (o) hit.push(o); }; next(1); next(2); return hit; } },

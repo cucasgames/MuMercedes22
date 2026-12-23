@@ -39,7 +39,7 @@ export function loadMaps(dataDir, clientData, startGates) {
   // Motivo para não atravessar um portão, ou ''. entry: portão pisado, que também tem nível próprio.
   function refuse(c, t, wings, entry) {
     const need = Math.max(t.level, entry?.level ?? 0); if (t.map >= INSTANCE) return 'Este mapa só existe no servidor de instância.'; if (battle.has(t.map)) return 'Mapa de batalha dos Gens: é preciso ter uma facção.';
-    if (t.map === 7 && [2, 3].some(i => it(c, 8) === pet(13, i))) return 'Você não pode entrar aqui montado.'; const ring = i => it(c, 10) === pet(13, i) || it(c, 11) === pet(13, i), fly = wings || [3, 37].some(i => it(c, 8) === pet(13, i)) || [10, 39, 40].some(ring);
+    if (t.map === 7 && Object.values(c.items ?? {}).some(o => o.on && [2, 3].some(i => o.id === pet(13, i)))) return 'Você não pode entrar aqui montado.'; const ring = i => it(c, 10) === pet(13, i) || it(c, 11) === pet(13, i), fly = wings || [3, 37].some(i => it(c, 8) === pet(13, i)) || [10, 39, 40].some(ring);
     if (((t.map === 10 || t.map === 132) && !fly && !ring(41)) || (t.map === 39 && !fly)) return 'Falta o equipamento exigido para entrar aqui: é preciso poder voar.';
     return total(c) < need ? `É preciso ter nível ${need} ou mais para entrar aqui.` : '';
   }

@@ -28,7 +28,7 @@ export function loadItems(dataDir, clientData) {
 
   // ItemGetDurability. it traz as marcas: conjunto soma 20 e excelente, 15, menos em asas, brincos e itens de anjo.
   const durability = (d, lv, it) => ONE.has(d.id) || [51, 71, 72].includes(d.kb) ? 1 : Math.min(255, d.dur + ([6, 8].includes(d.type) || [6, 19].includes(d.ka) ? 0 : it?.set ? 20 : it?.exc ? 15 : 0) + (lv < 5 ? lv : lv < 10 ? lv * 2 - 4 : lv * 2 + [-3, -1, 2, 6, 11, 17][Math.min(lv, 15) - 10]));
-  const quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id); return quote(d, it, durability(d, it.lv, it)); };
+  const tidy = v => v >= 1000 ? Math.floor(v / 100) * 100 : v >= 100 ? Math.floor(v / 10) * 10 : v, quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id), v = api.petPrice?.(it); return v ? { buy: tidy(v), sell: tidy(v) } : quote(d, it, durability(d, it.lv, it)); };
   // Quanto o desgaste tira do item: CItem::Convert e CheckDurabilityState.
   const fade = (dur, max) => dur <= 0 ? 1 : dur < Math.fround(max * Math.fround(.2)) ? .5 : dur < Math.fround(max * Math.fround(.3)) ? .3 : dur < max * .5 ? .2 : 0;
   const level = (d, lv) => !d.req.level ? 0 : d.id === id(13, 10) ? (lv <= 2 ? 20 : 50) : d.req.level + lv * ([23, 26, 27, 28].includes(d.kb) || d.ka === 2 || d.ka === 4 || (d.kb === 43 && !d.mastery) ? 4 : d.kb === 24 ? 5 : 0);
@@ -50,7 +50,7 @@ export function loadItems(dataDir, clientData) {
     const w = it.id - id(12, 0), t9 = lv >= 10 ? lv - 9 : 0; if ([0, 1, 2, 41, 262, 263, 264, 265].includes(w)) def += step; else if (w >= 3 && w <= 6 || [42, 49, 269].includes(w)) def += lv * 2 + tri(lv) + t9; else if (it.id === id(13, 30)) def += lv * 2 + 15 + tri(lv) + t9; else if (w >= 36 && w <= 40 || [43, 50, 270].includes(w)) def += lv * 4 + tri(lv);
     if (d.kb === 76 || d.kb === 106) { const n = d.kb === 76 ? 0 : 2; def = int(api.formula('Wing4th5thDefense', n, lv)) + (lv >= 10 ? int(api.formula('Wing4th5thDefense', n + 1, lv)) : 0); }
     const ease = it.harm ? (it.harm.b ?? 0) * 10 : 0, req = { ...d.req, level: level(d, lv) + (d.req.level && (d.ka === 2 || d.ka === 4) && (it.exc || it.ext || set) && it.id !== id(13, 10) ? 20 : 0) }; if (req.str) req.str = Math.max(0, req.str + ([1, 3, 14, 15, 18].includes(d.ka) && d.type !== 4 ? 5 * (it.opt ?? 0) : 0) - ease); if (req.agi) req.agi = Math.max(0, req.agi - ease);
-    return { dmg, block, def, pow: book ? 0 : pow, curse: book ? pow : 0, rate: d.rate + (d.rate && arm ? more(57, lv) : 0), req };
+    return { dmg, block, def, pow: book ? 0 : pow, curse: book ? pow : 0, rate: d.rate + (d.rate && arm ? more(57, lv) : 0), req: api.demand?.(it, req) ?? req };
   }
   // O que a página precisa saber de um item, já com os números do nível dele.
   const view = it => {
@@ -108,7 +108,7 @@ export function loadItems(dataDir, clientData) {
   // Venda (CGSellRequestRecv).
   const KEEP = o => o.id === id(14, 11) || (o.id === id(13, 20) && (o.lv === 1 || o.lv === 2)) || (o.id === id(12, 26) && o.lv >= 1 && o.lv <= 5);
   function sell(char, place) {
-    const it = char.items[place]; if (!it || !isBag(place)) return 'Só é possível vender o que está na mochila.'; const gain = view(it).sell; if (gain === null || KEEP(it)) return 'Este item não pode ser vendido aqui.';
+    const it = char.items[place]; if (!it || !isBag(place)) return 'Só é possível vender o que está na mochila.'; if (it.on) return 'Desça da montaria antes.'; const gain = view(it).sell; if (gain === null || KEEP(it)) return 'Este item não pode ser vendido aqui.';
     if (char.zen + gain > MAX_ZEN) return 'Você não consegue carregar mais zen.'; delete char.items[place]; char.zen += gain; return '';
   }
   // O que os outros veem: mãos, armadura e asa (casas 0 a 7), com o nível, que decide o brilho. 0xFFFF é vazio.

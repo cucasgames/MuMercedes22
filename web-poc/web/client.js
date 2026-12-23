@@ -3,6 +3,7 @@ import { prefs } from './prefs.js';
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
 import { mark, typeOf } from './rules.js';
+import { PETS, reins, rideOf } from './steeds.js';
 import { flowOf, grassOf, lightOf, modelsOf, tilesOf, worldOf } from './pastas.js';
 import { bare, glow, outfit, place, skin, swings } from './outfit.js';
 
@@ -75,7 +76,8 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     dirs.forEach((d, i) => { if (!d) return; const [dir, cls] = d, name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = (cls !== undefined && skin(cls, name)) || dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
-      try { const t = await texture(key); if (CARD.test(base)) { grays.set(t, await texture(base.replace('_5th_icon', '_non_5th_icon') + '.jpg')); for (const i of meshes) { m._poc_mesh_cell(i); sheets.set(ids[0], t); } } for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) || rules.has(i) && !rules.get(i).some(r => !r[1]) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
+      try { const t = await texture(key).catch(e => { if (!key.startsWith('/assets/Skill/')) throw e; return texture(key.replace('/assets/Skill/', ITEM)); }); // as da Uniria ficam na pasta dos itens
+        if (CARD.test(base)) { grays.set(t, await texture(base.replace('_5th_icon', '_non_5th_icon') + '.jpg')); for (const i of meshes) { m._poc_mesh_cell(i); sheets.set(ids[0], t); } } for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) || rules.has(i) && !rules.get(i).some(r => !r[1]) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
     // Camadas do próprio item, na ordem do cliente. Só a segunda vez da malha normal é que muda o desenho.
     await Promise.all([...rules].flatMap(([mesh, list]) => list.filter(r => r[1]).map(async ([, wave, a, b, c, file]) => { let t = -1; if (file) { const key = '/assets/' + file.replace(/^(Data\/)?/, '').replace(/^Item\/texture\//i, 'Item/').toLowerCase().replace(/^([a-z]+)\//, (_, d) => (FOLDER[d] ?? d) + '/'); try { t = await texture(key); } catch { if (!missing.includes(key)) missing.push(key); return; } } m._poc_mesh_coat(mesh, wave, a, b, c, t); })));
@@ -104,7 +106,16 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     try { const [id] = await Promise.all([dressed(cls, ids), type(cls)]); await new Promise(requestAnimationFrame); if (worn.get(actor) === key) m._poc_dress(actor, id); } catch { /* fica com a roupa anterior */ }
   };
   const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => mark(items?.[p]))]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
-  const strip = actor => worn.delete(actor);
+  // Montaria, ajudante e espírito: ids do item (0xFFFF: nenhum) e a cor do Fenrir. Cada modelo é carregado uma vez.
+  const beasts = new Map(), beast = r => { if (!beasts.has(r.file)) { const p = loadCast([{ skeleton: r.file, glow: r.glow, idle: 0, walk: r.walk ?? 0, scale: r.scale, parts: [r.file] }]).then(([id]) => id); beasts.set(r.file, p); p.catch(e => { missing.push('montaria ' + r.file + ': ' + e.message); beasts.delete(r.file); }); } return beasts.get(r.file); }, led = new Map();
+  const mount = async (actor, [steed, helper, soul, color], ids) => {
+    const key = [steed, helper, soul, color].join(), cls = m._poc_type_of(actor); if (cls < 0 || cls > 255) return; led.set(actor, key); const r = rideOf(steed, color), pets = [PETS[helper], PETS[soul]];
+    try {
+      const [n, ...k] = await Promise.all([r ? beast(r) : -1, ...pets.map(p => p ? beast(p) : -1)]); items ??= fetch('/api/outfits').then(r => r.json()); const kit = await items, at = p => ids[p] === 0xFFFF || !kit[ids[p]] ? null : [ids[p], kit[ids[p]][1]]; if (led.get(actor) !== key) return;
+      const seat = new TextEncoder().encode((r?.seat ?? '') + '\0'), f = new Uint8Array(new Float32Array(r?.rates ?? Array(8).fill(0)).buffer), a = new Uint8Array(new Int32Array(reins(cls & 15, at(0), at(1))).buffer); withBytes(f, F => withBytes(a, A => withBytes(seat, s => m._poc_ride(actor, n, s, r?.z ?? 0, F, A)))); pets.forEach((p, i) => m._poc_pet(actor, i, k[i], p?.way ?? 0, p?.keys ?? 0, p?.plus ?? 0, p?.speed ?? 0, p?.high ?? 0));
+    } catch { /* continua a pé até o modelo chegar */ }
+  };
+  const strip = actor => (led.delete(actor), worn.delete(actor));
   // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.
   const HEIGHT = { 7: -160, 8: -100, 9: -50, 10: -70, 11: 0 }, goods = new Map();
   const good = (it, cls) => {
@@ -180,5 +191,5 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, strip, worn, good, icon, step, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }

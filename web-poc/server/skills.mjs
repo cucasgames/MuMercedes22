@@ -18,6 +18,7 @@ const SHAPE = {
   19: one, 20: one, 21: one, 22: one, 23: one, 24: { kind: 'ahead', wide: 1.5, max: 3, est }, 41: { kind: 'around', r: 2, max: 8 }, 56: { kind: 'ahead', wide: 2, max: 8 },
   260: { kind: 'one', hits: 4 }, 261: { kind: 'one', hits: 4 }, 271: one, 274: { kind: 'ahead', wide: 1.5, max: 5, hits: 3, est }, 283: { kind: 'near', r: 1, max: 5 }, 292: { kind: 'ahead', wide: 1, max: 5, est },
   2004: { kind: 'near', r: 2, max: 8, hits: 2 }, 2006: { kind: 'near', r: 2, max: 8, hits: 2 }, 2028: { kind: 'ahead', wide: 1.5, max: 8, hits: 2 }, 2105: { kind: 'near', max: 6 }, 241: { kind: 'ahead', wide: 2, max: 5, hits: 2, est }, 245: { kind: 'near', r: 2, max: 5 }, 2091: { kind: 'ahead', wide: 2, max: 6 },
+  62: { kind: 'around', r: 4, delay: 500 }, 76: { kind: 'near', r: 5, max: 6, delay: 300 }, 2098: { kind: 'self' }, 2099: { kind: 'self' }, // emprestadas pelas montarias: 12, 1405A4920 e 1405A4DE0
   720: { kind: 'self' }, 721: { kind: 'self' }, 722: { kind: 'self' }, // vêm do errtel de Radiance
   26: { kind: 'help' }, 27: { kind: 'help' }, 28: { kind: 'help' },
   // Segunda leva. sure: quantos alvos são certos (os outros, metade das vezes). gap: tempo entre golpes. cross: a coluna, fila ou diagonal que passa pelo alvo. base: meia largura junto de quem lança. third: três usos seguidos dão um golpe a mais.
@@ -106,7 +107,7 @@ export function loadSkills(dataDir, items) {
   const extra = (d, c) => d.more.reduce((a, [k, v]) => { const n = int((c[k] ?? 0) / v); return [a[0] + n, a[1] + int(n * 1.5)]; }, [0, 0]);
   // Dano mínimo e máximo antes do sorteio. spell: dano mágico da ficha.
   function range(d, c, s) {
-    const m = [d.damage + (d.add ?? 0), d.damage + int(d.damage / 2) + (d.add ?? 0)], T = d.value ? tree.sum(c) ?? {} : {}, set = (T.skill4 ?? 0) + (FIVE[d.id] ? T.skill5 ?? 0 : 0), x = extra(d, c).map(v => v + (s.skill ?? 0) + set); if (c.cls === 5 && CURSE.has(d.id)) { const k = 100 + tome(c) + (d.curse ?? 0); return [[int((s.spell[2] + m[0] + x[0]) * k / 100), int((s.spell[3] + m[1] + x[1]) * k / 100)]]; } if (wizard(d, c)) { const k = 100 + rate(c); return [[int((s.spell[0] + m[0] + x[0]) * k / 100), int((s.spell[1] + m[1] + x[1]) * k / 100)]]; }
+    const m = [d.damage + (d.add ?? 0), d.damage + int(d.damage / 2) + (d.add ?? 0)], T = d.value ? tree.sum(c) ?? {} : {}, set = (T.skill4 ?? 0) + (FIVE[d.id] ? T.skill5 ?? 0 : 0) + (d.id === 62 ? tree.mounts.quake(c) : 0), x = extra(d, c).map(v => v + (s.skill ?? 0) + set); if (c.cls === 5 && CURSE.has(d.id)) { const k = 100 + tome(c) + (d.curse ?? 0); return [[int((s.spell[2] + m[0] + x[0]) * k / 100), int((s.spell[3] + m[1] + x[1]) * k / 100)]]; } if (wizard(d, c)) { const k = 100 + rate(c); return [[int((s.spell[0] + m[0] + x[0]) * k / 100), int((s.spell[1] + m[1] + x[1]) * k / 100)]]; }
     return s.hands.map(([a, b], i) => [a + (i ? 0 : m[0]) + x[0], b + (i ? 0 : m[1]) + x[1]]); // com duas armas, o dano da magia vai só na mão direita
   }
   const wizard = (d, c) => WIZARDS.has(c.cls) && (d.type === 1 || c.cls === 0 && d.type !== 0);

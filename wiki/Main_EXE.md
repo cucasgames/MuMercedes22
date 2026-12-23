@@ -613,3 +613,14 @@ Telas: `ElementalMix` e `Pentagram` não anunciam nome em `UIInit`. Na `Pentagra
 | `0x07488A10` | relógio usado nas cores que pulsam |
 
 Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número de tipo do item = índice + `0xAED`. Imagens: 32543 `Chrome01`, 34273 `TempleGuard_sword_04_R`. Textos do núcleo de asa: 6301 a 6409.
+
+### Montarias, ajudantes e corvo (S22 Part 1-1, leitura estática de `unpacked_main.exe`)
+
+- **Classes `MURide_*`**: vtables `0x01D8E6A0` a `0x01D8ECBC`, base `0x01D8D49C`; `CMuunRide` `0x01D5527C`. Campos: `+0x14` personagem, `+0x18` objeto da pessoa, `+0x1C` objeto da montaria, `+0x20` modelo, `+0x24` deslocamento do assento, `+0x30` ação, `+0x40` ritmo por estado (padrão 0,4 quadro por passo de 1/25 s).
+- **Assento**: osso `sit_pos_0` (nome em `0x022792C4`), `0x00DDC91D`; busca de osso `0x0106D17A`; `0x01086122` TransformPosition.
+- **Estado pela ação da pessoa** `0x00E15C76`: <50 → 0; 50–78 → 1; 79–110 → 2; 111–136 → 3; 137–333 → 4; 334–348 → 6; 349–354 → 7; 355–416 → 8. **Ação da montaria** `0x00DDC6BD`: 0→0, 1→2, 2→3, 3/4→5, 6→4, 7→7. **Ações da pessoa** `0x00DDCC2C` e `0x00DDCC9F`; Dinorant voando `0x00DDF1AC`.
+- **Modelos**: Uniria `0x417`, Dinorant `0x473`, cavalo `0x410`, Divine Horse `0x755`, Fenrir `0x4A9` (cor 1 `0x4A8`, 2 `0x4AA`, 4 `0x4AB`), Ghost Horse `0x673`, Ice Dragon `0x69C/D`, Fierce Lion `0x6CD/E`, Shining Tail `0x6F6/7`, Ur `0x738/9`, Leviathan `0x74B/C`, Taurus `0x77E/F`, Rhino `0x7A6/7`, Giant `0x741` a `0x743`.
+- **Ataque montado**: `0x01173ED0` grava personagem `+0x31F0 = 1` e o tempo em `+0x31F4`; `0x00E154CE` limpa depois de 3000 ms.
+- **Botões da montaria no HUD**: `0x009DA6C0` (comum) e `0x009DA900` (Giant). Estado em `0x00E13560` e `0x00E13707`: 0 `main` (Guardião), 1 a 3 `sub`, 4 `out`, −1 `non`.
+- **Ajudantes**: `Data/Local/pet.bmd`, 8 registros de 416 bytes, XOR `FC CF AB`. Movimentos: PetActionStand `0x01076B37`, Round `0x0107641A`, Collecter `0x0106F7E3`, CollecterAdd `0x010719B0`, Skeleton `0x01073592`, Demon `0x0107575A`.
+- **Corvo** `CSPetDarkSpirit` (vtable `0x01D55ADC`, movimento `0x0072F56C`) e `CSPetDivineSpirit` (`0x01D55AFC`): pousa no osso 35 + (0, 20, 20) + 30 de altura. Criação `0x0072E61D`, tamanho 0,7 (`0x01D548E0`); modelo `0x411`, ou `0x74A` (`Dark_Soul`, tamanho 0,3 em `0x01D546A4`) quando `0x0069C3ED` devolve 1.

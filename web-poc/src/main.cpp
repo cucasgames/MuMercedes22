@@ -40,7 +40,12 @@ struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; }
 // Golpes de um tipo: ação de cada um (o golpe n usa blows[n % quantos], ou um sorteio), quadros por segundo e quanto a velocidade de ataque soma; choque e morte.
 struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpeed = 0; int shock = -1, die = -1; float shockKeys = 0, dieKeys = 0; };
 struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; Fight fight; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
+// Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
+struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
+// Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0).
+struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; };
 struct Actor {
+    Mount mount; Pet pets[2];
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
@@ -151,7 +156,7 @@ void PoseExtras(const Kind& k, bool town, float (*out)[3][4]) {
 
 void PoseActor(const Actor& a, float (*out)[3][4]) {
     const Model& model = ModelOf(a); const Kind& kind = kinds[a.kind];
-    Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y) + kind.z; b.scale = kind.scale; if (a.size > 0) { b.origin[2] = a.lift; b.scale = a.size; }
+    Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y) + kind.z; b.scale = kind.scale; if (a.mount.on()) std::memcpy(b.origin, a.mount.at, 12); if (a.size > 0) { b.origin[2] = a.lift; b.scale = a.size; }
     // O último quadro repete o primeiro no ciclo de andar: percorre keys-1 intervalos.
     int span = std::max(1, model.actions[a.action].keys - 1);
     float f = a.state ? std::min(a.anim, (float)span) : std::fmod(a.anim, (float)span); int k = (int)f;
@@ -160,6 +165,16 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
     if (!kind.extra.empty()) PoseExtras(kind, a.town, out);
 }
 
+// Posa a montaria sob a pessoa, com a mesma casa e direção.
+void PoseMount(const Actor& a, float (*out)[3][4]) {
+    const Mount& r = a.mount; const Kind& kind = kinds[r.kind]; const Model& m = skeletons[kind.skeleton].model; Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y); b.scale = kind.scale;
+    const int span = std::max(1, m.actions[r.action].keys - 1); const float f = std::fmod(r.anim, (float)span); const int k = (int)f; m.Animate(r.action, r.action, (float)(k + 1) + (f - k), (float)k, b, out);
+}
+// Ação da montaria pela da pessoa (0x00DDC6BD): parada 0, andando 2, correndo 3, golpe 4, choque 5, morte 7. O assento é um osso dela.
+void Ride(Actor& a, float dt, int state) {
+    Mount& r = a.mount; const Model& m = skeletons[kinds[r.kind].skeleton].model; static float bones[MAX_BONES][3][4]; if (state >= (int)m.actions.size() || m.actions[state].keys < 2) state = 0; if (state != r.action) { r.action = state; r.anim = 0; } r.anim += dt * r.rate[state];
+    if (r.seat < 0) { r.at[0] = a.x; r.at[1] = a.y; r.at[2] = world::terrain.HeightAt(a.x, a.y) + r.z; return; } PoseMount(a, bones); for (int i = 0; i < 3; i++) r.at[i] = bones[r.seat][i][3]; r.at[2] += r.z;
+}
 float LootGround(const Loot& l) { return world::terrain.HeightAt(l.x, l.y) + (l.group < 6 ? 70 : 30); }
 // Queda: MoveItems, 0x015F70E9, a 25 passos por segundo.
 void Fall(Loot& l, float dt) {
@@ -224,6 +239,7 @@ template <class R> void DrawParts(R range, bool icon = false) {
 
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
 void Swing(Actor& a, int speed) {
+    a.mount.off = 3;
     const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false;
     a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
@@ -244,8 +260,9 @@ void Advance(uint32_t id, Actor& a, double now, float dt) {
         a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = walk;
         if (now > a.start + a.dur + 80) { a.dur = 0; act = idle; } // folga para o próximo passo chegar
     }
+    if (a.mount.on()) act = a.mount.hands[act != walk || !(a.dur > 0) ? 0 : a.speed > 16 * 25 ? 2 : 1]; // correndo: acima da velocidade 15
     if (act != a.action) { a.action = act; a.anim = 0; }
-    a.anim += dt * (act != walk || walk == idle ? kind.idleKeys : kind.walkKeys > 0 ? kind.walkKeys : a.speed / (armed ? kind.armedUnits : kind.unitsPerKey));
+    if (a.mount.on()) a.anim += dt * (act == a.mount.hands[0] ? kind.idleKeys : 7.5f); else a.anim += dt * (act != walk || walk == idle ? kind.idleKeys : kind.walkKeys > 0 ? kind.walkKeys : a.speed / (armed ? kind.armedUnits : kind.unitsPerKey));
     a.still = a.dur > 0 ? 0 : a.still + dt;
 }
 
@@ -286,7 +303,7 @@ void Blow(const uint8_t* d) {
     }
     if (t != actors.end() && t->second.kind >= 0) {
         Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
-        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
+        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = o.mount.on() ? o.mount.hands[0] : f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);
 }
@@ -295,7 +312,7 @@ void Spell(const uint8_t* d) {
     auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end() || it->second.kind < 0) return; Actor& a = it->second; const int n = rd<uint16_t>(d + 5), speed = rd<uint16_t>(d + 13); if (a.state == Actor::DEAD) return;
     const uint32_t to = rd<uint32_t>(d + 7); auto t = actors.find(to); const float x = t != actors.end() ? t->second.x : Center(d[11]), y = t != actors.end() ? t->second.y : Center(d[12]), dx = x - a.x, dy = y - a.y;
     Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n); const Model& model = ModelOf(a);
-    if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.state = Actor::SWING; a.action = m.action; a.anim = 0; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
+    if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.mount.off = 3; a.state = Actor::SWING; a.action = m.action; a.anim = 0; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
     a.blade = m.blade; const float mark[3] = {Center(d[11]), Center(d[12]), world::terrain.HeightAt(Center(d[11]), Center(d[12]))}; magic::Cast(n, it->first, to, mark, a.state == Actor::SWING ? a.rate : 0);
 }
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
@@ -378,13 +395,21 @@ API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
 API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) { if (bone < kinds[kind].bones) kinds[kind].spots.push_back({bone, type, {x, y, z}}); }
 // Solta as malhas de um tipo que ninguém mais usa.
 API void poc_kind_drop(int kind) {
-    for (auto& [id, a] : actors) if (a.kind == kind) return;
+    for (auto& [id, a] : actors) if (a.kind == kind || a.mount.kind == kind || a.pets[0].kind == kind || a.pets[1].kind == kind) return;
     for (auto& [id, l] : loots) if (l.kind == kind) return;
     for (auto& g : gpu) if (g.kind == kind && g.vao) { glDeleteVertexArrays(1, &g.vao); glDeleteBuffers(1, &g.vbo); gpuBytes -= (size_t)g.count * sizeof(Vertex); g.vao = g.vbo = g.tex = 0; g.count = 0; }
     std::erase_if(layers, [&](const Layer& l) { return gpu[l.mesh].kind == kind; });
 }
 // Troca a aparência de um personagem que está à vista.
 API void poc_dress(uint32_t id, int kind) { auto it = actors.find(id); if (it == actors.end() || kind < 0 || it->second.kind == kind) return; it->second.kind = kind; if (it->second.state == Actor::FREE) it->second.action = kinds[kind].idle; }
+// Montaria de um personagem à vista. kind -1: a pé. seat: nome do osso; rates: 8 velocidades; hands: 4 ações da pessoa.
+API void poc_ride(uint32_t id, int kind, const char* seat, float z, const float* rates, const int* hands) {
+    auto it = actors.find(id); if (it == actors.end()) return; Actor& a = it->second; Mount r; r.kind = kind; r.z = z; if (a.mount.kind != kind && a.state != Actor::DEAD) { a.state = Actor::FREE; a.action = -1; }
+    if (kind >= 0) { const Model& m = skeletons[kinds[kind].skeleton].model; for (size_t i = 0; i < m.bones.size(); i++) if (m.bones[i].name == seat) { r.seat = (int)i; break; } std::memcpy(r.rate, rates, sizeof r.rate); std::memcpy(r.hands, hands, sizeof r.hands); if (a.mount.kind == kind) { r.action = a.mount.action; r.anim = a.mount.anim; r.off = a.mount.off; } } a.mount = r;
+}
+API void poc_pet(uint32_t id, int slot, int kind, int way, float keys, float plus, float speed, float high) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = way; p.keys = keys; p.plus = plus; p.speed = speed; p.high = high; it->second.pets[slot] = p; }
+API void poc_peck(uint32_t id, uint32_t to, int wide) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[1].kind < 0) return; Pet& p = it->second.pets[1]; p.prey = to; p.from = emscripten_get_now(); p.wide = wide; }
+API int poc_mounted(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.mount.kind; }
 // Diz qual tipo desenha cada personagem ou monstro. poc_need devolve um tipo à vista que ainda não foi carregado.
 API int poc_type_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.type; }
 API int poc_kind_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.kind; }
@@ -403,6 +428,21 @@ API int poc_part(int kind, const uint8_t* data, int size, int base) {
         gpu.push_back(g);
     }
     return (int)part.meshes.size();
+}
+// Bicho que acompanha, em passos de 1/25 s. A menos de 50 (ou 80) unidades ele não sai do lugar; longe demais, aparece ao lado.
+void Follow(Actor& a, Pet& p, double now, float dt) {
+    const float ground = world::terrain.HeightAt(a.x, a.y), t = (float)std::fmod(now, 4000) * .00157f; float to[3] = {a.x, a.y, ground}; p.anim += dt * p.keys;
+    if (p.way == 2) { // pousado no osso 35 da pessoa; a ida até o alvo e a volta são nossas, no tempo do golpe do servidor
+        static float bones[MAX_BONES][3][4]; PoseActor(a, bones); const auto& m = bones[std::min<size_t>(35, ModelOf(a).bones.size() - 1)]; for (int i = 0; i < 3; i++) to[i] = m[i][1] * 20 + m[i][2] * 20 + m[i][3]; to[2] += 30; p.angle = a.angle; const float hit = p.wide ? 300.f : 600.f, s = (float)(now - p.from) / hit; auto it = actors.find(p.prey);
+        if (p.prey && s < 2 && it != actors.end()) { const Actor& o = it->second; const float k = s < 1 ? s : 2 - s, e[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y) + 100}; p.angle = std::atan2(e[1] - to[1], e[0] - to[0]) * 57.2957795f + (s < 1 ? 90 : 270); for (int i = 0; i < 3; i++) to[i] += (e[i] - to[i]) * k; p.anim += dt * p.keys; } else p.prey = 0;
+        std::memcpy(p.pos, to, 12); p.set = true; return;
+    }
+    const float near_ = p.way ? 80.f : 50.f, far_ = p.way ? 900.f : 2500.f, turn = (p.way ? 8.f : 10.f) * 25 * dt; if (p.way) { to[0] += std::cos(t) * 50; to[1] += std::sin(t) * 50; } to[2] += p.high; const float dx = to[0] - p.pos[0], dy = to[1] - p.pos[1], d = std::hypot(dx, dy);
+    if (!p.set || d > far_) { std::memcpy(p.pos, to, 12); p.angle = a.angle; p.set = true; return; } p.pos[2] = to[2]; if (d < near_) return;
+    float want = std::fmod(std::atan2(dy, dx) * 57.2957795f + 90 - p.angle, 360.f); if (want > 180) want -= 360; if (want < -180) want += 360; p.angle += std::clamp(want, -turn, turn); const float go = std::min(d, (std::log(d * d) * p.speed + p.plus) * 25 * dt), r = (p.angle - 90) * .01745329f; p.pos[0] += std::cos(r) * go; p.pos[1] += std::sin(r) * go;
+}
+void PosePet(const Pet& p, float (*out)[3][4]) {
+    const Kind& kind = kinds[p.kind]; const Model& m = skeletons[kind.skeleton].model; const int act = p.way == 2 && p.prey ? kind.walk : kind.idle, span = std::max(1, m.actions[act].keys - 1); Body b; b.angle[2] = p.angle; std::memcpy(b.origin, p.pos, 12); b.scale = kind.scale; const float f = std::fmod(p.anim, (float)span); const int k = (int)f; m.Animate(act, act, (float)(k + 1) + (f - k), (float)k, b, out);
 }
 // A textura de ossos acompanha o maior esqueleto carregado.
 void EnsureBones() {
@@ -475,7 +515,7 @@ API void poc_frame(float dt, int w, int h) {
     int stride = strideBones * 12 + 4, n = 0; clock_ += dt;
     float cx = 14200, cy = 12700;
     for (auto& [id, a] : actors) { if (a.kind < 0) { auto it = typeKind.find(a.type); if (it != typeKind.end() && it->second >= 0) { a.kind = it->second; a.action = kinds[a.kind].idle; } }
-        if (a.kind >= 0) Advance(id, a, now, dt); if (id == myId) { cx = a.x; cy = a.y; } }
+        if (a.kind >= 0) { Advance(id, a, now, dt); if (a.mount.off > 0) a.mount.off -= dt; if (a.mount.on()) Ride(a, dt, a.state == Actor::DEAD ? 7 : a.state == Actor::SHOCK ? 5 : a.dur > 0 ? a.speed > 16 * 25 ? 3 : 2 : 0); for (Pet& p : a.pets) if (p.kind >= 0) Follow(a, p, now, dt); } if (id == myId) { cx = a.x; cy = a.y; } }
     if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
     auto me = actors.find(myId); const float hero[3] = {cx, cy, world::terrain.HeightAt(cx, cy)};
     magic::Step(dt, [](uint32_t id) { auto it = actors.find(id); if (it == actors.end()) return magic::Where{}; const Actor& a = it->second; return magic::Where{true, {a.x, a.y, world::terrain.HeightAt(a.x, a.y)}, a.angle}; });
@@ -490,6 +530,7 @@ API void poc_frame(float dt, int w, int h) {
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) { if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
+        for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); } }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });

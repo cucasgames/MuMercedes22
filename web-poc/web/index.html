@@ -92,7 +92,7 @@ try {
   const key = (e, down) => {
     if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && long(H.S.focus) && ['Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.key === 'Alt') { e.preventDefault(); if (down && !e.repeat) H.drops.toggle(); return; } // mostra ou esconde os nomes dos itens no chão
-    if (e.key === 'F12' && down) { e.preventDefault(); if (!e.repeat) H.crowd.lock(); return; } if (e.ctrlKey || e.altKey || e.metaKey) return; if (['Tab', 'Enter', 'ArrowUp', 'ArrowDown', ' ', '/', "'"].includes(e.key)) e.preventDefault(); if (down && e.repeat && e.key === 'Enter') return;
+    if (e.key === 'F12' && down) { e.preventDefault(); if (!e.repeat) H.crowd.lock(); return; } if (e.ctrlKey && !e.altKey && e.code === 'KeyZ' && down && H) { e.preventDefault(); if (!e.repeat) H.mount(); return; } if (e.ctrlKey || e.altKey || e.metaKey) return; if (['Tab', 'Enter', 'ArrowUp', 'ArrowDown', ' ', '/', "'"].includes(e.key)) e.preventDefault(); if (down && e.repeat && e.key === 'Enter') return;
     if (e.key === 'Escape' && !field.hidden) { if (down) { H.send('chat', 'CloseEditText'); H.S.focusOn(null); } return; }
     if (down && !e.repeat && field.hidden) H.hotkey(e.keyCode); H.S.press(e.keyCode, down, e.key.length === 1 ? e.key.charCodeAt(0) : 0); if (!field.hidden && H.S.focus) field.value = H.S.focus.plain;
   };

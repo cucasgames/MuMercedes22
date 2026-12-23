@@ -54,7 +54,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const NO = new Set([id(12, 30), id(12, 31), id(13, 36), id(13, 37), id(13, 39), id(14, 13), id(14, 14), id(14, 16), id(12, 15)]), MAX_LEVEL = +/MaxItemLevelDrop="(\d+)"/.exec(read('PlayerKillSystem.xml'))[1];
   const SPECIAL = new Set([id(14, 11), id(14, 51), id(14, 63)]); // caixas e fogos têm efeito próprio ao cair
   function bound(it) {
-    const d = items.defs.get(it.id); if (SPECIAL.has(it.id)) return 'Este item ainda não pode ser largado na versão web.';
+    const d = items.defs.get(it.id); if (it.on) return 'Desça da montaria antes.'; if (SPECIAL.has(it.id)) return 'Este item ainda não pode ser largado na versão web.';
     return !d.dump || d.ka === 6 || NO.has(it.id) || between(it.id, id(13, 0), id(13, 3)) || between(it.id, id(12, 0), id(12, 6)) || between(it.id, id(12, 36), id(12, 40)) || (it.lv > MAX_LEVEL && it.id < id(12, 0)) || it.exc || it.set ? 'Este item não pode ser largado no chão.' : '';
   }
   const open = i => between(i, id(14, 0), id(14, 10)) || i === id(4, 7) || i === id(4, 15) || i === id(14, 64); // largados, já nascem sem dono
