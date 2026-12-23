@@ -498,3 +498,20 @@ Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterIn
 **Doppelganger.** `CNewDoppelGanger` (tabela `0x01D821FC`) esconde os tipos 0 a 6, 47 e 48 (`0x00BBAB28`). Diz valer de 82 a 90 (`0x00BBF57D`), mas só é registrada no 82 (`0x00C3C486`).
 
 **Janela de viagem:** textos `0x00939D8A`, limpar `0x00939F9E`, lista `0x0093A9BC`. A tela procura a si mesma em `_root.g_mcMoveCommand`.
+
+### Eventos (S22 Part 1-3, leitura estática de `unpacked_main.exe`)
+
+| O quê | Endereço | Nota |
+| --- | --- | --- |
+| É Blood Castle / é Chaos Castle | `0x0071BFE4` / `0x0071BFB0` | mapas 11 a 17 / 18 a 23, 53 e 97 |
+| Pedido de movimento do cenário | `0x015F8FDF` (mapa, tipo, quadros, velocidade) | grava `0x0209A5D8`, `D4`, `DC` e `E0`; limpa em `0x015F8FB5` |
+| Ponte do Blood Castle | `0x015F9009` | objeto 36: ângulo X começa em 35, a velocidade soma 1,5 por quadro, volta ao passar de 90; no quadro 0 some, mostra 9 e 10 e libera o atributo 8 em (13,70), 3 x 6 |
+| Tábuas escondidas até a ponte baixar | `0x0160FC71` a `0x0160FC94` | tipos 9 e 10, salvo com `+0x54` = 4 |
+| Quem baixa a ponte | `0x00AD37CC`, `0x0104AF56` | estado do evento: 20 quadros; área com atributo 8: na hora |
+| Morte do portão e da estátua | `0x0075D085` / `0x0075D2A2` | ação 6: remove (`0x0106D495`), som `0x87` (`eHitGate2`) e pedaços `0x1AE` / `0x1B0` (`0x01087122`) |
+| Arma do Arcanjo no chão (13,19) | `0x014DD9A5` | nível 0, 1 e 2: modelos `0x14F7`, `0xB00` e `0x12FF`, ou itens (5,10), (0,19) e (4,18) |
+| Peles dos guardas do Chaos Castle | `0x01619EA0` | modelos `0x46` a `0x48` usam a pasta `Npc` |
+| Buraco no chão | `0x014CEE02`, `0x014CF914` | atributo 8: casa não desenhada, em todos os mapas |
+| Pasta do mapa 32 | `0x01638975` | usa a do 9 |
+| Alinhamento das telas | `0x00813228`, `0x0081250E`, `0x00813A6F` | EventMapEntranceUI 0, TimeCounter 9, EventMapRoundCount 0 |
+| Avisos do centro (`hudNotice`) | `0x009DD9FF`, `0x009DDB98`, cores `0x009DDE02` | `addText` e `addEventMapText`; a tela EventMapProgressInfo nunca é criada |

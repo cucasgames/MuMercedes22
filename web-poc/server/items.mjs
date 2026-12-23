@@ -32,8 +32,8 @@ export function loadItems(dataDir, clientData) {
   const level = (d, lv) => !d.req.level ? 0 : d.id === id(13, 10) ? (lv <= 2 ? 20 : 50) : d.req.level + lv * ([23, 26, 27, 28].includes(d.kb) || d.ka === 2 || d.ka === 4 || (d.kb === 43 && d.ka !== 25) ? 4 : d.kb === 24 ? 5 : 0);
   // O que a página precisa saber de um item, já com os números do nível dele.
   const view = it => {
-    const d = defs.get(it.id), shield = it.id >> 9 === 6;
-    return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: d.model, pose: pose.get(it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
+    const d = defs.get(it.id), shield = it.id >> 9 === 6, form = it.id === id(13, 19) ? [id(5, 10), id(0, 19), id(4, 18)][it.lv] : undefined; // arma do Arcanjo: o nível diz se é cajado, espada ou besta (0x014DD9B7)
+    return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
       dmg: d.dmg.map(v => grown(v, it.lv)), block: grown(d.block, it.lv), def: !d.def ? 0 : shield ? d.def + it.lv : grown(d.def, it.lv), req: { ...d.req, level: level(d, it.lv) } };
   };
   // Poder mágico da arma no nível dela (CItem::Convert); no excelente soma um quarto do valor pelo nível do item.

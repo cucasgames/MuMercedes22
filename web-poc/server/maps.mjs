@@ -49,7 +49,8 @@ export function loadMaps(dataDir, clientData, startGates) {
   }
   // Pasta do cenário no cliente, lida da função 0x01641294 do main.exe: os andares de Kalima, Blood Castle, Chaos Castle e das minas dividem a primeira pasta. O mapa pequeno tem um arquivo por mapa: 0x009D35E8.
   const maps = new Set(fs.readdirSync(path.join(clientData, 'Interface/GFx/NaviMap')).map(f => f.toLowerCase()));
-  const about = n => { const f = `Navimap${String(n + 1).padStart(2, '0')}.OZP`; return { map: n, world: n + 1, name: names.get(n) ?? `Mapa ${n}`, file: maps.has(f.toLowerCase()) ? f : '' }; };
+  const lang = /<Map>([\s\S]*?)<\/Map>/.exec(fs.readFileSync(path.join(dataDir, 'Langs/English.xml'), 'latin1'))?.[1] ?? '', events = new Map([...lang.matchAll(/<Msg ID="(\d+)" Text="([^"]*)"/g)].map(m => [+m[1], m[2].replace('Imperial Fortress', 'Fortaleza Imperial')])); // salas de evento só têm nome aqui
+  const about = n => { const f = `Navimap${String(n + 1).padStart(2, '0')}.OZP`; return { map: n, world: n + 1, name: names.get(n) ?? events.get(n) ?? `Mapa ${n}`, file: maps.has(f.toLowerCase()) ? f : '' }; };
   return { files, bare, gates, warps, world, exit, land, town, respawn, birth, at, refuse, fare, about, view: n => views.get(n) ?? 15, has: n => files.has(n) };
 }
 

@@ -18,7 +18,7 @@ export function loot({ cli, S, send, cls }) {
   async function add(key, o) {
     remove(key); list.set(key, o); const it = o.it ?? { id: ZEN, lv: 0, model: 'Gold01.bmd' };
     send('hudPlayerName', 'addItem', { key, name: `<font color='${o.zen ? '#FFCC19' : colour(it)}'>${plain(title(o))}</font>`, x: -999, y: 0 });
-    try { const [kind, p] = await Promise.all([cli.good(it, cls()), pose(it.id)]); if (list.get(key) !== o) return; m._poc_loot(key, kind, it.id >> 9, o.x, o.y, o.fresh ? 1 : 0, ...p, o.zen ?? 0); if (o.fresh) play(o.zen ? 'pDropMoney' : JEWELS.has(it.id) ? 'eGem' : 'pDropItem'); }
+    try { const [kind, p] = await Promise.all([cli.good(it, cls()), pose(it.form ?? it.id)]); if (list.get(key) !== o) return; m._poc_loot(key, kind, it.id >> 9, o.x, o.y, o.fresh ? 1 : 0, ...p, o.zen ?? 0); if (o.fresh) play(o.zen ? 'pDropMoney' : JEWELS.has(it.id) ? 'eGem' : 'pDropItem'); }
     catch (e) { cli.info.missing.push('item no chão ' + it.model + ': ' + e.message); }
   }
   function remove(key, mine) { if (!list.delete(key)) return; m._poc_loot_drop(key); send('hudPlayerName', 'removeItem', key); if (mine) play('pGetItem'); }

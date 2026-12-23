@@ -64,7 +64,7 @@ bool Model::Load(const uint8_t* data, size_t size, std::string& error) {
         Bone o; o.dummy = r.get<uint8_t>() != 0;
         if (!o.dummy) {
             o.name = r.text(32); o.parent = r.get<int16_t>();
-            if (o.parent < -1 || o.parent >= b) return fail("hierarquia de ossos invalida");
+            if (o.parent < -1 || o.parent >= nBone || o.parent == b) return fail("hierarquia de ossos invalida");
             for (auto& a : actions) {
                 BoneKeys k; r.floats(k.position, a.keys * 3u); r.floats(k.rotation, a.keys * 3u);
                 if (!r.ok) return fail("arquivo truncado nos ossos");
@@ -76,6 +76,12 @@ bool Model::Load(const uint8_t* data, size_t size, std::string& error) {
         }
         if (!r.ok) return fail("arquivo truncado nos ossos");
         bones.push_back(std::move(o));
+    }
+    std::vector<char> done(bones.size());
+    for (size_t left = bones.size(); left; ) {
+        const size_t before = left;
+        for (int b = 0; b < nBone; b++) if (!done[b] && (bones[b].dummy || bones[b].parent == -1 || done[bones[b].parent])) { done[b] = 1; order.push_back(b); left--; }
+        if (left == before) return fail("hierarquia de ossos em circulo");
     }
     bytesRead = r.at; // alguns arquivos originais têm bytes extras no fim
     return true;
@@ -94,7 +100,7 @@ void Model::Animate(int action, int priorAction, float frame, float priorFrame, 
     float root[3][4]; AngleMatrix(body.angle, root);
     for (int j = 0; j < 3; j++) { for (int k = 0; k < 3; k++) root[j][k] *= body.scale; root[j][3] = body.origin[j]; }
 
-    for (size_t i = 0; i < bones.size(); i++) {
+    for (int i : order) {
         const Bone& bone = bones[i];
         if (bone.dummy) { std::memcpy(out[i], root, sizeof root); continue; } // o original deixa a matriz anterior
         const BoneKeys &pk = bone.actions[priorAction], &ck = bone.actions[action];

@@ -17,13 +17,16 @@ constexpr int LAYERS = 99, TILE_PX = 256; // 99 camadas possíveis: 0x014D342B
 constexpr float TICKS = 25; // quadros por segundo do jogo original. ESTIMADO
 struct ObjMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int count = 0; bool alpha = false; int mode = 1; float u = 0, v = 0, opacity = 1; std::vector<float> glow; }; // mode: 1 comum, 2 somada com a luz do lugar vezes o brilho, 4 somada com a luz de cada vértice (0x01089D7F); podem se juntar; u e v: deslize por segundo; glow: brilho a cada 250 ms
 struct Instance { float m[3][4], light[3]; };
-struct Placed { Instance i; float radius; int type; };
+struct Placed { Instance i; float radius; int type; float angle[3], scale; };
 struct ObjType { Model model; std::vector<int> meshes; std::vector<int> placed; float radius = 0; int first = 0, visible = 0, row = 0; float keys = 4; };
 std::map<int, ObjType> types; std::vector<ObjMesh> meshes; std::vector<Placed> placed;
 GLuint progGround, progGrass, progObj, vaoGround, vaoGrass, texTiles, texCells, texWall, texBones, vboInst;
 struct Grass { int layer; GLuint tex; float height; bool add; int first = 0, count = 0; }; std::vector<Grass> grass;
 struct Flow { int layer; float u, v, su, sv; }; std::vector<Flow> flows; int current = 0; // número do mapa + 1
 int slices[LAYERS], sliceCount = 0, boneWidth = 1; float tileScale[LAYERS], target[2] = {-1, -1}; bool showWall = false, ready = false;
+// Ponte levadiça do Blood Castle (0x015F9009): o objeto 36 tomba e some, e aí aparecem as tábuas 9 e 10. left: quadros que faltam; -1 parada.
+struct Bridge { int left = -1; bool open = false; float angle = 0, speed = 1; double next = 0; } bridge;
+bool Castle() { return (current >= 12 && current <= 18) || current == 53; } // mapas 11 a 17 e 52
 std::map<std::pair<GLuint, std::string>, GLint> locs;
 GLint U(GLuint p, const char* n) { auto [it, fresh] = locs.try_emplace({p, n}, 0); if (fresh) it->second = glGetUniformLocation(p, n); return it->second; }
 
@@ -37,7 +40,7 @@ uniform sampler2DArray tiles; uniform highp sampler2D cells, wall; uniform float
 vec4 Tile(int i, vec2 c, vec2 dx, vec2 dy){ if(i>98) return vec4(0.,0.,0.,1.); float s=scale[i]; vec2 u=c*s; for(int k=0;k<8;k++) if(int(flow[k].x)==i) u+=flow[k].yz; return textureGrad(tiles,vec3(u,float(i)),dx*s,dy*s); }
 void main(){
   vec2 c=pos.xy/100.; ivec2 t=ivec2(floor(c)), m=ivec2(255); vec2 f=c-vec2(t), dx=dFdx(c), dy=dFdy(c);
-  vec4 a=texelFetch(cells,min(t,m),0), b=texelFetch(cells,min(t+ivec2(1,0),m),0), d=texelFetch(cells,min(t+ivec2(0,1),m),0), e=texelFetch(cells,min(t+1,m),0);
+  vec4 a=texelFetch(cells,min(t,m),0), b=texelFetch(cells,min(t+ivec2(1,0),m),0), d=texelFetch(cells,min(t+ivec2(0,1),m),0), e=texelFetch(cells,min(t+1,m),0); if(a.a<.5) discard; // casa com atributo 8: sem piso em todos os mapas (0x014CEE02)
   float k=mix(mix(a.b,b.b,f.x),mix(d.b,e.b,f.x),f.y); int l1=int(a.r*255.+.5), l2=int(a.g*255.+.5);
   vec4 z=Tile(l1,c,dx,dy); vec3 r=z.rgb; if(l2<99&&k>0.){ vec4 y=Tile(l2,c,dx,dy); r=mix(r,y.rgb,k*y.a); z.a=max(z.a,k*y.a); } if(z.a<.25) discard;
   r*=light; if(showWall>0.) r=mix(r,texture(wall,c/256.).rgb,.55);
@@ -75,6 +78,11 @@ void Common(GLuint p, const View& v) { glUseProgram(p); glUniformMatrix4fv(U(p, 
 void Lamps(GLuint p) { const float *at, *rgb; int n = fx::Lights(&at, &rgb); glUniform1i(U(p, "lamps"), n); if (n) { glUniform4fv(U(p, "lampAt"), n, at); glUniform3fv(U(p, "lampRgb"), n, rgb); } }
 
 int Slice(int layer) { return layer < LAYERS && slices[layer] >= 0 ? slices[layer] : 255; }
+// Uma casa nas duas texturas do chão: pisos, mistura e se há piso; e a cor da vista de paredes.
+void Cell(int i, uint8_t* p, uint8_t* w) {
+    p[0] = Slice(terrain.layer1[i]); p[1] = Slice(terrain.layer2[i]); p[2] = terrain.alpha[i]; p[3] = terrain.wall[i] & 8 ? 0 : 255;
+    const uint8_t blocked[] = {200, 40, 40, 255}, safe[] = {60, 140, 255, 255}, open[] = {60, 170, 70, 255}; std::memcpy(w, terrain.wall[i] & 12 ? blocked : terrain.wall[i] & 1 ? safe : open, 4);
+}
 void BuildGround() {
     std::vector<float> v; v.reserve(CELLS * 6); std::vector<uint32_t> ix;
     for (int y = 0; y < MAP; y++) for (int x = 0; x < MAP; x++) { int i = y * MAP + x; const float* l = &terrain.light[i * 3]; for (float f : {x * 100.f, y * 100.f, terrain.height[i], l[0], l[1], l[2]}) v.push_back(f); }
@@ -83,11 +91,7 @@ void BuildGround() {
         for (int y = by; y < by + 16; y++) for (int x = bx; x < bx + 16; x++) { if (x == 255 || y == 255) { for (int k = 0; k < 6; k++) ix.push_back(0); continue; }
             uint32_t i = y * MAP + x; for (uint32_t k : {i, i + 1, i + 257, i, i + 257, i + 256}) ix.push_back(k); }
     glGenVertexArrays(1, &vaoGround); ownArrays.push_back(vaoGround); glBindVertexArray(vaoGround); Buffer(GL_ARRAY_BUFFER, v.data(), v.size() * 4); Attribs(24, {3, 3}); Buffer(GL_ELEMENT_ARRAY_BUFFER, ix.data(), ix.size() * 4);
-    std::vector<uint8_t> px(CELLS * 4), wp(CELLS * 4);
-    for (int i = 0; i < CELLS; i++) {
-        uint8_t* p = &px[i * 4]; p[0] = Slice(terrain.layer1[i]); p[1] = Slice(terrain.layer2[i]); p[2] = terrain.alpha[i]; p[3] = 255;
-        const uint8_t blocked[] = {200, 40, 40, 255}, safe[] = {60, 140, 255, 255}, open[] = {60, 170, 70, 255}; std::memcpy(&wp[i * 4], terrain.wall[i] & 12 ? blocked : terrain.wall[i] & 1 ? safe : open, 4);
-    }
+    std::vector<uint8_t> px(CELLS * 4), wp(CELLS * 4); for (int i = 0; i < CELLS; i++) Cell(i, &px[i * 4], &wp[i * 4]);
     glBindVertexArray(0); texCells = Cells(px.data(), GL_NEAREST); texWall = Cells(wp.data(), GL_NEAREST);
 }
 
@@ -96,7 +100,7 @@ void BuildGrass() {
     std::vector<float> v;
     for (Grass& g : grass) { g.first = (int)v.size() / 9;
         for (int y = 0; y < MAP - 1; y++) for (int x = 0; x < MAP - 1; x++) {
-            int i = y * MAP + x; if (terrain.layer1[i] != g.layer || terrain.alpha[i] || terrain.alpha[i + 1] || terrain.alpha[i + 256] || terrain.alpha[i + 257]) continue;
+            int i = y * MAP + x; if (terrain.layer1[i] != g.layer || terrain.wall[i] & 8 || terrain.alpha[i] || terrain.alpha[i + 1] || terrain.alpha[i + 256] || terrain.alpha[i + 257]) continue;
             float u = ((y * 7 + 3) % 4) * .25f + x * .25f; int c[2] = {i, i + 257};
             for (int q : {0, 1, 3, 0, 3, 2}) { // 0 e 1: base; 2 e 3: topo
                 int e = c[q & 1], top = q >> 1; const float* l = &terrain.light[e * 3];
@@ -132,9 +136,18 @@ void Draw(const View& v) {
 
     // Objetos visíveis. O telhado some quando o herói pisa no interior das casas: piso 4 em Lorencia, 3 ou de 10 em diante em Devias (0x0160DC21).
     int hx = std::clamp((int)(v.hero[0] / 100), 0, 255), hy = std::clamp((int)(v.hero[1] / 100), 0, 255); int floor = terrain.layer1[hy * MAP + hx]; bool inside = current == 1 ? floor == 4 : current == 3 && (floor == 3 || floor >= 10); auto roof = [](int id) { return current == 1 ? id == 125 || id == 126 : id == 81 || id == 82 || id == 96 || id == 98 || id == 99; };
+    if (Castle() && bridge.left >= 0) {
+        if (bridge.next == 0 || v.time - bridge.next > 1) bridge.next = v.time;
+        for (; bridge.left >= 0 && v.time >= bridge.next; bridge.next += 1 / TICKS) { // um quadro do jogo original por volta
+            if (bridge.left == 20) bridge.angle = 35;
+            bridge.angle += bridge.speed; bridge.speed += 1.5f; if (bridge.angle >= 90) { bridge.angle -= bridge.left; bridge.speed = 2; }
+            if (bridge.left-- == 0) bridge.open = true;
+        }
+        if (auto it = types.find(36); it != types.end()) for (int k : it->second.placed) { Placed& p = placed[k]; float a[3] = {bridge.angle, p.angle[1], p.angle[2]}, m[3][4]; AngleMatrix(a, m); for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) p.i.m[r][c] = m[r][c] * p.scale; }
+    }
     static std::vector<Instance> buf; static float pose[MAX_BONES][3][4]; buf.clear(); useBones(); glActiveTexture(GL_TEXTURE1);
     for (auto& [id, t] : types) {
-        t.first = (int)buf.size(); t.visible = 0; if (inside && roof(id)) continue;
+        t.first = (int)buf.size(); t.visible = 0; if (inside && roof(id)) continue; if (Castle() && (id == 36 ? bridge.open : (id == 9 || id == 10) && !bridge.open)) continue;
         for (int k : t.placed) { const Placed& p = placed[k]; float x = p.i.m[0][3], y = p.i.m[1][3], z = p.i.m[2][3], d = std::hypot(x - v.eye[0], y - v.eye[1], z - v.eye[2]);
             if (d - p.radius < v.fade[1] && fr.Sphere(x, y, z, p.radius)) buf.push_back(p.i); } // a luz do objeto é a do terreno, sem as lâmpadas (0x015F93CF)
         t.visible = (int)buf.size() - t.first; if (!t.visible) continue;
@@ -193,6 +206,13 @@ API int world_objects(const uint8_t* d, int n) { return terrain.LoadObjects(d, n
 API int world_height(const uint8_t* d, int n) { return terrain.LoadHeight(d, n, error); }
 API int world_light(const uint8_t* d, int n) { return terrain.BakeLight(d, n, error); }
 API float world_height_at(float x, float y) { return terrain.HeightAt(x * 100, y * 100); }
+// Liga ou desliga um atributo em uma área, com o mapa já aberto: pontes, portões e buracos dos eventos.
+API void world_area(int x0, int y0, int x1, int y1, int bit, int on) {
+    if (!ready) return; x0 = std::max(x0, 0); y0 = std::max(y0, 0); x1 = std::min(x1, MAP - 1); y1 = std::min(y1, MAP - 1);
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { int i = y * MAP + x; if (on) terrain.wall[i] |= bit; else terrain.wall[i] &= ~bit; uint8_t p[4], w[4]; Cell(i, p, w);
+        glBindTexture(GL_TEXTURE_2D, texCells); glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p); glBindTexture(GL_TEXTURE_2D, texWall); glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, w); }
+}
+API int world_attr(int x, int y) { return ready && x >= 0 && y >= 0 && x < MAP && y < MAP ? terrain.wall[y * MAP + x] : -1; }
 API void world_show_wall(int on) { showWall = on; }
 // Casa mais cheia de objetos, para a visita começar em um lugar interessante.
 API int world_busy() { std::vector<int> n(256); int b = 136; for (auto& o : terrain.objects) if (o.pos[0] >= 0 && o.pos[1] >= 0 && o.pos[0] < 25600 && o.pos[1] < 25600) { int k = (int)(o.pos[1] / 1600) * 16 + (int)(o.pos[0] / 1600); if (++n[k] > n[b]) b = k; } return b; }
@@ -215,7 +235,10 @@ API void world_speed(int type, float speed) { if (auto it = types.find(type); it
 // Regra da malha, lida do main.exe por tools/objetos.cjs; glow traz n valores de brilho, um a cada 250 ms.
 API void world_mesh_rule(int i, int mode, float u, float v, float opacity, const float* glow, int n) { ObjMesh& g = meshes[i]; g.mode = mode; g.u = u; g.v = v; g.opacity = opacity; g.glow.assign(glow, glow + n); }
 API void world_flow(int layer, float u, float v, float su, float sv) { flows.push_back({layer, u, v, su, sv}); }
-API void world_open(int map) { current = map + 1; }
+API void world_open(int map) { current = map + 1; bridge = Bridge(); }
+// Baixa a ponte do Blood Castle: com movimento, ou já aberta para quem chega depois.
+API void world_bridge(int moving) { if (bridge.open || (moving && bridge.left >= 0)) return; if (moving) { bridge.left = 20; bridge.next = 0; } else if (bridge.left < 0) bridge.open = true; }
+API int world_bridge_state() { return bridge.open ? 2 : bridge.left >= 0 ? 1 : 0; }
 API int world_mesh_count() { return (int)meshes.size(); }
 API const char* world_mesh_texture(int i) { return meshes[i].texture.c_str(); }
 API void world_mesh_use(int i, int tex, int alpha, int bright) { if (!meshes[i].count) return; meshes[i].tex = textures[tex]; meshes[i].alpha = alpha; if (bright && meshes[i].mode == 1) meshes[i].mode = 4; }
@@ -232,7 +255,7 @@ API void world_grass(int layer, int tex, int height, int add) { grass.push_back(
 API void world_ready() {
     if (texTiles) { glBindTexture(GL_TEXTURE_2D_ARRAY, texTiles); glGenerateMipmap(GL_TEXTURE_2D_ARRAY); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, 8); }
     int row = 0; for (auto& [id, t] : types) { t.row = row++; boneWidth = std::max(boneWidth, (int)t.model.bones.size() * 3); }
-    for (auto& o : terrain.objects) { auto it = types.find(o.type); if (it == types.end()) continue; Placed p; p.type = o.type; AngleMatrix(o.angle, p.i.m);
+    for (auto& o : terrain.objects) { auto it = types.find(o.type); if (it == types.end()) continue; Placed p; p.type = o.type; p.scale = o.scale; for (int i = 0; i < 3; i++) p.angle[i] = o.angle[i]; AngleMatrix(o.angle, p.i.m);
         for (int r = 0; r < 3; r++) { for (int c = 0; c < 3; c++) p.i.m[r][c] *= o.scale; p.i.m[r][3] = o.pos[r]; } terrain.LightAt(o.pos[0], o.pos[1], p.i.light); p.radius = it->second.radius * o.scale; it->second.placed.push_back((int)placed.size()); placed.push_back(p); }
     glGenTextures(1, &texBones); ownTextures.push_back(texBones); glBindTexture(GL_TEXTURE_2D, texBones); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, boneWidth, std::max(1, row)); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glGenBuffers(1, &vboInst); ownBuffers.push_back(vboInst); BuildGround(); BuildGrass(); ready = true;

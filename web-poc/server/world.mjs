@@ -2,12 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function loadWorld(dataDir, file) {
+export function loadWorld(dataDir, file, mask = 12) {
   const att = fs.readFileSync(path.join(dataDir, 'Map/Terrains', file));
   if (att.length !== 3 + 65536) throw new Error(file + ' com tamanho inesperado');
-  // MapClass.cpp: índice y*256+x; bits 4 e 8 impedem a passagem.
+  // MapClass.cpp: índice y*256+x; bits 4 e 8 impedem a passagem; na Fortaleza Imperial, também o 16 dos portões.
   const attr = (x, y) => x < 0 || y < 0 || x > 255 || y > 255 ? 12 : att[3 + y * 256 + x];
-  const walkable = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && (att[3 + y * 256 + x] & 12) === 0;
+  const walkable = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && (att[3 + y * 256 + x] & mask) === 0;
   return { att, attr, walkable };
 }
 

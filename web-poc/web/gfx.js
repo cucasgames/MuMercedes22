@@ -170,7 +170,7 @@ export class Stage {
   go(n, how, f) {
     if (!n?.isClip || n.dead) return; const last = n.char.frames.length;
     if (how === 'next') f = n.frame + 2; if (how === 'prev') f = n.frame;
-    if (f !== undefined) { const l = typeof f === 'string' ? n.char.labels.get(f) ?? (f.trim() ? +f : NaN) : +f; if (Number.isNaN(l)) return; const t = Math.max(1, Math.min(last, l)) - 1; if (t !== n.frame) { this.show(n, t); this.flush(); } }
+    if (f !== undefined) { const l = typeof f === 'string' ? n.char.labels.get(f) ?? (f.trim() ? Math.trunc(+f) : NaN) : Math.trunc(+f); if (Number.isNaN(l)) return; const t = Math.max(1, Math.min(last, l)) - 1; if (t !== n.frame) { this.show(n, t); this.flush(); } }
     n.playing = how === 'play';
   }
   flush() { if (this.running) return; this.running = true; try { for (let i = 0; this.queue.length && i < 1e5; i++) this.queue.shift()(); } finally { this.running = false; } }

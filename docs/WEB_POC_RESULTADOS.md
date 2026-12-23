@@ -432,9 +432,9 @@ Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no l
 
 **Fora desta etapa**
 
-- 21 mapas que só existem no servidor, sem cenário neste cliente: 32, 35, 43, 44, 54, 55, 59, 60, 61, 75 a 78, 92, 96, 101, 107, 108, 109, 111 e 115;
+- 20 mapas que só existem no servidor, sem cenário neste cliente: 35, 43, 44, 54, 55, 59, 60, 61, 75 a 78, 92, 96, 101, 107, 108, 109, 111 e 115;
 - mapas de instância (147 em diante), que o servidor cria por grupo;
-- **eventos**: ficam para depois, por decisão do proprietário. Hoje os mapas de evento têm só o cenário. No servidor original eles são divididos (`configread.cpp`): Regular (Blood Castle, Devil Square, Chaos Castle, Kanturu, Raklion, Doppelganger e outros), Siege (Castle Siege, Castle Deep, Crywolf), Market (Illusion Temple), Arca, Instance (Imperial Guardian, Labyrinth e missões da 4ª e 5ª classe) e BattleCore. A versão web tem um servidor só, equivalente ao Regular;
+- **eventos**: feitos depois, na seção 20. No servidor original eles são divididos (`configread.cpp`): Regular (Blood Castle, Devil Square, Chaos Castle, Kanturu, Raklion, Doppelganger e outros), Siege (Castle Siege, Castle Deep, Crywolf), Market (Illusion Temple), Arca, Instance (Imperial Guardian, Labyrinth e missões da 4ª e 5ª classe) e BattleCore. A versão web tem um servidor só, equivalente ao Regular;
 - entradas próprias de Kalima e Arena, e Vulcanus, que depende de Gens;
 - magias próprias dos monstros: por enquanto só o golpe comum.
 
@@ -452,3 +452,33 @@ Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no l
 **Correções no intérprete das telas.** Classe que herda de `Array` agora nasce com tamanho zero. Sem isso, a lista de favoritos vazia se dizia cheia.
 
 **Provas.** `npm test` confere mapas, portões, viagens e fichas. `node tests/travel.mjs` marca favorito, viaja pela janela e confere a espera. `node tests/worlds.mjs 0 3` (e 1 3, 2 3) entra nos 129 mapas e fotografa: 129 sem erro na página. As fotos foram olhadas em miniatura, num só ponto de cada mapa. Nada foi comparado com o cliente original em execução.
+
+## 20. Eventos e instâncias
+
+**Prontos:** Blood Castle, Devil Square, Chaos Castle, Fortaleza Imperial e Invasão Dourada. A janela original abre com CTRL+T e mostra horário, nível, item exigido, prêmios e entradas do dia. Cada entrada cria uma sala própria no servidor, com terreno e monstros separados.
+
+**Missões do Blood Castle, em ordem.** Eliminar 40 monstros por pessoa; a ponte baixa; destruir o portão; eliminar 2 lacaios de Kundun por pessoa, no máximo 10; destruir a estátua de cristal; pegar a arma; entregá-la ao Arcanjo. Só a entrega vence o evento. O objetivo atual fica no centro da tela.
+
+**Ponte e portão são peças diferentes.** A porta grande do cenário (objeto 36) é a ponte levadiça: tomba em 20 quadros, some e dá lugar às tábuas 9 e 10. O portão (monstro 131) fica atrás. O servidor ignora a direção do XML e usa 1 (`BloodCastle.cpp:1635`). Ao quebrar, portão e estátua somem na hora, com o som `eHitGate2`.
+
+**Corrigidos no caminho**
+
+- o Arcanjo não aparecia: dois ossos de `BloodCastle01.bmd` vêm antes do pai, e o leitor recusava o arquivo;
+- a arma do Arcanjo no chão usa o modelo do cajado, da espada ou da besta, conforme o nível;
+- os guardas do Chaos Castle usam as peles da pasta `NPC`;
+- casa com atributo 8 não tem piso, em todos os mapas;
+- o mapa 32 usa o cenário do 9; são 130 mapas agora;
+- os nomes das salas vêm de `Langs/English.xml`.
+
+**Escolhido por nós ou estimado**
+
+- a vida do portão é a da estátua, como faz o servidor, e não o `GateHP`;
+- os pontos do Blood Castle (1000, 600, 300 e −300) só aparecem no resultado; não há placar guardado;
+- a Fortaleza Imperial é por pessoa, porque ainda não há grupo;
+- os monstros dourados ficam até alguém os vencer ou até a próxima invasão;
+- a ponte anda a 25 quadros por segundo, o mesmo ritmo estimado do resto do cenário;
+- no servidor original esses eventos ficam em servidores separados; aqui é um só.
+
+**Fora desta etapa:** grupo, combate entre jogadores no Chaos Castle, Doppelganger, Illusion Temple, Labirinto, Kalima, Kanturu, Raklion, chefes, guerras, as demais invasões, os pontos de evento e os pedaços que voam quando o portão quebra.
+
+**Provas.** `node tests/events.test.mjs` joga os cinco eventos no servidor. `node tests/events.mjs bc` faz as missões na página até a entrega ao Arcanjo, com os golpes aplicados pelo teste e não por cliques. O mesmo comando aceita `janela`, `ds`, `cc` e `ig`. Para testar sem esperar o horário: `/evento bc 30` no chat. Nada foi comparado com o cliente original em execução.

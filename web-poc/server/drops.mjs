@@ -35,6 +35,28 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
     if (e) out.push({ it: forge(e) }); return out;
   }
 
+  // ---- sacos de prêmio dos eventos: ItemBags/*.xml, na ordem de Bag.cpp. Devolve { it } ou { zen }, sem o que o saco não deu.
+  const SHORT = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'], bags = new Map(), num = o => { for (const k in o) if (/^-?\d+$/.test(o[k])) o[k] = +o[k]; return o; };
+  const bagOf = f => { if (!bags.has(f)) { const x = read(`ItemBags/${f}.xml`), one = t => num(attrs(new RegExp(`<${t} [^>]*>`).exec(x)?.[0] ?? '')); bags.set(f, { conf: one('BagConfig'), ruud: one('Ruud'), sections: [...x.matchAll(/<DropSection [^>]*>([\s\S]*?)<\/DropSection>/g)].map(([, s]) => [...s.matchAll(/<DropAllow ([^>]*)>([\s\S]*?)<\/DropAllow>/g)].map(([, a, b]) => ({ ...num(attrs(a)), drops: [...b.matchAll(/<Drop ([^>]*)>([\s\S]*?)<\/Drop>/g)].map(([, d, l]) => ({ ...num(attrs(d)), items: [...l.matchAll(/<Item ([^>]*)\/>/g)].map(m => num(attrs(m[1]))) })) }))) }); } return bags.get(f); };
+  const setRates = [...read('Items/ItemSetType.xml').matchAll(/<Section Index="(\d+)" DropRate="(\d+)"/g)].map(m => [+m[1], +m[2]]), sets = new Map(); for (const [, g, body] of read('Items/ItemSetType.xml').matchAll(/<Section Index="(\d+)"\s*(?:Name="[^"]*"\s*)?>([\s\S]*?)<\/Section>/g)) sets.set(+g, [...body.matchAll(/<Item ([^>]*)>/g)].map(m => attrs(m[1])).filter(a => +a.TierI || +a.TierII || +a.TierIII || +a.TierIV).map(a => id(+g, +a.Index)));
+  const setLuck = ini('Items/Drop/ItemDropRateControl.ini')('AncItemLuckRate');
+  // Item de conjunto sorteado: a seção pelo peso, o item por igual. Ficam de fora os conjuntos de maestria (tipos 14, 15 e 18) e os itens de evento.
+  function suit() {
+    const open = setRates.map(([g, r]) => [g, r, (sets.get(g) ?? []).filter(i => { const d = items.defs.get(i); return d && ![12, 14, 15, 18].includes(d.ka); })]).filter(e => e[1] && e[2].length); let n = roll(open.reduce((t, e) => t + e[1], 0)); const e = open.find(e => (n -= e[1]) < 0); if (!e) return null;
+    const d = items.defs.get(e[2][roll(e[2].length)]), o = roll(100), it = { id: d.id, lv: 0, skill: d.skill ? 1 : 0, luck: roll(100) < setLuck ? 1 : 0, opt: o < 4 ? 3 : o < 12 ? 2 : o < 24 ? 1 : 0, set: 1 }; it.dur = items.durability(d, 0, it); return it;
+  }
+  // O que o saco pode dar a esta pessoa, do mais provável ao menos.
+  const inside = (file, p) => { const n = new Map(); for (const s of bagOf(file).sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && p.level >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || p.level <= a.PlayerMaxLevel)); for (const d of a?.drops ?? []) for (const e of d.items) if (items.defs.has(id(e.Cat, e.Index)) && !(e.Cat === 14 && e.Index === 15)) n.set(id(e.Cat, e.Index), (n.get(id(e.Cat, e.Index)) ?? 0) + d.Rate / d.items.length); } return [...n].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
+  function bag(file, p, map = -1) {
+    const { conf, ruud, sections } = bagOf(file), out = []; if (roll(10000) >= (conf.BagUseRate ?? 10000)) return out; if (ruud.GainRate > 0 && roll(10000) < ruud.GainRate) out.push({ ruud: ruud.MinValue + roll(ruud.MaxValue - ruud.MinValue + 1) });
+    if (conf.SetItemRate > 0 && roll(10000) < conf.SetItemRate) { const it = suit(); if (it) return [...out, { it }]; }
+    if (conf.MoneyDrop > 0 && roll(10000) >= conf.ItemRate) return [...out, { zen: conf.MoneyDrop }];
+    for (const s of sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && p.level >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || p.level <= a.PlayerMaxLevel) && (a.MapNumber === -1 || a.MapNumber === map)); if (!a?.drops.length) continue;
+      let n = roll(a.drops.reduce((t, d) => t + d.Rate, 0)); const d = a.drops.find(d => (n -= d.Rate) < 0); if (!d) continue;
+      for (const e of d.Type === 1 ? d.items : Array.from({ length: d.Count }, () => d.items[roll(d.items.length)])) { if (!e) continue; if (e.Cat === 14 && e.Index === 15) { if (conf.MoneyDrop > 0) out.push({ zen: conf.MoneyDrop }); continue; } if (!items.defs.has(id(e.Cat, e.Index))) continue; out.push({ it: forge({ ...e, MinLevel: e.ItemMinLevel, MaxLevel: e.ItemMaxLevel }) }); } }
+    return out;
+  }
+
   // Largar no chão: devolve o motivo da recusa ou ''.
   const NO = new Set([id(12, 30), id(12, 31), id(13, 36), id(13, 37), id(13, 39), id(14, 13), id(14, 14), id(14, 16), id(12, 15)]), MAX_LEVEL = +/MaxItemLevelDrop="(\d+)"/.exec(read('PlayerKillSystem.xml'))[1];
   const SPECIAL = new Set([id(14, 11), id(14, 51), id(14, 63)]); // caixas e fogos têm efeito próprio ao cair
@@ -67,5 +89,5 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
       const part = k === 'hp' ? int(f.max * ({ 2: 54, 4: 25 }[f.count] ?? 34) / 100) : int(f.max / f.count), n = Math.min(f.left, Math.max(1, part)); f.left -= n; p[k] += n; if (p[k] >= top) { p[k] = top; f.left = 0; } did = true; }
     return did;
   }
-  return { fall, bound, open, family, drink, soak, excellent };
+  return { fall, bag, inside, forge, bound, open, family, drink, soak, excellent };
 }

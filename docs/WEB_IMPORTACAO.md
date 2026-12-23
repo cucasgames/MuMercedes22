@@ -4,11 +4,11 @@ Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhec
 
 | Pasta | Arquivos | Lido | No jogo |
 | :--- | ---: | :--- | :--- |
-| `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 129 mapas com servidor (vários dividem a mesma pasta) |
+| `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 130 mapas com servidor (vários dividem a mesma pasta) |
 | `Object*` (85 pastas) | 18.650 | Modelos e texturas | Junto com cada mapa |
 | `Player` | 1.318 | Sim | Corpo inicial das 16 classes |
-| `Monster` | 2.243 | Sim | Todos os monstros dos 129 mapas |
-| `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Todos os NPCs dos 129 mapas |
+| `Monster` | 2.243 | Sim | Todos os monstros dos 130 mapas |
+| `NPC` | 444 | Sim | Todos os NPCs dos 130 mapas |
 | `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Armas, escudos, armaduras, asas e poções do conjunto de teste; os demais abrem pelo mesmo caminho, sem conferência um a um |
 | `Skill` | 652 | Sim, menos `CW_Bow_Skill.bmd` | Não |
 | `Effect` | 1.598 | Modelos e texturas; 415 `.ein` não | Não |
@@ -50,4 +50,4 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`: **feito** para o inventário e o corpo. Brilhos, auras e capas: **feito** (menos as de pano). Itens no chão: **feito**. Faltam animais de estimação.
 5. `Skill` e `Effect`: **em parte**, com 41 magias, efeitos e sons gravados do código do `main.exe`. Faltam as outras magias. `Sound` e `Music`: em parte.
-6. Demais mapas, com colisão, portões, monstros e NPCs no servidor: **feito** (129). Eventos ficam para depois.
+6. Demais mapas, com colisão, portões, monstros e NPCs no servidor: **feito** (130). Eventos: seção 20 dos resultados.

@@ -20,7 +20,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
   const list = [], taken = new Uint8Array(65536);
   const add = (n, x, y, dir, dist) => {
-    if (away.has(n)) return;    const a = info.get(n) ?? {}; taken[y * 256 + x]++;
+    if (away.has(n)) return; const a = info.get(n) ?? {}; taken[y * 256 + x]++;
     list.push({ type: 256 + n, x, y, dir: dir === -1 ? rand(8) : dir, x0: x, y0: y, spot: y * 256 + x, dist, ...(isTrap(n) ? { trap: true, attack: fighter(a).attack, reach: +a.AttackRange, pace: +a.AttackSpeed, idle: +a.MoveSpeed } : !isNpc(n) && n !== 200 && a.IsTrap !== '1' && +a.HP > 0 ? fighter(a) : {}), range: isNpc(n) && !GUARDS.has(n) ? 0 : +a.MoveRange || 0, speed: speedOf(n, a), guard: GUARDS.has(n), rest: false, path: [], next: Date.now() + rand(1000) });
   };
   // gObjMonster.cpp e MonsterSetBase.cpp: tipo 0 nasce no ponto exato, 1 em qualquer casa livre da área, 2 a até três casas do ponto.
@@ -49,8 +49,8 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
     const way = best && findPath(world, m.x, m.y, ...best, 500, open); m.next = now + 400; if (!way?.length || way.length > 14) return true; claim(m, ...best); m.path = way; m.next = now; return true;
   }
   // Quem é atingido vira para quem bateu (90% das vezes se o alcança; sempre que não há parede no caminho).
-  function provoke(m, p) { if (m.dead || !fair(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
-  function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; taken[m.spot]--; m.rot = now + CORPSE; m.back = now + m.regen; }
+  function provoke(m, p) { if (m.dead || m.still || !fair(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
+  function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; taken[m.spot]--; m.rot = now + CORPSE; m.back = m.once ? Infinity : now + m.regen; }
   // Armadilha: gObjMonsterTrapAct. Direção 3 vigia a fila em X, 1 em Y, 8 a área em volta; sem alcance, só a própria casa.
   function spring(m, now, ground) { m.next = now + m.idle; for (const p of ground.players()) { if (!here(p)) continue; const dx = p.x - m.x, dy = p.y - m.y, r = m.reach; if (r > 0 ? m.dir === 3 ? dy === 0 && dx > 0 && dx <= r + 1 : m.dir === 1 ? dx === 0 && dy < 0 && -dy <= r + 1 : m.dir === 8 && Math.abs(dx) <= r && Math.abs(dy) <= r : dx === 0 && dy === 0) { m.next = now + m.pace; return ground.hit(m, p); } } }
   // Um pensamento por vez: metade das vezes descansa; senão sorteia até dez destinos perto, sem se afastar do nascimento.
@@ -71,9 +71,9 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   }
   // Avança quem já pode agir. ground.step(m, x, y, ms) avisa cada passo, antes de mudar a posição; hit(m, p) é um golpe; hide e show, o corpo que some e o monstro que renasce.
   function tick(now, ground) {
-    const { step } = ground; for (const m of list) {
-      if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); } if (now < m.back) continue; Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
-      if (now < m.next) continue; if (m.trap) { spring(m, now, ground); continue; }
+    const { step } = ground; for (const m of [...list]) {
+      if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
+      if (now < m.next || m.still) continue; if (m.trap) { spring(m, now, ground); continue; }
       if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; }
       const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed);
       step(m, x, y, ms);
@@ -84,7 +84,13 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   const people = Object.keys(names).map(Number).filter(isNpc); // quem é NPC, para a página
   // Põe ou tira um NPC que muda de lugar.
   const join = (n, x, y, dir) => { away.delete(n); add(n, x, y, dir, 0); return list.at(-1); }, leave = m => { taken[m.spot]--; list.splice(list.indexOf(m), 1); };
-  return { list, people, join, leave, tick, provoke, kill, clear, lost, names };
+  // ---- monstros de evento, postos e tirados por fora
+  const nameOf = n => info.get(n)?.Name ?? '', sheetOf = n => { const a = info.get(n); return a && !isTrap(n) ? { type: 256 + n, ...fighter(a), range: +a.MoveRange || 0, speed: speedOf(n, a) } : { type: 256 + n }; };
+  // more: hp e attack próprios; back Infinity para não renascer; still para porta e estátua; turn, chamada antes de renascer.
+  const spawn = (n, x, y, dir, dist, more = {}) => { add(n, x, y, dir, dist); const m = list.at(-1); names[n] = nameOf(n); if (isNpc(n) && !people.includes(n)) people.push(n); if (m.trap) return Object.assign(m, more); if (!isNpc(n) && !m.foe) Object.assign(m, sheetOf(n)); Object.assign(m, more); if (more.hp) m.max = more.hp; return m; };
+  const mold = (m, n) => { const { regen } = m; Object.assign(m, sheetOf(n), { regen }); names[n] = nameOf(n); }; // o mesmo corpo com outro tipo
+  const move = (m, x, y) => { claim(m, x, y); Object.assign(m, { x, y, path: [] }); }, wipe = () => { const l = list.splice(0); taken.fill(0); return l; };
+  return { list, people, join, leave, tick, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };
 }
 const DIRS = [0, 1, 2, 7, 0, 3, 6, 5, 4]; // RoadPathTable: 0 é (-1,-1) e segue no sentido horário
 export const dirOf = (dx, dy) => DIRS[(dy + 1) * 3 + dx + 1];

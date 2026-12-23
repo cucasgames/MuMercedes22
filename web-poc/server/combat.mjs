@@ -116,5 +116,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
     c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
   }
-  return { raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
+  return { rate, raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
 }

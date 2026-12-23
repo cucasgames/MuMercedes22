@@ -7,7 +7,7 @@ const C = o => o?.[CLIP], CX = ['redMultiplier', 'greenMultiplier', 'blueMultipl
 
 export function library(S) {
   const BMP = proto(), MP = proto(), PP = proto(), RP = proto(), XP = proto(), FMT = proto();
-  const prop = (p, k, g, s) => Object.defineProperty(p, k, { configurable: true, enumerable: false, get() { const n = this[CLIP]; return n ? g(n) : undefined; }, set(v) { const n = this[CLIP]; if (n && s) s(n, v); } });
+  const prop = (p, k, g, s) => Object.defineProperty(p, k, { configurable: true, enumerable: false, get() { const n = this[CLIP]; return n ? g(n) : undefined; }, set(v) { const n = this[CLIP]; if (n) s?.(n, v); else if (k === '_parent') Object.defineProperty(this, k, { value: v, writable: true, enumerable: true, configurable: true }); } }); // objeto feito com new, sem clipe: _parent é uma propriedade comum
   const matrix = m => { const o = Object.create(MP); MX.forEach((k, i) => { o[k] = m[i]; }); return o; }, point = (x = 0, y = 0) => obj({ x, y }, PP), rect = (x = 0, y = 0, width = 0, height = 0) => obj({ x, y, width, height }, RP);
   const colour = c => { const o = Object.create(XP); CX.forEach((k, i) => { o[k] = c[i]; }); return o; }, tint = (n, cx) => { n.cx = cx; n.tinted = true; S.dirty = true; };
   const num = (p, k, g, s) => prop(p, k, g, (n, v) => { v = n2(v); if (v !== null) s(n, v); }), field = (p, k, f, u = 1) => num(p, k, n => n[f] * u, (n, v) => { if (v / u !== n[f]) { n[f] = v / u; n.fit(); } });

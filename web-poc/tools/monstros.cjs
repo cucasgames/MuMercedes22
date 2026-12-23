@@ -33,9 +33,15 @@ function builtin() {
 }
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])), rd = f => fs.readFileSync(D + f, 'latin1').replace(/<!--[\s\S]*?-->/g, '');
 function wanted() {
-  const maps = new Map(), add = (n, m) => { if (!(n >= 0)) return; if (!maps.has(n)) maps.set(n, new Set()); maps.get(n).add(m); };
+  const maps = new Map(), add = (n, m) => { if (!(n >= 0 && m >= 0)) return; if (!maps.has(n)) maps.set(n, new Set()); maps.get(n).add(m); };
   for (const m of rd('Monsters/MonsterSpawn.xml').matchAll(/<Map Number="(\d+)"[^>]*>([\s\S]*?)<\/Map>/g)) for (const x of m[2].matchAll(/<Spawn Index="(\d+)"/g)) add(+x[1], +m[1]);
   for (const m of rd('ShopList.xml').matchAll(/<Shop [^>]*>/g)) { const a = attrs(m[0]); add(+a.NPCIndex, +a.MapNumber); } for (const m of rd('Quests/QuestNPCTeleport.xml').matchAll(/<\w+ [^>]*>/g)) { const a = attrs(m[0]), n = a.NPCIndex ?? a.Index ?? a.NPC, w = a.MapNumber ?? a.Map; if (w !== undefined) add(+n, +w); }
+  // Eventos: quem nasce por fora do MonsterSpawn.xml, com o mapa de cada um.
+  for (const f of ['BloodCastle/BloodCastle_Monster', 'ChaosCastle/ChaosCastle_Monster']) for (const m of rd(`Events/${f}.xml`).matchAll(/<\w+\s+Index="(\d+)"\s+MapNumber="(\d+)"/g)) add(+m[1], +m[2]);
+  for (let c = 0; c < 7; c++) for (const n of [132, 133, 134]) add(n, 11 + c);
+  for (const f of ['DevilSquare_Classic_Monsters', 'DevilSquare_Classic']) for (const m of rd(`Events/DevilSquare/${f}.xml`).matchAll(/<\w+ [^>]*>/g)) { const a = attrs(m[0]); for (const k of ['Index', 'MonsterIndex']) if (a[k] !== undefined) for (const w of [9, 32]) add(+a[k], w); }
+  const DAYS = [72, 69, 70, 71, 69, 70, 71]; for (const m of rd('Events/ImperialGuardian/ImperialGuardian_Monster_Spawn.xml').matchAll(/<Map Day="(\d)"[^>]*>([\s\S]*?)<\/Map>/g)) for (const x of m[2].matchAll(/<Spawn Index="(\d+)"/g)) add(+x[1], DAYS[m[1]]);
+  for (const f of ['GoldenInvasion']) for (const m of rd(`Events/${f}.xml`).matchAll(/<Spawn [^>]*>/g)) { const a = attrs(m[0]); for (const k of [1, 2, 3, 4]) add(+a.Index, +(a['MapNumber' + k] ?? -1)); }
   return maps;
 }
 function work(list) {

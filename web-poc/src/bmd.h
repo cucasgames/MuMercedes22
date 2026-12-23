@@ -21,6 +21,7 @@ struct Model {
     std::vector<Mesh> meshes;
     std::vector<Action> actions;
     std::vector<Bone> bones;
+    std::vector<int> order; // pai antes do filho: em BloodCastle01.bmd (o Arcanjo) dois ossos vêm antes do pai
     size_t bytesRead = 0; // já decifrados
 
     // Lê as versões 0x0A, 0x0C, 0x0E e 0x0F. Devolve false e preenche error em arquivo inválido.
