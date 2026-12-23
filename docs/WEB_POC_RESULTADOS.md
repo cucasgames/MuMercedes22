@@ -196,7 +196,7 @@ Fotos em `web-poc/results/`: `hud-lorencia.png`, `hud-npc.png`, `hud-minimapa.pn
 
 **Não feito:**
 
-- As janelas dos menus: o clique avisa que ainda não existem.
+- As janelas dos menus, menos inventário (seção 12), loja (14), magias (17) e personagem (18): o clique avisa que ainda não existem.
 - Magias e poções nos espaços Q, W, E, R e 1 a 5, efeitos ativos, grupo e montaria.
 - Vida e experiência só mudam quando houver combate; a barra de vida do monstro aparece sempre cheia.
 - Comparação lado a lado com o cliente original em execução.
@@ -386,3 +386,29 @@ Nenhuma dessas magias usou os arquivos `Effect/*.ein` no código executado.
 **Não feito:** ícone de ajuda ativa, Soul Barrier, venenos e congelamento contínuos, magias contra jogadores e as demais magias da lista. As magias 292, 2004, 2006 e 2028 não têm item que as ensine; por enquanto só as contas de teste as possuem.
 
 **Provas.** `npm test` confere aprendizado, recusas, gasto, dano e ajuda pela rede. `node tests/magic.mjs` repete na tela com barra, tecla, lista e botão direito, lança as 41 magias e fotografa em `results/magias-*.png`. Nada foi comparado com o cliente original em execução.
+
+## 18. Janela do personagem
+
+Tecla **C** abre e fecha a tela Scaleform original (`CharacterInfoFrame.ozg`), com aba Normal, aba Elemental e a lista "Efeitos e opções" (seta na borda direita).
+
+**Uma fonte para cada coisa.**
+
+| O quê | De onde vem |
+| --- | --- |
+| linhas de cada classe, ordem, cores, prefixos e botão "+" | `CharacterInfoSetup.txt` do cliente, dentro de `Lang.mpr` |
+| que número vai em cada linha | `main.exe`, `0x00893CE3` e `0x00894419` |
+| ganho de um ponto e limite de 62000 | `gObjLevelUpPointAdd` (`user.cpp`), `CalcCharacter.ini` e `DefaultClassType` |
+| bônus da especialidade, "(S)" no original e "(E)" aqui | `StatSpecialize.xml` e `StatSpecialize.cpp` |
+| poder de combate | `CalcCombatPower` (`ObjCalCharacter.cpp`), `CItem::Convert` e `FormulaData.xml` |
+
+Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no limite, com personagem morto e Comando fora do Dark Lord. A ficha é enviada só com a janela aberta e quando algum número muda. Os bônus da especialidade e o poder de combate agora também entram no combate, e não só na ficha.
+
+**Itens iguais no cliente e no servidor.** `node tools/conferir-itens.mjs` compara `Data/Local/item.bmd` com `ItemList.xml`. Os 4713 itens do cliente existem no servidor (que tem 4974) e não há **nenhuma** diferença em ataque, defesa, velocidade, poder mágico, poder de combate, tamanho, nível e requisitos. Há 80 diferenças em outros campos: durabilidade de caixas, tamanho da pilha de poções (50 no servidor, 3 no cliente), tipo de alguns itens e classes da Jewel of Chaos. Nas magias do grupo 15 o cliente mostra um dano que o `ItemList.xml` não informa. Nada disso foi alterado. O `npm test` passa a falhar se um número de combate ficar diferente.
+
+**Escolhido por nós:** tradução e abreviação dos nomes, e o lado esquerdo da tela, porque a posição original não foi confirmada.
+
+**Não feito:** as linhas da lista de efeitos mostram "-" até o efeito existir na versão web (hoje só a chance de crítico tem conta). Também faltam elementos e pentagrama, guild, frutas e as árvores da 3ª, 4ª e 5ª classe, cujos botões avisam que ainda não existem. O aumento do dano de magia pelo poder da arma direita (`ObjAttack.cpp:4501`) não foi incluído.
+
+**Correção no intérprete das telas.** `NaN` agora conta como igual a `NaN`: a lista original nasce sem dados e só para de chamar a si mesma nessa comparação.
+
+**Provas.** `npm test` confere bônus, poder, pontos, recusas e mensagens. `node tests/character.mjs [classe]` compara a tela com a conta do servidor, soma pontos no botão e fotografa em `results/ficha*.png`; passou com Dark Wizard, Dark Knight e Dark Lord. Nada foi comparado com o cliente original em execução.

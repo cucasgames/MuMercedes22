@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
+import { compare } from '../tools/conferir-itens.mjs';
 import { start } from '../server/server.mjs';
 import { dirOf } from '../server/mobs.mjs';
 import { refusal } from '../web/rules.js';
@@ -161,10 +162,25 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   c.items = { 12: apple(2) }; P.hp = 10; await ask(12, 12); assert.equal(c.items[12].dur, 1); assert.ok(P.hp > 10); await wait(120); await ask(12, 12); assert.deepEqual(c.items, {}); await ask(13, 1, 0, 28, 0); assert.deepEqual(c.keys, [null, [id(14, 0), 0], null, null]);
   P.hp = c.life; Object.assign(c, was); for (const l of s.loots.values()) l.until = 0; await wait(80); }
 
+// Ficha do personagem: itens iguais no cliente e no servidor, pontos, bônus por classe, poder de combate e mensagens.
+{ const it = compare(); assert.ok(it.both > 4700); assert.deepEqual(it.diff.filter(d => d.combat), [], 'item.bmd e ItemList.xml discordam');
+  const B = s.combat, P = [...s.players.values()].find(p => p.id === a.id), c = P.char, was = { ...c }, own = { hp: P.hp, mp: P.mp, sd: P.sd, dead: P.dead }, out = [], on = d => out.push(Buffer.from(d)); a.ws.on('message', on); const ask = async (...q) => { out.length = 0; a.ws.send(Buffer.from(q)); await wait(80); return out.filter(d => d[0] === 21).map(d => JSON.parse(d.toString('utf8', 5))); };
+  const dk = o => ({ cls: 1, level: 400, str: 100, agi: 100, vit: 100, ene: 100, cmd: 0, life: 500, mana: 100, items: {}, ...o });
+  // StatSpecialize.xml, Dark Knight: 10% com 1500, 30% com 2000 e 45% com 3000; no meio, em linha reta.
+  for (const [v, pct] of [[750, .05], [1500, .1], [1750, .2], [2000, .3], [3000, .45], [9000, .45]]) { const x = B.stats(dk({ str: v })), base = [x.hands[0][0] - x.special[1][0], x.hands[0][1] - x.special[1][1]]; x.special[1].forEach((n, i) => assert.ok(Math.abs(n - base[i] * pct) <= 1, `força ${v}: ${n} de ${base[i]}`)); }
+  const bare = B.stats(dk({ str: 1000, agi: 1000 })), armed = B.stats(dk({ str: 1000, agi: 1000, items: { 0: { id: 19, lv: 0, dur: 50, opt: 0 } } })); assert.ok(armed.power > bare.power && armed.bonus > bare.bonus); assert.equal(s.items.defs.get(19).might, 38);
+  const C0 = dk({ str: 1000, agi: 1000 }), top = Math.max(...Array.from({ length: 400 }, () => B.strike(C0, bare, { level: 1, defense: 0, block: 0, absorb: 0 }).dmg)); assert.ok(top > bare.attack[1] && top <= bare.attack[1] + bare.bonus, `golpe ${top}`);
+  // Pontos.
+  const t = dk({ points: 2 }); assert.equal(B.raise(t, 0), ''); assert.equal(t.str, 101); assert.equal(B.raise(t, 2), ''); assert.deepEqual([t.vit, t.life, t.points], [101, 500 + 3, 0]); assert.match(B.raise(t, 0), /pontos/); t.points = 1; assert.match(B.raise(t, 4), /inválido/); assert.match(B.raise(t, 9), /inválido/); t.str = 62000; assert.match(B.raise(t, 0), /máximo/); assert.equal(t.points, 1); assert.equal(B.raise({ ...t, cls: 4 }, 4), '');
+  // Mensagens: só chega com a janela aberta, e cada ponto passa pelo servidor.
+  Object.assign(c, { cls: 1, points: 3, items: {} }); P.dead = 0; P.hp = c.life; assert.equal((await ask(16, 0)).length, 0); let r = await ask(16, 1); assert.equal(r.length, 1); assert.equal(r[0].points, 3); assert.deepEqual(r[0].values[8], [c.str]); const str = c.str, life = c.life;
+  r = await ask(17, 0); assert.equal(c.str, str + 1); assert.equal(r.at(-1).points, 2); assert.equal(r.at(-1).who.str, str + 1); await ask(17, 2); assert.equal(c.life, life + 3); await ask(17, 4); assert.equal(c.points, 1); assert.ok(out.some(d => d[0] === 13)); await ask(17, 3); await ask(17, 3); assert.equal(c.points, 0); P.dead = 1; c.points = 1; await ask(17, 0); assert.equal(c.points, 1); P.dead = 0;
+  await ask(16, 0); assert.equal((await ask(17, 0)).length, 1); a.ws.off('message', on); Object.keys(c).forEach(k => k in was || delete c[k]); Object.assign(c, was); Object.assign(P, own); }
+
 // Magias: contas do servidor, aprendizado, gasto, distância, área, ajuda, lugares da barra e recuperação.
 { const K = s.skills, id = (g, i) => g * 512 + i, P = [...s.players.values()].find(p => p.id === a.id), c = P.char, was = { ...c }, own = { x: P.x, y: P.y, hp: P.hp, mp: P.mp, ag: P.ag }, out = []; a.ws.on('message', d => out.push(Buffer.from(d))); const got = t => out.filter(d => d[0] === t), until = async (f, ms) => { const end = Date.now() + ms; while (!f()) { assert.ok(Date.now() < end, String(f)); await wait(30); } };
   Object.assign(c, { cls: 0, level: 200, str: 100, agi: 100, vit: 100, ene: 800, life: 900, mana: 2000, items: {}, skills: [], spells: undefined });
-  const fire = K.defs.get(4), S0 = s.combat.stats(c), [[lo, hi]] = K.range(fire, c, S0); assert.deepEqual(S0.spell, [Math.trunc(800 / 9), Math.trunc(800 / 4)]); assert.deepEqual([lo, hi], [S0.spell[0] + 8 + 26, S0.spell[1] + 12 + 39]); // dano da magia, uma vez e meia no máximo, e energia/30
+  const fire = K.defs.get(4), S0 = s.combat.stats(c), [[lo, hi]] = K.range(fire, c, S0); assert.deepEqual(S0.spell, [Math.trunc(800 / 9) + S0.special[9][0], Math.trunc(800 / 4) + S0.special[9][1]]); assert.deepEqual([lo, hi], [S0.spell[0] + 8 + 26, S0.spell[1] + 12 + 39]); // dano da magia, uma vez e meia no máximo, e energia/30
   const staff = [...s.items.defs.values()].find(d => d.kb === 12 && d.pow && K.range(fire, { ...c, level: 400, str: 2000, agi: 2000, ene: 800, items: { 0: { id: d.id, lv: 0, dur: 50, opt: 0 } } }, S0)[0][0] > lo); assert.ok(staff, 'cajado aumenta o dano mágico');
   assert.deepEqual(K.known(c), [17]); assert.equal(K.known({ ...c, cls: 1 }).length, 0); assert.deepEqual(K.known({ ...c, cls: 4 }), [60]);
   // Aprender com o pergaminho.

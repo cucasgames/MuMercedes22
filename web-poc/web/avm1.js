@@ -221,7 +221,8 @@ export const PROPS = ['_x', '_y', '_xscale', '_yscale', '_currentframe', '_total
 const target = (ctx, a) => typeof a === 'string' ? (a === '' ? ctx.clip : path(a, ctx.clip)) : a ?? ctx.clip;
 const truth = v => typeof v === 'number' ? v !== 0 && v === v : !!v;
 const less = (a, b) => typeof a === 'string' && typeof b === 'string' ? a < b : (a = num(a), b = num(b), a !== a || b !== b ? undefined : a < b);
-const equal = (a, b) => { if (a === b) return true; if (a == null || b == null) return a == b; if (isObj(a) && isObj(b)) return false; a = prim(a); b = prim(b); return typeof a === typeof b ? a === b : num(a) === num(b); };
+// NaN conta como igual a NaN: uma lista que nasce sem dados (ScrollingList.invalidateData) chama a si mesma com NaN e só para nessa comparação.
+const equal = (a, b) => { if (a === b || (a !== a && b !== b)) return true; if (a == null || b == null) return a == b; if (isObj(a) && isObj(b)) return false; a = prim(a); b = prim(b); return typeof a === typeof b ? a === b : num(a) === num(b); };
 const instance = (a, b) => isObj(a) && isObj(b?.prototype) && Object.prototype.isPrototypeOf.call(b.prototype, a);
 const delete2 = (o, k) => { try { return delete o[k]; } catch { return false; } };
 

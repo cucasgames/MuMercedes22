@@ -440,3 +440,25 @@ Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill
 - `Data/Local/skill.bmd`: 750 registros de 120 bytes, cifrados com XOR `FC CF AB` (a chave recomeça a cada registro), mais 4 bytes finais. O índice é o código da magia; 514 têm nome. Os campos conferidos por amostra são nome (EUC-KR), nível, dano, mana, alcance e o código. Não foi achado campo de modelo ou efeito. As magias 240, 241, 245 e 283 estão vazias nele.
 - `Data/Effect/*.ein`: 415 arquivos, todos JSON válido. Descrevem partículas: textura, cor, vida, velocidade, tamanho, giro e emissão. O executável cita 13 pelo nome completo; quem usa os demais não foi localizado. Nenhuma das 41 magias gravadas os usou.
 - `Data/Skill` e `Data/Effect`: 499 dos 583 modelos `.bmd` têm o nome no executável.
+
+## Janela do personagem (`unpacked_main.exe`)
+
+Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterInfoFrame`. Leitura estática.
+
+| VA | Função |
+| --- | --- |
+| `0x008906F3` | cria a janela (chamada em `0x00812A84`) |
+| `0x008907BC` | textos (`InitText`) |
+| `0x0089135C` | `SetCharacterName` |
+| `0x008914AF` | `OnHotkeyExpand` |
+| `0x008915BE` | monta as linhas da classe a partir de `CharacterInfoSetup.txt` |
+| `0x00891AB7`, `0x00891B6B`, `0x00891FA5`, `0x008921B5` | formatam texto, decimal e inteiros; zero vira `-` |
+| `0x007FED02` | cor por número, tabela em `0x007FF19A` |
+| `0x00892758`, `0x00893CE3`, `0x00894419`, `0x00898108`, `0x008930DA` | atributos base, dano, demais valores, opções e elemento |
+| `0x0089A9F0` | `SetPointText`: mostra os botões `+` quando há pontos |
+| `0x0089BD17` | cliques; linhas 8, 13, 24, 29 e 42 são os atributos 0 a 4 |
+| `0x0089DF57` | envia o ponto (`C1`, `0x81`, `0x32`, atributo), no máximo um a cada 100 ms |
+
+`CharacterInfoSetup.txt` tem 29 colunas por TAB: linha, cor do nome, nome, grupo, 16 classes, quadro, ordem, cor, prefixo e sufixo do valor, cor, prefixo e sufixo do bônus, botão.
+
+**Registro de `Data/Local/item.bmd`** (708 bytes; deslocamentos achados comparando os 4713 itens com `ItemList.xml`): KindA 592, KindB 593, Type 594, TwoHand 595, DropLevel u16 596, SkillIndex u16 600, Width 602, Height 603, DamageMin u16 604, DamageMax u16 606, SuccessfulBlocking u16 608, Defense u16 610, AttackSpeed 614, WalkSpeed 615, Durability 616, LegendaryGrade u16 618, MagicDurability u16 620, MagicPower u16 624, CombatPower u16 628, AttackRate u16 632, força/agilidade/energia/vitalidade/comando/nível exigidos u16 636 a 646, SetAttrib 656, 16 classes 657 a 672, Dump 680, Transaction 681, PersonalStore 682, StoreWarehouse 683, SellToNPC 684, ExpensiveItem 685, Repair 686, Overlap 687.

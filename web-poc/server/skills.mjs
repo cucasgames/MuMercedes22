@@ -68,6 +68,7 @@ export function loadSkills(dataDir, items) {
     const m = [d.damage, d.damage + int(d.damage / 2)], x = extra(d, c); if (WIZARDS.has(c.cls) && d.type === 1) { const k = 100 + rate(c); return [[int((s.spell[0] + m[0] + x[0]) * k / 100), int((s.spell[1] + m[1] + x[1]) * k / 100)]]; }
     return s.hands.map(([a, b], i) => [a + (i ? 0 : m[0]) + x[0], b + (i ? 0 : m[1]) + x[1]]); // com duas armas, o dano da magia vai só na mão direita
   }
+  const wizard = (d, c) => WIZARDS.has(c.cls) && d.type === 1;
   // Multiplicador do script. n: número do golpe, nas magias de vários.
   function scale(d, c, m, dmg, n) { const f = power.get(d.id * 100 + c.cls); if (!f || d.id === 214) return dmg; const v = d.classes[7] && c.cls === 7 ? f(me(c), them(m), dmg, 0, n) : f(me(c), them(m), dmg, n); return int(Array.isArray(v) ? v[0] : v); }
   const me = c => ({ ...c, cmd: c.cmd ?? 0, Type: 1, Index: 1, Class: c.cls }), them = m => ({ Type: 2, Index: 2, Class: 0, Level: m?.level ?? 0 });
@@ -83,5 +84,5 @@ export function loadSkills(dataDir, items) {
   }
   // Recuperação a cada 3 s: gObjManaPotionFill.
   const refill = (c, tops, safe) => ({ mp: int(tops.mana * 3.7 / 100) || 1, ag: (safe ? 5 : 2) + int(tops.ag * (c.cls === 1 || c.cls === 10 ? 5 : 3) / 100) });
-  return { defs, list, known, learn, scroll, short, range, scale, help, drain, targets, refill, books: BOOK, has: (id_, cls) => power.has(id_ * 100 + cls) };
+  return { defs, list, known, learn, scroll, short, range, rate, wizard, scale, help, drain, targets, refill, books: BOOK, has: (id_, cls) => power.has(id_ * 100 + cls) };
 }
