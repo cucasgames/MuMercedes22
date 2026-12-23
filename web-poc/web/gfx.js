@@ -292,8 +292,9 @@ export class Stage {
     if (!n.isClip) return this.inside(n, m, x, y) ? { button: n instanceof Text && n.o.type === 'input' ? n : null, solid: n } : null;
     const btn = n.o.enabled !== false && isButton(n.o), area = n.o.hitArea?.[CLIP]; if (area && btn) return this.inside(area, area.world(), x, y) ? { button: n, solid: n } : null;
     const cut = n.order.filter(k => k.clip).map(k => [k.depth, k.clip + BASE, this.inside(k, mul(m, k.m), x, y)]);
-    for (let i = n.order.length; i--;) { const k = n.order[i]; if (k.clip || cut.some(([a, b, ok]) => !ok && k.depth > a && k.depth <= b)) continue; const h = this.pick(k, m, x, y); if (h) return btn ? { button: n, solid: h.solid } : h; }
-    return touch(n.art, m, x, y) ? { button: btn ? n : null, solid: n } : null;
+    let words = null; // um texto comum não impede o clique no botão irmão que está atrás dele
+    for (let i = n.order.length; i--;) { const k = n.order[i]; if (k.clip || cut.some(([a, b, ok]) => !ok && k.depth > a && k.depth <= b)) continue; const h = this.pick(k, m, x, y); if (h && !h.button && !btn && k instanceof Text) { words ??= h; continue; } if (h && words && !h.button) return words; if (h) return btn ? { button: n, solid: h.solid } : h; }
+    return words ?? (touch(n.art, m, x, y) ? { button: btn ? n : null, solid: n } : null);
   }
   hit() {
     const tops = [], scan = (n, m) => { if (!n.visible) return; m = mul(m, n.m); for (const k of n.order) if (k.isClip) { if (k.o.topmostLevel === true) tops.push([k, m]); scan(k, m); } }; scan(this.root, ID);

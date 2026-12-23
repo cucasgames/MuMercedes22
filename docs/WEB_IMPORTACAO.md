@@ -50,4 +50,4 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`: **feito** para o inventário e o corpo. Brilhos, auras e capas: **feito** (menos as de pano). Itens no chão: **feito**. Faltam animais de estimação.
 5. `Skill` e `Effect`: **em parte**, com 41 magias, efeitos e sons gravados do código do `main.exe`. Faltam as outras magias. `Sound` e `Music`: em parte.
-6. Demais mapas, com colisão, portões, monstros e NPCs no servidor: **feito** (130). Eventos: seção 20 dos resultados.
+6. Demais mapas, com colisão, portões, monstros e NPCs no servidor: **feito** (130). Eventos: seção 20 dos resultados. Grupo, PvP, guilda e Chaos: seção 21.

@@ -1,0 +1,136 @@
+// Máquina do Chaos (Goblin, NPC 238, em Noria) e joias usadas direto no item.
+// Regras: EnchantItemMix.cpp (melhoria +10 a +15, arma do Chaos e asas), ChaosBox.cpp (combinação comum), gObjItemLevelUp,
+// gObjItemRandomLevelUp e gObjItemRandomOption3Up (user.cpp). Chances e valores: ChaosBox.ini e Common.ini.
+import fs from 'node:fs';
+import path from 'node:path';
+import { isBag } from '../web/rules.js';
+const int = Math.trunc, id = (g, i) => g * 512 + i;
+export const GOBLIN = 238;
+const CHAOS = id(12, 15), BLESS = id(14, 13), SOUL = id(14, 14), LIFE = id(14, 16), CREATION = id(14, 22), CHARM = id(14, 53);
+const STONE1 = id(12, 404), STONE2 = id(12, 405), STONE3 = id(12, 406), STONE5 = id(12, 99), CREST = id(13, 468), AMULETS = [id(14, 96), id(20, 157)];
+const ARMS = [id(2, 6), id(4, 6), id(5, 7)], WINGS1 = [id(12, 0), id(12, 1), id(12, 2), id(12, 41), id(12, 155), id(12, 173), id(21, 0)], WINGS2 = [6147, 6148, 6149, 6150, 6686, 6186, 6193, 6300, 6318, 6413];
+const WINGS2_OF = { 6148: [0, 8, 10, 12, 14], 6149: [1, 9], 6147: [2], 6150: [3], 6686: [4], 6186: [5], 6193: [6], 6413: [7], 6300: [11], 6318: [13, 15] };
+// s_WingTable: 3ª, 4ª e 5ª asas por classe.
+const TABLE = { 3: [6181, 6180, 6182, 6183, 6184, 6187, 6194, 6414, 6611, 6616, 6633, 6302, 6171, 6320, 6338, 10753], 4: [6558, 6559, 6560, 6561, 6562, 6563, 6564, 6565, 6613, 6618, 6634, 6304, 6296, 6322, 6340, 10755], 5: [6324, 6325, 6326, 6327, 6328, 6329, 6330, 6331, 6332, 6333, 6334, 6335, 6336, 6337, 6342, 10757] };
+const PLUS_ZEN = [2000000, 2500000, 3000000, 3500000, 4000000, 4500000];
+const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+
+export function loadChaos(dataDir, { items, drops, tell, send, purse, save, near, roll = n => Math.floor(Math.random() * n) }) {
+  const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = f => { const t = read(f); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?\\d+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
+  const box = ini('ChaosBox.ini'), common = ini('Common.ini'), xml = read('Items/ExcellentOptions.xml').replace(/<!--[\s\S]*?-->/g, '');
+  const KINDS = ['Normal', 'Enhanced', 'Socket'], plus = KINDS.map(k => [10, 11, 12, 13, 14, 15].map(l => box(`Mix${l}Rate_${k}`))), lucky = KINDS.map(k => box('MixAddLuckRate_' + k)), CHARMS = box('TOLMaxPercent');
+  const SOUL_RATE = common('UseSoulRate'), SOUL_LUCK = common('UseSoulWithLuckRate'), LIFE_RATE = common('UseLifeRate'), TOP = common('Is28Option') ? 7 : 4;
+  const forClass = n => box(`Wing${n}CreateWingForClass`) === 1, late = new Set([...read('Items/Item380Option.xml').matchAll(/<Item ([^>]*)\/>/g)].map(m => attrs(m[1])).filter(a => a.Option1).map(a => id(+a.Cat, +a.Index)));
+  // Opções próprias das asas: uma lista por tipo de asa e quantas cada uma pode receber.
+  const blocks = [...xml.matchAll(/<Wings>([\s\S]*?)<\/Wings>/g)].map(m => m[1]).join(''), options = [...blocks.matchAll(/<Option ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ n: +a.Number, kb: +a.ItemKindB, rate: +a.Rate, value: +a.Value, name: a.Name }));
+  const COUNT = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'], amounts = new Map([...(/<Wing>([\s\S]*?)<\/Wing>/.exec(xml)?.[1] ?? '').matchAll(/<Kind ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => [+a.B, COUNT.map(c => +a[c] || 0)]));
+
+  const def = i => items.defs.get(i), qty = it => def(it.id).stack ? Math.max(1, it.dur) : 1, chance = n => roll(100) + 1 <= n;
+  const pocket = p => Object.entries(p.char.items).filter(([k]) => isBag(+k)).map(([k, it]) => [+k, it]), have = (p, i, not = -1) => pocket(p).reduce((t, [k, it]) => t + (it.id === i && k !== not ? qty(it) : 0), 0);
+  function spend(p, i, n, not = -1) { for (const [k, it] of pocket(p)) { if (n <= 0) return; if (it.id !== i || k === not) continue; const q = qty(it), took = Math.min(q, n); n -= took; if (took === q) delete p.char.items[k]; else it.dur = q - took; } }
+  const fresh = (i, more = {}) => { const it = { id: i, lv: 0, skill: 0, luck: 0, opt: 0, ...more }; it.dur = more.dur ?? items.durability(def(i), it.lv, it); return it; };
+  const relevel = (it, lv) => { const d = def(it.id), was = items.durability(d, it.lv, it); it.lv = lv; const max = items.durability(d, lv, it); it.dur = was > 0 ? int(max * it.dur / was) : max; }; // a durabilidade acompanha o nível
+  const reset = it => { it.lv = 0; it.dur = Math.min(it.dur, items.durability(def(it.id), 0, it)); };
+  function draw(kb, count) { const open = options.filter(o => o.kb === kb && o.rate > 0); let bits = 0, n = Math.min(count, open.length); while (n > 0) { const i = roll(open.length); if (roll(10000) + 1 > open[i].rate) continue; bits |= 1 << (5 - open[i].n); open.splice(i, 1); n--; } return bits; }
+  const many = kb => { const t = amounts.get(kb); if (!t) return 0; let r = roll(10001); return Math.max(0, t.findIndex(v => (r -= v) <= 0)); };
+  const small = rate => { const c = int(rate / 5), k = roll(3); return { skill: chance(c + 6) ? 1 : 0, luck: chance(c + 4) ? 1 : 0, opt: chance(c + 4 + k * 4) ? 3 - k : 0 }; };
+
+  // ---- receitas da tela de melhoria e criação. sub: [item, quantidade] fixos; free: itens que a pessoa dosa; kind(it): serve como principal.
+  const kind = (it, ...kb) => kb.includes(def(it.id).kb), jewels = n => [[CHAOS, n], [BLESS, n], [SOUL, n], [CREATION, n]], arm = it => ARMS.includes(it.id) && it.lv >= 4 && it.opt > 0 && !it.set;
+  const relic = (tier, ok, sub, zen) => ({ ok, sub, free: [], rate: () => 100, zen: () => zen, make: () => fresh(id(20, 113 + tier), { dur: 1 }), result: id(20, 113 + tier) });
+  const wing = (tier, from, stone, sub, max, zen, luck) => ({
+    ok: it => it.id === from, sub, free: [stone], charm: true, rate: (it, n) => Math.min(max, 5 * n[0]), zen: () => zen, result: TABLE[tier][0], show: p => TABLE[tier][forClass(tier) ? p.char.cls : 0],
+    make: p => { const i = TABLE[tier][forClass(tier) ? p.char.cls : roll(16)]; let bits = tier === 3 ? draw(def(i).kb, many(def(i).kb)) : 0; if (roll(2)) { if (roll(1000) < 300) bits |= 32; } else if (roll(1000) < 400) bits |= 16; const k = roll(4), r = roll(1000); return fresh(i, { luck: chance(luck) ? 1 : 0, opt: k && r < [0, 120, 60, 30][k] ? k : 0, ...(bits && { wing: bits }) }); },
+  });
+  const MIX = {
+    arma: { ok: it => it.lv >= 4 && it.opt > 0 && !it.set && it.id < id(12, 0), sub: [], free: [CHAOS, BLESS, SOUL], worth: true, start: [1, 0, 0], rate: (it, n) => Math.min(100, int(((items.price(it)?.buy ?? 0) + 40000 * n[0] + 100000 * n[1] + 70000 * n[2]) / 20000)), zen: r => r * 10000, result: ARMS[0],
+      make: (p, r) => { const s = small(r); return fresh(ARMS[roll(3)], { lv: roll(5), ...s }); },
+      fail: it => { if (it.skill && !roll(2)) it.skill = 0; if (it.opt && !roll(2)) it.opt--; if (it.lv > 0) it.lv = roll(it.lv); it.dur = items.durability(def(it.id), it.lv, it); } },
+    base1: relic(1, arm, [[CHAOS, 1], [BLESS, 1], [SOUL, 1]], 10000), base2: relic(2, it => kind(it, 23) && it.lv >= 9 && it.opt > 0, [[id(13, 14), 1], [CHAOS, 1]], 5000000),
+    base3: relic(3, it => kind(it, 24, 26, 27) && it.lv >= 9 && it.opt > 0, [[id(13, 52), 1], ...jewels(50)], 10000000), base4: relic(4, it => kind(it, 25) && it.lv >= 13 && it.opt > 0, [[id(13, 466), 1], [CREST, 50], ...jewels(60)], 15000000),
+    base5: relic(5, it => kind(it, 76) && it.lv >= 13 && it.opt > 0, [[id(20, 158), 100], [CREST, 100], ...jewels(100)], 15000000),
+    asa1: { ok: it => it.id === id(20, 114), sub: [], free: [STONE1], charm: true, rate: (it, n) => 5 * (n[0] + 4), zen: () => 1000000, result: WINGS1[0], make: (p, r) => fresh(WINGS1[roll(7)], small(r)) },
+    asa2: { ok: it => it.id === id(20, 115), sub: [], free: [STONE2], charm: true, rate: (it, n) => Math.min(box('Wing2MixMaxRate'), 5 * n[0] + 53), zen: () => 10000000, result: WINGS2[0],
+      make: p => { const i = forClass(2) ? +Object.keys(WINGS2_OF).find(w => WINGS2_OF[w].includes(p.char.cls)) : WINGS2[roll(10)], r = roll(100), k = roll(3); let bits = 0; if (!roll(5)) { bits = draw(def(i).kb, 1); if (roll(2)) bits |= 32; } return fresh(i, { luck: chance(box('Wing2MixLuckRate')) ? 1 : 0, opt: r < [4, 10, 20][k] ? 3 - k : 0, ...(bits && { wing: bits }) }); } },
+    asa3: wing(3, id(20, 116), STONE3, [], box('RelicWing3MixMaxRate'), 10000000, box('Wing3MixLuckRate')), asa3p: wing(3, id(13, 53), STONE3, [[id(13, 52), 1], ...jewels(30)], box('FeatherWing3MixMaxRate'), 10000000, box('Wing3MixLuckRate')),
+    asa4: wing(4, id(20, 117), STONE3, [], box('RelicWing4MixMaxRate'), 20000000, box('Wing4MixLuckRate')), asa4p: wing(4, id(13, 467), STONE3, [[id(13, 466), 1], [CREST, 50], ...jewels(30)], box('FeatherWing4MixMaxRate'), 20000000, box('Wing4MixLuckRate')),
+    asa5: wing(5, id(20, 118), STONE5, [], box('RelicWing5MixMaxRate'), 20000000, box('Wing5MixLuckRate')),
+  };
+  // Melhoria +10 a +15: 0 comum e asa, 1 excelente, de conjunto, nível 380 e do Arcanjo. O que não existe na web (socket, pentagrama) fica de fora.
+  const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : 0; };
+  const step = it => ({ sub: [[BLESS, it.lv - 8], [SOUL, it.lv - 8], [CHAOS, 1]], rate: plus[graded(it)][it.lv - 9] + (it.luck ? lucky[graded(it)] : 0), zen: PLUS_ZEN[it.lv - 9] });
+  const jewelable = it => { const d = def(it.id); if (it.id === id(4, 7) || it.id === id(4, 15) || it.id === id(0, 41)) return false; if (d.ka === 6) return [23, 24, 25, 26, 27, 28, 76, 80, 106].includes(d.kb) || it.id === id(12, 268); return it.id < id(12, 0); };
+  const pend = 'Este item não serve para esta combinação.';
+
+  // O que a tela mostra para o item principal da casa at. n: quantos de cada material dosado; charm: talismãs da sorte; amulet: usa proteção.
+  function quote(p, mix, at, n = [], charm = 0, amulet = false) {
+    const it = isBag(at) ? p.char.items[at] : null; if (!it) return { why: 'Coloque o item principal.' };
+    const row = (i, need, free = false) => ({ id: i, need, have: have(p, i, at), free, name: def(i).name }), luck = Math.max(0, Math.min(CHARMS, charm, have(p, CHARM, at)));
+    if (mix === 'nivel') {
+      if (!jewelable(it) || def(it.id).ka === 32) return { why: pend }; if (it.lv < 9) return { why: 'O item precisa estar em +9 ou mais. Até o +9, use as joias direto no item.' }; if (it.lv > 14) return { why: 'Este item já está em +15.' };
+      const s = step(it), a = AMULETS.find(i => have(p, i, at) > 0), sub = s.sub.map(([i, k]) => row(i, k)), guard = amulet && a !== undefined; return { it, sub, charm: luck, charms: have(p, CHARM, at), amulet: a, guard, rate: Math.min(100, s.rate + luck), zen: s.zen, result: { ...it, lv: it.lv + 1 }, short: sub.some(r => r.have < r.need), warn: !guard };
+    }
+    const m = Object.hasOwn(MIX, mix) ? MIX[mix] : null; if (!m || !m.ok(it)) return { why: pend }; if (m.worth && !items.price(it)) return { why: 'O preço deste item ainda não é calculado na versão web.' };
+    const count = m.free.map((i, k) => Math.max(0, Math.min(255, Number.isInteger(n[k]) ? n[k] : m.start?.[k] ?? 1))).map((c, k) => Math.min(c, have(p, m.free[k], at)));
+    const sub = [...m.sub.map(([i, k]) => row(i, k)), ...m.free.map((i, k) => row(i, count[k], true))], extra = m.charm ? luck : 0, rate = Math.min(100, m.rate(it, count) + extra); return { it, m, sub, count, charm: extra, charms: m.charm ? have(p, CHARM, at) : 0, rate, zen: m.zen(rate), result: { id: m.show?.(p) ?? m.result, lv: 0 }, short: sub.some(r => r.have < r.need) || rate <= 0 };
+  }
+  const place = (p, it) => { const k = items.put(p.char, it); if (k < 0) throw new Error('sem lugar para o resultado'); return k; }, room = (p, i) => { const probe = { items: { ...p.char.items } }; return items.put({ ...p.char, items: probe.items }, { id: i, lv: 0, dur: 1 }) >= 0; };
+  const biggest = list => list.reduce((a, b) => { const [x, y] = [def(a), def(b)]; return y.w * y.h > x.w * x.h ? b : a; });
+  const over = (p, good, t, at) => { save(); purse(p); send(p, { k: 'mixed', good, text: t, at }); };
+  function enchant(p, mix, at, n, charm, amulet) {
+    const q = quote(p, mix, at, n, charm, amulet); if (q.why) return tell(p, q.why); if (q.short) return tell(p, 'Faltam materiais.'); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); const { it } = q;
+    if (mix !== 'nivel') { // o lugar do resultado é conferido antes de cobrar, com o item principal já fora
+      const list = mix === 'arma' ? ARMS : mix === 'asa1' ? WINGS1 : mix === 'asa2' ? WINGS2 : TABLE[+mix[3]] && mix.startsWith('asa') ? TABLE[+mix[3]] : [q.m.result], left = { ...p.char.items }; delete left[at];
+      if (![...new Set([biggest(list), ...list])].every(i => room({ char: { ...p.char, items: left } }, i))) return tell(p, 'Não há espaço no inventário para o resultado.');
+    }
+    p.char.zen -= q.zen; const good = chance(q.rate); for (const r of q.sub) spend(p, r.id, r.need, at); if (q.charm) spend(p, CHARM, q.charm, at);
+    if (mix === 'nivel') {
+      if (q.guard) spend(p, q.amulet, 1, at); if (good) { relevel(it, it.lv + 1); return over(p, true, `Combinação bem-sucedida: ${def(it.id).name} +${it.lv}.`, at); }
+      if (q.guard) { reset(it); return over(p, false, 'A combinação falhou. O amuleto protegeu o item, que voltou a +0.', at); } delete p.char.items[at]; return over(p, false, 'A combinação falhou e o item foi destruído.');
+    }
+    if (!good && q.m.fail) { q.m.fail(it); return over(p, false, 'A combinação falhou e o item perdeu força.', at); } spendMain(p, at); if (!good) return over(p, false, 'A combinação falhou.'); const out = q.m.make(p, q.rate), k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
+  }
+  function spendMain(p, at) { const it = p.char.items[at]; if (qty(it) > 1) it.dur--; else delete p.char.items[at]; }
+
+  // ---- combinação comum: a caixa recebe itens da mochila e a receita sai do que está nela.
+  const ticket = (a, b, out, key, name) => ({ name, need: [[a, 1, 0], [b, 1, 0], [CHAOS, 1]], charm: true, rate: box(key), zen: 500000, out: () => fresh(out, { dur: 1 }) });
+  const potion = (from, out, key, name) => ({ name, need: [[from, 3]], charm: true, rate: box(key + 'SuccessRate'), zen: box(key + 'RequireMoney'), out: () => fresh(out, { dur: 1 }) });
+  const siege = (jewel, lv, zen, name) => ({ name, need: [[jewel, 25, undefined, true]], rate: 100, zen, out: n => fresh(id(14, 7), { lv, dur: n * 10 }) });
+  const REGULAR = [ticket(id(13, 16), id(13, 17), id(13, 18), 'BloodCastleInvitation', 'Capa da invisibilidade (Blood Castle)'), ticket(id(14, 17), id(14, 18), id(14, 19), 'DevilSquareInvitation', 'Convite do Devil Square'), ticket(id(13, 49), id(13, 50), id(13, 51), 'IllusionTempleInvitation', 'Pergaminho de sangue (Illusion Temple)'),
+    { name: 'Fruta', need: [[CREATION, 1], [CHAOS, 1]], charm: true, rate: 90, zen: 3000000, level: 10, out: () => { const r = roll(100); return fresh(id(13, 15), { lv: r < 30 ? 0 : r < 55 ? 1 : r < 75 ? 2 : r < 95 ? 3 : 4, dur: 255 }); } },
+    siege(BLESS, 0, 100000, 'Poção de Bless'), siege(SOUL, 1, 50000, 'Poção de Soul'), potion(id(14, 3), id(14, 35), 'SmallSDPotionMix', 'Poção pequena de SD'), potion(id(14, 38), id(14, 36), 'SDPotionMix', 'Poção de SD'), potion(id(14, 39), id(14, 37), 'LargeSDPotionMix', 'Poção grande de SD')];
+  function match(p, at) {
+    const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean); if (!list.length) return { why: 'Coloque os itens na caixa.' }; const sum = new Map(), low = new Map(); for (const it of list) { sum.set(it.id, (sum.get(it.id) ?? 0) + qty(it)); low.set(it.id, Math.max(low.get(it.id) ?? 0, it.lv)); }
+    const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
+    if (r.need.some(([i, n, , upTo]) => upTo ? sum.get(i) > n : sum.get(i) !== n)) return { name: r.name, why: r.need[0][3] ? 'No máximo 25 joias por vez.' : `Quantidade errada: ${r.need.map(([i, n]) => `${n} ${def(i).name}`).join(', ')}.` };
+    if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (p.char.level < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
+  }
+  function combine(p, at) {
+    const q = match(p, at); if (q.why) return tell(p, q.why); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); const out = q.r.out(q.n), left = { ...p.char.items }; for (const k of new Set(at)) if (isBag(k)) delete left[k];
+    if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); p.char.zen -= q.zen; p.char.items = left; if (!chance(q.rate)) return over(p, false, 'A combinação falhou.'); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
+  }
+
+  // ---- joia largada em cima de um item, ou pilha em cima de pilha igual. null: não é o caso; '': feito; texto: recusa.
+  function polish(p, from, to) {
+    const a = p.char.items[from], b = p.char.items[to]; if (!isBag(from) || from === to || !a || !b) return null; const d = def(a.id);
+    if (a.id === b.id && a.lv === b.lv && d.stack > 1 && isBag(to)) { const n = Math.min(d.stack - qty(b), qty(a)); if (n <= 0) return null; b.dur = qty(b) + n; if (n === qty(a)) delete p.char.items[from]; else a.dur = qty(a) - n; return ''; }
+    if (![BLESS, SOUL, LIFE].includes(a.id)) return null; const no = 'Esta joia não pode ser usada neste item.'; if (!jewelable(b)) return no;
+    if (a.id === BLESS) { if (b.lv >= 6) return 'Jewel of Bless só vai até +6.'; relevel(b, b.lv + 1); }
+    else if (a.id === SOUL) { if (b.lv >= 9) return 'Jewel of Soul só vai até +9.'; relevel(b, roll(100) < (b.luck ? SOUL_LUCK : SOUL_RATE) ? b.lv + 1 : b.lv >= 7 ? 0 : Math.max(0, b.lv - 1)); }
+    else { if (def(b.id).kb === 80) return no; if (b.opt >= TOP) return 'Este item já tem a opção máxima.'; if (!chance(LIFE_RATE)) b.opt = 0; else { if (def(b.id).ka === 6 && !b.opt) kindOf(b); b.opt++; } }
+    spendMain(p, from); return '';
+  }
+  // A primeira Jewel of Life numa asa sorteia o tipo da opção.
+  function kindOf(b) { const kb = def(b.id).kb; let w = b.wing ?? 0; if (kb === 24 || kb === 27) { w &= ~32; if (!roll(2)) w |= 32; } else if ([25, 76, 106].includes(kb)) { w &= ~48; if (!roll(2)) { if (roll(1000) < 400) w |= 16; } else if (roll(1000) < 300) w |= 32; } else if (kb === 28) { w &= ~16; if (!roll(2)) w |= 16; } if (w) b.wing = w; else delete b.wing; }
+
+  const list = v => Array.isArray(v) ? v.slice(0, 32).filter(Number.isInteger) : [];
+  return {
+    MIX, REGULAR, quote, match, polish, jewelable, talk(p, npc) { p.box = npc; send(p, { k: 'goblin' }); },
+    // Pedidos da tela: mix (consulta ou combina) e box (caixa comum).
+    ask(p, d) {
+      if (!p.box || !near(p, p.box)) { p.box = null; send(p, { k: 'goblinbye' }); return tell(p, 'Fale com o Goblin do Chaos primeiro.'); }
+      if (d.k === 'mix') { const mix = String(d.mix ?? ''), at = Number.isInteger(d.at) ? d.at : -1, charm = Number.isInteger(d.charm) ? d.charm : 0; if (d.go === true) return enchant(p, mix, at, list(d.n), charm, d.amulet === true); const { it, m, result, ...q } = quote(p, mix, at, list(d.n), charm, d.amulet === true); return send(p, { k: 'quote', mix, at, ...q, ...(q.sub && { sub: q.sub.map(r => ({ ...r, view: items.view({ id: r.id, lv: 0, dur: 1 }) })) }), ...(result && { result: items.view({ dur: 1, ...result }) }) }); }
+      if (d.go === true) return combine(p, list(d.at)); const { name, why, rate, zen } = match(p, list(d.at)); send(p, { k: 'boxed', name, why, rate, zen });
+    },
+  };
+}

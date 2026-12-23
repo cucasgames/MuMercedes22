@@ -36,7 +36,7 @@ export function describe(it, who, classes, price = '') {
 export async function inventory({ cli, S, system, store, use, changed }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
-  let bag = {}, who = null, classes = [], open = false, held = null, over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0], zen = 0;
+  let bag = {}, who = null, classes = [], open = false, held = null, lent = new Set(), over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0], zen = 0;
   const send = (o, f, ...a) => call(get(o, f), o, ...a.map(lift)), rect = p => isBag(p) ? [GRID[0] + (p - BAG) % COLS * CELL, GRID[1] + Math.floor((p - BAG) / COLS) * CELL, CELL, CELL] : rects.get(p);
   // Retângulo que o item ocupa: na mochila, as casas dele; no corpo, a casa inteira.
   const area = (p, it) => { const r = rect(p); return r && (isBag(p) ? [r[0], r[1], it.w * CELL, it.h * CELL] : r); };
@@ -59,8 +59,8 @@ export async function inventory({ cli, S, system, store, use, changed }) {
     cli.good(it, who.cls).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
   };
   function sync() { changed(); // deixa as imagens iguais ao conteúdo da mochila
-    for (const [p, e] of icons) { const it = held?.from === p ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, mark(it), it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
-    if (open) for (const [k, it] of Object.entries(bag)) { const p = +k, r = area(p, it); if (r && !icons.has(p) && held?.from !== p) icons.set(p, make(goods, 'i' + p, p, it, r)); }
+    for (const [p, e] of icons) { const it = held?.from === p || lent.has(p) ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, mark(it), it.dur, r].join()) { e.node.drop(); icons.delete(p); } }
+    if (open) for (const [k, it] of Object.entries(bag)) { const p = +k, r = area(p, it); if (r && !icons.has(p) && held?.from !== p && !lent.has(p)) icons.set(p, make(goods, 'i' + p, p, it, r)); }
     states();
   }
   // ---- cores das casas
@@ -92,11 +92,14 @@ export async function inventory({ cli, S, system, store, use, changed }) {
     const why = refusal(bag, a, b, who); if (why) { if (WHY[why]) system(WHY[why]); return false; }
     bag[b] = bag[a]; delete bag[a]; waiting = [a, b]; cli.m._poc_item(a, b); return true;
   }
-  function drop() { const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
-  function click(p) { if (held) return drop(); const at = under(p); if (at !== null && !waiting) lift_(at); }
+  // Joia em cima de um item, ou pilha em cima de pilha igual: o servidor resolve e manda a mochila de volta.
+  const JEWELS = [14 * 512 + 13, 14 * 512 + 14, 14 * 512 + 16];
+  function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
+  function drop() { if (waiting || apply()) return; const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
+  function click(p) { if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
-    if (held) return void release(); const a = under(p); if (a === null || waiting) return; if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null);
+    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null);
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }
@@ -123,7 +126,7 @@ export async function inventory({ cli, S, system, store, use, changed }) {
     external, start, toggle, release, get open() { return open; }, get held() { return held; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
     make, paint, width: () => S.w - home.world()[4], tip(html, r, node) { if (!html) return send(tip.o, 'SetInfoPopupClose'); const m = node.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], html); },
-    get zen() { return zen; },
+    get zen() { return zen; }, get who() { return who; }, get classes() { return classes; }, lend(l) { const n = new Set(l); if (n.size === lent.size && [...n].every(p => lent.has(p))) return; lent = n; if (who) sync(); }, // itens que estão na máquina do Chaos
     show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', (zen = data.zen).toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },
     // Conteúdo novo mandado pelo servidor.
     refresh(data) {

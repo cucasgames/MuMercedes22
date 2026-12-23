@@ -72,8 +72,9 @@ export function skills({ cli, S, page, system }) {
     // Uma magia do próprio personagem saiu: mostra o atraso dela na barra.
     used(n) { const k = byId(n); if (k?.delay > 0) { wait.set(n, performance.now() + k.delay); call(get(root(), 'onUseSkillDelay'), root(), lift({ skill: n, delaytime: k.delay })); } },
     // Lança a magia escolhida. target: monstro ou jogador sob o ponteiro, ou 0; tile: casa do mapa (y * 256 + x).
-    cast(target, tile) {
-      const k = byId(chosen); if (!k) { system('Você não tem uma magia escolhida.'); return false; } if (tile < 0 && !target || (wait.get(k.id) ?? 0) > performance.now()) return false; if (k.kind === 'one' && !target) return false;
+    cast(target, tile, spare = false) {
+      const k = byId(chosen); if (spare && k?.kind !== 'help') target = 0; // sem CTRL, magia de ataque não mira em gente
+      if (!k) { system('Você não tem uma magia escolhida.'); return false; } if (tile < 0 && !target || (wait.get(k.id) ?? 0) > performance.now()) return false; if (k.kind === 'one' && !target) return false;
       const b = new Uint8Array(9), v = new DataView(b.buffer); b[0] = 14; v.setUint16(1, k.id, true); v.setUint32(3, target, true); b[7] = tile < 0 ? 0 : tile & 255; b[8] = tile < 0 ? 0 : tile >> 8; send(b); return true;
     },
     // Número com a lista aberta e o ponteiro numa magia: guarda ali. Fora disso a própria tela trata as teclas.

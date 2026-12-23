@@ -65,7 +65,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
     z.event = r; rooms.add(r); return r;
   }
   function close(r) { rooms.delete(r); r.clean(); h.shut(r.z); }
-  const put = (r, p) => { r.people.set(p.id, { p, name: p.name, score: 0, kills: 0, exp: 0, zen: 0, state: 0 }); };
+  const put = (r, p) => { r.people.set(p.id, { p, name: p.name, score: 0, kills: 0, beaten: 0, exp: 0, zen: 0, state: 0 }); };
   const evict = (r, gate) => { for (const e of [...r.people.values()]) if (players.has(e.p.id) && e.p.zone === r.z && !e.p.dead) h.travel(e.p, gate); };
   // Prêmio: no original vai para a mochila, o chão ou o baú de Gremory, que não existe na web. Aqui vai para a mochila e, sem espaço, para o chão.
   function prize(p, file) { const got = drops.bag(file, p.char, p.zone.n), names = []; for (const o of got) { if (o.zen) { p.char.zen = Math.min(items.MAX_ZEN, p.char.zen + o.zen); names.push(`${o.zen.toLocaleString('pt-BR')} de zen`); } else if (o.ruud) { p.char.ruud = (p.char.ruud ?? 0) + o.ruud; names.push(`${o.ruud} ruud`); } else { const d = items.defs.get(o.it.id); names.push(d.name + (o.it.lv ? ' +' + o.it.lv : '')); if (items.put(p.char, o.it) < 0) h.toss(p.zone, p.x, p.y, o, p.char); } } h.purse(p); h.save(); return names; }
@@ -83,8 +83,8 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
     const finish = (win, who) => {
       r.phase = 'end'; const left = Math.max(0, int((r.end - Date.now()) / 1000)); r.end = Date.now() + BT.ToClose * MIN; stage = win ? 5 : stage; r.clean(); for (const e of r.people.values()) disarm(e.p);
       if (win) r.add(GUARDIAN, arch.StartX, arch.StartY, arch.Dir, 0); r.tell(win ? `Missão do Blood Castle cumprida por ${who.name}!` : 'A invasão ao Blood Castle fracassou!'); r.timer('O castelo fecha em', BT.ToClose * MIN);
-      for (const e of r.people.values()) { if (!players.has(e.p.id) || e.p.zone !== r.z) continue; const p = e.p, mine = win && p === who, [g, s, d, t] = BC_EXP[lv]; if (!win) { result(r, p, 'Blood Castle ' + N, ['Fracasso', 'Pontos: -300']); continue; }
-        const exp = (by.gate === p ? g : 0) + (by.statue === p ? s : 0) + (mine ? d : 0) + left * t, zen = BC_ZEN[lv][mine ? 0 : 1]; pay(p, exp, zen); const got = mine ? prize(p, `Event_BloodCastle(${N})_Reward`) : []; result(r, p, 'Blood Castle ' + N, [mine ? 'Vitória' : 'Castelo vencido', `Experiência: ${exp.toLocaleString('pt-BR')}`, `Zen: ${zen.toLocaleString('pt-BR')}`, `Pontos: ${mine ? 1000 : p.dead ? 300 : 600}`, ...got.map(n => 'Prêmio: ' + n)]); }
+      for (const e of r.people.values()) { if (!players.has(e.p.id) || e.p.zone !== r.z) continue; const p = e.p, team = o => !!o && (o === p || !!o.party && o.party === p.party), mine = win && team(who), [g, s, d, t] = BC_EXP[lv]; if (!win) { result(r, p, 'Blood Castle ' + N, ['Fracasso', 'Pontos: -300']); continue; }
+        const exp = (team(by.gate) ? g : 0) + (team(by.statue) ? s : 0) + (mine ? d : 0) + left * t, zen = BC_ZEN[lv][mine ? 0 : 1]; pay(p, exp, zen); const got = mine ? prize(p, `Event_BloodCastle(${N})_Reward`) : []; result(r, p, 'Blood Castle ' + N, [mine ? 'Vitória' : 'Castelo vencido', `Experiência: ${exp.toLocaleString('pt-BR')}`, `Zen: ${zen.toLocaleString('pt-BR')}`, `Pontos: ${mine ? 1000 : p.dead ? 300 : 600}`, ...got.map(n => 'Prêmio: ' + n)]); }
       r.send({ k: 'goal' });
     };
     r.tick = now => {
@@ -139,7 +139,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
       r.phase = 'end'; r.end = Date.now() + CT.TownSpawn * MIN; r.clean(); r.timer('O castelo fecha em', CT.TownSpawn * MIN); r.send({ k: 'goal' });
       for (const e of r.living()) grade(e, e === win);
     };
-    const grade = (e, won) => { const exp = e.kills * CC_EXP[lv][1]; pay(e.p, exp, 0); const got = won ? prize(e.p, `Event_ChaosCastle(${N})_Reward`) : []; result(r, e.p, 'Chaos Castle ' + N, [won ? 'Vitória! Os espíritos dos guardas foram libertos.' : 'Você não completou a missão. Tente de novo.', `Monstros vencidos: ${e.kills}`, `Experiência: ${exp.toLocaleString('pt-BR')}`, ...got.map(g => 'Prêmio: ' + g)]); };
+    const grade = (e, won) => { const exp = e.kills * CC_EXP[lv][1] + e.beaten * CC_EXP[lv][0]; pay(e.p, exp, 0); const got = won ? prize(e.p, `Event_ChaosCastle(${N})_Reward`) : []; result(r, e.p, 'Chaos Castle ' + N, [won ? 'Vitória! Os espíritos dos guardas foram libertos.' : 'Você não completou a missão. Tente de novo.', `Monstros vencidos: ${e.kills}`, `Pessoas vencidas: ${e.beaten}`, `Experiência: ${exp.toLocaleString('pt-BR')}`, ...got.map(g => 'Prêmio: ' + g)]); };
     // O chão das beiradas cai conforme restam menos de pé: quem está em cima é puxado para dentro.
     const shrink = to => { while (ring < to) { const l = CC_RINGS[ring++], [a, b, c, d] = CC_SAFE[ring], pull = e => { if (!l.some(q => inside(e.x, e.y, q))) return; let x = Math.min(c, Math.max(a, e.x)), y = Math.min(d, Math.max(b, e.y)); if (r.z.world.attr(x, y) & 8) [x, y] = r.z.mobs.free(a, b, c - a, d - b) ?? [x, y]; h.shove(e, x, y); }; for (const e of r.living()) pull(e.p); foes().forEach(pull); r.area(l, 8, true); h.sweep(r.z, o => !inside(o.x, o.y, [a, b, c, d])); r.tell('O chão do castelo está desabando!'); } };
     r.tick = now => {
@@ -147,7 +147,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
       if (r.phase === 'count') { if (now < r.end) return; r.phase = 'play'; r.end = now + CT.Duration * MIN; r.area([CC_ALL], 1, false); for (const e of r.living()) count(e.p, CC); crowd(); r.tell(`O Chaos Castle ${N} começou!`); r.timer('Tempo restante', r.end - now); return goal(); }
       if (r.phase === 'end') { if (now < r.end) return; evict(r, OUT.end[CC]); return close(r); }
       if (now - second < SEC) return; second = now; for (const e of r.living()) if (pit(e.p)) h.slay(e.p, 'Você caiu do castelo.'); for (const m of foes()) if (pit(m)) h.vanish(r.z, m);
-      const l = r.living(), left = foes().length, n = l.length + left; if (!l.length) return finish(null); if (l.length === 1 && !left) return finish(l[0]); if (now >= r.end) return finish(left ? null : l.reduce((a, b) => b.kills > a.kills ? b : a));
+      const l = r.living(), left = foes().length, n = l.length + left; if (!l.length) return finish(null); if (l.length === 1 && !left) return finish(l[0]); if (now >= r.end) return finish(left ? null : l.reduce((a, b) => b.beaten + b.kills * 2 > a.beaten + a.kills * 2 ? b : a));
       shrink(n > 40 ? 0 : n > 30 ? 1 : n > 20 ? 2 : 3); goal(); if (!warned && r.end - now <= 30 * SEC) { warned = true; r.send({ k: 'count', title: 'Fim em', n: int((r.end - now) / 1000) }); }
     };
     // Metade dos monstros explode ao morrer e lança quem está perto; quem cai em um buraco morre.
@@ -155,6 +155,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
       for (let i = 0; i < 5; i++) { const sign = v => v ? Math.sign(v) : rand(2) ? 1 : -1; let far = [lo + rand(hi - lo + 1), lo + rand(hi - lo + 1)]; far[rand(2)] = Math.max(0, lo - rand(2)); const X = p.x + sign(dx) * far[0], Y = p.y + sign(dy) * far[1], a = r.z.world.attr(X, Y); if (a & 6) continue; x = X; y = Y; fell = !!(a & 8); break; }
       h.hurt(p, BLOW_DMG[d], m); if (p.dead) continue; if (x !== p.x || y !== p.y) h.shove(p, x, y); if (fell) h.later(400, () => { if (players.has(p.id) && !p.dead && p.zone === r.z) h.slay(p, 'Você foi lançado para fora do castelo.'); }); } };
     r.slain = (p, m, hurt) => { if (rand(2)) blast(m); const top = r.people.get(hurt.reduce((a, b) => b[1] > a[1] ? b : a)[0]); if (top) top.kills++; const n = carry.get(m); if (n) h.toss(r.z, m.x, m.y, { it: { id: n, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } }, top?.p.char); goal(); };
+    r.beat = p => { const e = r.people.get(p.id); if (e && r.phase === 'play') e.beaten++; };
     r.noDrop = true; r.died = p => { const e = r.people.get(p.id); if (e && r.phase === 'play') grade(e, false); }; return r;
   }
 

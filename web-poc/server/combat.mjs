@@ -25,7 +25,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const f = new RegExp(`ID="${n}" Data="([^"]*)"`).exec(formulas)?.[1]; if (!f || /[^\d+\-*/().%d]/.test(f)) throw new Error('Fórmula de experiência não entendida: ' + n); let i = 0; return new Function('a', `return ${f.replace(/%d/g, () => `a[${i++}]`)};`);
   });
   const rate = +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
-  const pk = read('PlayerKillSystem.xml'), zenLoss = +/<PK Level="3"[^>]*ZenDeductionRateOnMonsterKill="(\d+)"/.exec(pk)[1], ranges = [.../<ExpDeduction>\s*<PK Level="3">([\s\S]*?)<\/PK>/.exec(pk)[1].matchAll(/Start="(\d+)" End="(\w+)" DeductionRate="(\d+)"/g)].map(m => [+m[1], m[2] === 'MAX' ? Infinity : +m[2], +m[3]]);
+  const pk = read('PlayerKillSystem.xml').replace(/<!--[\s\S]*?-->/g, ''), zenLoss = (n, k) => +new RegExp(`<PK Level="${n}"[^>]*ZenDeductionRateOn${k}Kill="(\\d+)"`).exec(pk)[1], losses = [3, 4, 5, 6].map(n => ({ zen: [zenLoss(n, 'Monster'), zenLoss(n, 'Player')], ranges: [...new RegExp(`<PK Level="${n}">([\\s\\S]*?)</PK>`).exec(pk)[1].matchAll(/Start="(\d+)" End="(\w+)" DeductionRate="(\d+)"/g)].map(m => [+m[1], m[2] === 'MAX' ? Infinity : +m[2], +m[3]]) }));
 
   // Fórmulas numeradas do FormulaData.xml: bloco, número e valores.
   const book = read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''), made = new Map(), formula = (tag, n, ...v) => {
@@ -103,10 +103,10 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     if (c.level >= maxLevel) return false; c.exp = (c.exp ?? 0) + exp; if (c.exp < next(c.level)) return false;
     c.exp = next(c.level); c.level++; c.points = (c.points ?? 0) + points[c.cls]; c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
   }
-  // Morrer para um monstro, a partir do nível 11: parte da experiência do nível e 4% do zen.
-  function lose(c, next) {
-    const lost = { exp: 0, zen: 0 }, r = ranges.find(([a, b]) => c.level >= a && c.level <= b); if (!r) return lost; const low = next(c.level - 1), had = c.exp ?? 0;
-    c.exp = Math.max(low, had - int((next(c.level) - low) * r[2] / 1000)); lost.exp = had - c.exp; lost.zen = int(c.zen / 100 * zenLoss); c.zen -= lost.zen; return lost;
+  // Morrer, a partir do nível 11: parte da experiência do nível, maior para quem é fora da lei, e do zen (só se foi um monstro que matou).
+  function lose(c, next, level = 3, player = false) {
+    const lost = { exp: 0, zen: 0 }, { ranges, zen } = losses[Math.max(3, Math.min(6, level)) - 3], r = ranges.find(([a, b]) => c.level >= a && c.level <= b); if (!r) return lost; const low = next(c.level - 1), had = c.exp ?? 0;
+    c.exp = Math.max(low, had - int((next(c.level) - low) * r[2] / 1000)); lost.exp = had - c.exp; lost.zen = int(c.zen / 100 * zen[+player]); c.zen -= lost.zen; return lost;
   }
   // Recuperação por segundo, conforme o tempo desde o último golpe dado ou recebido, até o nível 100.
   const heal = (level, idle) => level > 100 || idle < 10000 ? 0 : idle < 15000 ? 1 : idle < 25000 ? 5 : 10;
@@ -116,5 +116,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
     c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
   }
-  return { rate, raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
+  // Asa de quem recebe o golpe de outro jogador.
+  const shelter = (s, dmg) => s.wing ? int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, 0)) / 100) : dmg;
+  return { shelter, rate, raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
 }

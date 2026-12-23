@@ -482,3 +482,41 @@ Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no l
 **Fora desta etapa:** grupo, combate entre jogadores no Chaos Castle, Doppelganger, Illusion Temple, Labirinto, Kalima, Kanturu, Raklion, chefes, guerras, as demais invasões, os pontos de evento e os pedaços que voam quando o portão quebra.
 
 **Provas.** `node tests/events.test.mjs` joga os cinco eventos no servidor. `node tests/events.mjs bc` faz as missões na página até a entrega ao Arcanjo, com os golpes aplicados pelo teste e não por cliques. O mesmo comando aceita `janela`, `ds`, `cc` e `ig`. Para testar sem esperar o horário: `/evento bc 30` no chat. Nada foi comparado com o cliente original em execução.
+
+## 21. Grupo, PvP, PK, duelo, guilda e máquina do Chaos
+
+**Prontos:** grupo, combate entre jogadores, assassino e herói, duelo, guilda e o Goblin do Chaos, com as telas originais do cliente. As regras vêm dos arquivos e do código do servidor; as telas e cores, do `main.exe`.
+
+**Máquina do Chaos.** O Goblin (238) fica em Noria (180,103). Há três usos:
+
+- melhoria de +9 até +15, com talismã da sorte e Talisman of Chaos Assembly;
+- armas do Chaos e asas, da 1ª à 5ª;
+- combinação comum: ingressos do Blood Castle, Devil Square e Illusion Temple, fruta, poções de Bless e Soul e poções de SD.
+
+Bless, Soul e Life também funcionam arrastadas sobre o item na mochila. O servidor calcula a chance, cobra o zen, sorteia e entrega. A página só mostra.
+
+**Divergência entre os dois lados.** O `mix.bmd` do cliente mostra 900.000 de zen no ingresso do Devil Square; o servidor cobra 500.000. Vale o servidor.
+
+**Corrigidos no caminho**
+
+- um texto na frente de um botão da tela engolia o clique, e a lista de combinações não respondia ao mouse;
+- a primeira casa do emblema da guilda na paleta é o vazio;
+- três testes falhavam por sorte: o das magias lia a mana depois da recuperação natural; o do PvP e o do Chaos Castle deixavam a pessoa morrer. As regras do jogo estavam certas.
+
+**Escolhido por nós ou estimado**
+
+- matar o assassino diretamente também conta para virar herói; no código original uma verificação anterior (`user.cpp:8063`) sai antes disso;
+- o convite para a guilda vale 30 s; o do grupo usa os 5 s do original;
+- o placar do duelo fica no centro e a senha da guilda usa um formulário;
+- os itens da combinação continuam na mochila, e o resultado vai direto para ela;
+- os textos em português são resumos nossos;
+- os sons `eMix` (sucesso) e `eBreak` (falha) foram escolhidos pelo nome.
+
+**Fora desta etapa**
+
+- Guilda: aliança, rival, guerra e a exigência de Gens. Duelo: plateia e o bônus do vencedor. Grupo: ícones de efeitos dos companheiros.
+- Chaos: itens 380, harmonia, socket, pentagrama, brincos, Fenrir, cavalo, corvo, mastery, pedra mágica e lapidária, e as combinações de monstro e de evento.
+- As opções especiais das asas ficam guardadas no item, mas ainda não mudam o combate nem aparecem na dica.
+- As poções de Bless e Soul e a fruta são criadas, mas ainda não têm uso.
+
+**Provas.** `tests/people.test.mjs` e `tests/chaos.test.mjs` conferem as regras no servidor. Em 3.000 tentativas, a melhoria para +10 deu cerca de 60%, igual ao configurado. `tests/people.mjs` e `tests/chaos.mjs` usam as telas no Chrome e tiram as fotos. `/teste chaos` dá os materiais e só existe na PoC. Nada foi comparado com o cliente original rodando.

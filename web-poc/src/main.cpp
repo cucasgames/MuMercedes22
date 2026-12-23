@@ -549,7 +549,7 @@ API void poc_move(int x, int y) { if (!online) return; world::Target(x, y); uint
 API void poc_item(int from, int to) { if (!online) return; uint8_t b[3] = {4, (uint8_t)from, (uint8_t)to}; emscripten_websocket_send_binary(sock, b, 3); }
 
 // Pedido já montado pela página (loja).
-API void poc_send(const uint8_t* d, int n) { if (n > 0 && (d[0] == 5 || d[0] == 10)) prey = 0; if (online && n > 0 && n <= 64) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
+API void poc_send(const uint8_t* d, int n) { if (n > 0 && (d[0] == 5 || d[0] == 10)) prey = 0; if (online && n > 0 && n <= 250) emscripten_websocket_send_binary(sock, const_cast<uint8_t*>(d), n); }
 
 // Ataca um monstro: o servidor leva o personagem até ele e bate uma vez. Repete ao fim de cada golpe, até o monstro morrer ou o jogador mandar outra coisa.
 API void poc_attack(uint32_t id) { if (!online) return; prey = id; Send(9, id); }

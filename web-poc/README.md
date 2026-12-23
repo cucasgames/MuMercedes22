@@ -18,6 +18,8 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
     node tests/travel.mjs    # janela de viagem (M), favoritos e tela de espera
     node tests/events.mjs bc # eventos na página: janela, bc, ds, cc, ig (no jogo, CTRL+T abre a janela)
+    node tests/people.mjs grupo # grupo, guilda, pvp ou duelo, com dois jogadores
+    node tests/chaos.mjs     # Goblin do Chaos na página (no jogo, /teste chaos dá os materiais)
     node tests/worlds.mjs 0 3 # entra e fotografa um terço dos mapas (0, 1 e 2)
     node tools/objetos.cjs   # relê do main.exe as regras dos objetos de cada mapa
     node tests/hud.mjs       # HUD, minimapa e conversa entre dois jogadores

@@ -515,3 +515,33 @@ Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterIn
 | Pasta do mapa 32 | `0x01638975` | usa a do 9 |
 | Alinhamento das telas | `0x00813228`, `0x0081250E`, `0x00813A6F` | EventMapEntranceUI 0, TimeCounter 9, EventMapRoundCount 0 |
 | Avisos do centro (`hudNotice`) | `0x009DD9FF`, `0x009DDB98`, cores `0x009DDE02` | `addText` e `addEventMapText`; a tela EventMapProgressInfo nunca é criada |
+
+### Grupo, PvP, guilda e Chaos (S22 Part 1-3, leitura estática de `unpacked_main.exe`)
+
+| O quê | Endereço | Nota |
+| --- | --- | --- |
+| Cor do nome por situação de PK | `0x009EF325` | 0 `#96FFF0`, 1 `#568CEE`, 2 `#8CB1EE`, 3 `#FFDC00`, 4 `#FF9600`, 5 `#FF4400`, 6 ou mais `#FF0000` |
+| Nome da guilda sobre a pessoa | `0x009EC560` | `< %s >`, tamanho 12 |
+| Tela de combinação, melhoria | `0x00A9F700` | textos 2336, 5326, 5587 e 591 |
+| Tela de combinação, asas | `0x00AA7400` a `0x00AA8900` | textos 6195 a 6219, 6235 a 6249 e 6317 a 6319 |
+| Leitor do `mix.bmd` (`CMixRecipeMgr`) | `0x00A8849B` | formato abaixo |
+| Sons | `0x01654930`, `0x01654FD6`, `0x01654C33`, `0x01617A52` | `eMix`, `eBreak`, `eGem`, `nMix` |
+
+**Tipos de conversa:** 1 geral, 2 sussurro, 3 sistema, 5 grupo, 6 guilda, 7 aliança, 9 Gens.
+
+**Telas:** `g_mcPartyFrame`, `g_mcCommandWindow`, `g_mcDuel`, `g_mcDuelWatch`, `g_mcGuildCreate`, `g_mcGuildInfo`, `g_mcGuildPosition`, `g_mcMixGoblinSel`, `g_mcMixInven`, `g_mcMUMix`. Na `g_mcMUMix`, as páginas são `mcItemMixPage` (melhoria) e `mcWingMixPage` (asas). `SetSlotUIInfo(tipo, índice, x, y, largura, altura)` informa cada casa: tipo 0 principal, 1 material, 2 auxiliar, 3 resultado.
+
+**`mix.bmd`.** XOR `FC CF AB`, reiniciado em cada bloco. Cabeçalho de 88 bytes com 22 contagens; depois 3330 registros de 928 bytes.
+
+| Posição | Campo |
+| --- | --- |
+| 0, 4 | índice e código |
+| 12, 16, 20 / 24, 28 / 36 | textos do nome, da descrição e do aviso |
+| 48, 52 / 56 | tamanho e nível |
+| 60, 64 | tipo e valor do zen |
+| 68, 72 + k × 8 | quantidade de termos da chance e os termos |
+| 328, 332 a 334 | chance máxima e opções |
+| 348 + k × 72 | ingrediente: tipo mínimo e máximo; nível `+28` e `+32`; opção `+36` e `+40`; durabilidade `+44` e `+48`; quantidade `+60` e `+64`; marcas `+68` |
+| 924 | quantidade de ingredientes |
+
+Grupos: 0 Goblin, 2 itens 380, 3 castelo, 4 corvo e cavalo, 5 a 7 harmonia, 8 cartas, 9 cerejeira, 10 e 11 pedras, 12 de +10 a +15, 13 bordo, 14 arma do Chaos, 15 asas, 16 asas de monstro, 17 limitadas, 18 sobrevivência, 19 cartas de habilidade, 20 e 21 mastery.
