@@ -4,3 +4,5 @@ dist/
 results/*.tmp
 dados/
 results/*.tmp.png
+results/*.tmp.json
+tests/*.tmp.mjs

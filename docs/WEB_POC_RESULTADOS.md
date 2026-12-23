@@ -412,3 +412,43 @@ Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no l
 **Correção no intérprete das telas.** `NaN` agora conta como igual a `NaN`: a lista original nasce sem dados e só para de chamar a si mesma nessa comparação.
 
 **Provas.** `npm test` confere bônus, poder, pontos, recusas e mensagens. `node tests/character.mjs [classe]` compara a tela com a conta do servidor, soma pontos no botão e fotografa em `results/ficha*.png`; passou com Dark Wizard, Dark Knight e Dark Lord. Nada foi comparado com o cliente original em execução.
+
+## 19. Todos os mapas, viagem e tela de espera
+
+**O que entrou.** 129 mapas com colisão, portões, monstros, NPCs e armadilhas nos lugares do servidor (15.689 monstros, 183 NPCs, 271 armadilhas, 634 portões). A tecla **M** abre a janela de viagem original (`MoveCommand.ozg`), com 70 destinos e até cinco favoritos, guardados no navegador.
+
+**Tela de espera.** Aparece em toda troca de mapa, com o nome do destino e a porcentagem. Média de 0,56 s nos 129 mapas neste computador, sem rede no meio; o pior levou 2,3 s. Memória máxima: 120 MB no WASM e 326 MB estimados na placa de vídeo.
+
+**Uma fonte para cada coisa.**
+
+| O quê | De onde vem |
+| --- | --- |
+| mapas, portões, destinos, nível e zen | arquivos do servidor, comparados com os do cliente |
+| pasta, pisos, capim, luz e pisos que se movem em cada mapa | `main.exe` (endereços na wiki) |
+| brilho, transparência e malhas escondidas de cada objeto | `main.exe` executado no emulador: `tools/objetos.cjs` gera `web/objetos.json` (8.843 objetos) |
+| modelo, roupa, armas, tamanho e ritmo de cada monstro e NPC | `main.exe` executado no emulador: `tools/monstros.cjs` e `tools/monstros-pagina.mjs` geram `web/monstros.json` (481 fichas) |
+
+**Cliente e servidor discordam** no nível mínimo de vários destinos (Arena 50 e 1; Devias 20 e 10; Dungeon 30 e 20; Tarkan 140 e 130, sempre cliente e servidor). Vale o servidor. `node tests/maps.test.mjs` lista todos. Em 451 portões os cantos vêm invertidos de um lado para o outro; a área é a mesma.
+
+**Fora desta etapa**
+
+- 21 mapas que só existem no servidor, sem cenário neste cliente: 32, 35, 43, 44, 54, 55, 59, 60, 61, 75 a 78, 92, 96, 101, 107, 108, 109, 111 e 115;
+- mapas de instância (147 em diante), que o servidor cria por grupo;
+- **eventos**: ficam para depois, por decisão do proprietário. Hoje os mapas de evento têm só o cenário. No servidor original eles são divididos (`configread.cpp`): Regular (Blood Castle, Devil Square, Chaos Castle, Kanturu, Raklion, Doppelganger e outros), Siege (Castle Siege, Castle Deep, Crywolf), Market (Illusion Temple), Arca, Instance (Imperial Guardian, Labyrinth e missões da 4ª e 5ª classe) e BattleCore. A versão web tem um servidor só, equivalente ao Regular;
+- entradas próprias de Kalima e Arena, e Vulcanus, que depende de Gens;
+- magias próprias dos monstros: por enquanto só o golpe comum.
+
+**Escolhido por nós ou estimado**
+
+- mapas 65 a 68: o cliente não traz o código que esconde as caixas de marcação do Doppelganger; usamos a regra que ele aplica no 82. Ele também só registra essa regra no 82, embora ela diga valer de 82 a 90;
+- onde falta o arquivo de luz (65 a 68, 73, 74 e outros) a luz é branca; o 65 fica claro demais;
+- brilhos amostrados por 4 segundos; os sorteados, fora de Lorencia, ficam parados;
+- fichas do NPC 257 e do ritmo do 891 conferidas à mão. O objeto 181 do mapa 136 usa a regra comum, porque a leitura dele não termina.
+
+**Não reproduzido:** reflexos de cromo, sombras e ondas por cima das malhas, vento e ondulação próprios de cada mapa, partículas e bichos fora de Lorencia, música por mapa, e as variações dos mapas 30, 34 e 39 conforme o estado do evento.
+
+**Arquivos ausentes no próprio cliente:** 76 mapas pedem ao menos um arquivo que não existe, quase sempre textura de arma ou piso. Nada foi inventado no lugar.
+
+**Correções no intérprete das telas.** Classe que herda de `Array` agora nasce com tamanho zero. Sem isso, a lista de favoritos vazia se dizia cheia.
+
+**Provas.** `npm test` confere mapas, portões, viagens e fichas. `node tests/travel.mjs` marca favorito, viaja pela janela e confere a espera. `node tests/worlds.mjs 0 3` (e 1 3, 2 3) entra nos 129 mapas e fotografa: 129 sem erro na página. As fotos foram olhadas em miniatura, num só ponto de cada mapa. Nada foi comparado com o cliente original em execução.

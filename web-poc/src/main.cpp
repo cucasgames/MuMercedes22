@@ -319,7 +319,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
-    else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || d[0] == 20 || d[0] == 21) ToPage(d, (int)n);
+    else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || (d[0] >= 20 && d[0] <= 23)) ToPage(d, (int)n);
     return true;
 }
 void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }

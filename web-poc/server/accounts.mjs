@@ -18,7 +18,7 @@ export function loadRules(repo) {
   const sql = fs.readFileSync(path.join(repo, 'Database/08_Seed_DefaultData.sql'), 'utf8'), from = sql.indexOf('INSERT INTO @Classes VALUES');
   const classes = [...sql.slice(from, sql.indexOf('INSERT INTO dbo', from)).matchAll(/\(([\d., ]+)\)[,;]\s*\/\*\s*(.+?)\s*\*\//g)].map(m => {
     const v = m[1].split(',').map(Number);
-    return { id: v[0] >> 4, name: m[2], str: v[1], agi: v[2], vit: v[3], ene: v[4], cmd: v[5], life: v[6], mana: v[7] };
+    return { id: v[0] >> 4, name: m[2], str: v[1], agi: v[2], vit: v[3], ene: v[4], cmd: v[5], life: v[6], mana: v[7], gate: v[15] };
   });
   if (classes.length !== 16 || classes.some((c, i) => c.id !== i)) throw new Error('DefaultClassType: esperava 16 classes');
   for (const c of classes) c.minLevel = c.id < 3 ? 0 : num(MIN_KEYS[c.id - 3] + 'CreateMinLevel');

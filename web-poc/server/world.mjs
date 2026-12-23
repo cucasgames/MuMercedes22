@@ -2,22 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function loadWorld(dataDir) {
-  const att = fs.readFileSync(path.join(dataDir, 'Map/Terrains/00_Lorencia.att'));
-  if (att.length !== 3 + 65536) throw new Error('00_Lorencia.att com tamanho inesperado');
+export function loadWorld(dataDir, file) {
+  const att = fs.readFileSync(path.join(dataDir, 'Map/Terrains', file));
+  if (att.length !== 3 + 65536) throw new Error(file + ' com tamanho inesperado');
   // MapClass.cpp: índice y*256+x; bits 4 e 8 impedem a passagem.
-  const attr_ = (x, y) => att[3 + y * 256 + x];
+  const attr = (x, y) => x < 0 || y < 0 || x > 255 || y > 255 ? 12 : att[3 + y * 256 + x];
   const walkable = (x, y) => x >= 0 && y >= 0 && x < 256 && y < 256 && (att[3 + y * 256 + x] & 12) === 0;
-
-  const attr = (tag, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
-  const find = (file, re) => { const m = re.exec(fs.readFileSync(file, 'latin1')); if (!m) throw new Error(`Registro ausente em ${file}`); return m[0]; };
-  const gateFile = fs.readdirSync(dataDir, { recursive: true }).find(f => path.basename(f) === 'GateSettings.xml');
-  const gate = find(path.join(dataDir, gateFile), /<Gate Index="17"[^>]*>/);
-  const n = k => Number(attr(gate, k));
-  return {
-    att, attr: attr_, walkable,
-    spawn: { x0: n('StartX'), y0: n('StartY'), x1: n('EndX'), y1: n('EndY') },
-  };
+  return { att, attr, walkable };
 }
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]];

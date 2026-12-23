@@ -4,11 +4,11 @@ Data: 22/12/2026. "Lido" quer dizer que o arquivo abre e o conteúdo é reconhec
 
 | Pasta | Arquivos | Lido | No jogo |
 | :--- | ---: | :--- | :--- |
-| `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 87 mapas abrem com `?mundo=N`; só Lorencia tem servidor |
+| `World*` (88 mapas) | | 87 mapas; `World116` só tem o arquivo de atributos | 129 mapas com servidor (vários dividem a mesma pasta) |
 | `Object*` (85 pastas) | 18.650 | Modelos e texturas | Junto com cada mapa |
 | `Player` | 1.318 | Sim | Corpo inicial das 16 classes |
-| `Monster` | 2.243 | Sim | 1 monstro |
-| `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Não |
+| `Monster` | 2.243 | Sim | Todos os monstros dos 129 mapas |
+| `NPC` | 444 | Sim, menos `BloodCastle01.bmd` | Todos os NPCs dos 129 mapas |
 | `Item` | 15.434 | Sim, menos `rockinghorsepet_evol.bmd` | Armas, escudos, armaduras, asas e poções do conjunto de teste; os demais abrem pelo mesmo caminho, sem conferência um a um |
 | `Skill` | 652 | Sim, menos `CW_Bow_Skill.bmd` | Não |
 | `Effect` | 1.598 | Modelos e texturas; 415 `.ein` não | Não |
@@ -41,7 +41,7 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 - **Relevo:** há dois formatos (8 e 24 bits). Em 74 mapas a altura bate com a dos objetos. Nos 13 restantes a diferença passa de 60 unidades (World11, 25, 34, 39, 40, 58, 64, 66, 92, 94, 133, 135 e 138); pode ser só objeto suspenso, falta olhar.
 - **Nomes dos objetos:** a tabela de Lorencia veio do `main.exe`. Nos outros mapas foi usado `Object{número+1}.bmd`; 281 modelos não foram achados, o que pode indicar nomes próprios.
 - **Mais incompletos:** World130, 6, 129 e 131. `World6` não tem pasta `Object6`.
-- **Efeitos por mapa:** luzes, brilhos e partículas ainda não seguem as regras de cada mapa. Alguns objetos aparecem pretos ou brancos demais.
+- **Regras por mapa:** pastas, pisos, capim, brilhos e malhas escondidas agora vêm do `main.exe` (seção 19 de `WEB_POC_RESULTADOS.md`). Os números acima são da primeira importação. Partículas e bichos só existem em Lorencia.
 
 ## Ordem sugerida
 
@@ -50,4 +50,4 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`: **feito** para o inventário e o corpo. Brilhos, auras e capas: **feito** (menos as de pano). Itens no chão: **feito**. Faltam animais de estimação.
 5. `Skill` e `Effect`: **em parte**, com 41 magias, efeitos e sons gravados do código do `main.exe`. Faltam as outras magias. `Sound` e `Music`: em parte.
-6. Demais mapas, um por um, com colisão e portões no servidor.
+6. Demais mapas, com colisão, portões, monstros e NPCs no servidor: **feito** (129). Eventos ficam para depois.

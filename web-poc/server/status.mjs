@@ -4,7 +4,7 @@ import path from 'node:path';
 const ORDER = ['WIZARD', 'KNIGHT', 'ELF', 'GLADIATOR', 'DARKLORD', 'SUMMONER', 'RAGEFIGHTER', 'GROWLANCER', 'RUNEWIZARD', 'SLAYER', 'GUNCRUSHER', 'LIGHTWIZARD', 'LEMURIAMAGE', 'ILLUSIONKNIGHT', 'ALCHEMIST', 'CRUSADER'];
 const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'], VARS = ['Strength', 'Dexterity', 'Vitality', 'Energy', 'Leadership', 'Level'];
 
-export function loadStatus(dataDir, map) {
+export function loadStatus(dataDir) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), calc = read('Scripts/Character/CalcCharacter.lua'), ini = read('CalcCharacter.ini');
   // Só aceita contas com números e os atributos: nada além disso do arquivo Lua é executado.
   const formula = (text, where) => { if (!text || /[^\d\s.+*/()A-Za-z-]/.test(text) || (text.match(/[A-Za-z]+/g) ?? []).some(w => !VARS.includes(w))) throw new Error('Fórmula não entendida: ' + where); return new Function(...VARS, `return ${text};`); };
@@ -20,9 +20,9 @@ export function loadStatus(dataDir, map) {
   const base = num(/local Exp = (.+)/.exec(table)?.[1]), high = num(/Exp = Exp \+ (.+)/.exec(table)?.[1]), limit = +/Level > (\d+)/.exec(table)[1];
   const exp = L => L < 1 ? 0 : base(0, 0, 0, 0, 0, L) + (L > limit ? high(0, 0, 0, 0, 0, L) : 0);
 
-  const tags = [...read('Map/MiniMap.xml').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<Tag ([^>]*)\/>/g)].map(m => Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(a => [a[1], a[2]]))).filter(t => +t.MapNumber === map);
+  const tags = [...read('Map/MiniMap.xml').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<Tag ([^>]*)\/>/g)].map(m => Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(a => [a[1], a[2]])));
   // Os mesmos dois grupos de SendNPCInfo.cpp: portais (0) e NPCs (1). SyncType 2 só aparece com o NPC no mapa.
-  const marks = present => tags.filter(t => !t.NPCIndex || t.SyncType === '1' || (t.SyncType === '2' && present(+t.NPCIndex))).map(t => { const live = t.SyncType === '2' && present(+t.NPCIndex); return { type: t.NPCIndex ? 1 : 0, key: +t.Id, state: +(t.DisplayType ?? 1), text: t.Name, x: live ? live.x : +t.X, y: live ? live.y : +t.Y }; });
+  const marks = (map, present) => tags.filter(t => +t.MapNumber === map && (!t.NPCIndex || t.SyncType === '1' || (t.SyncType === '2' && present(+t.NPCIndex)))).map(t => { const live = t.SyncType === '2' && present(+t.NPCIndex); return { type: t.NPCIndex ? 1 : 0, key: +t.Id, state: +(t.DisplayType ?? 1), text: t.Name, x: live ? live.x : +t.X, y: live ? live.y : +t.Y }; });
 
   // Sem item nem magia: AG e defesa cortam a fração e a defesa cai pela metade (ObjCalCharacter.cpp); o SD é CalcShieldPoint.
   const status = c => {

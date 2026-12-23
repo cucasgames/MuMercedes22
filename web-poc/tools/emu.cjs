@@ -34,7 +34,7 @@ function gen(op, o, at) {
     case 'imul': return o.length === 3 ? set(o[0], `Math.imul(${g(1)},${g(2)})`) : o.length === 2 ? set(o[0], `Math.imul(${g(0)},${g(1)})`) : `t=Number(BigInt(r[0])*BigInt(${g(0)})>>32n);r[0]=Math.imul(r[0],${g(0)});r[2]=t;`; case 'mul': return `t=BigInt(r[0]>>>0)*BigInt(${g(0)}>>>0);r[0]=Number(t&0xffffffffn)|0;r[2]=Number(t>>32n)|0;`;
     case 'idiv': return `t=${g(0)}||1;u=r[0];r[0]=u/t|0;r[2]=u%t;`; case 'div': return `t=${g(0)}>>>0||1;u=r[0]>>>0;r[0]=u/t|0;r[2]=u%t|0;`; case 'leave': return 'r[4]=r[5];r[5]=e.r32(r[4]);r[4]+=4;';
     case 'xchg': return `t=${g(0)};u=${g(1)};${set(o[0], 'u')}${set(o[1], 't')}`; case 'bt': return `c=(${g(0)}>>>(${g(1)}&31)&1)?0:1;d=1;e.k=0;`;
-    case 'rep': case 'stosd': case 'stosb': case 'movsb': return /stos/.test(op + o.join()) ? `e.fill(${/byte|stosb/.test(op + o.join()) ? 1 : 4},${op === 'rep' ? 1 : 0});` : `e.copy(${/byte|movsb/.test(op + o.join()) ? 1 : 4},${op === 'rep' ? 1 : 0});`;
+    case 'rep': case 'stosd': case 'stosb': case 'stosw': case 'movsb': return /stos/.test(op + o.join()) ? `e.fill(${/byte|stosb/.test(op + o.join()) ? 1 : /word ptr|stosw/.test(op + o.join()) && !/dword/.test(o.join()) ? 2 : 4},${op === 'rep' ? 1 : 0});` : `e.copy(${/byte|movsb/.test(op + o.join()) ? 1 : 4},${op === 'rep' ? 1 : 0});`;
     case 'movsd': if (/es:|\[edi\]/.test(o[0] ?? 'es:')) return 'e.copy(4,0);'; return isX(o[0]) ? `x[${o[0][3]}]=${gf(o[1])};` : `e.wd(${ea(o[0])},${gf(o[1])});`;
     case 'movss': return isX(o[0]) ? `x[${o[0][3]}]=${gf(o[1])};` : `e.wf(${ea(o[0])},${gf(o[1])});`;
     case 'movaps': case 'movups': case 'movapd': case 'movdqa': case 'movdqu': case 'movlpd': case 'movq': case 'movlps': return isX(o[0]) && isX(o[1]) ? `x[${o[0][3]}]=x[${o[1][3]}];X[${o[0][3]}]=X[${o[1][3]}];` : isX(o[0]) ? `X[${o[0][3]}]=e.blk(${ea(o[1])});x[${o[0][3]}]=${/^mov(lpd|q)$/.test(op) ? 'e.rd' : 'e.rf'}(${ea(o[1])});` : `e.blkw(${ea(o[0])},X[${o[1][3]}]);`;
@@ -77,7 +77,7 @@ class Emu {
   rf(a) { return (a & 65535) > 65532 ? F(this.r32(a)) : this.pg(a).getFloat32(a & 65535, true); } wf(a, v) { if ((a & 65535) > 65532) this.w32(a, I(v)); else this.pg(a).setFloat32(a & 65535, v, true); }
   rd(a) { cb.setInt32(4, this.r32(a)); cb.setInt32(0, this.r32(a + 4)); return cb.getFloat64(0); } wd(a, v) { cb.setFloat64(0, v); const h = cb.getInt32(0), l = cb.getInt32(4); this.w32(a, l); this.w32(a + 4, h); }
   blk(a) { return [0, 4, 8, 12].map(k => this.r32(a + k)); } blkw(a, b) { (b ?? [0, 0, 0, 0]).forEach((v, k) => this.w32(a + 4 * k, v)); }
-  fill(n, rep) { let c = rep ? this.r[1] >>> 0 : 1, a = this.r[7]; const v = this.r[0]; for (; c--; a += n) n === 4 ? this.w32(a, v) : this.w8(a, v); this.r[7] = a; if (rep) this.r[1] = 0; }
+  fill(n, rep) { let c = rep ? this.r[1] >>> 0 : 1, a = this.r[7]; const v = this.r[0]; for (; c--; a += n) n === 4 ? this.w32(a, v) : n === 2 ? this.w16(a, v) : this.w8(a, v); this.r[7] = a; if (rep) this.r[1] = 0; }
   copy(n, rep) { let c = rep ? this.r[1] >>> 0 : 1, s = this.r[6], a = this.r[7]; for (; c--; a += n, s += n) n === 4 ? this.w32(a, this.r32(s)) : this.w8(a, this.r8(s)); this.r[7] = a; this.r[6] = s; if (rep) this.r[1] = 0; }
   pr(t) { let c = 0; for (let q = t & 255; q; q >>= 1) c += q & 1; this.par = !(c & 1); }
   push(v) { this.r[4] -= 4; this.w32(this.r[4], v); } arg(i) { return this.r32(this.r[4] + 4 * i); } fa(i) { return this.rf(this.r[4] + 4 * i); }

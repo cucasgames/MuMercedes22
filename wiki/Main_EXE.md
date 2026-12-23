@@ -206,7 +206,7 @@ Implementação e validação: `web-poc/src/decrypt.cpp` e `docs/WEB_POC_RESULTA
 | Item | Endereço (VA) | Origem | Observação |
 | :--- | :--- | :--- | :--- |
 | Tabela de modelos de Lorencia | `0x0165320F`..`0x01653922` | Observado (chamadas com nome, número inicial e quantidade) | Ex.: `Tree` 0..12, `Grass` 20..27, `House` 115..119. Lista completa em `web-poc/src/terrain.cpp` |
-| Ordem dos pisos | `0x01639767`..`0x01639BBF` | Observado | Grass01, Grass02, Ground01..03, Water01, Wood01, Rock01..07; `ExtTile` a partir de 14 é inferência |
+| Ordem dos pisos | `0x01639767`..`0x01639BBF` | Observado | Grass01, Grass02, Ground01..03, Water01, Wood01, Rock01..07; corrigido: camada 14 é `AlphaTile01` e `ExtTile01` começa na 15 (`0x01639725`) |
 | Geometria da grama | `0x014D35A0`..`0x014D373B` | Observado (disassembly) | Base da quina 0 à quina 2; topo com altura somada e X deslocado em `-50` (`0x01D764A0`) |
 | Inclinação da câmera | `0x01DA6C60` | Observado | `-48.5` |
 | Campo de visão gravado | `0x0209A5FC` | Observado no dump | `55`; `CameraNew.cpp` usa 39 por padrão |
@@ -462,3 +462,39 @@ Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterIn
 `CharacterInfoSetup.txt` tem 29 colunas por TAB: linha, cor do nome, nome, grupo, 16 classes, quadro, ordem, cor, prefixo e sufixo do valor, cor, prefixo e sufixo do bônus, botão.
 
 **Registro de `Data/Local/item.bmd`** (708 bytes; deslocamentos achados comparando os 4713 itens com `ItemList.xml`): KindA 592, KindB 593, Type 594, TwoHand 595, DropLevel u16 596, SkillIndex u16 600, Width 602, Height 603, DamageMin u16 604, DamageMax u16 606, SuccessfulBlocking u16 608, Defense u16 610, AttackSpeed 614, WalkSpeed 615, Durability 616, LegendaryGrade u16 618, MagicDurability u16 620, MagicPower u16 624, CombatPower u16 628, AttackRate u16 632, força/agilidade/energia/vitalidade/comando/nível exigidos u16 636 a 646, SetAttrib 656, 16 classes 657 a 672, Dump 680, Transaction 681, PersonalStore 682, StoreWarehouse 683, SellToNPC 684, ExpensiveItem 685, Repair 686, Overlap 687.
+
+## Evoluções das classes (`unpacked_main.exe`, leitura estática; ainda não portado)
+
+- **Corpo por evolução:** a função em torno de `0x01641580` carrega `Player/{Helm,Armor,Pant,Glove,Boot}Class`. O modelo é `0x3707 + parte * 0x50 + evolução * 0x10 + classe`, com evolução de 0 a 4. Arquivos: inicial `ClassNN`, 2ª `Class2NN` (não existe para 04, 05, 07 e 08, que já começam na 2ª), 3ª `Class3NN`, 4ª e 5ª `Class4NN`.
+- **Janela da missão:** `Interface/GFx/NpcJobChangeQuest.ozg`, criada em `0x008104FA`; classes `CGFxNpcJobChangeQuest` e `CNpcJobChangeQuestEIHandler`.
+- **`Data/Local/quest.bmd`:** 200 registros de 1000 bytes, XOR `FC CF AB` recomeçando em cada registro. u16 em 0 = tarefas, em 2 = condições, em 4 = NPC, nome em 6. Tarefas de 40 bytes desde 40: tipo em 1, categoria u16 em 2, índice u16 em 4, quantidade em 8, 16 classes em 13 e quatro diálogos u16 em 30 (antes, aceita, pronta e concluída). Condições de 20 bytes desde 680: missão exigida em 2, nível mínimo u16 em 4, zen u32 em 12 e diálogo u16 em 16. Os números conferidos à mão batem com `MuServer/Data/ClassQuest.xml`; a comparação completa ainda não foi feita.
+- **Falas:** `dialog(kor).txt` no `Lang.mpr`: número, texto e até quatro respostas de três colunas (destino, ação, texto). Ação `-1` continua, `1` aceita, `2` fecha, `3` conclui.
+- **Nomes:** `text(kor).txt`: 2ª classe 25 a 27; 3ª 1668 a 1672, 1689, 3151 e 4589; 4ª 5163 a 5170; 5ª a partir de 6286.
+- **Servidor:** `QuestInfo.cpp` (missões 0 a 14), `ClassChangeCmd.cpp` (`/classup`, `Commands.xml`, níveis 220, 400, 800 e 1200 em `Common.ini`). NPCs: Sebina 235 e Marlon 229 (Marlon também passa por Lorencia 137,87), 406 em Crywolf, 766 e 941.
+
+## Mapas (`unpacked_main.exe`, leitura estática e emulação)
+
+| Item | Endereço (VA) | Observação |
+| :--- | :--- | :--- |
+| Mapa atual | `0x0209A5CC` | número do servidor |
+| Abrir mapa | `0x016388DF` | texturas `0x01639725`, modelos `0x01649DA8` |
+| Mapa para pasta `World` | `0x01641294` | reproduzido em `web-poc/web/pastas.js` (`worldOf`) |
+| Mapa para pasta `Object` | `0x01653983` | 45 a 50, 98 e 99 usam 47; 82 a 90 usam 83; 128 a 130 usam 131 |
+| Pisos | 99 camadas, textura `0x7630 + camada` | capim em `0x7694 + camada` |
+| Desenho do chão | `0x014CF48D` | Icarus (10 e 132) não tem chão: `0x0166B246` |
+| Capim | `0x014D33FB` | liga em `0x0209A5B8`; altura = 2 vezes a da imagem; só em casa sem mistura |
+| Telhados que somem | `0x0160DC21` | Lorencia piso 4; Devias piso 3 ou a partir de 10 |
+| Criar, mover e desenhar objeto | `0x014DAD70`, `0x0160DAD7`, `0x015FB0AA` | depois `0x014D8E52` |
+| Desenho do corpo e da malha | `0x006A3AD9`, `0x006A3B34` (real em `0x01087FDE`) | |
+| Marcas no nome da textura | `0x00F3D71F` | `_R` soma luz, `_H` esconde |
+| Classes por mapa | `0x00C3C2F3` | uma por mapa; `CursedTemple` em `0x00B42962` |
+
+**Luz das malhas (`0x01089D7F`).** A malha indicada por BlendMesh é somada com a luz do objeto vezes o brilho. Malhas `_R`, ou pedidas com o sinal `0x40`, são somadas com a luz de cada vértice.
+
+**OBJECT:** tipo `+0x5C`, malha escondida `+0x68` (`-2` esconde tudo), malha de luz `+0x74`, escala `+0xA0`, brilho `+0xA8`, deslize U e V `+0xAC` e `+0xB0`, velocidade `+0xBC`, transparência `+0xD8` (alvo) e `+0xDC`, posição `+0x158`.
+
+**Classe de mapa, funções virtuais:** criar `0x2C`, mover `0x30`, visual `0x34`, malhas `0x38`, depois `0x3C`, monstro `0x48`.
+
+**Doppelganger.** `CNewDoppelGanger` (tabela `0x01D821FC`) esconde os tipos 0 a 6, 47 e 48 (`0x00BBAB28`). Diz valer de 82 a 90 (`0x00BBF57D`), mas só é registrada no 82 (`0x00C3C486`).
+
+**Janela de viagem:** textos `0x00939D8A`, limpar `0x00939F9E`, lista `0x0093A9BC`. A tela procura a si mesma em `_root.g_mcMoveCommand`.

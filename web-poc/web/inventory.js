@@ -36,7 +36,7 @@ export function describe(it, who, classes, price = '') {
 export async function inventory({ cli, S, system, store, use, changed }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
-  let bag = {}, who = null, classes = [], open = false, held = null, over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0];
+  let bag = {}, who = null, classes = [], open = false, held = null, over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0], zen = 0;
   const send = (o, f, ...a) => call(get(o, f), o, ...a.map(lift)), rect = p => isBag(p) ? [GRID[0] + (p - BAG) % COLS * CELL, GRID[1] + Math.floor((p - BAG) / COLS) * CELL, CELL, CELL] : rects.get(p);
   // Retângulo que o item ocupa: na mochila, as casas dele; no corpo, a casa inteira.
   const area = (p, it) => { const r = rect(p); return r && (isBag(p) ? [r[0], r[1], it.w * CELL, it.h * CELL] : r); };
@@ -123,11 +123,12 @@ export async function inventory({ cli, S, system, store, use, changed }) {
     external, start, toggle, release, get open() { return open; }, get held() { return held; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
     make, paint, width: () => S.w - home.world()[4], tip(html, r, node) { if (!html) return send(tip.o, 'SetInfoPopupClose'); const m = node.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], html); },
-    show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },
+    get zen() { return zen; },
+    show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', (zen = data.zen).toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },
     // Conteúdo novo mandado pelo servidor.
     refresh(data) {
       bag = { ...data.items }; if (waiting && bag[waiting[0]] && !bag[waiting[1]]) { bag[waiting[1]] = bag[waiting[0]]; delete bag[waiting[0]]; } else waiting = null; // a troca pedida ainda não chegou lá
-      if (held) { if (bag[held.from]?.id === held.it.id) held.it = bag[held.from]; else release(); } send(frame.o, 'SetZenText', data.zen.toLocaleString('en-US')); sync(); },
+      if (held) { if (bag[held.from]?.id === held.it.id) held.it = bag[held.from]; else release(); } send(frame.o, 'SetZenText', (zen = data.zen).toLocaleString('en-US')); sync(); },
     hide() { toggle(false); bag = {}; who = null; sync(); },
     // Resposta do servidor a uma troca: [recusado, de, para].
     answer(no, a, b) { if (!waiting) return; waiting = null; if (!no) return; bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },

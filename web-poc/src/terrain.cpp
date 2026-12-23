@@ -36,15 +36,15 @@ bool Terrain::LoadWall(const uint8_t* d, size_t n, std::string& error) {
 
 bool Terrain::LoadObjects(const uint8_t* d, size_t n, std::string& error) {
     auto o = DecryptXor(d, n); if (o.size() < 4) { error = "objetos: arquivo curto"; return false; }
-    objectVersion = o[0]; size_t count = o[2] | o[3] << 8; if (!count) count = (o.size() - 4) / 30; // World6 traz a contagem zerada
-    size_t size = count ? (o.size() - 4) / count : 30;
+    objectVersion = o[0]; size_t count = o[2] | o[3] << 8; objects.clear(); if (!count) return true; // World6 traz a contagem zerada, e o cliente não cria nenhum
+    size_t size = (o.size() - 4) / count;
     if (size < 30 || 4 + count * size != o.size()) { error = "objetos: tamanho nao fecha"; return false; }
-    objects.clear();
     for (size_t i = 0; i < count; i++) {
         const uint8_t* p = &o[4 + i * size]; MapObject m; int16_t t; std::memcpy(&t, p, 2); m.type = t;
         std::memcpy(m.pos, p + 2, 12); std::memcpy(m.angle, p + 14, 12); std::memcpy(&m.scale, p + 26, 4);
         // World92, 94 e 95 começam com dois registros de lixo.
         bool ok = m.type >= 0; for (float f : {m.pos[0], m.pos[1], m.pos[2], m.angle[0], m.angle[1], m.angle[2], m.scale}) ok = ok && std::isfinite(f) && std::fabs(f) < 1e6f;
+        if (size == 46 && p[45]) continue; // versão 4: o último byte manda esconder
         if (ok && m.scale > 0) objects.push_back(m); else skipped++;
     }
     return true;

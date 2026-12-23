@@ -8,6 +8,7 @@ import { inventory } from './inventory.js';
 import { loot } from './loot.js';
 import { shop } from './shop.js';
 import { loadEffects, skills } from './skills.js';
+import { travel } from './travel.js';
 
 const DIR = '/assets/Interface/GFx/';
 // Lista que o main.exe envia em LoadFrameFiles.
@@ -38,12 +39,13 @@ export async function hud(cli, canvas) {
   // ---- nomes sobre a cabeça e balões de fala
   let info = null; const tags = new Map(), names = new Map();
   const tag = (id, type) => {
-    const mob = type >= 256, name = mob ? info.names[type - 256] ?? '' : names.get(id) ?? ''; const t = { id, kind: mob ? 2 : 1, mc: null, x: NaN, y: NaN }; tags.set(id, t);
+    const mob = type >= 256, name = mob ? info.scene.names[type - 256] ?? '' : names.get(id) ?? ''; const t = { id, kind: mob ? 2 : 1, mc: null, x: NaN, y: NaN }; tags.set(id, t);
     const own = id === m._poc_stat(15), at = { key: id, type: t.kind, name: plain(name), x: -999, y: 0, isShow: mob, hp: 100, elemental: 0 };
     send('hudPlayerName', 'addInfo', mob ? { ...at, mark: 0, visibleHpInfo: false, attArray: [], damageTypeArray: [] } : { ...at, GuildName: '', ServerName: '', isPlayerNameShow: !own, isPlayerHpShow: false, isStrifeGens: false, GensFrame: 29 });
-    // GensFrame 29 é o quadro vazio: sem facção. Só monstro tem barra de vida; NPCs vão de 200 em diante no MonsterList de Lorencia.
-    if (type >= 456) { const bar = path('_info._hp', t.mc); if (bar) set(bar, '_visible', false); } return t;
+    // GensFrame 29 é o quadro vazio: sem facção. Só monstro tem barra de vida.
+    if (npc(type)) { const bar = path('_info._hp', t.mc); if (bar) set(bar, '_visible', false); } return t;
   };
+  const npc = type => type >= 256 && !!info?.scene.npcs.includes(type - 256);
   // Vida, mana, SD e AG nos medidores e a barra de experiência, com dez partes por nível: 0x009B775D.
   const gauges = s => {
     const step = (s.nextExp - s.prevExp) / 10, gained = Math.max(0, s.exp - s.prevExp), page = Math.min(9, Math.floor(gained / step));
@@ -69,7 +71,7 @@ export async function hud(cli, canvas) {
   const utf8 = new TextDecoder(), packet = d => {
     const v = new DataView(d.buffer, d.byteOffset), id = v.getUint32(1, true); if (d[0] === 9) return void cli.dress(id, Array.from({ length: 16 }, (_, i) => i < 8 ? v.getUint16(5 + i * 2, true) : v.getUint8(13 + i))); if (d[0] === 10) return bag.answer(d[5], d[6], d[7]);
     if (d[0] === 14) { const t = tags.get(v.getUint32(5, true)); if (t?.kind === 2) { t.hp = d[14]; if (t.mc) call(get(t.mc, 'setHp'), t.mc, t.hp); } return; } if (d[0] === 15) return;
-    if (d[0] === 19) { if (id === m._poc_stat(15)) spells.used(v.getUint16(5, true)); return; } if (d[0] === 18) return drops.remove(id, d[5]); const text = utf8.decode(d.subarray(5)); if (d[0] === 17) return void drops.add(id, JSON.parse(text)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text); if (d[0] === 21) return info && sheet.refresh(JSON.parse(text)); if (d[0] === 20) { const s = JSON.parse(text); return info && spells.show(s.skills, s.spells); } if (d[0] === 16) return info && vitals(JSON.parse(text));
+    if (d[0] === 19) { if (id === m._poc_stat(15)) spells.used(v.getUint16(5, true)); return; } if (d[0] === 18) return drops.remove(id, d[5]); const text = utf8.decode(d.subarray(5)); if (d[0] === 17) return void drops.add(id, JSON.parse(text)); if (d[0] === 11) return bag.refresh(JSON.parse(text)); if (d[0] === 12) return info && store.show(JSON.parse(text), info); if (d[0] === 13) return system(text); if (d[0] === 22) return info && void cli.ontravel?.(JSON.parse(text)); if (d[0] === 23) return info && scenery(info.map, JSON.parse(text)); if (d[0] === 21) return info && sheet.refresh(JSON.parse(text)); if (d[0] === 20) { const s = JSON.parse(text); return info && spells.show(s.skills, s.spells); } if (d[0] === 16) return info && vitals(JSON.parse(text));
     if (d[0] === 8) { names.set(id, text); const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: plain(text), storeName: plain(text) })); }
     if (d[0] === 7 && info) { send('chat', 'AddChatInfo', { type: NORMAL, name: names.get(id) ?? '', msg: text.replace(/&/g, '&amp;') }); // a tela já troca < e >
       const t = tags.get(id); if (t?.mc) call(get(t.mc, 'setMessage'), t.mc, lift({ msg: text, time: BALLOON })); }
@@ -80,11 +82,12 @@ export async function hud(cli, canvas) {
   };
 
   // No cliente quem ouve as teclas das janelas é o main.exe, não a tela.
-  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'C') sheet.toggle(); else if (key === 'ESC' && sheet.open) sheet.toggle(false); else if (key === 'ESC' && bag.open) { store.close(); bag.toggle(false); } else system(`${label}: esta janela ainda não existe na versão web.`); };
+  const openWindow = (key, label) => { if (key === 'I') bag.toggle(); else if (key === 'C') sheet.toggle(); else if (key === 'M') { store.close(); trip.toggle(); } else if (key === 'ESC' && trip.open) trip.toggle(false); else if (key === 'ESC' && sheet.open) sheet.toggle(false); else if (key === 'ESC' && bag.open) { store.close(); bag.toggle(false); } else system(`${label}: esta janela ainda não existe na versão web.`); };
   const KEYS = new Map(Object.values(MENU).flatMap(o => o.subMenu ?? [o]).filter(o => o.keyCode).map(o => [o.keyCode, o]));
-  let sheet, bag, store, keys, drops, spells, bar = null, board = null; const external = (key, cmd, arg, ...rest) => {
+  let trip, sheet, bag, store, keys, drops, spells, bar = null, board = null; const external = (key, cmd, arg, ...rest) => {
     if (drops?.external(key, cmd, arg) || (cmd === 'registItemHotKey' || cmd === 'useItemHotKey' || cmd === 'onItemTooltip' || cmd === 'offItemTooltip') && keys?.external(key, cmd, get(arg, 'slot'))) return;
     if (spells?.external(key, cmd, arg)) return;
+    if (trip?.external(key, cmd, arg, ...rest)) return;
     if (sheet?.external(key, cmd, arg, ...rest)) return;
     if (store?.external(key, cmd, arg, ...rest)) return;
     if (bag?.external(key, cmd, arg, ...rest)) return;
@@ -118,20 +121,24 @@ export async function hud(cli, canvas) {
   keys = hotkeys({ S, cli, bag, use, system, page: () => bar ??= path('mcItemHotKey', mc.main) });
   spells = skills({ S, cli, system, page: () => board ??= path('mcSkillHotKey', mc.main) }); loadEffects(cli).catch(() => {});
   store = await shop({ cli, S, system, bag });
-  sheet = await character({ cli, S, system, changed: d => { Object.assign(info.who, d.who); info.status.points = d.points; } }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start().then(store.start).then(sheet.start), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
+  sheet = await character({ cli, S, system, changed: d => { Object.assign(info.who, d.who); info.status.points = d.points; } }); trip = await travel({ cli, S, system, level: () => ({ lv: info.who.level, zen: bag.zen }) }); const pump2 = setInterval(() => S.advance(performance.now()), 20); try { await Promise.race([bag.start().then(store.start).then(sheet.start).then(trip.start), new Promise((_, no) => { last = setTimeout(no, 30000, new Error('O inventário não respondeu.')); })]); } finally { clearInterval(pump2); clearTimeout(last); }
 
   let where = '', turn = NaN, safe = -1;
+  // Nome, mapa pequeno e marcas do mapa atual. Nem todo mapa tem imagem no cliente.
+  function scenery(map, scene) {
+    Object.assign(info, { map, scene }); send('topmenu', 'setMapName', map.name); where = ''; turn = NaN; safe = -1; send('hudMap', 'ClearWorldMap');
+    if (map.file) { send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of scene.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); } // 0x009D402C
+  }
   return {
-    S, send, mc, G, vm, bag, store, sheet, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), pick(i) { withBytes(new Uint8Array([10, i & 255, i >> 8 & 255, i >> 16 & 255, i >>> 24]), (p, n) => m._poc_send(p, n)); }, keys, drops, spells, hotkey(code) { if (spells.press(code) || keys.press(code)) return; if (code === 32) { const i = m._poc_loot_near(300); if (i) this.pick(i); return; } const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
+    S, send, mc, G, vm, bag, store, sheet, trip, npc, scenery, get map() { return info?.map; }, talk: id => withBytes(new Uint8Array([5, id & 255, id >> 8 & 255, id >> 16 & 255, id >>> 24]), (p, n) => m._poc_send(p, n)), pick(i) { withBytes(new Uint8Array([10, i & 255, i >> 8 & 255, i >> 16 & 255, i >>> 24]), (p, n) => m._poc_send(p, n)); }, keys, drops, spells, hotkey(code) { if (spells.press(code) || keys.press(code)) return; if (code === 32) { const i = m._poc_loot_near(300); if (i) this.pick(i); return; } const o = KEYS.get(code); if (o) openWindow(o.key, o.label); }, packet, system, get on() { return !!info; },
     // data: resposta de "enter" do servidor.
-    show(data, map) {
-      info = { ...data, map }; bag.show(data); sheet.show(data); keys.show(data.keys);
+    show(data) {
+      info = { ...data, map: data.where }; trip.show(data.warps); bag.show(data); sheet.show(data); keys.show(data.keys);
       send('UIFrame', 'changeScene', G.enum.GameScene.Main);
       spells.show(data.skills, data.spells); gauges(data.status);
-      send('topmenu', 'setMapName', map.name); where = ''; turn = NaN; safe = -1;
-      send('hudMap', 'LoadWorldMap', { fileName: map.file }); for (const k of data.marks) send('hudMap', 'addUnit', { ...k, x: k.x * 2, y: (256 - k.y) * 2 }); // 0x009D402C
+      scenery(data.where, data.scene);
     },
-    hide() { if (!info) return; store.close(false); sheet.hide(); keys.hide(); spells.hide(); drops.clear(); bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
+    hide() { if (!info) return; store.close(false); trip.hide(); sheet.hide(); keys.hide(); spells.hide(); drops.clear(); bag.hide(); for (const t of [...tags.values()]) drop(t); names.clear(); send('chat', 'CloseEditText'); send('hudMap', 'ClearWorldMap'); info = null; S.map = false; S.focusOn(null); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); },
     // Um quadro. mouse: fração da tela, ou null quando o ponteiro está no HUD ou fora da janela.
     frame(now, mouse) {
       const x = m._poc_stat(9), y = m._poc_stat(10); if (x >= 0) {
@@ -140,7 +147,7 @@ export async function hud(cli, canvas) {
         drops.labels(mouse ? m._poc_loot_pick(...mouse) : 0); const zone = m._poc_stat(17); if (zone !== safe) { safe = zone; send('hudMap', 'onEnterSafeZone', !!zone); }
         if (S.map) { set(mc.map, '_x', -x * 2); set(mc.map, '_y', -(256 - y) * 2); const a = 225 - m._poc_stat(16); if (a !== turn) set(mc.hero, '_rotation', turn = a); } // 0x009D33E3 e 0x009D34FF
       }
-      bag.tick(now); store.tick(now); sheet.tick(); S.advance(now);
+      bag.tick(now); store.tick(now); sheet.tick(); trip.tick(); S.advance(now);
     },
   };
 }

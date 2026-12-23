@@ -95,7 +95,7 @@ function define(ctx, k, v, only) { let s = ctx.scope; while (s.block && !(has(s.
 export function construct(f, args) {
   if (typeof f !== 'function') return undefined;
   if (f[MAKE]) return f[MAKE](...args);
-  const p = f.prototype, o = Object.create(isObj(p) ? p : OP); hide(o, '__constructor__', f); f.apply(o, args); return o;
+  const p = f.prototype, o = Object.create(isObj(p) ? p : OP); hide(o, '__constructor__', f); if (AP.isPrototypeOf(o)) hide(o, 'length', 0); f.apply(o, args); return o; // classe que herda de Array nasce vazia, não sem tamanho
 }
 function invoke(o, k, args) {
   if (k === undefined || k === '' || k === null) {

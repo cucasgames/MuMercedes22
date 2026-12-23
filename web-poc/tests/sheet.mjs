@@ -1,8 +1,4 @@
-// Junta várias fotos em uma folha. Uso: node tests/sheet.mjs saida.png foto1.png foto2.png ...
-import fs from 'node:fs';
-import { wait, withChrome } from './chrome.mjs';
-const [out, ...files] = process.argv.slice(2);
-await withChrome(async open => {
-  const p = await open('about:blank'); const imgs = files.map(f => `<img title="${f}" style="width:420px;float:left" src="data:image/png;base64,${fs.readFileSync('results/' + f).toString('base64')}">`).join('');
-  await p.ev(`document.body.style.margin=0;document.body.innerHTML=${JSON.stringify(imgs)};1`); await wait(500); await p.shot(out);
-});
+// Junta fotos em folhas de contato. Uso: node tests/sheet.mjs saida por-folha foto1 foto2 ... (nomes em results/)
+import fs from 'node:fs'; import { wait, withChrome } from './chrome.mjs';
+const [out, per, ...list] = process.argv.slice(2), k = +per;
+await withChrome(async open => { const p = await open('about:blank'); for (let i = 0; i * k < list.length; i++) { const html = list.slice(i * k, i * k + k).map(f => `<div style="float:left;position:relative;width:312px;height:154px;font:bold 15px sans-serif;color:#ff0"><img style="width:310px" src="data:image/png;base64,${fs.readFileSync('results/' + f).toString('base64')}"><span style="position:absolute;left:4px;bottom:4px;background:#000a">${f.replace(/\.tmp\.png|\.png/, '')}</span></div>`).join(''); await p.ev(`document.body.style.margin=0;document.body.style.background='#000';document.body.innerHTML=${JSON.stringify(html)};1`); await wait(700); await p.shot(`${out}-${i + 1}.tmp.png`); } });

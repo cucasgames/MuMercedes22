@@ -22,7 +22,7 @@ struct Source { float pos[3], m[3][4]; int kind, light; }; // kind -1: só luz (
 struct Particle { int kind, sub, life, frame; float pos[3], vel[3], gravity, scale, turn, light[3]; };
 struct Leaf { bool live = false; float pos[3], from[3], vel[3], angle[3], turn[3], light; };
 std::vector<Source> sources; std::vector<Particle> parts; std::vector<Leaf> leaves;
-std::vector<float> lightPlace, lightColor; GLuint prog = 0, vao = 0, vbo = 0, texFire = 0, texSmoke = 0, texLeaf = 0; bool on = false; float rest = 0; double ticks = 0;
+std::vector<float> lightPlace, lightColor; GLuint prog = 0, vao = 0, vbo = 0, texFire = 0, texSmoke = 0, texLeaf = 0; bool on = false; float rest = 0;
 // Aura dos conjuntos completos: faíscas que sobem em espiral e fitas (CreateParticle 0x013A94A2 e CreateJoint 0x0132CF10 com Effect/Flare.jpg).
 struct Point { float at[3], half, light; };
 struct Spark { uint32_t owner; int life = 60; float height = 0, phase, rise, scale; };
@@ -178,7 +178,6 @@ bool Init() {
 void Reset() { on = false; rest = 0; sources.clear(); parts.clear(); leaves.clear(); boids.clear(); lightPlace.clear(); lightColor.clear(); glow52 = glowHouse = 1; }
 int Particles() { return (int)parts.size(); }
 float Glow(int type) { return type == 52 ? glow52 : type == 117 || type == 122 ? glowHouse : 1; }
-float Scroll(int type) { return type == 118 || type == 119 ? -(float)std::fmod(ticks * .04, 1.) : 0; }
 int Lights(const float** p, const float** c) { *p = lightPlace.data(); *c = lightColor.data(); return (int)lightPlace.size() / 4; }
 
 // 0x00FE6481 (chamada), 0x00745277 e 0x0148F989 (criação, 140 acima), 0x0148FE1E (cor) e 0x014902A4 (tamanho).
@@ -192,7 +191,7 @@ void Step(float dt, const float* hero, int standing) {
     glints.clear(); steps = 0; auraRest = std::min(auraRest + dt * 25, 5.f); for (; auraRest >= 1; auraRest -= 1) { steps++; auraTick++; MoveAura(); }
     if (!on) return; rest = std::min(rest + dt * 25, 5.f);
     for (; rest >= 1; rest -= 1) {
-        ticks++; lightPlace.clear(); lightColor.clear(); glow52 = (R(6) + 4) * .1f; glowHouse = (R(4) + 4) * .1f;
+        lightPlace.clear(); lightColor.clear(); glow52 = (R(6) + 4) * .1f; glowHouse = (R(4) + 4) * .1f;
         for (auto& l : lamps) Light(l[0], l[1], l[2], l[3], l[4], l[5]); lamps.clear();
         for (auto& q : parts) Move(q); std::erase_if(parts, [](auto& q) { return q.life <= 0 || q.scale <= 0; });
         // Os mais próximos primeiro, para o limite de luzes nunca apagar um fogo ao lado do herói.

@@ -97,7 +97,7 @@ for (const c of [a, b]) assert.deepEqual(c.said, [[a.id, 'Olá, <b>!'], [a.id, '
 assert.equal(b.names.get(a.id), a.t.name); assert.equal(a.names.get(b.id), b.t.name);
 const long = await connect(); say(long, 'x'.repeat(61)); await wait(50); assert.equal(long.closed, 1003);
 // Dark Knight de nível 1, pelas fórmulas e configurações do servidor.
-assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110, 20, 25, 102]); assert.ok(E.marks.length > 10); assert.ok(Object.keys(E.names).length > 10);
+assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110, 20, 25, 102]); assert.ok(E.scene.marks.length > 10); assert.ok(Object.keys(E.scene.names).length > 10); assert.deepEqual(E.where, { map: 0, world: 1, name: 'Lorencia', file: 'Navimap01.OZP' });
 
 // Itens: 0 a 11 é o corpo, 12 a 75 a mochila. O cavaleiro nível 1 veste a armadura de volta, mas não a espada que pede 203 de força.
 { const mv = async (from, to) => { const n = a.moves.length; a.ws.send(Buffer.from([4, from, to])); for (let i = 0; i < 40 && a.moves.length === n; i++) await wait(10); assert.deepEqual(a.moves.at(-1).slice(1), [from, to]); return a.moves.at(-1)[0]; };
@@ -141,7 +141,7 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   await until(() => log.some(l => l.gain)); assert.deepEqual([log.find(l => l.gain).gain, c.exp], [15, 15]); await until(() => !a.pos.has(m.id), 5000); await until(() => a.pos.has(m.id), 14000); assert.deepEqual([m.hp, m.dead, a.pos.get(m.id)], [30, false, [m.x0, m.y0]]);
   // Revide: o monstro persegue e mata; cinco segundos depois o personagem volta à praça com a vida cheia.
   log.length = 0; Object.assign(P, { x: m.x + 3, y: m.y, hp: 6 }); m.attack = { ...m.attack, rate: 9999 }; Object.assign(m, { prey: P, count: 30, next: 0 }); /* com o alvo já escolhido: antes disso ele pode sair passeando */ await until(() => log.some(l => l.t === 15 && l.id === a.id && l.by === m.id), 30000); assert.ok(P.dead); assert.equal(log.filter(l => l.t === 16).at(-1).hp, 0);
-  a.ws.send(Buffer.from([1, P.x + 1, P.y])); hit(m); await wait(200); assert.ok(P.dead && !P.path.length); m.next = Infinity; await until(() => !P.dead, 7000); assert.equal(P.hp, 110); near(P.x, w.spawn.x0, w.spawn.x1); near(P.y, w.spawn.y0, w.spawn.y1); await wait(50); assert.deepEqual(a.pos.get(a.id), [P.x, P.y]); assert.ok(w.attr(P.x, P.y) & 1);
+  a.ws.send(Buffer.from([1, P.x + 1, P.y])); hit(m); await wait(200); assert.ok(P.dead && !P.path.length); m.next = Infinity; await until(() => !P.dead, 7000); assert.equal(P.hp, 110); near(P.x, 130, 150); near(P.y, 116, 136); await wait(50); assert.deepEqual(a.pos.get(a.id), [P.x, P.y]); assert.ok(w.attr(P.x, P.y) & 1);
   // Da área segura não se ataca nem se é atacado.
   log.length = 0; Object.assign(m, { x: P.x, y: P.y, hp: 30 }); P.seen.add(m.id); hit(m); m.next = 0; m.prey = P; m.count = 30; await wait(300); assert.deepEqual([log.length, m.prey, m.hp], [0, null, 30]);
   Object.assign(P, { x: was.x, y: was.y, path: [], prey: null }); a.pos.set(a.id, [P.x, P.y]); c.items = was.items; Object.assign(m, { x: m.x0, y: m.y0 }); for (const o of M) o.next = Date.now(); }
