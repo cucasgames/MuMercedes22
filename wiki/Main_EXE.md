@@ -463,13 +463,15 @@ Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterIn
 
 **Registro de `Data/Local/item.bmd`** (708 bytes; deslocamentos achados comparando os 4713 itens com `ItemList.xml`): KindA 592, KindB 593, Type 594, TwoHand 595, DropLevel u16 596, SkillIndex u16 600, Width 602, Height 603, DamageMin u16 604, DamageMax u16 606, SuccessfulBlocking u16 608, Defense u16 610, AttackSpeed 614, WalkSpeed 615, Durability 616, LegendaryGrade u16 618, MagicDurability u16 620, MagicPower u16 624, CombatPower u16 628, AttackRate u16 632, força/agilidade/energia/vitalidade/comando/nível exigidos u16 636 a 646, SetAttrib 656, 16 classes 657 a 672, Dump 680, Transaction 681, PersonalStore 682, StoreWarehouse 683, SellToNPC 684, ExpensiveItem 685, Repair 686, Overlap 687.
 
-## Evoluções das classes (`unpacked_main.exe`, leitura estática; ainda não portado)
+## Evoluções das classes (`unpacked_main.exe`, leitura estática; portado em `web-poc/`)
 
 - **Corpo por evolução:** a função em torno de `0x01641580` carrega `Player/{Helm,Armor,Pant,Glove,Boot}Class`. O modelo é `0x3707 + parte * 0x50 + evolução * 0x10 + classe`, com evolução de 0 a 4. Arquivos: inicial `ClassNN`, 2ª `Class2NN` (não existe para 04, 05, 07 e 08, que já começam na 2ª), 3ª `Class3NN`, 4ª e 5ª `Class4NN`.
 - **Janela da missão:** `Interface/GFx/NpcJobChangeQuest.ozg`, criada em `0x008104FA`; classes `CGFxNpcJobChangeQuest` e `CNpcJobChangeQuestEIHandler`.
 - **`Data/Local/quest.bmd`:** 200 registros de 1000 bytes, XOR `FC CF AB` recomeçando em cada registro. u16 em 0 = tarefas, em 2 = condições, em 4 = NPC, nome em 6. Tarefas de 40 bytes desde 40: tipo em 1, categoria u16 em 2, índice u16 em 4, quantidade em 8, 16 classes em 13 e quatro diálogos u16 em 30 (antes, aceita, pronta e concluída). Condições de 20 bytes desde 680: missão exigida em 2, nível mínimo u16 em 4, zen u32 em 12 e diálogo u16 em 16. Os números conferidos à mão batem com `MuServer/Data/ClassQuest.xml`; a comparação completa ainda não foi feita.
 - **Falas:** `dialog(kor).txt` no `Lang.mpr`: número, texto e até quatro respostas de três colunas (destino, ação, texto). Ação `-1` continua, `1` aceita, `2` fecha, `3` conclui.
 - **Nomes:** `text(kor).txt`: 2ª classe 25 a 27; 3ª 1668 a 1672, 1689, 3151 e 4589; 4ª 5163 a 5170; 5ª a partir de 6286.
+- **Peles por evolução (`0x0163AC05` a `0x0163BE25`):** textura = base + evolução (0 a 4) * 16 + classe. Bases: `skin_`/`level` `0x7725`, `hair_` `0x7776`, `HQskin` `0x77C7`, `HQskin2` `0x7818`, `HQskin3` `0x7869`, `HQhair` `0x78BA`. As tabelas estão em `web-poc/web/outfit.js`.
+- **Tela `NpcJobChangeQuest`:** `SetUIType` -1 conversa, 0 zen, 1 monstros, 2 um item, 3 três itens; `SetSelectBtnContent("a;b;")` com até três respostas; volta `onClickSelectBtn(índice, tela)` e `onClickbtnComplete{Mob,Item,ItemPiece}`.
 - **Servidor:** `QuestInfo.cpp` (missões 0 a 14), `ClassChangeCmd.cpp` (`/classup`, `Commands.xml`, níveis 220, 400, 800 e 1200 em `Common.ini`). NPCs: Sebina 235 e Marlon 229 (Marlon também passa por Lorencia 137,87), 406 em Crywolf, 766 e 941.
 
 ## Mapas (`unpacked_main.exe`, leitura estática e emulação)

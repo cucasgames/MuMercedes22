@@ -1,6 +1,7 @@
 // Ficha do personagem: as linhas vêm do CharacterInfoSetup.txt do cliente (dentro de Lang.mpr) e os números, das contas do servidor.
 // Que número vai em que linha foi lido do main.exe: 0x00893CE3 (dano) e 0x00894419 (demais).
 import path from 'node:path';
+import { total } from '../web/rules.js';
 import { openLang } from '../tools/lang.mjs';
 const int = Math.trunc;
 
@@ -22,7 +23,7 @@ export function loadSheet(clientData, combat) {
   // s: resultado de combat.stats, já com as magias de ajuda. rate: porcentagem mágica das armas.
   // Zero aparece como "-", igual ao original. Efeito que ainda não existe na versão web não vem aqui, e a linha fica com "-".
   function values(c, s, rate) {
-    const x = s.special, two = v => `${v[0]} ~ ${v[1]}`, v = { 2: [c.level], 5: [c.points ?? 0], 8: [c.str], 13: [c.agi], 24: [c.vit], 29: [c.ene], 42: [c.cmd ?? 0], 10: [two(s.attack), 0], 11: [s.rate, 0], 12: [s.pvp[0], 0], 20: [s.defense * 2], 21: [s.speed], 22: [s.block, 0], 23: [s.pvp[1], 0], 32: [two(s.spell), int(s.spell[1] * rate / 100)], 43: [s.luck], [POWER[c.cls]]: [s.power] };
+    const x = s.special, two = v => `${v[0]} ~ ${v[1]}`, v = { 2: [total(c)], 5: [c.points ?? 0], 8: [c.str], 13: [c.agi], 24: [c.vit], 29: [c.ene], 42: [c.cmd ?? 0], 10: [two(s.attack), 0], 11: [s.rate, 0], 12: [s.pvp[0], 0], 20: [s.defense * 2], 21: [s.speed], 22: [s.block, 0], 23: [s.pvp[1], 0], 32: [two(s.spell), int(s.spell[1] * rate / 100)], 43: [s.luck], [POWER[c.cls]]: [s.power] };
     if (c.cls === 5) v[33] = [two(s.spell.slice(2))]; for (const [k, ids] of [[1, [9, 14]], [4, [15]], [6, [16]], [7, [17]], [2, [18]], [3, [19]], [9, [30]], [10, [31]]]) if (x[k]) for (const i of ids) v[i] = x[k];
     for (const [k, n] of Object.entries(SKILL[c.cls]?.(c) ?? {})) v[k] = [n]; delete v.undefined; return v;
   }

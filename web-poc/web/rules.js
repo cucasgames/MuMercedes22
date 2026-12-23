@@ -5,11 +5,25 @@ export const BAG = 12, COLS = 8, ROWS = 8, BAG_END = BAG + COLS * ROWS, BODY = n
 export const mark = it => it ? (it.lv ?? 0) | (it.exc ? 16 : 0) | (it.set ? 32 : 0) : 0;
 export const isBag = p => p >= BAG && p < BAG_END;
 const AMMO = new Set([10, 11, 75]), id = (g, i) => g * 512 + i; // ITEM_KIND_B: flecha, virote e aljava
-// Marca da classe no ItemList: 0 não usa; de 2 a 5 pede evolução, que ainda não existe aqui.
-export const fitsClass = (it, who) => { const c = it.classes[who.cls]; return c === 1 || c > 5; };
+// Marca da classe no ItemList: 0 não usa; de 2 a 5 pede a evolução desse número (GetSubquestInfo e CItem::IsClass).
+// Evolução: 1 a 5. MG, Dark Lord, Rage Fighter e Grow Lancer já começam na 2ª.
+export const evoOf = c => c.evo ?? ([3, 4, 6, 7].includes(c.cls) ? 2 : 1);
+// Nome de cada classe da 1ª à 5ª: textos do cliente. As que começam na 2ª repetem o primeiro.
+export const NAMES = [
+  ['Dark Wizard', 'Soul Master', 'Grand Master', 'Soul Wizard', 'Darkness Wizard'], ['Dark Knight', 'Blade Knight', 'Blade Master', 'Dragon Knight', 'Ignition Knight'], ['Fairy Elf', 'Muse Elf', 'High Elf', 'Noble Elf', 'Royal Elf'], ['Magic Gladiator', 'Magic Gladiator', 'Dual Master', 'Magic Knight', 'Duple Knight'],
+  ['Dark Lord', 'Dark Lord', 'Lord Emperor', 'Empire Lord', 'Force Emperor'], ['Summoner', 'Bloody Summoner', 'Dimension Master', 'Dimension Summoner', 'Endless Summoner'], ['Rage Fighter', 'Rage Fighter', 'Fist Master', 'Fist Blazer', 'Bloody Fighter'], ['Grow Lancer', 'Grow Lancer', 'Mirage Lancer', 'Shining Lancer', 'Arcane Lancer'],
+  ['Rune Wizard', 'Rune Spell Master', 'Rune Grand Master', 'Majestic Rune Wizard', 'Infinity Rune Wizard'], ['Slayer', 'Royal Slayer', 'Master Slayer', 'Slaughterer', 'Rogue Slayer'], ['Gun Crusher', 'Gun Breaker', 'Master Gun Breaker', 'Heist Gun Crusher', 'Magnus Gun Crusher'], ['Light Wizard', 'Light Master', 'Shine Wizard', 'Luminous Wizard', 'Glory Wizard'],
+  ['Lemuria Mage', 'War Mage', 'Archmage', 'Mystic Mage', 'Battle Mage'], ['Illusion Knight', 'Mirage Knight', 'Illusion Master', 'Mystic Knight', 'Phantom Pain Knight'], ['Alchemist', 'Alchemic Magician', 'Alchemic Master', 'Alchemic Force', 'Alchemic Creator'], ['Crusader', 'Impact Crusader', 'Master Paladin', 'Sacred Paladin', 'Templar Commander'],
+];
+export const titleOf = c => NAMES[c.cls][evoOf(c) - 1];
+// Tipo do jogador na rede e no desenho: a classe nos quatro bits de baixo e a evolução, a partir de zero, acima.
+export const typeOf = c => c.cls | evoOf(c) - 1 << 4;
+// Nível que vale para requisitos: o comum mais o mestre (NotAddMasterLevelToLevel=0).
+export const total = c => c.level + (c.ml ?? 0);
+export const fitsClass = (it, who) => { const c = it.classes[who.cls]; return c === 1 || c > 5 || c > 1 && evoOf(who) >= c; };
 // Atributo que falta para vestir: { str: 10 } quer dizer que faltam 10 de força. Vazio se nada falta.
 export function lacks(it, who) {
-  const o = {}; for (const k of ['str', 'agi', 'vit', 'ene', 'cmd', 'level']) if ((it.req[k] ?? 0) > who[k]) o[k] = it.req[k] - who[k];
+  const o = {}; for (const k of ['str', 'agi', 'vit', 'ene', 'cmd', 'level']) { const has = k === 'level' ? total(who) : who[k]; if ((it.req[k] ?? 0) > has) o[k] = it.req[k] - has; }
   const either = (it.ka === 14 && it.kb === 1) || ((it.ka === 18 || it.ka === 47) && it.kb === 15); // força OU energia
   if (either && (!o.str || !o.ene)) { delete o.str; delete o.ene; } return o;
 }

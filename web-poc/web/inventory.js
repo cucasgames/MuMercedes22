@@ -3,7 +3,7 @@
 import { call, get, lift, path } from './avm1.js';
 import { font } from './gfx.js';
 import { groupOf } from './hotkeys.js';
-import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, refusal, ROWS } from './rules.js';
+import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal, ROWS, typeOf } from './rules.js';
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
 const TEXT = { Title: 'Inventário', Zen: '0', Ruud: '0', PrivateStore: 'Loja', ExtensionBag: 'Expandir', Repair: 'Consertar', Disassemble: 'Desmontar', Divide: 'Dividir', Bundle: 'Juntar', Artifact: 'Artefato' };
@@ -25,7 +25,7 @@ export function describe(it, who, classes, price = '') {
   if (it.stack > 0) out.push(line(`Quantidade: ${it.dur}`)); else if (it.max > 1) out.push(line(`Durabilidade: [${it.dur}/${it.max}]`));
   const miss = lacks(it, who); if (it.req.level) out.push(line(`Nível mínimo: ${it.req.level}`, miss.level ? RED : WHITE)); if (miss.level) out.push(line(`(faltam ${miss.level})`, RED));
   for (const k in NEED) if (it.req[k]) { out.push(line(`${NEED[k]}: ${it.req[k]}`, miss[k] ? RED : WHITE)); if (miss[k]) out.push(line(`(faltam ${miss[k]})`, RED)); }
-  if (it.part >= 0 && it.classes.some(c => !c)) { out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${classes[i]}${c > 1 && c <= 5 ? ` (evolução ${c})` : ''}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
+  if (it.part >= 0 && it.classes.some(c => !c)) { out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${c > 1 && c <= 5 ? NAMES[i][c - 1] : classes[i]}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
   if (it.luck || it.opt) out.push(gap);
   if (it.exc) { const list = [1, 2].includes(it.ka) ? EXC_ARMS : [3, 4].includes(it.ka) ? EXC_WEAR : []; if (list.length) out.push(gap); list.forEach((t, i) => { if (it.exc & 32 >> i) out.push(line(t, BLUE)); }); }
   if (it.luck) out.push(line('Sorte (Jewel of Soul: +25% de chance)', BLUE), line('Sorte (dano crítico: +5%)', BLUE));
@@ -56,7 +56,7 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   let round = 0; const shimmer = skip => { const l = [...icons.values()].filter(e => e !== skip && e.kind >= 0 && cli.step(mark(e.it))); if (l.length) paint(l[round++ % l.length]); };
   const make = (parent, name, depth, it, r) => {
     const e = { it, w: r[2], h: r[3], kind: -1, node: layer(parent, name, depth), key: [it.id, mark(it), it.dur, r].join() }; e.node.x = r[0]; e.node.y = r[1]; e.node.fit();
-    cli.good(it, who.cls).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
+    cli.good(it, typeOf(who)).then(k => { e.kind = k; if (!e.node.dead) paint(e); }).catch(() => {}); return e;
   };
   function sync() { changed(); // deixa as imagens iguais ao conteúdo da mochila
     for (const [p, e] of icons) { const it = held?.from === p || lent.has(p) ? null : bag[p], r = it && area(p, it); if (!r || e.key !== [it.id, mark(it), it.dur, r].join()) { e.node.drop(); icons.delete(p); } }

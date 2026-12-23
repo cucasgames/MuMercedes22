@@ -1,6 +1,7 @@
 // O que cai dos monstros, o que as poções fazem e o que pode ser largado. Sorteios de ItemDropControl.cpp; poções de CGUseItemRecv (protocol.cpp) e gObjRestPotionFill (user.cpp).
 import fs from 'node:fs';
 import path from 'node:path';
+import { total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= a && v <= b;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
@@ -14,7 +15,7 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
   const options = [...section[0].matchAll(/<Option ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ n: +a.Number, kinds: Array.from({ length: 9 }, (_, i) => +a['ItemKindA_' + (i + 1)]), rate: +a.Rate }));
   const amounts = new Map([...section[1].matchAll(/<Kind ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => [+a.A, COUNT.map(c => +a[c] || 0)])), TOP = common('Is28Option') ? 8 : 5;
 
-  const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(p.level, e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
+  const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(total(p), e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
   const pick = list => { let n = 1 + roll(1000000); for (const e of list) if ((n -= e.Rate) <= 0) return e; return null; };
   const grade = e => e.MaxLevel <= 0 ? 0 : e.MaxLevel <= e.MinLevel ? e.MinLevel : e.MinLevel + roll(e.MaxLevel - e.MinLevel + 1);
   // Opções de um excelente sorteado: MakeRandomExcOption. Cada uma é um bit, na ordem do protocolo.
@@ -28,7 +29,7 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   function fall(p, m, exp) {
-    const out = []; if (p.level <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
+    const out = []; if (total(p) <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
     const r = roll(2396); let e = null;
     if (r < 180) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < 2180) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
     else if (r < 2393 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
@@ -46,12 +47,12 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
     const d = items.defs.get(e[2][roll(e[2].length)]), o = roll(100), it = { id: d.id, lv: 0, skill: d.skill ? 1 : 0, luck: roll(100) < setLuck ? 1 : 0, opt: o < 4 ? 3 : o < 12 ? 2 : o < 24 ? 1 : 0, set: 1 }; it.dur = items.durability(d, 0, it); return it;
   }
   // O que o saco pode dar a esta pessoa, do mais provável ao menos.
-  const inside = (file, p) => { const n = new Map(); for (const s of bagOf(file).sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && p.level >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || p.level <= a.PlayerMaxLevel)); for (const d of a?.drops ?? []) for (const e of d.items) if (items.defs.has(id(e.Cat, e.Index)) && !(e.Cat === 14 && e.Index === 15)) n.set(id(e.Cat, e.Index), (n.get(id(e.Cat, e.Index)) ?? 0) + d.Rate / d.items.length); } return [...n].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
+  const inside = (file, p) => { const n = new Map(); for (const s of bagOf(file).sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel)); for (const d of a?.drops ?? []) for (const e of d.items) if (items.defs.has(id(e.Cat, e.Index)) && !(e.Cat === 14 && e.Index === 15)) n.set(id(e.Cat, e.Index), (n.get(id(e.Cat, e.Index)) ?? 0) + d.Rate / d.items.length); } return [...n].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
   function bag(file, p, map = -1) {
     const { conf, ruud, sections } = bagOf(file), out = []; if (roll(10000) >= (conf.BagUseRate ?? 10000)) return out; if (ruud.GainRate > 0 && roll(10000) < ruud.GainRate) out.push({ ruud: ruud.MinValue + roll(ruud.MaxValue - ruud.MinValue + 1) });
     if (conf.SetItemRate > 0 && roll(10000) < conf.SetItemRate) { const it = suit(); if (it) return [...out, { it }]; }
     if (conf.MoneyDrop > 0 && roll(10000) >= conf.ItemRate) return [...out, { zen: conf.MoneyDrop }];
-    for (const s of sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && p.level >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || p.level <= a.PlayerMaxLevel) && (a.MapNumber === -1 || a.MapNumber === map)); if (!a?.drops.length) continue;
+    for (const s of sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel) && (a.MapNumber === -1 || a.MapNumber === map)); if (!a?.drops.length) continue;
       let n = roll(a.drops.reduce((t, d) => t + d.Rate, 0)); const d = a.drops.find(d => (n -= d.Rate) < 0); if (!d) continue;
       for (const e of d.Type === 1 ? d.items : Array.from({ length: d.Count }, () => d.items[roll(d.items.length)])) { if (!e) continue; if (e.Cat === 14 && e.Index === 15) { if (conf.MoneyDrop > 0) out.push({ zen: conf.MoneyDrop }); continue; } if (!items.defs.has(id(e.Cat, e.Index))) continue; out.push({ it: forge({ ...e, MinLevel: e.ItemMinLevel, MaxLevel: e.ItemMaxLevel }) }); } }
     return out;

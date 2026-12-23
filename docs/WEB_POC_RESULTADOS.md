@@ -520,3 +520,43 @@ Bless, Soul e Life também funcionam arrastadas sobre o item na mochila. O servi
 - As poções de Bless e Soul e a fruta são criadas, mas ainda não têm uso.
 
 **Provas.** `tests/people.test.mjs` e `tests/chaos.test.mjs` conferem as regras no servidor. Em 3.000 tentativas, a melhoria para +10 deu cerca de 60%, igual ao configurado. `tests/people.mjs` e `tests/chaos.mjs` usam as telas no Chrome e tiram as fotos. `/teste chaos` dá os materiais e só existe na PoC. Nada foi comparado com o cliente original rodando.
+
+## 22. Evoluções das classes
+
+As 16 classes vão da 1ª à 5ª evolução, com corpo, pele, cabelo e nome próprios, pelas 15 missões do servidor.
+
+| Parte | O que funciona | Fonte |
+|---|---|---|
+| Missões 0 a 14 | exigências, zen, itens, contagem de mortes e prêmios | `ClassQuest.xml`, `QuestInfo.cpp` |
+| Conversa | falas e respostas de cada classe na tela original `NpcJobChangeQuest` | `quest.bmd`, `dialog(kor).txt` |
+| Itens de missão | caem de monstros da faixa certa, só para quem precisa; em grupo, para cada pessoa no mapa | `QuestInfo.cpp` |
+| Contagem | quem mais feriu o monstro, ou o grupo a até 25 casas | `QuestInfo.cpp` |
+| Passagens | Barracas de Balgass (3.000.000 de zen) e Refúgio, com o grupo por perto | `NpcTalk.cpp` |
+| Salas de Cent e Eunice | entrada, luta, tempo, fim e saída, para até 5 pessoas | `4thQuestArea.xml`, `5thQuestArea.xml`, `ClassQuestZone.cpp` |
+| Nível mestre | da 3ª classe em diante; monstros de nível 95 (3ª) ou 160 (4ª) para cima; total máximo 1800, sem reset | `MasterSkillSystem.cpp`, `Common.ini` |
+| Corpos | 2ª, 3ª e 4ª de cada classe; a 5ª repete a 4ª, como no cliente | `main.exe` `0x0163AC05` a `0x0163BE25` |
+
+O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais o mestre. A guilda continua usando só o comum, como no servidor.
+
+**Diferenças entre os dois lados**
+
+- O servidor repete três vezes a tarefa da Rune Wizard na missão 1; o cliente mostra uma. Vale uma vez.
+- O servidor dá à Rune Wizard a missão 3 (combo); o cliente não tem fala para ela. Ficou de fora.
+
+**Escolhido por nós**
+
+- o botão Concluir só acende quando tudo está pronto e faz o mesmo que a resposta de concluir;
+- as passagens usam a janela de sim ou não, com textos nossos;
+- as falas das missões ficam no inglês original do cliente.
+
+**Fora desta etapa**
+
+- as árvores de habilidade: os pontos mestre são guardados, mas ainda não há onde gastar (etapa 4);
+- o combo do cavaleiro é liberado, mas ainda não funciona no combate; a magia Circle Shield e a forma Giant ficam só registradas;
+- as três cartas da 5ª classe vão para a mochila sem uso, e o prêmio da 4ª classe também (no original vai ao baú de Gremory);
+- nas salas, os monstros usam só o golpe comum: faltam as magias e o salto de Cent e os bônus de dano de 60 s;
+- o MUUN da Slayer e o efeito visual da evolução.
+
+**Provas.** `tests/quests.test.mjs` leva as 16 classes da 1ª à 5ª e a 1800, faz o caminho do cavaleiro por conversa e luta na sala de Cent com duas pessoas. Lá os itens das missões são entregues pelo teste; a queda foi medida à parte: 40.000 sorteios ficaram dentro de 0,3 ponto do 1% configurado. A sala de Eunice (5ª classe) não foi jogada: o teste cumpre essas missões direto. `tests/quests.mjs` clica na tela original e fotografa os corpos. Nada foi comparado com o cliente original rodando.
+
+**Só na PoC:** `/teste nivel N`, `/teste missao` (cumpre a missão aceita) e `/teste evoluir`.

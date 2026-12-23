@@ -31,6 +31,7 @@
 <small>Clique anda ou ataca. Botão direito lança a magia. Botão do meio gira a câmera. Roda aproxima. </small><br><label>Mapa <input type="number" id="mundo" min="1" max="200" style="width:4.5em"></label> <label><input type="checkbox" id="colisao"> Mostrar colisão</label></div>
 <script type="module">
 import { boot, CAST, CLASSES } from './client.js';
+import { typeOf } from './rules.js';
 import { hud } from './hud.js';
 import { post, screens } from './screens.js';
 const $ = i => document.getElementById(i), c = $('tela'), q = new URLSearchParams(location.search);
@@ -113,11 +114,12 @@ try {
   if (visit) m._poc_look(...cli.busy(), 2500, -.785, .724);
   else {
     // Entra no mundo: traz o mapa com os moradores dele, pede o bilhete e só então liga a conexão.
-    const play = async (getTicket, { name, cls }) => {
+    const play = async (getTicket, c0) => {
+      const { name } = c0; let cls = typeOf(c0);
       try {
         const { where, kinds } = await post('where', { name });
         await loading(where.name, async () => {
-          const [H] = await Promise.all([openHud(), cli.enterWorld(where.world, [cls], kinds)]); const { ticket, ...data } = await getTicket(); await cli.dressed(cls, cli.look(data.items)).catch(() => {}); m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
+          const [H] = await Promise.all([openHud(), cli.enterWorld(where.world, [cls], kinds)]); const { ticket, ...data } = await getTicket(); await cli.dressed(cls, cli.look(data.items)).catch(() => {}); H.evolve = who => { cls = typeOf(who); }; m._poc_scene_actor(-1, 0, 0, 0); m._poc_view(0, 0, 0, 0, 0, 0, 0);
           m.ccall('poc_connect', 'number', ['string'], [location.origin.replace(/^http/, 'ws') + '/world?ticket=' + ticket]);
           for (let i = 0; i < 100 && m._poc_stat(9) < 0; i++) await new Promise(r => setTimeout(r, 50));
           if (m._poc_stat(9) < 0) throw new Error('O servidor não respondeu.');

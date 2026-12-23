@@ -3,7 +3,7 @@
 // gObjItemRandomLevelUp e gObjItemRandomOption3Up (user.cpp). Chances e valores: ChaosBox.ini e Common.ini.
 import fs from 'node:fs';
 import path from 'node:path';
-import { isBag } from '../web/rules.js';
+import { isBag, total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i;
 export const GOBLIN = 238;
 const CHAOS = id(12, 15), BLESS = id(14, 13), SOUL = id(14, 14), LIFE = id(14, 16), CREATION = id(14, 22), CHARM = id(14, 53);
@@ -103,7 +103,7 @@ export function loadChaos(dataDir, { items, drops, tell, send, purse, save, near
     const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean); if (!list.length) return { why: 'Coloque os itens na caixa.' }; const sum = new Map(), low = new Map(); for (const it of list) { sum.set(it.id, (sum.get(it.id) ?? 0) + qty(it)); low.set(it.id, Math.max(low.get(it.id) ?? 0, it.lv)); }
     const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
     if (r.need.some(([i, n, , upTo]) => upTo ? sum.get(i) > n : sum.get(i) !== n)) return { name: r.name, why: r.need[0][3] ? 'No máximo 25 joias por vez.' : `Quantidade errada: ${r.need.map(([i, n]) => `${n} ${def(i).name}`).join(', ')}.` };
-    if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (p.char.level < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
+    if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (total(p.char) < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
   }
   function combine(p, at) {
     const q = match(p, at); if (q.why) return tell(p, q.why); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); const out = q.r.out(q.n), left = { ...p.char.items }; for (const k of new Set(at)) if (isBag(k)) delete left[k];

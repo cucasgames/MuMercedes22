@@ -6,8 +6,14 @@ const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', NONE = 0xFFFF, T = 25,
 const SKIN = ['skin_barbarian_01.jpg', 'skin_wizard_01.jpg', 'skin_archer_01.jpg', 'skin_special_01.jpg', 'level_man02.jpg', 'skin_class603.jpg', 'skin_class107.jpg', 'skin_class108.jpg'];
 const HQ = { 0: 'hqskinclass101.jpg', 1: 'hqskinclass102.jpg', 2: 'hqskinclass103.jpg', 3: 'hqskin_special_01.jpg', 4: 'hqlevel_man02.jpg', ...Object.fromEntries([8, 9, 10, 11, 12, 13, 14, 15].map(c => [c, `hqskinclass1${String(c + 1).padStart(2, '0')}.jpg`])) };
 const HAIR = { 4: 'hair_r.jpg', 5: 'hair_class603.tga', 6: 'hair_class207.tga', 7: 'hair_class108.tga' };
-export function skin(cls, name) { // name em minúsculas; devolve o caminho da troca ou null
-  const f = /^hqskin2/.test(name) ? { 13: 'hqskin2class114.jpg' }[cls] : /^(hqskin|hqlevel)/.test(name) ? HQ[cls] : /^(skin_|level)/.test(name) ? SKIN[cls] : /^hqhair_/.test(name) ? { 4: 'hqhair_r.jpg' }[cls] : /^hair_/.test(name) ? HAIR[cls] : null;
+// Da 2ª à 5ª: 0x0163AC05 a 0x0163BE25. A 5ª repete a 4ª. O que não está aqui vale como na evolução anterior; das classes 8 a 15 o cliente só troca a pele HQ.
+const SKINS = [, { 0: 'level_man022.jpg', 1: 'level_man01.jpg', 2: 'level_man033.jpg' }, { 0: 'skinclass302.jpg', 1: 'skinclass301.jpg', 2: 'skinclass303.jpg', 3: 'skinclass304.jpg', 4: 'skin_class305.jpg', 6: 'skin_class207.jpg', 7: 'skin_class308.jpg' }, { 2: 'skinclass303_4thcolor.jpg', 8: 'hqskinclass409.jpg', 13: 'hqskinclass414.jpg' }];
+const nn = c => String(c + 1).padStart(2, '0'), HQS = [, { 0: 'hqlevel_man022.jpg', 1: 'hqskinclass202.jpg', 2: 'hqlevel_man033.jpg' }, Object.fromEntries(Array.from({ length: 16 }, (_, c) => [c, (c < 5 ? 'hqskin_class3' : 'hqskinclass3') + nn(c) + '.jpg']).filter(([c]) => c < 5 || c > 7)), Object.fromEntries(Array.from({ length: 16 }, (_, c) => [c, `hqskinclass4${nn(c)}.jpg`]))];
+const HAIR4 = { 4: 'hqhair_r.jpg', 5: 'skinclass406_hair.tga', 6: 'tknight_hair.tga', 7: 'hair_class108.tga' }, HQHAIR4 = { 5: 'hqhair406.tga', 6: 'hqhair407.tga', 7: 'hqhair108.tga' };
+const latest = (list, first, cls, evo) => { for (let e = evo; e > 0; e--) if (list[e][cls]) return list[e][cls]; return first[cls]; };
+export function skin(type, name) { // type: classe e evolução (rules.js); name em minúsculas; devolve o caminho da troca ou null
+  const cls = type & 15, evo = Math.min(3, type >> 4);
+  const f = /^hqskin2/.test(name) ? { 13: `hqskin2class${[1, 1, 3, 4][evo]}14.jpg` }[cls] : /^(hqskin|hqlevel)/.test(name) ? latest(HQS, HQ, cls, evo) : /^(skin_|level)/.test(name) ? latest(SKINS, SKIN, cls, evo) : /^hqhair/.test(name) ? { 4: 'hqhair_r.jpg', ...evo === 3 && HQHAIR4 }[cls] : /^hair_/.test(name) ? (evo === 3 ? HAIR4 : HAIR)[cls] : null;
   return f ? PLAYER + f : null;
 }
 
@@ -69,7 +75,8 @@ const CRYSTAL = [[['head', 20, 180, -90, 0, 28, 20, 0]], [['bodyleft', 35, 0, -9
 export function fullSet(cls, ids, lv) { const use = [2, 3, 4, 5, 6].filter(p => !(cls === 3 && p === 2) && !(cls === 6 && p === 5)), low = Math.min(...use.map(p => ids[p] === NONE ? 0 : (lv[p] ?? 0) & 15)); return low >= 9 && use.every(p => ids[p] % 512 === ids[6] % 512) ? low : 0; }
 
 // Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; lv: o nível de cada uma; items: id -> [modelo, KindB, duas mãos].
-export function outfit(cls, body, ids, items, lv = []) {
+export function outfit(type, body, ids, items, lv = []) {
+  const cls = type & 15;
   const at = p => ids[p] === NONE || !items[ids[p]] ? null : [ids[p], items[ids[p]][1], !!items[ids[p]][2]], file = p => ITEM + items[ids[p]][0], attach = [], both = (bone, m) => ({ use: [bone, m], town: [bone, m] });
   for (const p of [0, 1]) {
     const it = at(p); if (!it) continue; const [n, kb] = it, second = kb === 8 || (p === 1 && kb !== 10), back = [47, onBack(n, kb, second)], hand = [second ? 42 : 33, ME];
@@ -79,6 +86,6 @@ export function outfit(cls, body, ids, items, lv = []) {
   for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
   // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
   const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
-  return { ...body, spots, aura, cls, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)), fight: swings(cls, at(0), at(1)) };
+  return { ...body, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)), fight: swings(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

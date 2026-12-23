@@ -3,7 +3,7 @@
 // Cada sala é uma zona própria, com cópia do terreno: abrir a ponte de uma não mexe na outra.
 import fs from 'node:fs';
 import path from 'node:path';
-import { isBag } from '../web/rules.js';
+import { isBag, total as levelOfChar } from '../web/rules.js';
 const int = Math.trunc, rand = n => Math.floor(Math.random() * n), id = (g, i) => g * 512 + i, SEC = 1000, MIN = 60 * SEC;
 const attrs = t => { const o = Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2].trim()])); for (const k in o) if (/^-?\d+(\.\d+)?$/.test(o[k])) o[k] = +o[k]; return o; };
 export const CC = 0, BC = 1, DS = 2, IG = 5; // posição de cada um na janela de eventos do cliente (0x00854C47)
@@ -125,7 +125,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
     };
     r.slain = (p, m, hurt) => { for (const [n, dmg] of hurt) { const e = r.people.get(n); if (e) e.score += int(dmg / m.max * m.level * N); } board(); };
     // DevilSquare.cpp, gObjMonsterExpSingle. O zen não cai no chão.
-    r.exp = (p, m, share) => { let e = int((m.level + 25) * m.level / 3); if (m.level + 10 < p.char.level) e = int(e * (m.level + 10) / p.char.level); if (m.level >= 65) e += (m.level - 64) * int(m.level / 4); return int((e + rand(Math.max(1, int(e / 2)))) * share); };
+    r.exp = (p, m, share) => { let e = int((m.level + 25) * m.level / 3); const own = levelOfChar(p.char); if (m.level + 10 < own) e = int(e * (m.level + 10) / own); if (m.level >= 65) e += (m.level - 64) * int(m.level / 4); return int((e + rand(Math.max(1, int(e / 2)))) * share); };
     r.noZen = true; r.died = p => { const e = r.people.get(p.id); if (!e) return; const s = p.char.cls === 1 ? total(e) : e.score; h.tell(p, `Você foi derrotado. Pontos: ${s.toLocaleString('pt-BR')}. Tente de novo na próxima vez.`); e.score = 0; }; return r;
   }
 
@@ -185,7 +185,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const names = ev => NAMES[ev];
   function enter(p, ev, now = Date.now()) {
     if (!conf[ev]) return 'Este evento ainda não existe na versão web.'; if (p.dead || p.travel) return 'Agora não é possível entrar.'; if (roomOf(p)) return 'Você já está em um evento.'; if (p.shop) return 'Feche a loja antes de entrar.';
-    const c = p.char, lv = levelOf(ev, c.level); if (lv < 0) return `${names(ev)}: é preciso ter nível ${conf[ev].levels[0][0]} ou mais.`; if ((tally(c)[ev] ?? 0) >= LIMIT[ev]) return `${names(ev)}: você já entrou ${LIMIT[ev]} vezes hoje.`;
+    const c = p.char, lv = levelOf(ev, levelOfChar(c)); if (lv < 0) return `${names(ev)}: é preciso ter nível ${conf[ev].levels[0][0]} ou mais.`; if ((tally(c)[ev] ?? 0) >= LIMIT[ev]) return `${names(ev)}: você já entrou ${LIMIT[ev]} vezes hoje.`;
     const t = ticket(c, ev); if (!t) return EMPTY[ev]; if (!isOpen(ev, now)) return `${names(ev)}: a entrada abre ${conf[ev].open} minuto${conf[ev].open > 1 ? 's' : ''} antes do começo, em ${wait(next(ev, now) - conf[ev].open * MIN - now)}.`;
     if (ev === CC && !(p.zone.world.attr(p.x, p.y) & 1)) return 'Só é possível entrar no Chaos Castle a partir de uma área segura.'; if (ev === CC && c.zen < CC_COST[lv]) return `Entrar no Chaos Castle custa ${CC_COST[lv].toLocaleString('pt-BR')} de zen.`;
     if (ev === IG) { spend(p, t); h.purse(p); count(p, IG); const day = forced[IG] ?? rand(7), r = imperial(day); put(r, p); h.travel(p, IG_GATE[0][day], r.z); r.begin(); return ''; }
@@ -195,11 +195,11 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const wait = ms => { const m = Math.max(1, Math.ceil(ms / MIN)); return m >= 60 ? `${int(m / 60)} h ${m % 60} min` : `${m} min`; };
   // Tudo que a janela de eventos mostra.
   const face = n => items.view({ id: n, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }), BAGS = { [BC]: n => `Event_BloodCastle(${n})_Reward`, [CC]: n => `Event_ChaosCastle(${n})_Reward`, [DS]: () => 'Event_DevilSquare_Rank(1)_Reward', [IG]: () => 'Event_ImperialGuardian(1)_Reward' };
-  const info = p => { const now = Date.now(), c = p.char; return Object.keys(conf).map(Number).map(ev => { const lv = levelOf(ev, c.level), s = next(ev, now); return { ev, name: NAMES[ev], level: lv, levels: conf[ev].levels.map(([a, b]) => [a, b === Infinity ? 0 : b]), left: s && s - now, open: isOpen(ev, now), before: conf[ev].open, used: tally(c)[ev] ?? 0, limit: LIMIT[ev], ticket: ticket(c, ev)?.it.id ?? null, need: face(ticket(c, ev)?.it.id ?? TICKET[ev][0][0]), prizes: drops.inside(BAGS[ev](Math.max(0, lv) + 1), c).slice(0, 4).map(face), times: (conf[ev].times ?? []).map(m => `${String(int(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), cost: ev === CC && lv >= 0 ? CC_COST[lv] : 0 }; }); };
+  const info = p => { const now = Date.now(), c = p.char; return Object.keys(conf).map(Number).map(ev => { const lv = levelOf(ev, levelOfChar(c)), s = next(ev, now); return { ev, name: NAMES[ev], level: lv, levels: conf[ev].levels.map(([a, b]) => [a, b === Infinity ? 0 : b]), left: s && s - now, open: isOpen(ev, now), before: conf[ev].open, used: tally(c)[ev] ?? 0, limit: LIMIT[ev], ticket: ticket(c, ev)?.it.id ?? null, need: face(ticket(c, ev)?.it.id ?? TICKET[ev][0][0]), prizes: drops.inside(BAGS[ev](Math.max(0, lv) + 1), c).slice(0, 4).map(face), times: (conf[ev].times ?? []).map(m => `${String(int(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), cost: ev === CC && lv >= 0 ? CC_COST[lv] : 0 }; }); };
   // A página carregou a sala: recebe o estado do terreno, o relógio e o placar.
   function arrive(p) { const r = roomOf(p); if (!r) return; if (r.areas.size) h.send(p, { k: 'areas', l: [...r.areas.values()] }); if (r.clock?.until > Date.now()) h.send(p, { k: 'timer', title: r.clock.title, ms: r.clock.until - Date.now() }); if (r.phase === 'play' || r.phase === 'loot') r.goal?.(); }
   // Saiu, viajou, morreu ou caiu a conexão.
-  function leave(p, r = roomOf(p)) { if (!r?.people.has(p.id)) return; r.lost?.(p); r.people.delete(p.id); if (p.ws.readyState === 1) h.send(p, { k: 'over' }); if (r.phase === 'wait' && !r.people.size) close(r); }
+  function leave(p, r = roomOf(p)) { if (!r?.people.has(p.id)) return; r.lost?.(p); r.people.delete(p.id); r.left?.(p); if (p.ws.readyState === 1) h.send(p, { k: 'over' }); if (r.phase === 'wait' && !r.people.size) close(r); }
 
   // ---- Invasão Dourada: os monstros aparecem nos horários do InvasionManager.xml e ficam até alguém os derrotar ou a próxima invasão.
   const gold = tags(read('GoldenInvasion.xml'), 'Spawn'), goldAt = [...read('InvasionManager.xml').matchAll(/<Invasion ([^>]*)>([\s\S]*?)<\/Invasion>/g)].filter(m => attrs(m[1]).Type === 2).flatMap(m => tags(m[2], 'Start')).map(a => a.Hour * 60 + a.Minute).sort((a, b) => a - b);
@@ -211,5 +211,5 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
 
   let last = 0;
   function tick(now) { if (now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); }
-  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, out: (r) => OUT.die[r.ev], isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72), home: n => n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
+  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, out: r => r.out ?? OUT.die[r.ev], room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121, home: n => n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
 }

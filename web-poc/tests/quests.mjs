@@ -1,0 +1,32 @@
+// Evoluções na página: conversa com Sebina, missão, 2ª classe, passagem e tela de personagens; ou "corpos": as 16 classes da 2ª à 4ª. Uso: node tests/quests.mjs [corpos]
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { randomBytes } from 'node:crypto'; import assert from 'node:assert/strict';
+import { start } from '../server/server.mjs'; import { wait, withChrome } from './chrome.mjs';
+const PASS = randomBytes(6).toString('hex'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-missao-')), s = await start({ port: 0, accountsFile: path.join(dir, 'contas.json') }), bodies = process.argv[2] === 'corpos';
+const code = await withChrome(async open => {
+  let failed = 0; const p = await open(`http://localhost:${s.port}/${bodies ? '?mundo=94' : ''}`);
+  try {
+    await p.front(); await p.until('window.pronto', 90000);
+    if (bodies) {
+      await p.ev(`document.getElementById('hud').hidden=true;cli.m._poc_view(14700,12277,330,-84.5,-80,35,2);window.fotos=[];1`);
+      for (const e of [1, 2, 3]) await p.ev(`Promise.all(Array.from({length:16},(_,c)=>cli.type(c|${e}<<4))).then(()=>1)`);
+      const kinds = await p.ev(`(async()=>{const o=[];for(const e of [1,2,3])for(let c=0;c<16;c++)o.push(await cli.type(c|e<<4));return o})()`); assert.ok(kinds.every(k => k >= 0), 'corpo que não abriu');
+      for (const k of kinds) { await p.ev(`cli.m._poc_scene_actor(${k},14229.3,12360.4,80);1`); await wait(120); await p.ev(`new Promise(r=>requestAnimationFrame(()=>{const c=document.getElementById('tela'),o=document.createElement('canvas'),h=c.height,w=h*.5;o.width=w;o.height=h;cli.m._poc_frame(16,c.width,c.height);o.getContext('2d').drawImage(c,(c.width-w)/2,0,w,h,0,0,w,h);fotos.push(o);r(1)}))`); }
+      console.log('faltando:', JSON.stringify(await p.ev('cli.info.missing'))); await p.ev(`const d=document.createElement('div');d.style='position:fixed;inset:0;z-index:99;background:#000';document.body.append(d);fotos.forEach(o=>{o.style='width:79px;height:205px;object-fit:cover;display:inline-block;vertical-align:top';d.append(o)});1`); await wait(400); await p.shot('evolucoes.png');
+    } else {
+      await s.accounts.add('missao', PASS); s.accounts.create(s.accounts.data.missao, 'Aprendiz', 1); const c = s.accounts.data.missao.chars[0]; Object.assign(c, { map: 2, x: 184, y: 34 });
+      const enter = async () => { await p.ev(`fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'missao',password:'${PASS}',server:0})}).then(()=>{delete window.pronto;location.reload();return 1})`); await wait(500); await p.until('window.pronto', 60000); }; await enter();
+      await p.ev(`[...document.querySelectorAll('#ui button')].find(b=>b.textContent==='Entrar').click();1`); await p.until('cli.m._poc_stat(9) > 0 && document.getElementById("espera").hidden', 60000); await p.ev('telas.then(h => { window.H = h; window.q = h.quests; return 1; })'); const P = [...s.players.values()][0], npc = n => P.zone.mobs.list.find(m => m.type - 256 === n).id;
+      const tap = async (x, y) => { for (const [type, extra] of [['mouseMoved', {}], ['mousePressed', { button: 'left', clickCount: 1 }], ['mouseReleased', { button: 'left', clickCount: 1 }]]) { await p.mouse(type, x, y, extra); await wait(120); } }, spot = name => p.ev(`(async()=>{const {path}=await import('/avm1.js'),o=path('mcJobChangeQuest.${name}',q.frame.o),c=[...H.S.live].find(n=>n.o===o),m=c.world(),r=document.querySelector('canvas').getBoundingClientRect(),k=H.S.fit||1;return [m[4]+o._width/2*m[0],m[5]+o._height/2*m[3],k,H.S.w,H.S.h]})()`);
+      const press = async name => { const [x, y, , w] = await spot(name), k = await p.ev('innerWidth') / w; await tap(x * k, y * k); await wait(350); }, zen = v => { c.zen = v; s.purse(P); };
+      s.drill(P, 220); zen(1e8); await p.ev(`H.talk(${npc(235)});1`); await p.until('q.open', 20000); await wait(900); await p.shot('missao-conversa.png'); console.log('conversa:', JSON.stringify(await p.ev('({...q.data,text:q.data.text.length})')));
+      const step = async act => { for (let i = 0; i < 10; i++) { const o = s.quests.lines.get(P.quest.line).options, k = o.findIndex(v => v[1] === act), n = k >= 0 ? k : o.findLastIndex(v => v[1] === -1); if (act === 1 && k >= 0 && !step.shot) { step.shot = 1; await p.shot('missao-aceitar.png'); assert.ok(await p.ev('q.data.zen > 0'), 'zen na tela'); } await press('btnSelect' + (n + 1)); if (k >= 0) return; } throw new Error('conversa sem saída'); };
+      await step(1); assert.equal(s.quests.state(c, 0), 1, 'aceita pelo botão'); await wait(500); await p.shot('missao-aceita.png'); assert.equal(await p.ev('q.icons.length'), 1); s.supply(P); await p.ev(`H.talk(${npc(235)});1`); await p.until('q.data?.ready', 5000); await wait(700); await p.shot('missao-pronta.png');
+      await press('mcRequireItem.btnCompleteItem'); await wait(300); assert.equal(s.quests.state(c, 0), 2, 'concluída pelo botão'); await p.ev(`H.talk(${npc(235)});1`); await wait(500); await step(1); assert.equal(s.quests.state(c, 1), 1); s.supply(P); await p.ev(`H.talk(${npc(235)});1`); await p.until('q.data?.ready', 5000); await press('mcRequireItem.btnCompleteItem'); await wait(1500); assert.equal(P.type, 17); await p.ev('q.close();H.sheet.toggle(true);1'); await wait(1500); await p.shot('missao-evoluiu.png');
+      // Do nível máximo à 4ª classe, com o nível mestre na ficha, e a passagem para as Barracas.
+      while ((c.evo ?? 1) < 4) { s.quests.promote(P); s.drill(P, 400); } s.drill(P, 900); await wait(1800); await p.shot('missao-quarta.png'); await p.ev('H.sheet.toggle(false);1'); s.travel(P, { map: 34, x: 62, y: 237, dir: 1 }); await wait(300); while (P.travel) await wait(50); await wait(500); zen(1e8); await p.ev(`H.talk(${npc(407)});1`); await wait(900); await p.shot('missao-passagem.png');
+      s.accounts.save(); await p.ev('location.reload();1'); await wait(700); await p.until('window.pronto', 60000); await wait(2500); await p.shot('missao-selecao.png'); console.log('faltando:', JSON.stringify(await p.ev('cli.info.missing')));
+    }
+  } catch (e) { failed = 1; console.error(e); await p.shot('missao-erro.tmp.png').catch(() => {}); }
+  if (p.errors.length) { failed = 1; console.log(p.errors.slice(0, 5)); } console.log(failed ? 'Evoluções na página: FALHOU' : 'Evoluções na página ok'); return failed;
+});
+await s.close(); process.exit(code);

@@ -1,6 +1,7 @@
 // Grupo: convite, saída, vida dos companheiros e divisão da experiência. Regras de CGPartyRequestRecv, CGPartyDelUser (protocol.cpp), PartyClass.cpp e gObjExpPartyRenewal (user.cpp).
 import fs from 'node:fs';
 import path from 'node:path';
+import { total as levelOf } from '../web/rules.js';
 export const MAX_PARTY = 5;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], +m[2]])), int = Math.trunc;
 
@@ -35,8 +36,8 @@ export function loadParty(dataDir, h) {
   function lead(p, i) { const g = p.party, t = g?.list[i]; if (!t || t === p) return; if (g.list[0] !== p) return h.tell(p, 'Só quem lidera o grupo pode passar a liderança.'); g.list[i] = p; g.list[0] = t; for (const o of g.list) h.tell(o, `${t.name} agora lidera o grupo.`); list(g); }
   // Reparte a experiência entre quem está a até `range` casas do monstro. dmg: parte da vida que o grupo inteiro tirou. at: onde o monstro caiu.
   function split(g, m, dmg, at, worth) {
-    const l = g.list.filter(p => p.zone === at.zone && Math.trunc(Math.hypot(p.x - at.x, p.y - at.y)) <= range); if (!l.length) return; const total = l.reduce((n, p) => n + p.char.level, 0), top = l.reduce((a, b) => b.char.level > a.char.level ? b : a);
-    const base = worth(top, Math.min(1, dmg)), rate = (new Set(l.map(p => p.char.cls)).size >= 3 ? mixed : same)[l.length]; for (const p of l) if (!p.dead) h.learn(p, h.limit(p, base * rate * p.char.level / total));
+    const l = g.list.filter(p => p.zone === at.zone && Math.trunc(Math.hypot(p.x - at.x, p.y - at.y)) <= range); if (!l.length) return; const total = l.reduce((n, p) => n + levelOf(p.char), 0), top = l.reduce((a, b) => levelOf(b.char) > levelOf(a.char) ? b : a);
+    const base = worth(top, Math.min(1, dmg)), rate = (new Set(l.map(p => p.char.cls)).size >= 3 ? mixed : same)[l.length]; for (const p of l) if (!p.dead) h.learn(p, h.limit(p, base * rate * levelOf(p.char) / total, m));
   }
   return { invite, answer, leave, kick, lead, list, split, penalty, beat: beat(), range, same, mixed };
 }

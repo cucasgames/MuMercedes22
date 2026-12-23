@@ -44,7 +44,7 @@ export function loadSkills(dataDir, items) {
 
   // Magias da ficha: a de nascença, as da arma vestida e as aprendidas.
   const worn = (c, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; };
-  const allowed = (d, c) => d?.classes[c.cls] === 1;
+  const allowed = (d, c) => !!d && fitsClass(d, c);
   function known(c) { const l = [FIRST[c.cls], ...[0, 1].map(p => { const v = worn(c, p), it = c.items?.[p]; return v && it.skill ? items.defs.get(v.id).skill : 0; }), ...(c.skills ?? [])]; return [...new Set(l)].filter(n => allowed(defs.get(n), c)); }
   const list = c => known(c).map(n => { const d = defs.get(n); return { id: n, name: d.name, icon: d.icon, type: d.type, use: d.use, mana: d.mana, ag: d.ag, range: d.range, delay: d.delay, damage: d.damage, kind: d.shape.kind, ok: !short(d, c) }; });
   const NAME = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando', level: 'Nível' };

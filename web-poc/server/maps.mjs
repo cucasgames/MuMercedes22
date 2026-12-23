@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadWorld } from './world.mjs';
 import { worldOf } from '../web/pastas.js';
+import { total } from '../web/rules.js';
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])), rand = n => Math.floor(Math.random() * n);
 
 // Onde se volta à cidade em cada mapa: MapClass.cpp, gRegenRect (o canto final não entra no sorteio).
@@ -40,12 +41,12 @@ export function loadMaps(dataDir, clientData, startGates) {
     const need = Math.max(t.level, entry?.level ?? 0); if (t.map >= INSTANCE) return 'Este mapa só existe no servidor de instância.'; if (battle.has(t.map)) return 'Mapa de batalha dos Gens: é preciso ter uma facção.';
     if (t.map === 7 && [2, 3].some(i => it(c, 8) === pet(13, i))) return 'Você não pode entrar aqui montado.'; const ring = i => it(c, 10) === pet(13, i) || it(c, 11) === pet(13, i), fly = wings || [3, 37].some(i => it(c, 8) === pet(13, i)) || [10, 39, 40].some(ring);
     if (((t.map === 10 || t.map === 132) && !fly && !ring(41)) || (t.map === 39 && !fly)) return 'Falta o equipamento exigido para entrar aqui: é preciso poder voar.';
-    return c.level < need ? `É preciso ter nível ${need} ou mais para entrar aqui.` : '';
+    return total(c) < need ? `É preciso ter nível ${need} ou mais para entrar aqui.` : '';
   }
   // Comando de mover: MoveCommand.cpp, Move.
   function fare(c, w) {
-    if (w.battle) return 'Mapa de batalha dos Gens: é preciso ter uma facção.'; if (w.vip > 0) return 'Este mapa exige conta VIP.'; if (w.max > 0 && c.level > w.max) return `O nível máximo para ir a este mapa é ${w.max}.`;
-    if (c.level < w.min) return `É preciso ter nível ${w.min} ou mais para entrar aqui.`; return c.zen < w.zen ? 'Zen insuficiente.' : '';
+    if (w.battle) return 'Mapa de batalha dos Gens: é preciso ter uma facção.'; if (w.vip > 0) return 'Este mapa exige conta VIP.'; if (w.max > 0 && total(c) > w.max) return `O nível máximo para ir a este mapa é ${w.max}.`;
+    if (total(c) < w.min) return `É preciso ter nível ${w.min} ou mais para entrar aqui.`; return c.zen < w.zen ? 'Zen insuficiente.' : '';
   }
   // Pasta do cenário no cliente, lida da função 0x01641294 do main.exe: os andares de Kalima, Blood Castle, Chaos Castle e das minas dividem a primeira pasta. O mapa pequeno tem um arquivo por mapa: 0x009D35E8.
   const maps = new Set(fs.readdirSync(path.join(clientData, 'Interface/GFx/NaviMap')).map(f => f.toLowerCase()));

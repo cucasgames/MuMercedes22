@@ -1,8 +1,9 @@
 // Regras do combate contra monstros, sem magias. As contas vêm dos arquivos do servidor; a ordem delas, de ObjAttack.cpp e ObjCalCharacter.cpp.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fitsClass, lacks } from '../web/rules.js';
+import { evoOf, fitsClass, lacks, total } from '../web/rules.js';
 import { lua } from './lua.mjs';
+import { masterTable } from './status.mjs';
 const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
 const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'];
 const MAGIC = n => n.replace('WithoutBow', '') + 'MagicDamageCalc', int = Math.trunc, id = (g, i) => g * 512 + i, BOW = 8, CROSSBOW = 9, GUN = 84;
@@ -42,7 +43,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   function special(c, name) {
     const raw = [c.str, c.agi, c.vit, c.ene], out = {}, f = Math.fround; for (const o of SPECIAL[c.cls]) {
       const k = f(portion(o, c[o.stat] ?? 0)), x = o.index, dmg = x === 1 ? C[name + 'DamageCalc'](...raw, c.cls === 4 ? c.cmd : 0) : x === 9 || x === 10 ? C[MAGIC(NAMES[c.cls])](c.ene, 0) : null;
-      const base = x === 1 ? [dmg[0], dmg[2]] : x === 9 ? dmg.slice(0, 2) : x === 10 ? dmg.slice(-2) : [x === 2 ? C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd ?? 0, c.level, 0) : x === 3 ? C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, 0) : x === 4 ? C.CalcDefense(c.cls, c.str, c.agi, 0) : x === 6 ? C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, 0) : C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, 0)];
+      const base = x === 1 ? [dmg[0], dmg[2]] : x === 9 ? dmg.slice(0, 2) : x === 10 ? dmg.slice(-2) : [x === 2 ? C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd ?? 0, c.level, c.ml ?? 0) : x === 3 ? C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, c.ml ?? 0) : x === 4 ? C.CalcDefense(c.cls, c.str, c.agi, 0) : x === 6 ? C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, c.ml ?? 0) : C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, c.ml ?? 0)];
       out[x] = base.map(v => int(f(int(v) * k)));
     } return out;
   }
@@ -69,12 +70,12 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     let defense = int(C.CalcDefense(c.cls, c.str, c.agi, 0)); for (let p = 1; p < 8; p++) if (worn[p]) defense += worn[p].def + (group(worn[p]) >= 7 && group(worn[p]) <= 11 && worn[p].def ? plus(worn[p]) : 0);
     const suit = [2, 3, 4, 5, 6].filter(p => !(c.cls === 3 && p === 2) && !(c.cls === 6 && p === 5)), full = suit.every(p => worn[p] && worn[p].id % 512 === worn[6]?.id % 512), low = full ? Math.min(...suit.map(p => worn[p].lv)) : 0;
     if (low >= 10) defense += int(defense * [5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] / 100);
-    let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, 0)) + (group(left) === 6 ? left.block : 0); if (full) block += int(block * 10 / 100); block += more[6]?.[0] ?? 0;
+    let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, c.ml ?? 0)) + (group(left) === 6 ? left.block : 0); if (full) block += int(block * 10 / 100); block += more[6]?.[0] ?? 0;
     const pace = [r, l].filter(Boolean).map(v => v.speed), speed = Math.min(cap[c.cls], int(C.CalcAttackSpeed(c.cls, c.agi)[0]) + (pace.length ? int(pace.reduce((a, b) => a + b) / pace.length) : 0) + (worn[5]?.speed ?? 0));
     let guard = int(defense * 10 / 20); if (more[4]) { const h = int(more[4][0] / 2); guard += h + (low >= 10 ? int(h * [5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] / 100) : 0); }
     const magic = C[MAGIC(NAMES[c.cls])](c.ene, 0).map(int); if (more[9]) { magic[0] += more[9][0]; magic[1] += more[9][1]; } if (more[10]) { magic[2] += more[10][0]; magic[3] += more[10][1]; }
     // O alcance olha só o tipo da arma, mesmo sem o requisito: CGAttack, protocol.cpp.
-    return { hands, special: more, attack, power, bonus, pvp: [int(C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, 0)) + (more[3]?.[0] ?? 0), int(C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, 0)) + (more[7]?.[0] ?? 0)], spell: magic, defense: guard, rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, 0)) + (more[2]?.[0] ?? 0), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length),
+    return { hands, special: more, attack, power, bonus, pvp: [int(C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, c.ml ?? 0)) + (more[3]?.[0] ?? 0), int(C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, c.ml ?? 0)) + (more[7]?.[0] ?? 0)], spell: magic, defense: guard, rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, c.ml ?? 0)) + (more[2]?.[0] ?? 0), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length),
       wait: Math.max(200, int(800 - speed * 5.33)), reach: [0, 1].some(p => [BOW, CROSSBOW, GUN].includes(items.defs.get(c.items?.[p]?.id)?.kb)) ? 6 : 1 };
   }
   // MissCheck: devolve null se erra; true se acerta apesar de a defesa ser maior, e aí o dano cai para 30%.
@@ -86,7 +87,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   function strike(c, s, m, spell) {
     const weak = hits(s.rate, m.block), cost = s.wing ? int(W.Wings_DecreaseHP(s.wing.id, s.wing.dur, c.cls, 0)) : 0; if (weak === null) return { kind: MISS, dmg: 0, cost: 0 };
     const kind = s.luck && roll(100) < s.luck ? CRITICAL : NORMAL; let dmg = Math.max(0, (spell?.range ?? s.hands).reduce((t, [a, b]) => t + (kind === CRITICAL ? b : between(a, b)), 0) - m.defense + (spell?.magic ? 0 : s.bonus));
-    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, c.level); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
+    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, total(c)); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
     dmg = int(dmg * (100 - m.absorb) / 100); return { kind, dmg: spell ? Math.max(1, spell.scale(dmg)) : dmg, cost };
   }
   // Golpe do monstro.
@@ -98,15 +99,24 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   // worth é o valor antes do multiplicador do servidor: é dele que sai o zen.
   function worth(level, m, share) { const L = m.expLevel || m.level * 4; let e = int(level <= m.level ? base[0]([level, level, L, level]) : base[1]([L, level, L, level])); if (e <= 0) e = int(base[2]([level, L])); return int(e * share); }
   const reward = (level, m, share) => int(worth(level, m, share) * rate);
+  // Nível mestre (MasterSkillSystem.cpp): só com a 3ª classe e o nível comum no máximo. A experiência é de cada nível e volta a zero.
+  // Até o mestre 400 o ponto vai para a árvore da 3ª classe; da 4ª classe em diante, para a da 4ª, até o mestre 1200.
+  const common = k => +new RegExp('^\\s*' + k + '\\s*=\\s*(\\d+)', 'm').exec(read('Common.ini'))[1], MASTER = { third: common('MaxMasterLevelFor3rdClass'), top: common('MaxMasterLevel'), points: common('MaxMasterLevelFor4thClassPoint'), low: common('MonsterMinLevelFor3rdClassMLExp'), high: common('MonsterMinLevelFor4thClassMLExp') }, masterNext = masterTable(dataDir);
+  const isMaster = c => evoOf(c) >= 3 && c.level >= maxLevel, isGrand = c => evoOf(c) >= 4 && c.level >= maxLevel && (c.ml ?? 0) >= MASTER.third;
+  const worthy = (c, level) => isMaster(c) ? level >= (isGrand(c) ? MASTER.high : MASTER.low) : c.level < maxLevel; // CheckMLGetExp
   // Soma a experiência (gObjLevelUp): passa no máximo um nível por vez e o excesso se perde. next(L): total que o nível L pede.
   function gain(c, exp, next) {
+    if (isMaster(c)) {
+      const top = isGrand(c) ? MASTER.top : MASTER.third, ml = c.ml ?? 0; if (ml >= top) { c.mexp = 0; return false; } c.mexp = (c.mexp ?? 0) + exp; if (c.mexp < masterNext(ml)) return false;
+      c.mexp = 0; c.ml = ml + 1; if (!isGrand(c)) c.tree3 = (c.tree3 ?? 0) + 1; else if (c.ml <= MASTER.points) c.tree4 = (c.tree4 ?? 0) + 1; c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
+    }
     if (c.level >= maxLevel) return false; c.exp = (c.exp ?? 0) + exp; if (c.exp < next(c.level)) return false;
-    c.exp = next(c.level); c.level++; c.points = (c.points ?? 0) + points[c.cls]; c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
+    c.exp = next(c.level); c.level++; c.points = (c.points ?? 0) + points[c.cls] + (c.plus ? 1 : 0); c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
   }
   // Morrer, a partir do nível 11: parte da experiência do nível, maior para quem é fora da lei, e do zen (só se foi um monstro que matou).
   function lose(c, next, level = 3, player = false) {
-    const lost = { exp: 0, zen: 0 }, { ranges, zen } = losses[Math.max(3, Math.min(6, level)) - 3], r = ranges.find(([a, b]) => c.level >= a && c.level <= b); if (!r) return lost; const low = next(c.level - 1), had = c.exp ?? 0;
-    c.exp = Math.max(low, had - int((next(c.level) - low) * r[2] / 1000)); lost.exp = had - c.exp; lost.zen = int(c.zen / 100 * zen[+player]); c.zen -= lost.zen; return lost;
+    const lost = { exp: 0, zen: 0 }, { ranges, zen } = losses[Math.max(3, Math.min(6, level)) - 3], r = ranges.find(([a, b]) => total(c) >= a && total(c) <= b), k = isMaster(c) ? 'mexp' : 'exp'; if (!r) return lost; const low = k === 'mexp' ? 0 : next(c.level - 1), high = k === 'mexp' ? masterNext(c.ml ?? 0) : next(c.level), had = c[k] ?? 0;
+    c[k] = Math.max(low, had - int((high - low) * r[2] / 1000)); lost.exp = Math.max(0, had - c[k]); lost.zen = int(c.zen / 100 * zen[+player]); c.zen -= lost.zen; return lost;
   }
   // Recuperação por segundo, conforme o tempo desde o último golpe dado ou recebido, até o nível 100.
   const heal = (level, idle) => level > 100 || idle < 10000 ? 0 : idle < 15000 ? 1 : idle < 25000 ? 5 : 10;
@@ -118,5 +128,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   }
   // Asa de quem recebe o golpe de outro jogador.
   const shelter = (s, dmg) => s.wing ? int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, 0)) / 100) : dmg;
-  return { shelter, rate, raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel };
+  return { shelter, rate, raise, formula, stats, strike, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }

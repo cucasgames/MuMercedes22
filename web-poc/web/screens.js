@@ -1,5 +1,6 @@
 // Login, escolha e criação de personagem. A arte e as posições vêm de ServerSelect.ozg, winLoginSceneBottomUI.ozg e CharacterSelect.ozg (Season 22).
 import { sheet } from './images.js';
+import { titleOf, total, typeOf } from './rules.js';
 
 // Camera_Angle_Position.bmd de World95 (login) e World94 (seleção).
 const LOGIN_VIEW = [24475.796875, 7581.581055, 1834.539917, -84.5, -45, 35, 1], SELECT_VIEW = [15215.088867, 12186.536133, 529.371704, -84.5, -80, 35, 0];
@@ -76,7 +77,7 @@ export async function screens(cli, root, { play, loading }) {
 
   async function select(data, name) {
     let cur = data.characters.find(c => c.name === name) ?? data.characters[0];
-    if (cli.world !== 94) { shown = -1; show(() => {}); await loading('Personagens', async () => { await Promise.all([cli.loadWorld(94), cur && cli.type(cur.cls)]); view(SELECT_VIEW); }); }
+    if (cli.world !== 94) { shown = -1; show(() => {}); await loading('Personagens', async () => { await Promise.all([cli.loadWorld(94), cur && cli.type(typeOf(cur))]); view(SELECT_VIEW); }); }
     view(SELECT_VIEW);
     const rows = el('div', { className: 'lista' }), msg = msgBox('width:600px'), low = el('div', { className: 'baixo' });
     const enter = button('low', 'Entrar', '', async () => { enter.disabled = true; const c = cur; try { await play(() => post('enter', { name: c.name }), c); } catch (e) { enter.disabled = false; say(msg, e.message); } });
@@ -86,9 +87,9 @@ export async function screens(cli, root, { play, loading }) {
       rows.replaceChildren(...Array.from({ length: data.slots }, (_, i) => {
         const c = data.characters[i], b = button('slot', '', '', () => { cur = c; draw(); }, { disabled: !c, ariaLabel: c ? c.name : 'Vaga livre' }); if (!c) return b;
         b.style.setProperty('--sel', art.slotOver); b.setAttribute('aria-pressed', c === cur);
-        b.append(el('span', { textContent: data.classes[c.cls].name, css: at(19, 12) + 'color:#ccc' }), el('span', { textContent: c.name, css: at(19, 30) + 'color:#fff' }), el('span', { textContent: 'Nível ' + c.level, css: 'right:19px;top:30px;color:#ccc' })); return b;
+        b.append(el('span', { textContent: titleOf(c), css: at(19, 12) + 'color:#ccc' }), el('span', { textContent: c.name, css: at(19, 30) + 'color:#fff' }), el('span', { textContent: 'Nível ' + total(c), css: 'right:19px;top:30px;color:#ccc' })); return b;
       }));
-      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? cur.cls : -1, cur?.items).catch(() => say(msg, 'Não foi possível abrir este personagem.'));
+      enter.disabled = del.disabled = !cur; make.disabled = data.characters.length >= data.slots; actor(cur ? typeOf(cur) : -1, cur?.items).catch(() => say(msg, 'Não foi possível abrir este personagem.'));
       say(msg, cur ? '' : 'Esta conta ainda não tem personagem. Clique em Criar.', false);
     };
     show((w, h) => { put(rows, w - 245, Math.max(8, (h - 580) / 2 - 40)); put(low, (w - 536) / 2, h - 62); put(msg, (w - 600) / 2, h - 100); }, rows, low, msg); draw(); cli.warm();

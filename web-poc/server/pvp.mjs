@@ -1,6 +1,7 @@
 // Combate entre jogadores, sistema de PK e herói e duelo. Regras de PkCheck (ObjBaseAttack.cpp), ObjAttack.cpp, gObjPlayerKiller, gObjCheckSelfDefense, gObjPkDownTimeCheck, gObjPlayerDie (user.cpp) e NewPVP.cpp.
 import fs from 'node:fs';
 import path from 'node:path';
+import { total } from '../web/rules.js';
 import { MISS } from './combat.mjs';
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])), int = Math.trunc;
 export const NORMAL_PK = 3, HERO = 1, DEFENSE = 60000, ASK_DUEL = 10000, WIN = 10;
@@ -24,7 +25,7 @@ export function loadPvp(dataDir, h) {
   }
   // Um golpe: acerto pela taxa de PvP e pelo nível, dano pela defesa e o resto repartido entre SD e vida.
   function strike(p, t, a, b, spell) {
-    const [hit] = a.pvp, [, dodge] = b.pvp, la = p.char.level, lb = t.char.level, x = int(hit * 10000 / Math.max(1, hit + dodge)) / 10000, y = int(la * 10000 / (la + lb)) / 10000; let chance = int(x * 100 * 2 * y); if (lb - la >= 100) chance -= 5;
+    const [hit] = a.pvp, [, dodge] = b.pvp, la = total(p.char), lb = total(t.char), x = int(hit * 10000 / Math.max(1, hit + dodge)) / 10000, y = int(la * 10000 / (la + lb)) / 10000; let chance = int(x * 100 * 2 * y); if (lb - la >= 100) chance -= 5;
     if (roll(100) > chance) return { kind: MISS, dmg: 0, life: 0, sd: 0, cost: 0 };
     const r = h.combat.strike(p.char, a, { block: 0, defense: b.defense, absorb: 0 }, spell); if (r.kind === MISS) return { ...r, life: 0, sd: 0 }; let dmg = h.combat.shelter(b, r.dmg);
     dmg = dmg * rates[p.char.cls][t.char.cls] / 100 * (maps.get(p.zone.n)?.rate ?? 100) / 100; if (h.castle(p)) dmg = dmg * 50 / 100; if (p.duel) dmg = dmg * inDuel / 100; dmg = int(dmg);

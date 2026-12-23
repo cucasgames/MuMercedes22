@@ -1,7 +1,7 @@
 // Cola fina entre o navegador e o WebAssembly.
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
-import { mark } from './rules.js';
+import { mark, typeOf } from './rules.js';
 import { flowOf, grassOf, lightOf, modelsOf, tilesOf, worldOf } from './pastas.js';
 import { bare, glow, outfit, place, skin, swings } from './outfit.js';
 
@@ -13,6 +13,8 @@ const cls = (n, idle, walk) => ({ scale: SCALE[n - 1], skeleton: PLAYER + 'playe
 export const BULL = MOBS[0];
 // As 16 classes, na ordem de ClassNumber (classdef.h).
 export const CLASSES = Array.from({ length: 16 }, (_, i) => cls(String(i + 1).padStart(2, '0'), ...bare(i)));
+// Corpo de cada evolução: 2NN, 3NN e 4NN; a 5ª usa os da 4ª e as que já começam na 2ª usam NN (0x0163AC05).
+const BORN2 = new Set([3, 4, 6, 7]), body = t => { const c = t & 15, e = Math.min(3, t >> 4), k = CLASSES[c]; return !k || !e ? k : { ...k, cls: t, parts: e === 1 && BORN2.has(c) ? k.parts : k.parts.map(p => p.replace(/Class/, 'Class' + (e + 1))) }; };
 export const CAST = [...CLASSES, BULL];
 
 // Busto de cada classe na criação: giro Z e X, deslocamento da câmera e escala, da tabela em 0x0089FA8D do main.exe.
@@ -76,7 +78,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   // Um tipo (classe ou 256 + número do monstro) é carregado uma vez, quando aparece ou quando o mapa pede antes.
   const types = new Map();
   const type = t => {
-    if (!types.has(t)) { const k = t < 256 ? CLASSES[t] : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
+    if (!types.has(t)) { const k = t < 256 ? body(t) : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
     return types.get(t);
   };
   setInterval(() => { const t = m._poc_need(); if (t >= 0) type(t).catch(() => {}); }, 100);
@@ -84,14 +86,14 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const looks = new Map(), worn = new Map(); let items = null;
   const dressed = (cls, ids) => {
     ids = tidy(ids); const key = cls + ':' + ids; let l = looks.get(key); if (l) { looks.delete(key); looks.set(key, l); return l; }
-    l = (async () => { items ??= fetch('/api/outfits').then(r => { if (!r.ok) throw new Error('/api/outfits'); return r.json(); }).catch(e => { items = null; throw e; }); const [id] = await loadCast([outfit(cls, CLASSES[cls], ids.slice(0, 8), await items, ids.slice(8))]); l.id = id; return id; })();
+    l = (async () => { items ??= fetch('/api/outfits').then(r => { if (!r.ok) throw new Error('/api/outfits'); return r.json(); }).catch(e => { items = null; throw e; }); const [id] = await loadCast([outfit(cls, body(cls), ids.slice(0, 8), await items, ids.slice(8))]); l.id = id; return id; })();
     looks.set(key, l); l.catch(e => { missing.push('roupa ' + key + ': ' + e.message); looks.delete(key); });
     if (looks.size > 40) for (const [k, o] of looks) { if (looks.size <= 32) break; if (o.id === undefined || [...worn.values()].includes(k)) continue; looks.delete(k); m._poc_kind_drop(o.id); }
     return l;
   };
   // Veste um personagem que está à vista. Até a roupa chegar ele continua com a anterior.
   const dress = async (actor, ids) => {
-    const cls = m._poc_type_of(actor); if (cls < 0 || cls > 15) return; ids = tidy(ids); const key = cls + ':' + ids; worn.set(actor, key);
+    const cls = m._poc_type_of(actor); if (cls < 0 || cls > 255) return; ids = tidy(ids); const key = cls + ':' + ids; worn.set(actor, key);
     try { const [id] = await Promise.all([dressed(cls, ids), type(cls)]); await new Promise(requestAnimationFrame); if (worn.get(actor) === key) m._poc_dress(actor, id); } catch { /* fica com a roupa anterior */ }
   };
   const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => mark(items?.[p]))]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor

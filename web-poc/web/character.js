@@ -1,6 +1,7 @@
 // Janela do personagem: a tela GFx original CharacterInfoFrame. As linhas de cada classe chegam do servidor, lidas do CharacterInfoSetup.txt do cliente;
 // aqui ficam a tradução e as cores. Chamadas do main.exe: textos em 0x008907BC, montagem em 0x008915BE, valores em 0x00891FA5 e cliques em 0x0089BD17.
 import { call, get, lift, path } from './avm1.js';
+import { titleOf } from './rules.js';
 const ALIGN = 9, ID = 'g_CharacterInfoFrame', STAT = { 8: 0, 13: 1, 24: 2, 29: 3, 42: 4 }, PAUSE = 100; // linha do atributo: número no servidor; 100 ms entre dois pontos, 0x0089DF57
 const LISTS = ['slStatInfo', 'slDetailInfo', 'slPantagramOption']; // as duas últimas nascem sem dados e a posição da rolagem fica em NaN
 const COLORS = ['#FFFFFF', '#7FB2FF', '#FF3319', '#FFCC19', '#19FF7F', '#A00000', '#FF19FF', '#0000A0', '#A06600', '#00FF00', '#666666', '#CC7FCC', '#B266FF', '#E56B0A', '#800080', '#FFFF00', '#00B0F0', '#00B050', '#CCFF00', '#00FFFF', '#BCBCBC', '#C1C469']; // 0x007FF19A
@@ -46,7 +47,8 @@ export async function character({ cli, S, system, changed }) {
       if (name === 'onClickbtnElementalInfo') return true; const tree = { onClickbtnMasterSkillTree: '3ª', OnClick4thSkillTree: '4ª', OnClick5thSkillTree: '5ª' }[name]; if (tree) { system(`Árvore de magias da ${tree} classe: ainda não existe na versão web.`); return true; } return false;
     },
     // Entrada no jogo: d é a resposta do servidor.
-    show(d) { rows = d.sheet; data = { points: d.status.points, values: {} }; fixed = { 1: [d.classes[d.who.cls]], 4: [d.server] }; send('SetCharacterName', plain(d.status.name)); build(); },
+    show(d) { rows = d.sheet; data = { points: d.status.points, values: {} }; fixed = { 1: [titleOf(d.who)], 4: [d.server] }; send('SetCharacterName', plain(d.status.name)); build(); },
+    evolved(who) { fixed[1] = [titleOf(who)]; refresh(); },
     // Números novos do servidor.
     refresh(d) { data = d; changed(d); refresh(); },
     hide() { toggle(false); rows = []; data = null; }, tick() { if (open) fit(); },
