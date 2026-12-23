@@ -917,3 +917,46 @@ Tudo saiu do `unpacked_main.exe`, executado pedaço a pedaço num emulador: as r
 - Corrigido de passagem: o ovo de MUUN que sorteia zen (1 em 5) agora entrega o 1 milhão de zen.
 
 Testes: `cash.test.mjs` (servidor) e `cashshop.mjs` (tela, com fotos `loja-x*.png`). Nada foi comparado com o cliente original em funcionamento.
+
+## 34. Administração, contas, segurança e carga
+
+### Página de administração
+
+Endereço e porta próprios (`http://localhost:8091`), com senha própria; o endereço do jogo não a entrega. Só atende no próprio computador do servidor; de longe, chega-se por túnel SSH.
+
+- Mostra quem está jogando, memória e atraso do servidor. Envia avisos e mensagens e desconecta pessoas.
+- Contas: busca, criação, crédito de moedas, troca de senha, bloqueio com prazo e motivo. Bloquear não apaga nada.
+- Antecipa eventos e chama invasões. Liga a manutenção, abre ou fecha o cadastro e faz cópia de segurança.
+- Tudo que é feito fica em `administracao.log`, sem senhas.
+- Ainda não edita itens nem níveis de personagens.
+
+### Contas
+
+- O cadastro fica na tela de entrada, com a janela original do login. O botão é nosso: não há cadastro no cliente original.
+- As contas passaram de um arquivo único para um banco SQLite (`contas.db`). O `contas.json` antigo é lido uma vez e fica intacto. O banco do servidor original não é lido nem alterado.
+- A gravação sai em até um segundo e só com as contas que mudaram. Numa queda de energia perde-se no máximo esse segundo.
+
+### Segurança
+
+- **Corrigido:** o servidor entregava qualquer arquivo da pasta do cliente, inclusive uma chave `.pem`, scripts `.lua` e programas. Agora saem só os 12 tipos que o jogo usa.
+- Publicado (`MU_SITE`): só o endereço certo é aceito, o cookie exige HTTPS, não há comando nem conta de teste, e o personagem novo recebe só o que o arquivo do servidor dá.
+- Limites por conta e por endereço de rede para login e cadastro, e no máximo quatro conferências de senha ao mesmo tempo.
+- O protocolo não passou por auditoria de terceiros.
+
+### Muita gente
+
+Robôs em conexões de verdade, andando, lutando e conversando, com tudo neste computador (`node tests/load.mjs`). Não mede a internet, nem a placa de vídeo de quem joga, nem o processador da futura VPS.
+
+| Pessoas | Onde | Ida e volta (99%) | Uso de um núcleo |
+| :--- | :--- | :--- | :--- |
+| 300 | espalhadas em 10 mapas | 25 ms | 47% |
+| 300 | juntas em Lorencia | 66 ms | 47% |
+| 500 | espalhadas | 79 ms | 71% |
+| 500 | juntas (antes do último ajuste) | 440 ms | 93% |
+| 1000 | espalhadas (antes do último ajuste) | 1,1 s | 100% |
+
+O limite padrão ficou em 300. A busca de caminho dos monstros gastava quase todo o tempo: reaproveitando a memória, 100 pessoas caíram de 93% para 22% de um núcleo, com caminhos iguais em 18.000 comparações.
+
+### Publicação
+
+`node tools/pacote.mjs <pasta>` monta só o que o jogo lê (184 MB, mais uns 4 GB dos recursos do cliente com `--com-cliente`) e confere que não vai senha. Oito testes de servidor passaram dentro do pacote; dois não valeram ali: `server` usa uma ferramenta que compara com arquivos que não vão junto, e `siege` estourou o tempo com cinco testes simultâneos (os dois passam no projeto). O roteiro está em `web-poc/publicar/LEIA-ME.md`. **Nada foi publicado.** Linux, Caddy e HTTPS não foram testados.

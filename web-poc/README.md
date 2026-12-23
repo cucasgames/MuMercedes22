@@ -14,7 +14,13 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
 
     npm run build     # gera dist/
     npm start         # http://localhost:8090, só neste computador
+    # administração: http://localhost:8091, senha em dados/senha-da-administracao.txt
     npm test          # regras do servidor, contas e criação
+    node tools/moedas.mjs conta wcoin 500   # credita moedas da loja
+    node tools/pacote.mjs C:\pasta-nova      # monta o pacote de publicação (publicar/LEIA-ME.md)
+    node tests/load.mjs 300 espalhados 15   # carga com robôs (ou "juntos")
+    node tests/admin.mjs     # cadastro e página de administração
+    node tests/cashshop.mjs  # loja do jogo (tecla X)
     node tests/screens.mjs   # login, criação, seleção e entrada, no Chrome
     node tests/travel.mjs    # janela de viagem (M), favoritos e tela de espera
     node tests/events.mjs bc # eventos na página: janela, bc, ds, cc, ig (no jogo, CTRL+T abre a janela)

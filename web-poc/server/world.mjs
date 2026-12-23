@@ -13,21 +13,24 @@ export function loadWorld(dataDir, file, mask = 12) {
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]];
 
+// Rascunho das buscas, um só para todas: cada busca marca as casas com o seu número, e nada precisa ser limpo nem reservado de novo.
+const prev = new Uint16Array(65536), mark = new Uint32Array(65536), queue = new Uint16Array(65536); let turn = 0;
+const fresh = () => { if (turn === 0xffffffff) { mark.fill(0); turn = 0; } return ++turn; };
+const trail = (from, to) => { const p = []; for (let q = to; q !== from; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse(); };
+
 // Menor caminho em passos (busca em largura), sem cortar quinas. maxNodes limita o custo por pedido; open diz quais casas servem.
 export function findPath(world, sx, sy, tx, ty, maxNodes = 20000, open = world.walkable) {
   if (!open(tx, ty)) return null;
   const start = sy * 256 + sx, goal = ty * 256 + tx;
   if (start === goal) return [];
-  const prev = new Int32Array(65536).fill(-1), queue = [start]; prev[start] = start;
-  for (let i = 0; i < queue.length && i < maxNodes; i++) {
+  const now = fresh(); let size = 1; queue[0] = start; mark[start] = now;
+  for (let i = 0; i < size && i < maxNodes; i++) {
     const c = queue[i], x = c & 255, y = c >> 8;
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy, k = ny * 256 + nx;
-      if (!open(nx, ny) || prev[k] !== -1) continue;
+      if (mark[k] === now || !open(nx, ny)) continue; // fora do mapa, k pode repetir o de outra casa: open já recusa
       if (dx && dy && !(open(nx, y) && open(x, ny))) continue;
-      prev[k] = c;
-      if (k === goal) { const p = []; for (let q = k; q !== start; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse(); }
-      queue.push(k);
+      prev[k] = c; mark[k] = now; if (k === goal) return trail(start, k); queue[size++] = k;
     }
   }
   return null;
@@ -40,10 +43,10 @@ export const stepTime = (dx, dy) => stepMs(dx, dy, WALK_SPEED);
 
 // Caminho até a casa alcançável mais perto de um NPC (que pode estar atrás de um balcão ou cerca), a no máximo `reach` casas dele. Devolve null se não houver.
 export function findNear(world, sx, sy, tx, ty, reach) {
-  const start = sy * 256 + sx, prev = new Int32Array(65536).fill(-1), queue = [start], open = world.walkable; prev[start] = start; let best = null, near = reach + 1;
-  for (let i = 0; i < queue.length; i++) {
+  const start = sy * 256 + sx, open = world.walkable, now = fresh(); queue[0] = start; mark[start] = now; let size = 1, best = null, near = reach + 1;
+  for (let i = 0; i < size; i++) {
     const c = queue[i], x = c & 255, y = c >> 8, d = Math.max(Math.abs(x - tx), Math.abs(y - ty)); if (d < near) { near = d; best = c; if (d <= 1) break; }
-    for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy, k = ny * 256 + nx; if (!open(nx, ny) || prev[k] !== -1 || (dx && dy && !(open(nx, y) && open(x, ny)))) continue; prev[k] = c; queue.push(k); }
+    for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy, k = ny * 256 + nx; if (mark[k] === now || !open(nx, ny) || (dx && dy && !(open(nx, y) && open(x, ny)))) continue; prev[k] = c; mark[k] = now; queue[size++] = k; }
   }
-  if (best === null) return null; const p = []; for (let q = best; q !== start; q = prev[q]) p.push([q & 255, q >> 8]); return p.reverse();
+  return best === null ? null : trail(start, best);
 }

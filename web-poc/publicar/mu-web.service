@@ -1,0 +1,22 @@
+[Unit]
+Description=Jogo web
+After=network-online.target
+
+[Service]
+User=mu
+WorkingDirectory=/opt/mu/web-poc
+Environment=MU_SITE=https://jogo.exemplo.com
+Environment=MAX_PLAYERS=300
+Environment=POC_ACCOUNTS=/var/lib/mu/contas.json
+ExecStart=/usr/bin/node server/server.mjs
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+LimitNOFILE=8192
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mu
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

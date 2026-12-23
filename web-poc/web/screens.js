@@ -61,8 +61,8 @@ export async function screens(cli, root, { play, loading }) {
 
   async function login(note = '') {
     view(LOGIN_VIEW);
-    const servers = await (await fetch('/api/servers')).json(), brand = el('div', { className: 'marca', css: `background-image:${art.logo},${art.glow}` }), msg = msgBox('width:500px'); say(msg, note);
-    const h0 = 62 + servers.length * 32, p = el('div', { className: 'janela', css: `width:240px;height:${h0}px;background-image:${await srv.nine(box, 240, h0)}` }, heading('Escolha o servidor', 222));
+    const [servers, site] = await Promise.all(['servers', 'site'].map(n => fetch('/api/' + n).then(r => r.json()))), extra = site.signup ? 44 : 0, brand = el('div', { className: 'marca', css: `background-image:${art.logo},${art.glow}` }), msg = msgBox('width:500px'); say(msg, note || (site.closed ? site.message || 'O jogo está em manutenção.' : ''));
+    const h0 = 62 + servers.length * 32 + extra, p = el('div', { className: 'janela', css: `width:240px;height:${h0}px;background-image:${await srv.nine(box, 240, h0)}` }, heading('Escolha o servidor', 222));
     const layout = box => (w, h) => { put(brand, (w - 450) / 2, h * .08); put(box, (w - box.offsetWidth) / 2, (h - box.offsetHeight) * 2 / 3); put(msg, (w - 500) / 2, h - 60); };
     servers.forEach((s, i) => p.append(button('server', s.open ? s.name : s.name + ' (indisponível)', at(23, 46 + i * 32), () => {
       const f = form({
@@ -72,6 +72,12 @@ export async function screens(cli, root, { play, loading }) {
       });
       show(layout(f), brand, f); f.querySelector('input').focus();
     }, { disabled: !s.open })));
+    // Criar conta: não existe no cliente original, que manda para o site. A janela e os campos são os mesmos do login.
+    if (site.signup) p.append(button('server', 'Criar conta', at(23, 58 + servers.length * 32), () => {
+      const f = form({ title: 'Criar conta', sub: 'Senha de 8 a 20 caracteres', onClose: () => login(), fields: [['Conta', 70, { maxLength: 10, autocomplete: 'username' }], ['Senha', 91, { type: 'password', maxLength: 20, autocomplete: 'new-password' }], ['Repita', 112, { type: 'password', maxLength: 20, autocomplete: 'new-password' }]],
+        onOk: async (account, password, again) => { if (password !== again) throw new Error('As duas senhas não são iguais.'); await post('signup', { account, password }); select(await post('login', { account, password, server: 0 })); } });
+      show(layout(f), brand, f); f.querySelector('input').focus();
+    }));
     show(layout(p), brand, p, msg);
   }
 

@@ -111,10 +111,11 @@ export function loadCash(dataDir, h) {
     if (Object.values(p.char.seals ?? {}).some(t => t <= now)) { for (const k in p.char.seals) if (p.char.seals[k] <= now) delete p.char.seals[k]; gone++; } if (!gone) return; h.save(); if (look) h.show(p); h.purse(p); h.vital(p);
   }
   // Pedidos de crédito de tools/moedas.mjs: um arquivo cada, na pasta creditos ao lado das contas. Assim quem administra não mexe nas contas com o servidor ligado.
+  function grant(a, k, n) { coins(a)[k] = Math.max(0, coins(a)[k] + n); h.save(); const p = h.online(a); if (p) { h.tell(p, n > 0 ? `Você recebeu ${n.toLocaleString('pt-BR')} ${k === 'wcoin' ? 'WCoin' : 'Goblin Points'}.` : 'Seu saldo da loja foi ajustado.'); refresh(p); } }
   function credit() {
     if (!h.desk || !fs.existsSync(h.desk)) return; for (const f of fs.readdirSync(h.desk).filter(f => f.endsWith('.json'))) {
       const file = path.join(h.desk, f); let o = null; try { o = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* arquivo estragado: fica anotado e sai da fila */ } const a = o && h.account(String(o.conta ?? '')), k = KEY.includes(o?.moeda) ? o.moeda : null, n = Number.isSafeInteger(o?.valor) ? o.valor : 0;
-      if (a && k && n) { coins(a)[k] = Math.max(0, coins(a)[k] + n); h.save(); const p = h.online(a); if (p) { h.tell(p, `Você recebeu ${n.toLocaleString('pt-BR')} ${k === 'wcoin' ? 'WCoin' : 'Goblin Points'}.`); refresh(p); } } log('credito', f, a ? a.name : 'conta desconhecida', k ?? '?', n, a && k && n ? 'feito' : 'recusado'); fs.rmSync(file);
+      if (a && k && n) { grant(a, k, n); } log('credito', f, a ? a.name : 'conta desconhecida', k ?? '?', n, a && k && n ? 'feito' : 'recusado'); fs.rmSync(file);
     }
   }
   let next = 0; const tick = now => { if (now < next) return; next = now + 1000; credit(); for (const p of h.players.values()) if (!p.travel) expire(p, now); };
@@ -140,5 +141,5 @@ export function loadCash(dataDir, h) {
   const tips = it => { if (it.id >> 9 === 16) return []; const out = [], a = CHARMS[it.id] ?? (it.id >> 9 === 14 && it.id >= id(14, 85) && it.id <= id(14, 87) ? adds(it.id, nobody) : null); if (a) out.push(['a', words(a)]); const j = it.id >> 9 === 13 && JEWEL[it.id & 511]; if (j) out.push(['a', { 109: '+4% de mana máxima', 110: '+4% de vida máxima' }[it.id & 511] ?? words(Object.fromEntries(Object.entries(j({ life: 0, mana: 0 })).filter(([k]) => k !== 'healLife')))], ['a', '+3% da vida recuperada']); if (it.until && items.defs.get(it.id).ka !== 12) out.push(['s', it.until <= Date.now() ? GONE : until(it)]); return out; };
 
   const ask = (p, d) => d.k === 'cash' ? show(p) : d.k === 'cashpage' ? h.send(p, { k: 'cashpage', cat: d.cat, l: page(d.cat, String(d.q ?? '').trim().toLowerCase().slice(0, 20)) }) : d.k === 'cashbuy' ? buy(p, d.key) : d.k === 'cashgift' ? gift(p, d.key, d.name, d.text) : d.k === 'cashuse' ? use(p, d.u) : undefined;
-  credit(); return { ask, credit, sum, tick, wake, drink, light, fell, box, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
+  credit(); return { ask, credit, grant, sum, tick, wake, drink, light, fell, box, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
 }

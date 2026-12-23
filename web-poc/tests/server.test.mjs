@@ -15,7 +15,7 @@ const PASS = 'senha-do-teste';
 const call = async (name, body, cookie = '', headers = {}) => { const r = await fetch(`http://127.0.0.1:${s.port}/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie, ...headers }, body: JSON.stringify(body) }); return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], ...await r.json() }; };
 
 // Contas
-await s.accounts.add('conta1', PASS); assert.ok(!fs.readFileSync(file, 'utf8').includes(PASS));
+await s.accounts.add('conta1', PASS); s.accounts.flush(); { const l = s.accounts.db.prepare('SELECT corpo FROM contas').all(); assert.equal(l.length, 1); assert.ok(!l[0].corpo.includes(PASS)); }
 const wrong = await call('login', { account: 'conta1', password: 'x', server: 0 }), nobody = await call('login', { account: 'ninguem', password: 'x', server: 0 });
 assert.equal(wrong.status, 401); assert.deepEqual([nobody.status, nobody.error], [wrong.status, wrong.error]);
 assert.equal((await call('login', { account: '__proto__', password: 'x', server: 0 })).status, 401);

@@ -82,14 +82,14 @@ export function loadItems(dataDir, clientData) {
   }
   const shop = npc => shops.get(npc).flat().map(s => s.it), counter = npc => shops.get(npc).map(tab => tab.map(({ place, it }) => ({ ...view(it), place, buy: price(it)?.buy ?? null })));
   const arms = shop(251), potions = shop(253).filter(i => i.id >= id(14, 0) && i.id <= id(14, 8)); // maçã, poções de vida e de mana e antídoto
-  function equip(char) {
+  function equip(char, plain = false) { // plain: só o que o arquivo do servidor dá, sem a arma e as poções de teste
     const kit = kits.get(char.cls); char.items = {}; char.zen = kit?.zen ?? 0; char.ruud = kit?.ruud ?? 0;
     for (const [k, p] of Object.entries(PLACE)) {
       const a = stock.get(kit?.wear[k]), it = a && make(a); if (!it) continue; const d = defs.get(it.id); if (!fitsClass(d, char)) continue;
       const to = (p < 2 && d.part >= 0 && d.part < 2) || (p === 11 && d.part === 10) ? p : d.part; // o arquivo troca luvas e botas do Crusader de coluna: vale o lugar do item
       if (to >= 0 && !char.items[to]) char.items[to] = it;
     }
-    const usable = it => fitsClass(defs.get(it.id), char) && !Object.keys(lacks(view(it), char)).length;
+    if (plain) return; const usable = it => fitsClass(defs.get(it.id), char) && !Object.keys(lacks(view(it), char)).length;
     const bare = arms.map(i => ({ ...i, opt: 0 })); // sem a opção, que pede 5 de força por ponto
     for (const it of [bare.find(i => i.id >> 9 < 6 && usable(i)), bare.find(i => i.id >> 9 === 6 && usable(i)), ...potions.filter((i, k) => potions.findIndex(o => o.id === i.id) === k)]) if (it) put(char, it);
   }

@@ -1,11 +1,17 @@
-// Contas e personagens de TESTE, em arquivo local fora do Git. Não lê nem grava os bancos do servidor de verdade.
+// Contas e personagens da versão web, em um banco SQLite próprio (contas.db), fora do Git. Não lê nem grava os bancos do servidor de verdade.
 // As regras de criação e de exclusão vêm dos arquivos do servidor.
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { backup, DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { total } from '../web/rules.js';
-const derive = promisify(scrypt);
+const slow = promisify(scrypt); let busy = 0; const line = [];
+// A conta da senha é pesada de propósito: no máximo quatro ao mesmo tempo, para uma enxurrada de logins não parar o jogo.
+async function derive(...a) { if (busy >= 4) { if (line.length >= 100) throw new Error('muitos logins ao mesmo tempo'); await new Promise(ok => line.push(ok)); } else busy++; try { return await slow(...a); } finally { const next = line.shift(); if (next) next(); else busy--; } }
+export const PASSWORD = [8, 20]; // tamanho da senha: escolha nossa
+const SWEEP = 300; // contas conferidas por gravação, além das que estão em uso
+const print = s => createHash('sha1').update(s).digest('base64');
 export const MAX_SLOTS = 10; // DS_MAX_CHARACTER_SLOT
 const NAME_MIN = 4;          // NÃO CONFERIDO no cliente; o máximo de 10 é MAX_CHARNAME_LEN
 
@@ -34,13 +40,33 @@ export function loadRules(repo) {
 }
 
 export class Accounts {
-  constructor(file, rules) { this.file = file; this.rules = rules; this.data = Object.assign(Object.create(null), fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}); this.nobody = { salt: randomBytes(16).toString('hex'), hash: '00'.repeat(32), chars: [] }; }
-  save() { fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file + '.novo', JSON.stringify(this.data, null, 1)); fs.renameSync(this.file + '.novo', this.file); }
+  // O arquivo .json das versões antigas é lido uma vez, para encher o banco, e fica como estava.
+  constructor(file, rules) {
+    this.file = file; this.rules = rules; this.data = Object.create(null); this.prints = new Map(); this.touched = new Set(); this.live = () => []; this.turn = 0; this.timer = null; fs.mkdirSync(path.dirname(file), { recursive: true });
+    this.bank = file.replace(/\.json$/, '') + '.db'; const db = this.db = new DatabaseSync(this.bank); db.exec('PRAGMA locking_mode=EXCLUSIVE; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS contas (chave TEXT PRIMARY KEY, corpo TEXT NOT NULL) WITHOUT ROWID;'); this.put = db.prepare('INSERT INTO contas VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET corpo = excluded.corpo');
+    for (const r of db.prepare('SELECT chave, corpo FROM contas').iterate()) { this.data[r.chave] = JSON.parse(r.corpo); this.prints.set(r.chave, print(r.corpo)); }
+    if (!this.prints.size && fs.existsSync(file)) { Object.assign(this.data, JSON.parse(fs.readFileSync(file, 'utf8'))); this.flush(true); }
+    this.nobody = { salt: randomBytes(16).toString('hex'), hash: '00'.repeat(32), chars: [] }; }
+  // Grava em até um segundo, tudo de uma vez: uma troca entre duas pessoas entra inteira ou não entra. Só vai ao disco a conta que mudou.
+  save() { if (this.db && !this.timer) this.timer = setTimeout(() => { try { this.flush(); } catch (e) { console.error('Não gravou as contas:', e); this.save(); } }, 1000); }
+  flush(all = false) {
+    clearTimeout(this.timer); this.timer = null; if (!this.db) return 0; let keys = Object.keys(this.data); if (!all && keys.length > SWEEP) { const part = Array.from({ length: SWEEP }, (_, i) => keys[(this.turn + i) % keys.length]); this.turn = (this.turn + SWEEP) % keys.length; keys = [...new Set([...this.touched, ...[...this.live()].map(a => a.name.toLowerCase()), ...part])]; }
+    const rows = []; for (const k of keys) { const s = JSON.stringify(this.data[k]), p = print(s); if (p !== this.prints.get(k)) rows.push([k, s, p]); }
+    if (rows.length) { this.db.exec('BEGIN'); try { for (const [k, s] of rows) this.put.run(k, s); this.db.exec('COMMIT'); } catch (e) { this.db.exec('ROLLBACK'); throw e; } for (const [k, , p] of rows) this.prints.set(k, p); } this.touched.clear(); return rows.length;
+  }
+  close() { if (!this.db) return; this.flush(true); this.db.close(); this.db = null; }
+  // Quem não está no jogo também muda (presentes, vendas): pedir a conta por aqui garante a gravação dela.
+  of(name) { const k = String(name).toLowerCase(), a = this.data[k]; if (a) this.touched.add(k); return a; }
+  owner(char) { const n = String(char).toLowerCase(), a = Object.values(this.data).find(a => a.chars.some(c => c.name.toLowerCase() === n)); if (a) this.touched.add(a.name.toLowerCase()); return a; }
+  async copy(to) { this.flush(true); await backup(this.db, to); }
+  async password(a, password) { const salt = randomBytes(16).toString('hex'), hash = (await derive(password, salt, 32)).toString('hex'); Object.assign(a, { salt, hash }); this.of(a.name); this.save(); }
+  banned(a, now = Date.now()) { return a.ban && (!a.ban.until || a.ban.until > now) ? a.ban : null; }
   async add(name, password) {
     if (!/^[A-Za-z0-9]{4,10}$/.test(name)) throw new Error('conta: 4 a 10 letras ou números');
     if (this.data[name.toLowerCase()]) throw new Error('a conta já existe');
     const salt = randomBytes(16).toString('hex');
-    this.data[name.toLowerCase()] = { name, salt, hash: (await derive(password, salt, 32)).toString('hex'), chars: [], day: '', created: 0 }; this.save();
+    const hash = (await derive(password, salt, 32)).toString('hex'); if (this.data[name.toLowerCase()]) throw new Error('a conta já existe'); // outra pessoa pode ter criado enquanto a senha era preparada
+    const a = this.data[name.toLowerCase()] = { name, salt, hash, chars: [], day: '', created: 0 }; this.of(name); this.save(); return a;
   }
   // Conta inexistente gasta o mesmo tempo e dá a mesma resposta.
   async check(name, password) {

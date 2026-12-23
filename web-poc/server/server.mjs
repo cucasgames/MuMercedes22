@@ -2,10 +2,12 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { openAdmin } from './admin.mjs';
+import { loadSite } from './site.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Accounts, ensureTestAccount, loadRules } from './accounts.mjs';
+import { Accounts, PASSWORD, ensureTestAccount, loadRules } from './accounts.mjs';
 import { CRITICAL, EXCELLENT, loadCombat } from './combat.mjs';
 import { purseOf } from './cards.mjs';
 import { ITEM_TIME, loadDrops, OWNER_TIME, ZEN_TIME } from './drops.mjs';
@@ -49,8 +51,9 @@ import { findNear, findPath, loadWorld, stepMs } from './world.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(ROOT, '..');
 const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELINE); // pasta "motor" da versão anterior, só leitura
+const SERVED = new Set(['.ozj', '.ozt', '.ozd', '.ozg', '.ozp', '.ozb', '.bmd', '.map', '.att', '.obj', '.wav', '.mp3']); // da pasta do cliente só saem estes: lá também há scripts, chave e programas
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
-const MAX_CLIENTS = 200, MSGS_PER_SECOND = 20;
+const MSGS_PER_SECOND = 20;
 const TALK = 5; // distância da conversa com o NPC, em casas para cada lado
 const THROW = 3; // até onde se larga um item, em casas: escolha nossa, o servidor original não confere
 const WING = 6; // ITEM_KIND_A_WING
@@ -61,12 +64,14 @@ const EMPTY = 60000; // mapa vazio continua vivo por um minuto, para renascer qu
 const MAX_CHAT = 60; // MaxInputSize da caixa de conversa: 0x009C9156 no main.exe
 const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000;
 
-export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'), clientData = path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
-  const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules);
+export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.join(REPO, 'MuServer/Data'), clientData = process.env.MU_CLIENT ? path.resolve(process.env.MU_CLIENT) : path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json') } = {}) {
+  const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules), site = loadSite(path.dirname(accountsFile), env);
   const maps = loadMaps(dataDir, clientData, rules.classes.map(c => c.gate)), hud = loadStatus(dataDir), items = loadItems(dataDir, clientData), upkeep = loadUpkeep(dataDir, { items, wear: c => combat.tree.sum(c) ?? {} }), combat = loadCombat(dataDir, items, path.join(REPO, 'Database/08_Seed_DefaultData.sql')), drops = loadDrops(dataDir, items, combat.gear), skills = loadSkills(dataDir, items), sheet = loadSheet(clientData, combat), tree = combat.tree, steeds = combat.mounts, muuns = combat.muuns, eggs = fs.readdirSync(path.join(dataDir, 'ItemBags')).filter(f => f.startsWith('Item_(20,14'));
+  // Fora do Windows, maiúsculas e minúsculas são nomes diferentes, e os arquivos do cliente se citam de qualquer jeito: o índice acha o nome de verdade.
+  const shelf = site.public || process.platform !== 'win32' ? new Map(fs.readdirSync(clientData, { recursive: true }).filter(f => SERVED.has(path.extname(f).toLowerCase())).map(f => [f.replaceAll('\\', '/').toLowerCase(), f])) : null;
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
 
-  const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1;
+  const sessions = new Map(), tickets = new Map(), tries = new Map(), players = new Map(); let nextId = 1; accounts.live = () => [...players.values()].map(p => p.account);
   // Zona: um mapa com os moradores, os itens no chão e as regras dele. Nasce quando alguém entra; view é o ViewRange do mapa em MapAttribute.xml.
   const zones = new Map(), zone = n => {
     if (zones.has(n)) return zones.get(n); const z = furnish(n, maps.world(n), n); rovers.forEach(r => r.spot.map === n && post(r)); events.golden(z); invasions.fill(z); return z;
@@ -80,23 +85,31 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const rove = r => { const m = r.body; if (m && [...m.zone.ground.players()].some(p => p.shop === m)) return; r.body = null; if (m) { m.gone = true; m.zone.ground.hide(m); m.zone.mobs.leave(m); } const l = r.spots.filter(s => s.map !== r.spot.map); r.spot = l[Math.floor(Math.random() * l.length)]; post(r); };
   // O que a página precisa saber do mapa: nomes, quem é NPC, marcas do mapa pequeno.
   const scene = z => { const l = z.mobs.list, kinds = [...new Set([...l.map(m => m.type - 256), ...z.event?.kinds ?? [...events.goldKinds(z.n), ...invasions.kinds(z.n), ...raids.kinds(z.n), ...siege.kinds(z.n)]])]; return { map: z.n, names: { ...z.mobs.names, ...Object.fromEntries(kinds.map(n => [n, z.mobs.nameOf(n)])), ...Object.fromEntries(rovers.map(r => [r.npc, r.name])) }, npcs: kinds.filter(isNpc), kinds, marks: hud.marks(z.n, n => l.find(m => m.type === 256 + n)) }; };
-  const local = host => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
+  const local = site.knows;
   const inWorld = a => [...players.values()].some(p => p.account === a) || [...tickets.values()].some(t => t.account === a && t.until > Date.now());
-  const outfit = a => { const bare = a.chars.filter(c => !c.items); bare.forEach(items.equip); if (bare.length) accounts.save(); }; // conjunto de teste, uma vez por personagem
+  const outfit = a => { const bare = a.chars.filter(c => !c.items); bare.forEach(c => items.equip(c, !site.trial)); if (bare.length) accounts.save(); }; // conjunto de teste, uma vez por personagem
   const list = a => (outfit(a), { account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
 
+  // Conta uma tentativa; true quando passou do limite no prazo.
+  const many = (key, max, ms = TRY_WINDOW) => { const now = Date.now(); let t = tries.get(key); if (!(t?.until > now)) tries.set(key, t = { n: 0, until: now + ms }); return ++t.n > max; };
+  const shut = () => site.set.closed ? [503, { error: site.set.message || 'O jogo está em manutenção. Volte daqui a pouco.' }] : null, bar = a => { const b = accounts.banned(a); return b && [403, { error: `Conta bloqueada${b.until ? ` até ${new Date(b.until).toLocaleString('pt-BR')}` : ''}.${b.why ? ` Motivo: ${b.why}` : ''}` }]; };
   // Tudo que muda algo é POST com JSON, da própria página.
   const api = {
     login: async (b, _, req, res) => {
-      const now = Date.now(), key = String(b.account).toLowerCase().slice(0, 10); for (const [k, t] of tries) if (t.until < now) tries.delete(k);
+      const now = Date.now(), ip = site.ip(req), key = (site.public ? ip + ' ' : '') + String(b.account).toLowerCase().slice(0, 10); if (site.public && many('ip ' + ip, 30)) return [429, { error: 'Muitas tentativas. Espere um minuto.' }]; for (const [k, t] of tries) if (t.until < now) tries.delete(k);
       const t = tries.get(key) ?? { n: 0, until: now + TRY_WINDOW };
       if (t.n >= TRIES) return [429, { error: 'Muitas tentativas. Espere um minuto.' }];
       t.n++; tries.set(key, t); // conta antes de conferir: pedidos simultâneos também contam
-      const a = await accounts.check(b.account, b.password); if (!a) return [401, { error: 'Conta ou senha incorreta.' }];
+      const a = await accounts.check(b.account, b.password); if (!a) return [401, { error: 'Conta ou senha incorreta.' }]; const no = bar(a) ?? shut(); if (no) { tries.delete(key); return no; }
       if (b.server !== 0) return [409, { error: 'Este servidor ainda não existe na versão web.' }];
       tries.delete(key); for (const [k, s] of sessions) if (s.account === a || s.until < now) sessions.delete(k);
       const sid = randomBytes(24).toString('hex'); sessions.set(sid, { account: a, until: now + SESSION_MS });
-      res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Strict; Path=/`); return [200, list(a)];
+      res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Strict; Path=/${site.public ? '; Secure' : ''}`); return [200, list(a)];
+    },
+    signup: async (b, _, req) => {
+      const no = shut(); if (no) return no; if (!site.set.signup) return [403, { error: 'A criação de contas está fechada.' }]; const name = String(b.account ?? ''), pass = String(b.password ?? '');
+      if (!/^[A-Za-z0-9]{4,10}$/.test(name)) return [409, { error: 'A conta deve ter de 4 a 10 letras ou números.' }]; if (pass.length < PASSWORD[0] || pass.length > PASSWORD[1]) return [409, { error: `A senha deve ter de ${PASSWORD[0]} a ${PASSWORD[1]} caracteres.` }]; if (pass.toLowerCase().includes(name.toLowerCase())) return [409, { error: 'A senha não pode conter o nome da conta.' }];
+      if (accounts.data[name.toLowerCase()]) return [409, { error: 'Essa conta já existe.' }]; if (many('novo ' + site.ip(req), 5, 3600e3)) return [429, { error: 'Muitas contas criadas daqui. Tente mais tarde.' }]; try { await accounts.add(name, pass); } catch (e) { return [409, { error: /existe/.test(e.message) ? 'Essa conta já existe.' : 'Não foi possível criar agora.' }]; } return [200, {}];
     },
     logout: async (_, a) => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); return [200, {}]; },
     characters: async (_, a) => [200, list(a)],
@@ -112,7 +125,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     where: async (b, a) => { const c = a.chars.find(c => c.name === b.name); if (!c) return [404, { error: 'Personagem não encontrado.' }]; const { map } = whereabouts(c); return [200, { where: maps.about(map), kinds: scene(zone(map)).kinds }]; },
     enter: async (b, a) => {
       const char = a.chars.find(c => c.name === b.name); if (!char) return [404, { error: 'Personagem não encontrado.' }];
-      if (inWorld(a)) return [409, { error: 'Esta conta já está no jogo.' }];
+      const no = bar(a) ?? shut(); if (no) return no; if (inWorld(a)) return [409, { error: 'Esta conta já está no jogo.' }];
       for (const [k, t] of tickets) if (t.until < Date.now()) tickets.delete(k);
       outfit(a);
       const ticket = randomBytes(24).toString('hex'); tickets.set(ticket, { account: a, char, until: Date.now() + TICKET_MS }); return [200, { ticket, status: hud.status(char), sheet: sheet.list(char.cls), server: rules.servers.find(s => s.code === 0)?.name ?? '', who: { name: char.name, cls: char.cls, str: char.str, agi: char.agi, vit: char.vit, ene: char.ene, cmd: char.cmd, level: char.level, ml: char.ml ?? 0, evo: evoOf(char) }, classes: rules.classes.map(c => c.name), items: stock(char), zen: char.zen, ruud: char.ruud, keys: char.keys ?? [], skills: skills.list(char), spells: char.spells ?? [], where: maps.about(whereabouts(char).map), scene: scene(zone(whereabouts(char).map)), warps: [...maps.warps.values()].filter(w => maps.exit(w.gate)) }];
@@ -125,7 +138,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     let text = ''; for await (const c of req) { text += c; if (text.length > 2048) return json(413, { error: 'pedido grande demais' }); }
     let body; try { body = JSON.parse(text); } catch { body = null; } if (!body || typeof body !== 'object') return json(400, { error: 'pedido invalido' });
     const s = sessions.get(/(?:^|;\s*)sid=([0-9a-f]{48})/.exec(req.headers.cookie ?? '')?.[1]);
-    if (name !== 'login' && !(s?.until > Date.now())) return json(401, { error: 'Entre com a sua conta.' });
+    if (name !== 'login' && name !== 'signup' && !(s?.until > Date.now())) return json(401, { error: 'Entre com a sua conta.' });
     json(...await api[name](body, s?.account, req, res));
   }
 
@@ -139,6 +152,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (!local(req.headers.host)) return send(403, 'negado');
     if (req.method === 'POST' && url.startsWith('/api/')) return callApi(url.slice(5), req, res, send).catch(e => { console.error(e); if (!res.headersSent) send(500, '{"error":"Erro no servidor."}', 'application/json'); });
     if (req.method !== 'GET') return send(405, 'somente GET');
+    if (url === '/api/site') return send(200, JSON.stringify({ signup: site.set.signup && !site.set.closed, closed: site.set.closed, message: site.set.message }), 'application/json; charset=utf-8');
     if (url === '/api/servers') return send(200, JSON.stringify(rules.servers.map(s => ({ ...s, open: s.code === 0 }))), 'application/json; charset=utf-8');
     if (url === '/api/missions') return send(200, missions.catalog.json ??= JSON.stringify(missions.catalog), 'application/json; charset=utf-8');
     if (url === '/api/muuns') return send(200, MUUNS, 'application/json; charset=utf-8');
@@ -146,14 +160,19 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (url === '/') url = '/index.html';
     const [prefix, dir] = mounts.find(([p]) => url.startsWith(p));
     if (!dir) return send(404, 'nao encontrado');
-    const file = path.join(dir, url.slice(prefix.length));
+    const known = prefix === '/assets/' && shelf ? shelf.get(url.slice(prefix.length).toLowerCase()) : url.slice(prefix.length); if (known === undefined) return send(404, 'nao encontrado'); const file = path.join(dir, known);
     if (!file.startsWith(dir + path.sep)) return send(403, 'negado');
-    fs.readFile(file, (e, b) => e ? send(404, 'nao encontrado') : send(200, b, TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'));
+    const ext = path.extname(file).toLowerCase(); if (prefix === '/assets/' && !SERVED.has(ext)) return send(404, 'nao encontrado');
+    // Etiqueta por tamanho e data: quem já tem o arquivo não baixa de novo.
+    fs.stat(file, (e, st) => {
+      if (e || !st.isFile()) return send(404, 'nao encontrado'); const tag = `"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': prefix === '/assets/' && site.public ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: tag, ...ext === '.html' && { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' } };
+      if (req.headers['if-none-match'] === tag) return res.writeHead(304, head).end(); const s = fs.createReadStream(file); s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.once('open', () => { res.writeHead(200, { ...head, 'Content-Length': st.size }); s.pipe(res); });
+    });
   });
 
   const wss = new WebSocketServer({
     server, path: '/world', maxPayload: 256,
-    verifyClient: ({ origin, req }) => local(req.headers.host) && players.size < MAX_CLIENTS && (!origin || new URL(origin).host === req.headers.host),
+    verifyClient: ({ origin, req }) => local(req.headers.host) && players.size < site.max && (!origin || new URL(origin).host === req.headers.host),
   });
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const near = (p, e) => p.zone === e.zone && Math.abs(p.x - e.x) <= p.zone.view && Math.abs(p.y - e.y) <= p.zone.view;
@@ -184,7 +203,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const survey = p => { for (const o of players.values()) sight(p, o); for (const m of p.zone.mobs.list) sight(p, m); for (const l of loots.values()) sight(p, l); };
   // Só andam os mapas com gente; o vazio é esquecido depois de um tempo, com o que ficou no chão.
   const loots = new Map(); let healed = 0; const timers = new Set();
-  const clock = setInterval(() => { if (!players.size) cash.tick(Date.now()); if (players.size) { const now = Date.now(); events.tick(now); invasions.tick(now); raids.tick(now); siege.tick(now); arts.tick(now); ravens.tick(now); cash.tick(now); for (const p of players.values()) if (p.bot) helper.tick(p, now); for (const p of players.values()) p.zone.used = now; for (const z of zones.values()) if (now - z.used < 5000) z.mobs.tick(now, z.ground); else if (now - z.used > EMPTY && z.n && !z.event) { zones.delete(z.key); for (const r of rovers) if (r.spot.map === z.n) r.body = null; for (const l of loots.values()) if (l.zone === z) loots.delete(l.id); } for (const l of loots.values()) if (now >= l.until) clear(l); for (const r of rovers) if (now >= r.next) { r.next = now + r.every; rove(r); } if (now - healed >= 1000) { healed = now; pvp.tick(now); gens.tick(now); for (const z of zones.values()) for (const m of z.mobs.list) if (m.buffs && !m.dead) buffs.beat(m, now); for (const p of players.values()) { heal(p, now); follow(p, now); missions.pulse(p, now); if (!p.dead && !p.travel && ++p.worn % 10 === 0 && upkeep.idle(p.char, p.zone.world.attr(p.x, p.y) & 1)) frayed(p); pvp.calm(p, now); if (p.asked?.until <= now) reply(p, false); } party.beat(players.values()); } } }, 50);
+  const clock = setInterval(() => { if (!players.size) cash.tick(Date.now()); if (players.size) { const now = Date.now(); events.tick(now); invasions.tick(now); raids.tick(now); siege.tick(now); arts.tick(now); ravens.tick(now); cash.tick(now); for (const p of players.values()) if (p.bot) helper.tick(p, now); for (const p of players.values()) p.zone.used = now; for (const z of zones.values()) if (now - z.used < 5000) z.mobs.tick(now, z.ground); else if (now - z.used > EMPTY && z.n && !z.event) { zones.delete(z.key); for (const r of rovers) if (r.spot.map === z.n) r.body = null; for (const l of loots.values()) if (l.zone === z) loots.delete(l.id); } for (const l of loots.values()) if (now >= l.until) clear(l); for (const r of rovers) if (now >= r.next) { r.next = now + r.every; rove(r); } if (now - healed >= 1000) { healed = now; pvp.tick(now); gens.tick(now); for (const z of zones.values()) for (const m of z.mobs.list) if (m.buffs && !m.dead) buffs.beat(m, now); party.beat(players.values()); } for (const p of players.values()) if (now >= (p.pulse ??= now)) { p.pulse = Math.max(p.pulse + 1000, now + 500); /* cada um no seu instante, uma vez por segundo: todos juntos travariam o servidor cheio */ heal(p, now); follow(p, now); missions.pulse(p, now); if (!p.dead && !p.travel && ++p.worn % 10 === 0 && upkeep.idle(p.char, p.zone.world.attr(p.x, p.y) & 1)) frayed(p); pvp.calm(p, now); if (p.asked?.until <= now) reply(p, false); } } }, 50);
 
   // ---- combate
   // Mensagens: 14 golpe (quem bate, quem recebe, tipo, dano, vida que sobra em %, velocidade de ataque), 15 morte (quem morre e quem matou), 16 números do próprio personagem.
@@ -569,23 +588,25 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
 
   // ---- loja do jogo
   const cash = loadCash(dataDir, { items, tree, buffs, players, tell, purse, show, vital, travel, send: send24, scroll: i => skills.scroll(i), save: () => accounts.save(), classes: rules.classes, war: n => gens.battle(n), lower: (p, k, v) => { combat.lower(p.char, k, v); vital(p); card(p, true); },
-    owner: name => Object.values(accounts.data).find(a => a.chars.some(c => c.name.toLowerCase() === name.toLowerCase())), online: a => [...players.values()].find(p => p.account === a), fare: (p, map) => maps.refuse(p.char, { map }, winged(p)),
-    desk: path.join(path.dirname(accounts.file), 'creditos'), account: n => accounts.data[n.toLowerCase()],
+    owner: name => accounts.owner(name), online: a => [...players.values()].find(p => p.account === a), fare: (p, map) => maps.refuse(p.char, { map }, winged(p)),
+    desk: path.join(path.dirname(accounts.file), 'creditos'), account: n => accounts.of(n),
     log: t => fs.appendFile(path.join(path.dirname(accounts.file), 'loja.log'), `${new Date().toISOString()} ${t}\n`, () => {}) });
   { const ride = steeds.sum, tips = items.tips, joined = new WeakMap(); items.tips = (it, c) => [...tips(it, c) ?? [], ...cash.tips(it)];
     steeds.sum = c => { const a = ride(c), b = cash.sum(c); if (!b) return a; if (!a) return b; const old = joined.get(b); if (old?.a === a) return old.t; const t = { ...a }; for (const k in b) t[k] = Array.isArray(b[k]) ? [...t[k] ?? [], ...b[k]] : typeof b[k] === 'number' ? (t[k] ?? 0) + b[k] : b[k]; joined.set(b, { a, t }); return t; }; }
 
+  let peak = 0; const lobby = { accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
+  const admin = adminPort === null ? null : openAdmin(lobby, adminPort);
   wss.on('connection', (ws, req) => {
     // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.
     const key = new URL(req.url, 'http://x').searchParams.get('ticket'), t = tickets.get(key); tickets.delete(key);
-    if (!t || t.until < Date.now() || !t.account.chars.includes(t.char) || [...players.values()].some(p => p.account === t.account)) return ws.close(1008, 'bilhete invalido');
+    if (!t || t.until < Date.now() || !t.account.chars.includes(t.char) || accounts.banned(t.account) || site.set.closed || [...players.values()].some(p => p.account === t.account)) return ws.close(1008, 'bilhete invalido');
     const { account, char } = t;
     // Volta para onde saiu.
     const { map, x, y } = whereabouts(char);
     const p = { id: nextId++, ws, account, char, name: char.name, type: typeOf(char), dir: 1, seen: new Set(), zone: zone(map), travel: false, gate: maps.at(map, x, y)?.index ?? 0, x, y, path: [], timer: null, cool: null, prey: null, aim: -1, ready: 0, fought: Date.now(), hp: char.hp > 0 ? Math.min(char.hp, tree.top(char).life) : tree.top(char).life, mp: 0, sd: 0, ag: 0, buffs: {}, wait: {}, sum: {}, hold: 0, slow: 0, beat: 0, worn: 0, trade: null, vault: null, spell: null, fill: {}, drank: {}, dead: false, left: false, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
     const top = hud.tops(char); p.mp = char.hp === 0 ? top.mana : Math.min(char.mp ?? top.mana, top.mana); p.sd = char.hp === 0 ? top.sd : Math.min(char.shield ?? top.sd, top.sd);
     p.ag = energy(p).ag; ws.send(msg(1, p.id));
-    players.set(p.id, p); arrived(p); cash.expire(p); cash.wake(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
+    p.since = Date.now(); players.set(p.id, p); peak = Math.max(peak, players.size); arrived(p); cash.expire(p); cash.wake(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
 
     ws.on('message', (d, binary) => {
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
@@ -593,6 +614,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
       if (binary && d[0] === 2 && d.length === 9) { const r = Buffer.from(d); r[0] = 5; return ws.send(r); }
       if (binary && d[0] === 3 && d.length > 1) { // fala: chega a quem enxerga o personagem
         const t = d.toString('utf8', 1).replace(/[\u0000-\u001f\u007f\ufffd]/g, '').trim(); if ([...t].length > MAX_CHAT) return ws.close(1003, 'mensagem invalida');
+        if (!site.trial && /^\/(teste|evento|castelo)\b/.test(t)) return tell(p, 'Comando desconhecido.'); // comandos de teste não existem no servidor publicado
         // Só na PoC: /teste 13, /teste 15 exc ou /teste 15 set mudam o que está vestido, para ver os brilhos.
         const trial = /^\/teste (\d{1,2})(?: (exc|set))?$/.exec(t); if (trial && +trial[1] <= 15) { items.polish(char, +trial[1], trial[2]); accounts.save(); purse(p); show(p); return tell(p, `Teste: tudo que você veste agora é +${+trial[1]}${{ exc: ' excelente', set: ' de conjunto' }[trial[2]] ?? ''}.`); }
         // Só na PoC: /evento bc 20 marca o próximo começo para daqui a 20 segundos e entrega um ingresso. ig entra na hora; ouro chama a Invasão Dourada.
@@ -633,11 +655,15 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     ws.on('error', () => {});
     ws.on('close', () => { clearTimeout(p.timer); clearTimeout(p.cool); p.left = true; storage.leave(p); if (p.zone.event) events.leave(p); if (p.asked) reply(p, false); if (p.waiting) { const o = p.waiting; o.asked = null; p.waiting = null; send24(o, { k: 'asked' }); } if (p.duel) pvp.finish(p.duel, p); unions.left(p); party.leave(p); char.hp = p.dead ? 0 : p.hp; char.mp = p.mp; char.shield = p.sd; players.delete(p.id); friends.leave(p); market.shut(p, false); char.map = p.zone.n; char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); const g = guilds.of(p); if (g) guilds.refresh(g); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ cash, spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ cash, spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, site, admin, port: server.address().port,
+    // Desligar com gente dentro: todos saem com lugar e vida anotados antes de fechar o banco.
+    stop: async () => { clearInterval(clock); server.close(); await admin?.close(); for (const p of players.values()) p.ws.close(1001, 'servidor desligando'); const end = Date.now() + 5000; while (players.size && Date.now() < end) { await new Promise(r => setTimeout(r, 50)); if (Date.now() > end - 3000) for (const p of players.values()) p.ws.terminate(); } wss.close(); accounts.close(); },
+    close: () => { admin?.close(); accounts.close(); clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await start({ port: Number(process.env.PORT ?? 8090), ...(process.env.POC_ACCOUNTS && { accountsFile: path.resolve(process.env.POC_ACCOUNTS) }) });
-  const note = await ensureTestAccount(s.accounts); if (note) console.log(`Conta de teste criada. A senha está em ${note}`);
-  console.log(`PoC em http://localhost:${s.port}`);
+  const s = await start({ env: process.env, adminPort: Number(process.env.ADMIN_PORT ?? 8091), port: Number(process.env.PORT ?? 8090), ...(process.env.POC_ACCOUNTS && { accountsFile: path.resolve(process.env.POC_ACCOUNTS) }) });
+  const note = s.site.trial ? await ensureTestAccount(s.accounts) : null; if (note) console.log(`Conta de teste criada. A senha está em ${note}`);
+  console.log(`Jogo em ${s.site.public ? s.site.origin : `http://localhost:${s.port}`}`); console.log(`Administração em http://localhost:${await s.admin.ready} (só neste computador)`); if (s.admin.note) console.log(`Senha da administração criada: está em ${s.admin.note}`);
+  let leaving = false; for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { if (leaving) return; leaving = true; console.log('Desligando…'); await s.stop(); process.exit(0); });
 }
