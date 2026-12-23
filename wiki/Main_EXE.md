@@ -624,3 +624,11 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **Botões da montaria no HUD**: `0x009DA6C0` (comum) e `0x009DA900` (Giant). Estado em `0x00E13560` e `0x00E13707`: 0 `main` (Guardião), 1 a 3 `sub`, 4 `out`, −1 `non`.
 - **Ajudantes**: `Data/Local/pet.bmd`, 8 registros de 416 bytes, XOR `FC CF AB`. Movimentos: PetActionStand `0x01076B37`, Round `0x0107641A`, Collecter `0x0106F7E3`, CollecterAdd `0x010719B0`, Skeleton `0x01073592`, Demon `0x0107575A`.
 - **Corvo** `CSPetDarkSpirit` (vtable `0x01D55ADC`, movimento `0x0072F56C`) e `CSPetDivineSpirit` (`0x01D55AFC`): pousa no osso 35 + (0, 20, 20) + 30 de altura. Criação `0x0072E61D`, tamanho 0,7 (`0x01D548E0`); modelo `0x411`, ou `0x74A` (`Dark_Soul`, tamanho 0,3 em `0x01D546A4`) quando `0x0069C3ED` devolve 1.
+
+### MUUN (S22 Part 1-1, leitura estática de `unpacked_main.exe`)
+
+- **Arquivos** `Data/Local/muun*.bmd`: 4 bytes com a quantidade, registros com XOR `FC CF AB` reiniciado em cada um e 4 bytes de selo no fim.
+- **`muunrenderinfo.bmd`** (612 bytes por registro): `+4` item (`8192 + índice`), `+272` escala, `+276/+280/+284` deslocamento x, y, z, `+568/+572/+576/+580/+584` ritmo das ações parado, brincando, andando, atacando e habilidade (quadros por passo de 1/25 s), `+596` alfa.
+- **Estados** `0x006E8461`: parado (1 chance em 500 por quadro de brincar), brincando, andando quando a distância passa do deslocamento e atacando até a animação acabar. Giro de 10 graus por passo. **Movimento** `0x006E9748`: mola com rigidez 1,4, atrito 20 e massa 25.
+- **Ícone** (`RenderItem3D`, `0x014C2726`): a escala é fixa em pixels; a casa só muda o ponto de apoio.
+- **Não lidos**: `CMuunRide` (MUUN montável) e `CMuunTransform` (transformação).

@@ -42,10 +42,10 @@ struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpe
 struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; Fight fight; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
 // Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
 struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
-// Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0).
-struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; };
+// Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0); 3: MUUN, que fica no lugar e segue quando a pessoa se afasta (0x006E8461 e 0x006E9748).
+struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; };
 struct Actor {
-    Mount mount; Pet pets[2];
+    Mount mount; Pet pets[4];
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
@@ -395,7 +395,7 @@ API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
 API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) { if (bone < kinds[kind].bones) kinds[kind].spots.push_back({bone, type, {x, y, z}}); }
 // Solta as malhas de um tipo que ninguém mais usa.
 API void poc_kind_drop(int kind) {
-    for (auto& [id, a] : actors) if (a.kind == kind || a.mount.kind == kind || a.pets[0].kind == kind || a.pets[1].kind == kind) return;
+    for (auto& [id, a] : actors) if (a.kind == kind || a.mount.kind == kind || std::any_of(std::begin(a.pets), std::end(a.pets), [&](const Pet& p) { return p.kind == kind; })) return;
     for (auto& [id, l] : loots) if (l.kind == kind) return;
     for (auto& g : gpu) if (g.kind == kind && g.vao) { glDeleteVertexArrays(1, &g.vao); glDeleteBuffers(1, &g.vbo); gpuBytes -= (size_t)g.count * sizeof(Vertex); g.vao = g.vbo = g.tex = 0; g.count = 0; }
     std::erase_if(layers, [&](const Layer& l) { return gpu[l.mesh].kind == kind; });
@@ -409,6 +409,10 @@ API void poc_ride(uint32_t id, int kind, const char* seat, float z, const float*
 }
 API void poc_pet(uint32_t id, int slot, int kind, int way, float keys, float plus, float speed, float high) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = way; p.keys = keys; p.plus = plus; p.speed = speed; p.high = high; it->second.pets[slot] = p; }
 API void poc_peck(uint32_t id, uint32_t to, int wide) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[1].kind < 0) return; Pet& p = it->second.pets[1]; p.prey = to; p.from = emscripten_get_now(); p.wide = wide; }
+// MUUN: casa 2 ou 3. v: deslocamento x, y, z e quadros por passo parado, brincando, andando, atacando e na habilidade.
+API void poc_muun(uint32_t id, int slot, int kind, const float* v) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = 3; std::memcpy(p.off, v, 12); std::memcpy(p.rate, v + 3, 20); it->second.pets[slot] = p; }
+API void poc_muhit(uint32_t id, int slot, uint32_t to) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind < 0) return; Pet& p = it->second.pets[slot]; p.prey = to; p.act = 3; p.anim = 0; }
+API int poc_muun_act(uint32_t id, int slot) { auto it = actors.find(id); return it == actors.end() || it->second.pets[slot].kind < 0 ? -1 : it->second.pets[slot].act; }
 API int poc_mounted(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.mount.kind; }
 // Diz qual tipo desenha cada personagem ou monstro. poc_need devolve um tipo à vista que ainda não foi carregado.
 API int poc_type_of(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.type; }
@@ -430,7 +434,17 @@ API int poc_part(int kind, const uint8_t* data, int size, int base) {
     return (int)part.meshes.size();
 }
 // Bicho que acompanha, em passos de 1/25 s. A menos de 50 (ou 80) unidades ele não sai do lugar; longe demais, aparece ao lado.
+// Um passo do cliente (1/25 s): mola de rigidez 1,4, atrito 20 e massa 25 até a pessoa, giro de 10 graus e troca de ação só no fim da animação.
+void MuunStep(Actor& a, Pet& p) {
+    const Model& m = skeletons[kinds[p.kind].skeleton].model; const int last = (int)m.actions.size() - 1; const float to[3] = {a.x, a.y, world::terrain.HeightAt(a.x, a.y) + p.off[2]}, reach = std::hypot(p.off[0], p.off[1]);
+    p.anim += p.rate[p.act]; const bool done = p.anim >= std::max(1, m.actions[std::min(p.act, last)].keys - 1); if (done) p.anim = std::fmod(p.anim, (float)std::max(1, m.actions[std::min(p.act, last)].keys - 1));
+    const float d = std::hypot(to[0] - p.pos[0], to[1] - p.pos[1]); auto face = [&](float x, float y) { float w = std::fmod(std::atan2(y - p.pos[1], x - p.pos[0]) * 57.2957795f + 90 - p.angle, 360.f); if (w > 180) w -= 360; if (w < -180) w += 360; p.angle += std::clamp(w, -10.f, 10.f); }; auto go = [&](int n) { p.act = n; p.anim = 0; };
+    if (p.act >= 3) { auto it = actors.find(p.prey); if (it != actors.end()) face(it->second.x, it->second.y); if (done) go(0); return; }
+    if (p.act == 2) { face(to[0], to[1]); for (int i = 0; i < 3; i++) { p.vel[i] += (1.4f * (to[i] - p.pos[i]) - 20 * p.vel[i]) / 25; p.pos[i] += p.vel[i]; } if (d <= reach + 10 && done) { go(0); std::fill(p.vel, p.vel + 3, 0.f); } return; }
+    if (d > reach + 10) return go(2); if (p.act == 1) { if (done) go(0); } else if (rand() % 500 == 0) go(1);
+}
 void Follow(Actor& a, Pet& p, double now, float dt) {
+    if (p.way == 3) { if (!p.set || std::hypot(a.x - p.pos[0], a.y - p.pos[1]) > 2500) { p.pos[0] = a.x + p.off[0]; p.pos[1] = a.y + p.off[1]; p.pos[2] = world::terrain.HeightAt(a.x, a.y) + p.off[2]; p.angle = a.angle; p.set = true; } p.rest = std::min(p.rest + dt * 25, 10.f); while (p.rest >= 1) { p.rest -= 1; MuunStep(a, p); } return; }
     const float ground = world::terrain.HeightAt(a.x, a.y), t = (float)std::fmod(now, 4000) * .00157f; float to[3] = {a.x, a.y, ground}; p.anim += dt * p.keys;
     if (p.way == 2) { // pousado no osso 35 da pessoa; a ida até o alvo e a volta são nossas, no tempo do golpe do servidor
         static float bones[MAX_BONES][3][4]; PoseActor(a, bones); const auto& m = bones[std::min<size_t>(35, ModelOf(a).bones.size() - 1)]; for (int i = 0; i < 3; i++) to[i] = m[i][1] * 20 + m[i][2] * 20 + m[i][3]; to[2] += 30; p.angle = a.angle; const float hit = p.wide ? 300.f : 600.f, s = (float)(now - p.from) / hit; auto it = actors.find(p.prey);
@@ -442,7 +456,7 @@ void Follow(Actor& a, Pet& p, double now, float dt) {
     float want = std::fmod(std::atan2(dy, dx) * 57.2957795f + 90 - p.angle, 360.f); if (want > 180) want -= 360; if (want < -180) want += 360; p.angle += std::clamp(want, -turn, turn); const float go = std::min(d, (std::log(d * d) * p.speed + p.plus) * 25 * dt), r = (p.angle - 90) * .01745329f; p.pos[0] += std::cos(r) * go; p.pos[1] += std::sin(r) * go;
 }
 void PosePet(const Pet& p, float (*out)[3][4]) {
-    const Kind& kind = kinds[p.kind]; const Model& m = skeletons[kind.skeleton].model; const int act = p.way == 2 && p.prey ? kind.walk : kind.idle, span = std::max(1, m.actions[act].keys - 1); Body b; b.angle[2] = p.angle; std::memcpy(b.origin, p.pos, 12); b.scale = kind.scale; const float f = std::fmod(p.anim, (float)span); const int k = (int)f; m.Animate(act, act, (float)(k + 1) + (f - k), (float)k, b, out);
+    const Kind& kind = kinds[p.kind]; const Model& m = skeletons[kind.skeleton].model; const int act = p.way == 3 ? std::min(p.act, (int)m.actions.size() - 1) : p.way == 2 && p.prey ? kind.walk : kind.idle, span = std::max(1, m.actions[act].keys - 1); Body b; b.angle[2] = p.angle; std::memcpy(b.origin, p.pos, 12); b.scale = kind.scale; const float f = std::fmod(p.anim, (float)span); const int k = (int)f; m.Animate(act, act, (float)(k + 1) + (f - k), (float)k, b, out);
 }
 // A textura de ossos acompanha o maior esqueleto carregado.
 void EnsureBones() {

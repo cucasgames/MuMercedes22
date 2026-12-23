@@ -94,13 +94,13 @@ export function loadItems(dataDir, clientData) {
     for (const it of [bare.find(i => i.id >> 9 < 6 && usable(i)), bare.find(i => i.id >> 9 === 6 && usable(i)), ...potions.filter((i, k) => potions.findIndex(o => o.id === i.id) === k)]) if (it) put(char, it);
   }
   // Primeira área livre da mochila, da esquerda para a direita e de cima para baixo.
-  function put(char, it) { const b = seen(char); b[-1] = view(it); for (let p = BAG; p < BAG_END; p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
+  function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < BAG_END; p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
   // Devolve '' e muda de lugar, ou o motivo da recusa.
   function move(char, from, to) { const why = refusal(seen(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);
   // Compra (CGBuyRequestRecv): poções entram na primeira pilha com espaço. Devolve '' ou o motivo da recusa.
   function buy(char, npc, tab, place) {
-    const s = shops.get(npc)?.[tab]?.find(s => s.place === place); if (!s) return 'Este item não está mais à venda.'; const it = s.it, cost = price(it)?.buy; if (cost === undefined || it.id === id(16, 239)) return 'Este item ainda não pode ser comprado na versão web.';
+    const s = shops.get(npc)?.[tab]?.find(s => s.place === place); if (!s) return 'Este item não está mais à venda.'; const it = s.it, cost = price(it)?.buy; if (cost === undefined) return 'Este item ainda não pode ser comprado na versão web.';
     if (char.zen < cost) return 'Zen insuficiente.';
     const pile = PILE.has(it.id) && it.dur === 1 ? Object.entries(char.items).find(([p, o]) => isBag(+p) && o.id === it.id && o.lv === it.lv && o.dur + 1 <= defs.get(it.id).stack) : null;
     if (pile) pile[1].dur++; else if (put(char, it) < 0) return 'Não há espaço no inventário.'; char.zen -= cost; return '';

@@ -108,14 +108,19 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => mark(items?.[p]))]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
   // Montaria, ajudante e espírito: ids do item (0xFFFF: nenhum) e a cor do Fenrir. Cada modelo é carregado uma vez.
   const beasts = new Map(), beast = r => { if (!beasts.has(r.file)) { const p = loadCast([{ skeleton: r.file, glow: r.glow, idle: 0, walk: r.walk ?? 0, scale: r.scale, parts: [r.file] }]).then(([id]) => id); beasts.set(r.file, p); p.catch(e => { missing.push('montaria ' + r.file + ': ' + e.message); beasts.delete(r.file); }); } return beasts.get(r.file); }, led = new Map();
-  const mount = async (actor, [steed, helper, soul, color], ids) => {
-    const key = [steed, helper, soul, color].join(), cls = m._poc_type_of(actor); if (cls < 0 || cls > 255) return; led.set(actor, key); const r = rideOf(steed, color), pets = [PETS[helper], PETS[soul]];
+  let herd; const mount = async (actor, [steed, helper, soul, color, ...two], ids) => {
+    for (const i of [0, 1]) muun(actor, i, two[i] ?? 0xFFFF); const key = [steed, helper, soul, color].join(), cls = m._poc_type_of(actor); if (cls < 0 || cls > 255) return; led.set(actor, key); const r = rideOf(steed, color), pets = [PETS[helper], PETS[soul]];
     try {
       const [n, ...k] = await Promise.all([r ? beast(r) : -1, ...pets.map(p => p ? beast(p) : -1)]); items ??= fetch('/api/outfits').then(r => r.json()); const kit = await items, at = p => ids[p] === 0xFFFF || !kit[ids[p]] ? null : [ids[p], kit[ids[p]][1]]; if (led.get(actor) !== key) return;
       const seat = new TextEncoder().encode((r?.seat ?? '') + '\0'), f = new Uint8Array(new Float32Array(r?.rates ?? Array(8).fill(0)).buffer), a = new Uint8Array(new Int32Array(reins(cls & 15, at(0), at(1))).buffer); withBytes(f, F => withBytes(a, A => withBytes(seat, s => m._poc_ride(actor, n, s, r?.z ?? 0, F, A)))); pets.forEach((p, i) => m._poc_pet(actor, i, k[i], p?.way ?? 0, p?.keys ?? 0, p?.plus ?? 0, p?.speed ?? 0, p?.high ?? 0));
     } catch { /* continua a pé até o modelo chegar */ }
   };
-  const strip = actor => (led.delete(actor), worn.delete(actor));
+  // MUUN em uso: modelo, tamanho, lugar e ritmos vêm de Data/Local/muunrenderinfo.bmd.
+  const paired = new Map(), muun = async (actor, i, id) => {
+    const at = actor + ':' + i; if ((paired.get(at) ?? 0xFFFF) === id && (id === 0xFFFF || m._poc_muun_act(actor, 2 + i) >= 0)) return; /* a pessoa pode ter sumido e voltado, sem o bicho */ paired.set(at, id); const none = new Float32Array(8); if (id === 0xFFFF) return withBytes(new Uint8Array(none.buffer), p => m._poc_muun(actor, 2 + i, -1, p));
+    try { herd ??= fetch('/api/muuns').then(r => r.json()); const r = (await herd)[id]; if (!r) return; const n = await beast({ file: ITEM + r[0], scale: r[1] }); if (paired.get(at) === id) withBytes(new Uint8Array(new Float32Array(r.slice(2)).buffer), p => m._poc_muun(actor, 2 + i, n, p)); } catch { paired.delete(at); }
+  };
+  const strip = actor => (led.delete(actor), paired.delete(actor + ':0'), paired.delete(actor + ':1'), worn.delete(actor));
   // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.
   const HEIGHT = { 7: -160, 8: -100, 9: -50, 10: -70, 11: 0 }, goods = new Map();
   const good = (it, cls) => {

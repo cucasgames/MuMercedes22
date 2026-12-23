@@ -2,6 +2,6 @@
   "name": "mu-mercedes-web-poc",
   "private": true,
   "type": "module",
-  "scripts": { "build": "bash build.sh", "start": "node server/server.mjs", "test": "node tests/server.test.mjs && node tests/maps.test.mjs && node tests/events.test.mjs && node tests/people.test.mjs && node tests/chaos.test.mjs && node tests/quests.test.mjs && node tests/daily.test.mjs && node tests/arts.test.mjs && node tests/tree.test.mjs && node tests/gear.test.mjs && node tests/element.test.mjs && node tests/refine.test.mjs && node tests/mounts.test.mjs && node tests/trainer.test.mjs" },
+  "scripts": { "build": "bash build.sh", "start": "node server/server.mjs", "test": "node tests/server.test.mjs && node tests/maps.test.mjs && node tests/events.test.mjs && node tests/people.test.mjs && node tests/chaos.test.mjs && node tests/quests.test.mjs && node tests/daily.test.mjs && node tests/arts.test.mjs && node tests/tree.test.mjs && node tests/gear.test.mjs && node tests/element.test.mjs && node tests/refine.test.mjs && node tests/mounts.test.mjs && node tests/trainer.test.mjs && node tests/muun.test.mjs" },
   "dependencies": { "ws": "^8.18.0" }
 }

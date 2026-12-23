@@ -721,3 +721,23 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Falta.** Poeira e brilhos das montarias, Dinorant voando com animação própria, ajudante que recolhe zen, resistências do conjunto elite (só aparecem na dica) e o imposto do castelo nas misturas (etapa 9). Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/mounts.test.mjs`, `tests/trainer.test.mjs`, `tests/chaos.test.mjs`, `tests/mounts.mjs` e `tests/trainer.mjs`.
+
+### 27.1 MUUN
+
+**Conferido nos dois lados.** Os 388 MUUNs, as 78 opções e as opções do prazo são iguais em `Data/MuunSystem/*.xml` (servidor) e `Data/Local/muun*.bmd` (cliente): nenhuma diferença.
+
+**O que funciona.**
+- Inventário próprio, na tela original, tecla **Y**: duas casas em uso e cinco páginas de vinte. O botão direito põe em uso ou guarda. Não se usam dois iguais nem dois de posto 4 no prazo (a Aries é a exceção do servidor).
+- As opções entram nas contas: ataque, magia, crítico, excelente, defesa, dano recebido, conserto, experiência, zen e elemental. As que são "só contra monstros" não valem contra pessoas. Valem conforme nível, hora, dia da semana ou tempo em uso, e o bônus extra acaba com o prazo.
+- MUUNs que atacam batem no último alvo, a até 4 casas, com o intervalo de cada um.
+- Subir de nível, evoluir com a pedra certa, encher o conversor até virar Wizardry Stone, consertar com Jewel of Life e desgastar com o dano recebido.
+- A Monica troca Wizardry Stones por pedras de evolução na tela original. Ovos e caixas (`20,142` a `20,147`) e a compra do conversor nas lojas já entregam no inventário de MUUN.
+- Os dois em uso aparecem ao lado da pessoa para todos, com modelo, tamanho, lugar e ritmo de `muunrenderinfo.bmd`: ficam parados, brincam, seguem e atacam.
+
+**Escolhido por nós.** O conversor do código do servidor é o `13,239`, mas as lojas vendem o `16,239` e a Monica pede a pedra `16,240`: aceitamos os dois e devolvemos a pedra do mesmo grupo. Ao atacar, o bicho vira para o alvo. Juntar dois itens pede confirmação. Textos em português.
+
+**Falta.** Montar nos 19 MUUNs montáveis, os 8 que transformam a pessoa, a casa do herói, os ovos antigos `13,210`, `13,220` a `13,222` e `13,350`, vender ou jogar fora um MUUN, a validade da pedra `16,510`, o brilho próprio de cada um e a tela dos modos do corvo. Nada foi comparado com o cliente original em funcionamento.
+
+**Mouse nas telas.** Um desenho sem função deixou de impedir o clique no botão que está atrás dele, na mesma janela, como no Flash. Uma janela continua cobrindo a de trás.
+
+**Provas.** `tests/muun.test.mjs` e `tests/muun.mjs`.

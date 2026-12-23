@@ -22,12 +22,14 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
     const f = Math.fround, r = f(Math.sqrt(base)), lost = f(1 - f(it.dur / max)); let v = f(Math.sqrt(r) * (r * 3) * lost + 1); if (it.dur <= 0) v = f(v * f(1.4)); if (own) v = f(v * 1.1 + v); return round(int(v));
   }
   // Conserta uma casa, ou tudo que der com place 255. Devolve quantos itens ficaram inteiros, ou o motivo da recusa.
+  // O MUUN que barateia o conserto.
+  const less = (c, v) => v && v - int((wear(c).fixCut ?? 0) * v / 100);
   function repair(c, place, own) {
     if (own && c.level < minLevel) return `Consertar pela mochila exige nível ${minLevel}.`; const all = place === 255, list = all ? Object.keys(c.items).map(Number).sort((a, b) => a - b) : [place]; let done = 0, short = false;
-    for (const p of list) { const it = c.items[p], v = it ? cost(it, own) : null; if (!v) continue; if (c.zen - v < 1) { short = true; continue; } c.zen -= v; it.dur = full(it); done++; }
+    for (const p of list) { const it = c.items[p], v = it ? less(c, cost(it, own)) : null; if (!v) continue; if (c.zen - v < 1) { short = true; continue; } c.zen -= v; it.dur = full(it); done++; }
     if (done) return done; if (short) return 'Zen insuficiente.'; if (all) return 'Não há nada para consertar.'; const it = c.items[place]; return !it ? 'Não há item neste lugar.' : cost(it, own) === 0 ? 'Este item já está inteiro.' : 'Este item não pode ser consertado.';
   }
-  const price = (c, own) => Object.values(c.items).reduce((t, it) => t + (cost(it, own) || 0), 0);
+  const price = (c, own) => Object.values(c.items).reduce((t, it) => t + (less(c, cost(it, own)) || 0), 0);
   // Soma ao contador do item; devolve true quando ele perde 1 ponto.
   function rub(it, n, top) { const v = (small.get(it) ?? 0) + Math.max(0, n); if (v <= top) { small.set(it, v); return false; } small.set(it, 0); it.dur = Math.max(0, it.dur - 1); return true; }
   const group = it => it ? it.id >> 9 : -1, plus = it => (it.opt ?? 0) * 4;
@@ -52,5 +54,5 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
     for (const p of [9, 10, 11]) { const it = c.items[p]; if (!it || it.id === id(13, 10) || it.id >= id(13, 39) && it.id <= id(13, 42)) continue; go(p, p > 9 && ([20, 107].some(i => it.id === id(13, i)) && it.lv === 0 || it.id === id(13, 169) || it.id === id(13, 170)) ? 70 : p > 9 && it.id === id(13, 38) ? 63 : 1); }
     return hit;
   }
-  return { cost, repair, price, weapon, armor, idle, minLevel, full, isBag };
+  return { less, cost, repair, price, weapon, armor, idle, minLevel, full, isBag };
 }

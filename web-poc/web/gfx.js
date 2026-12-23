@@ -294,8 +294,8 @@ export class Stage {
     if (!n.isClip) return this.inside(n, m, x, y) ? { button: n instanceof Text && n.o.type === 'input' ? n : null, solid: n } : null;
     const btn = n.o.enabled !== false && isButton(n.o), area = n.o.hitArea?.[CLIP]; if (area && btn) return this.inside(area, area.world(), x, y) ? { button: n, solid: n } : null;
     const cut = n.order.filter(k => k.clip).map(k => [k.depth, k.clip + BASE, this.inside(k, mul(m, k.m), x, y)]);
-    let words = null; // um texto comum não impede o clique no botão irmão que está atrás dele
-    for (let i = n.order.length; i--;) { const k = n.order[i]; if (k.clip || cut.some(([a, b, ok]) => !ok && k.depth > a && k.depth <= b)) continue; const h = this.pick(k, m, x, y); if (h && !h.button && !btn && k instanceof Text) { words ??= h; continue; } if (h && words && !h.button) return words; if (h) return btn ? { button: n, solid: h.solid } : h; }
+    let words = null; // texto ou desenho sem função não impede o clique no botão irmão que está atrás dele, como no Flash; já uma janela sempre cobre a de trás
+    for (let i = n.order.length; i--;) { const k = n.order[i]; if (k.clip || cut.some(([a, b, ok]) => !ok && k.depth > a && k.depth <= b)) continue; const h = this.pick(k, m, x, y); if (h && !h.button && !btn && (!k.isClip || n !== this.root)) { words ??= h; continue; } if (h && words && !h.button) return words; if (h) return btn ? { button: n, solid: h.solid } : h; }
     return words ?? (touch(n.art, m, x, y) ? { button: btn ? n : null, solid: n } : null);
   }
   hit() {
