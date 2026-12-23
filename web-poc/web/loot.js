@@ -1,4 +1,5 @@
 // Itens e zen no chão: carrega o modelo, conta ao WebAssembly onde ele cai, toca o som e escreve o nome.
+import { prefs } from './prefs.js';
 import { call, get, path, set } from './avm1.js';
 
 const id = (g, i) => g * 512 + i, ZEN = id(14, 15), JEWELS = new Set([id(12, 15), ...[13, 14, 16, 22, 31].map(i => id(14, i))]); // sons e cor: 0x014DD3E7 e 0x015F736C
@@ -9,7 +10,7 @@ export const title = o => o.zen ? `Zen ${o.zen}` : (o.it.exc ? 'Excellent ' : ''
 
 export function loot({ cli, S, send, cls }) {
   const { m } = cli, list = new Map(), sounds = new Map(); let names = true, lying = null;
-  const play = f => { if (localStorage.getItem('som') === '0') return; let a = sounds.get(f); if (!a) sounds.set(f, a = new Audio(`/assets/Sound/${f}.wav`)); a.currentTime = 0; a.volume = .5; a.play().catch(() => {}); };
+  const play = f => { if (!prefs.volume) return; let a = sounds.get(f); if (!a) sounds.set(f, a = new Audio(`/assets/Sound/${f}.wav`)); a.currentTime = 0; a.volume = prefs.volume * .9; a.play().catch(() => {}); };
   // Giro e escala no chão de cada item: ItemAngle, 0x016113BC, executada fora do jogo para todos os itens (ground.json).
   const pose = async i => {
     lying ??= fetch('/ground.json').then(r => { if (!r.ok) throw new Error('/ground.json'); return r.json(); }).then(j => { const o = new Map(); for (const [k, text] of Object.entries(j)) { const v = k.split(',').map(Number); for (const r of text.split(' ')) { const [g, a] = r.split('.'), [from, to = from] = a.split('-').map(Number); for (let n = from; n <= to; n++) o.set(id(+g, n), v); } } return o; }).catch(e => { lying = null; throw e; });

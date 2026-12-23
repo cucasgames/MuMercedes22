@@ -228,12 +228,13 @@ void Swing(Actor& a, int speed) {
     a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
 void Send(int type, uint32_t id);
+int options = 3; // janela de opções: 1 ataque automático, 2 nome das pessoas, 4 nome dos monstros
 void Advance(uint32_t id, Actor& a, double now, float dt) {
     const Kind& kind = kinds[a.kind];
     if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
         const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
         // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
-        if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; Send(9, prey); }
+        if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; if (options & 1) Send(9, prey); else prey = 0; }
         if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
         if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; a.blade = false; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
     } a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
@@ -604,10 +605,11 @@ API int poc_tile(float x, float y) {
     const int tx = (int)std::floor(hit[0] / TILE), ty = (int)std::floor(hit[1] / TILE); return tx < 0 || ty < 0 || tx > 255 || ty > 255 ? -1 : ty * 256 + tx;
 }
 // Onde escrever os nomes: quantidade e, para cada jogador e para o alvo, id, tipo, x e y (x -1: fora da tela).
+API void poc_options(int v) { options = v; }
 API double* poc_labels(uint32_t target) {
     static std::vector<double> out; out.assign(1, 0);
     for (auto& [id, a] : actors) {
-        if (id == SCENE || (a.type >= 256 && id != target)) continue; float p[2];
+        if (id == SCENE || (id != target && !(options & (a.type >= 256 ? 4 : 2)))) continue; float p[2];
         const bool seen = a.top > 0 && Project(a.x, a.y, world::terrain.HeightAt(a.x, a.y) + a.top + 25, p) && p[0] > -.1f && p[0] < 1.1f && p[1] > -.1f && p[1] < 1.1f; // folga de 25: ESTIMADA
         out.insert(out.end(), {(double)id, (double)a.type, seen ? p[0] : -1., seen ? p[1] : -1.}); out[0]++;
     }

@@ -547,3 +547,17 @@ Tela `CharacterInfoFrame.ozg` (GFx comprimido, `CFX`), instância `g_CharacterIn
 | 924 | quantidade de ingredientes |
 
 Grupos: 0 Goblin, 2 itens 380, 3 castelo, 4 corvo e cavalo, 5 a 7 harmonia, 8 cartas, 9 cerejeira, 10 e 11 pedras, 12 de +10 a +15, 13 bordo, 14 arma do Chaos, 15 asas, 16 asas de monstro, 17 limitadas, 18 sobrevivência, 19 cartas de habilidade, 20 e 21 mastery.
+
+### Dia a dia: conserto, baú, troca, amigos e opções (S22 Part 1-3, leitura estática de `unpacked_main.exe`)
+
+| Endereço (VA) | O que é |
+| :--- | :--- |
+| `0x01497CF8` | NPCs que consertam: 243, 246, 251, 416, 578, 686 e 687; liga `SetVisibleRepair` em `0x00951653` |
+| `0x0094F650` | textos da `NpcShop` (`InitTitle`, `SetZenStatic`); texto 3790 "Total Repair Cost" |
+| `0x009A3300`–`0x009A3757` | textos e botões da `StorageInven` |
+| `0x009A9500`–`0x009AA799` | textos da `Trade` |
+| `0x008C9A00`–`0x008CB8FF` | `FriendMenu` e `AddLetterList` |
+| `0x009DF82F`–`0x009DF9D8` | `InitText` da `winOption`: textos 2343, 389, 1840, 386, 387, 919, 3832, 3833, 1002, 4472, 4884, 5424 e 5425 |
+| `0x009DFC71`–`0x009DFDEA` | `setDatas` da `winOption`: `isAutoAttack`, `isWhisperSound`, `isSlideHelp`, `isPlayerInfo`, `isMonsterInfo`, `isMusicPlay`, `isSwitchMode`, `switchModeTime`, `effectLimit`, `volum`, `isMute` |
+
+IDs que as telas anunciam em `UIInit`: `g_mcMyFriend`, `g_mcFriendWindow`, `g_mcPersonalShop`, `g_mcPersonalShopProductList`, `g_mcPersonalShopRegister`, `g_mcPersonalShopPurchase`, `g_mcPersonalShopCaution`, `g_mcGremoryCase`. A `winOption` não anuncia: é uma `KeyWindow`, registrada pelo `winMan`.

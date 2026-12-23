@@ -1,4 +1,5 @@
 // Magias na página: carga dos efeitos, barra mcSkillHotKey (teclas 1 a 0), lista das magias conhecidas e lançamento com o botão direito.
+import { prefs } from './prefs.js';
 import { call, G, get, lift, path } from './avm1.js';
 
 // As gravações ficam em web/magias (tools/magias/gravar.cjs). O índice vem ao entrar no jogo; cada magia, quando é conhecida ou aparece na tela.
@@ -25,9 +26,9 @@ export const loadEffects = cli => (effects ??= (async () => {
   const wave = f => { if (!sounds.has(f)) sounds.set(f, fetch('/assets/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).catch(() => { lost(f); return null; })); return sounds.get(f); };
   m.magia = n => { need(n); };
   m.som = async (n, i, x, y, rx, ry) => {
-    if (localStorage.getItem('som') === '0') return; const head = await clips.get(n), f = head?.sounds?.[i]; if (!f) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
+    if (!prefs.volume) return; const head = await clips.get(n), f = head?.sounds?.[i]; if (!f) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
     audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {}); const w = await wave(f); if (!w || performance.now() - now > 400) return;
-    const dx = x - m._poc_stat(9) * 100, dy = y - m._poc_stat(10) * 100, far = Math.hypot(dx, dy) / 1500; if (far >= 1) return; const s = audio.createBufferSource(), g = audio.createGain(), p = audio.createStereoPanner(); s.buffer = w; g.gain.value = .5 * (1 - far); p.pan.value = Math.max(-1, Math.min(1, (dx * rx + dy * ry) / 1500)); s.connect(g).connect(p).connect(audio.destination); s.start();
+    const dx = x - m._poc_stat(9) * 100, dy = y - m._poc_stat(10) * 100, far = Math.hypot(dx, dy) / 1500; if (far >= 1) return; const s = audio.createBufferSource(), g = audio.createGain(), p = audio.createStereoPanner(); s.buffer = w; g.gain.value = prefs.volume * .9 * (1 - far); p.pan.value = Math.max(-1, Math.min(1, (dx * rx + dy * ry) / 1500)); s.connect(g).connect(p).connect(audio.destination); s.start();
   };
   image('Effect/blur01.jpg').then(t => m._magic_blur(t), () => lost('Effect/blur01.jpg')); return { need };
 })());

@@ -13,7 +13,7 @@ const PASS = { [QUAREL]: { quest: 5, gate: 256, zen: 3000000, title: 'Barracas d
 const ZONES = { 4: { ev: 40, file: '4thQuestArea.xml', npc: CENT, at: [147, 29], lobby: 537, gate: 540, doors: [764, 765], title: 'Sala de Cent' }, 5: { ev: 50, file: '5thQuestArea.xml', npc: EUNICE, at: [103, 29], lobby: 691, gate: 692, doors: [939, 940], title: 'Sala de Eunice' } };
 export const TOWN = new Set([764, 939]), SENDERS = new Set([QUAREL, KEEPER, 764, 765, 939, 940]);
 
-export function loadQuests(dataDir, clientData, { maps, items, events, players, near, tell, send, travel, purse, save, evolve, later, toss, roll = n => Math.floor(Math.random() * n) }) {
+export function loadQuests(dataDir, clientData, { maps, items, events, players, near, tell, send, travel, purse, save, evolve, later, toss, prize, roll = n => Math.floor(Math.random() * n) }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), tags = (t, n) => [...t.matchAll(new RegExp(`<${n} ([^>]*)>`, 'g'))].map(m => attrs(m[1]));
   // Cada linha: número, fala e até três respostas [fala seguinte, ação, texto].
   const lines = new Map(); for (const l of new TextDecoder('euc-kr').decode(openLang(path.dirname(clientData)).read('dialog(kor).txt')).split(/\r?\n/)) { const [n, text, ...v] = l.split('\t').map(s => s.trim()); if (!/^\d+$/.test(n) || !text) continue; const options = []; for (let i = 0; i + 2 < v.length && v[i] !== ''; i += 3) options.push([+v[i], +v[i + 1], v[i + 2]]); lines.set(+n, { text, options }); }
@@ -68,7 +68,7 @@ export function loadQuests(dataDir, clientData, { maps, items, events, players, 
     for (const j of jobs(c, q)) {
       if (j.prize === 200 || j.prize === 201) points += j.count; if (j.prize === 201) c.evo = Math.max(2, was);
       if (j.prize === 202) { points += Math.max(0, c.level - 220); c.plus = true; } if (j.prize === 203) c.combo = true; if (j.prize === 205 && !(c.skills ??= []).includes(272)) c.skills.push(272);
-      if (j.prize === 204) { c.evo = Math.max(3, was); if (!force) Object.assign(c, { ml: 0, mexp: 0, tree3: 0 }); } if (j.prize === 206) { c.evo = Math.max(4, was); if (!force) c.mexp = 0; give(p, thing(id(13, 155))); }
+      if (j.prize === 204) { c.evo = Math.max(3, was); if (!force) Object.assign(c, { ml: 0, mexp: 0, tree3: 0 }); } if (j.prize === 206) { c.evo = Math.max(4, was); if (!force) c.mexp = 0; if (!prize?.(p, 19, [thing(id(13, 155))])) give(p, thing(id(13, 155))); }
       if (j.prize === 207) { c.evo = 5; for (let i = 0; i < 3; i++) give(p, thing(id(20, 235 + i))); } if (j.prize === 208) { let n = roll(giants.reduce((t, g) => t + g[1], 0)); c.giant = giants.find(g => (n -= g[1]) < 0)?.[0] ?? 1; }
       if (j.type === ITEM) { let left = j.need; for (const [k, it] of holding(c, j)) { if (left <= 0) break; if (items.defs.get(j.id).stack && it.dur > left) { it.dur -= left; left = 0; } else { left -= items.defs.get(j.id).stack ? it.dur : 1; delete c.items[k]; } } } else c.quest.kills = null;
       if (j.more === 200) points += j.count;

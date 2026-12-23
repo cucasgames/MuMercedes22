@@ -553,10 +553,42 @@ O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais
 
 - as árvores de habilidade: os pontos mestre são guardados, mas ainda não há onde gastar (etapa 4);
 - o combo do cavaleiro é liberado, mas ainda não funciona no combate; a magia Circle Shield e a forma Giant ficam só registradas;
-- as três cartas da 5ª classe vão para a mochila sem uso, e o prêmio da 4ª classe também (no original vai ao baú de Gremory);
+- as três cartas da 5ª classe vão para a mochila sem uso;
 - nas salas, os monstros usam só o golpe comum: faltam as magias e o salto de Cent e os bônus de dano de 60 s;
 - o MUUN da Slayer e o efeito visual da evolução.
 
 **Provas.** `tests/quests.test.mjs` leva as 16 classes da 1ª à 5ª e a 1800, faz o caminho do cavaleiro por conversa e luta na sala de Cent com duas pessoas. Lá os itens das missões são entregues pelo teste; a queda foi medida à parte: 40.000 sorteios ficaram dentro de 0,3 ponto do 1% configurado. A sala de Eunice (5ª classe) não foi jogada: o teste cumpre essas missões direto. `tests/quests.mjs` clica na tela original e fotografa os corpos. Nada foi comparado com o cliente original rodando.
 
 **Só na PoC:** `/teste nivel N`, `/teste missao` (cumpre a missão aceita) e `/teste evoluir`.
+
+## 23. Dia a dia: conserto, baú, troca, amigos, loja pessoal, Gremory e opções
+
+| Parte | Como funciona | De onde veio |
+| :--- | :--- | :--- |
+| Conserto | no ferreiro ou pela mochila, um item ou todos | `GameServer/protocol.cpp`; quem conserta: `main.exe` `0x01497CF8` |
+| Baú | 120 casas e zen, com senha opcional e taxa | `WarehouseUpdate`, telas `StorageInven` |
+| Troca | duas confirmações; qualquer mudança derruba as duas | `Trade` dos dois lados |
+| Amigos | lista, conversa e cartas de 1.000 zen, tecla F; sussurro | telas `FriendMenu` e `FriendWindow` |
+| Loja pessoal | 20 ofertas de até 5 itens, preço em zen, Bless e Soul; tecla P mostra as lojas abertas e procura item | `PersonalStore.cpp`, `PersonalStoreDS.cpp`, `Common.ini` |
+| Baú de Gremory | tecla K; recebe compras, pagamentos, retiradas e o prêmio da 4ª classe; 50 lugares para prêmios, 150 para a loja | `GremoryCase.cpp`, `GremoryCase.xml` |
+| Opções | tecla O: ataque automático, nomes, som do sussurro, volume, limite de efeitos | tela `winOption`, `main.exe` `0x009DF82F` |
+
+**Regras da loja pessoal.** O vendedor paga 1% do zen e 3% das joias. Só abre na área segura dos mapas com `AllowPShopOpen=1`. Só entra item com `PersonalStore=1`, sem prazo e sem as seis opções excelentes. O que fica no Gremory vence em 7 dias (prêmios da 4ª classe, no prazo do arquivo). A compra confere se a oferta mudou desde que foi vista.
+
+**Limite de efeitos.** Os botões da tela dizem 5, 7, 9, 11 e 13: é o maior nível cujo brilho aparece. Vale para o que for desenhado depois da escolha.
+
+**Escolhido por nós**
+
+- afastar-se cancela a troca e fecha o baú; a loja fecha ao morrer, viajar ou sair;
+- a senha do baú pede a senha da conta, no lugar do código pessoal;
+- a caixa de cartas guarda 50 (ESTIMADO);
+- as opções ficam no navegador, não na conta, e os valores iniciais são nossos;
+- a procura de itens compara o nome no servidor; no original são códigos de item.
+
+**Falta**
+
+- segunda página do baú, juntar pilhas no baú, conversa com três pessoas, foto na carta;
+- nas opções, "Dicas na tela" e "Trocar de modo" ficam guardadas sem efeito; "Música" espera a etapa 10;
+- as abas Conta e Celular do Gremory nunca recebem nada; os prêmios de eventos seguem indo à mochila ou ao chão.
+
+**Provas.** `tests/daily.test.mjs` (conserto, bau, troca, amigos, loja) e `tests/daily.mjs` (as mesmas e opcoes). Nada foi comparado com o cliente original rodando.

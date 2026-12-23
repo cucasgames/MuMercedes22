@@ -8,7 +8,7 @@ import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
 const TEXT = { Title: 'Inventário', Zen: '0', Ruud: '0', PrivateStore: 'Loja', ExtensionBag: 'Expandir', Repair: 'Consertar', Disassemble: 'Desmontar', Divide: 'Dividir', Bundle: 'Juntar', Artifact: 'Artefato' };
-const NOT_YET = { onClickbtnPrivateStore: 'Loja pessoal', onClickbtnExtensionBag: 'Expansão do inventário', onClickbtnDisassemble: 'Desmontar itens', onClickbtnDivide: 'Dividir itens', onClickbtnBundle: 'Juntar itens', onClickArtifact: 'Artefatos' };
+const NOT_YET = { onClickbtnExtensionBag: 'Expansão do inventário', onClickbtnDisassemble: 'Desmontar itens', onClickbtnDivide: 'Dividir itens', onClickbtnBundle: 'Juntar itens', onClickArtifact: 'Artefatos' };
 // Casas do corpo: a tela numera pentagrama e brincos de 12 a 14; o servidor, de 236 a 238.
 const EQUIP = { 12: 236, 13: 237, 14: 238 }, toPlace = i => EQUIP[i] ?? i, toSlot = p => p >= 236 ? p - 224 : p;
 const VACANT = 1, FITS = 2, HELD = 3, UNDER = 4, BLOCKED = 5; // quadros de cada casa
@@ -39,7 +39,7 @@ export function describe(it, who, classes, price = '') {
 
 // Preço do conserto na dica: no ferreiro, ou pela mochila, que custa mais.
 const fee = (it, own) => it.mend ? `Conserto: ${it.mend[own ? 1 : 0].toLocaleString('en-US')} zen` : it.max > 1 && it.dur >= it.max ? 'Está inteiro' : 'Este item não pode ser consertado';
-export async function inventory({ cli, S, system, store, use, changed }) {
+export async function inventory({ cli, S, system, store, stall, use, changed }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
   let bag = {}, who = null, classes = [], open = false, held = null, lent = new Set(), over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, from = [0, 0], zen = 0;
@@ -120,7 +120,7 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   const external = (name, ...a) => {
     const m = /^(EQUIP)?requestItemSlot(\w+)$/.exec(name); if (m) { const f = slot[m[2]]; if (f && open) f(m[1] ? toPlace(a[0]) : a[0] + BAG); return true; }
     if (name === 'EQUIPrequestSlotInfo') rects.set(toPlace(a[4]), a.slice(0, 4)); else if (name === 'UIInit') { if (++ready === 2) wake(); }
-    else if (name === 'CloseWindow') toggle(false); else if (name === 'onClickbtnRepair') mend(); else if (NOT_YET[name]) system(`${NOT_YET[name]}: ainda não existe na versão web.`);
+    else if (name === 'CloseWindow') toggle(false); else if (name === 'onClickbtnRepair') mend(); else if (name === 'onClickbtnPrivateStore') stall(); else if (NOT_YET[name]) system(`${NOT_YET[name]}: ainda não existe na versão web.`);
     else return /^(TweenTimeSet|request|Appear|Leave|RollO|On|on(Over|Click)Coin|OffDrag)/.test(name); return true;
   };
   const start = async () => {

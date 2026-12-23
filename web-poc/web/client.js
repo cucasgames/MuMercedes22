@@ -1,4 +1,5 @@
 // Cola fina entre o navegador e o WebAssembly.
+import { prefs } from './prefs.js';
 import criarCliente from '/dist/cliente.js';
 import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
 import { mark, typeOf } from './rules.js';
@@ -24,8 +25,10 @@ const BUST = [[-40, 0, 0, 0, 4.9], [-12, 0, 0, 0, 5], [5, 8, 4.8, 0, 8], [-13, 8
 const BRIGHT = /(_r|^light\d?|^light_\d+|^fire_\d+|^streetlight_brightness\d*|^candle2|^horse_drawn_03|^tile_space01|cloak\d*_glow\d*|^flareblue|^fire_15f_blue|^fire_sq|^lightmarks)$/;
 
 // O brilho muda em +3, +5, +7, +9, +11, +13 e +15; níveis do mesmo degrau são iguais. As marcas de excelente e de conjunto (16 e 32) continuam.
-export const step = v => { const lv = v & 15; return (lv < 3 ? 0 : lv === 15 ? 15 : Math.min(13, lv - 1 | 1)) | v & 48; };
-const tidy = ids => [...ids.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => { const v = ids[8 + i] ?? 0; return i > 1 && i < 7 && (v & 15) > 9 ? v : step(v); })]; // nas peças da armadura vale o nível exato: a aura do conjunto muda de +10 a +15;
+// Limite de efeitos (janela de opções): os botões da tela dizem 5, 7, 9, 11 e 13, o maior nível cujo brilho aparece; o último não corta nada.
+const dim = v => { const n = prefs.all.effectLimit; return n > 4 ? v : Math.min(v & 15, n * 2 + 3) | v & ~15; };
+export const step = w => { const v = dim(w), lv = v & 15; return (lv < 3 ? 0 : lv === 15 ? 15 : Math.min(13, lv - 1 | 1)) | v & 48; };
+const tidy = ids => [...ids.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => { const v = dim(ids[8 + i] ?? 0); return i > 1 && i < 7 && (v & 15) > 9 ? v : step(v); })]; // nas peças da armadura vale o nível exato: a aura do conjunto muda de +10 a +15;
 // Malhas que não recebem camada: pele, cabelo e as marcadas no nome com _R, _N ou _S.
 const BARE = /^(skin|level|hqskin|hqlevel|hair|hqhair)|_[rhsn]*n[rhsn]*$/;
 
