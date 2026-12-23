@@ -49,5 +49,5 @@ As telas `.ozg` são Flash (Scaleform). O navegador não executa Flash, por isso
 2. `Interface` para o HUD: **feito**, com as janelas do inventário e da loja. Faltam outras.
 3. `NPC` e `Monster` de Lorencia: **feito**, com os efeitos do mapa. Faltam os dos outros mapas.
 4. `Item`: **feito** para o inventário e o corpo. Brilhos, auras e capas: **feito** (menos as de pano). Itens no chão: **feito**. Faltam animais de estimação.
-5. `Skill` e `Effect`: **em parte**, com 41 magias. Faltam as outras magias e os sons delas. `Sound` e `Music`: em parte.
+5. `Skill` e `Effect`: **em parte**, com 41 magias, efeitos e sons gravados do código do `main.exe`. Faltam as outras magias. `Sound` e `Music`: em parte.
 6. Demais mapas, um por um, com colisão e portões no servidor.

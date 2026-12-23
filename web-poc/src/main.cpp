@@ -45,7 +45,7 @@ struct Actor {
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
     bool scene = false, town = true; // town: na área segura, com as armas guardadas
-    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; int spell = 0; uint32_t victim = 0; float mark[3] = {}; bool blade = false; // spell: magia que nasce no quadro 5,5 do movimento; blade: a arma deixa rastro
+    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; bool blade = false; // blade: a arma deixa rastro
     // state:  ação que toca uma vez; queued: golpe que chegou antes de o anterior acabar, com a velocidade de ataque
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
@@ -223,8 +223,8 @@ template <class R> void DrawParts(R range, bool icon = false) {
 }
 
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
-void Swing(Actor& a, int speed) { // magia pendente se perde: quem lança chama antes e depois diz qual é
-    const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false; a.spell = 0;
+void Swing(Actor& a, int speed) {
+    const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false;
     a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
 void Send(int type, uint32_t id);
@@ -232,7 +232,6 @@ void Advance(uint32_t id, Actor& a, double now, float dt) {
     const Kind& kind = kinds[a.kind];
     if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
         const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
-        if (a.spell && a.state == Actor::SWING && a.anim >= std::min(magic::BIRTH, end)) { const int n = a.spell; a.spell = 0; magic::Cast(n, id, a.victim, a.mark); }
         // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
         if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; Send(9, prey); }
         if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
@@ -294,9 +293,9 @@ void Blow(const uint8_t* d) {
 void Spell(const uint8_t* d) {
     auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end() || it->second.kind < 0) return; Actor& a = it->second; const int n = rd<uint16_t>(d + 5), speed = rd<uint16_t>(d + 13); if (a.state == Actor::DEAD) return;
     const uint32_t to = rd<uint32_t>(d + 7); auto t = actors.find(to); const float x = t != actors.end() ? t->second.x : Center(d[11]), y = t != actors.end() ? t->second.y : Center(d[12]), dx = x - a.x, dy = y - a.y;
-    Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n, a.type); const Model& model = ModelOf(a);
+    Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n); const Model& model = ModelOf(a);
     if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.state = Actor::SWING; a.action = m.action; a.anim = 0; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
-    a.blade = m.blade; a.spell = n; a.victim = to; a.mark[0] = Center(d[11]); a.mark[1] = Center(d[12]); a.mark[2] = world::terrain.HeightAt(a.mark[0], a.mark[1]); if (a.state != Actor::SWING) { a.spell = 0; magic::Cast(n, it->first, to, a.mark); }
+    a.blade = m.blade; const float mark[3] = {Center(d[11]), Center(d[12]), world::terrain.HeightAt(Center(d[11]), Center(d[12]))}; magic::Cast(n, it->first, to, mark, a.state == Actor::SWING ? a.rate : 0);
 }
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     if (e->isText || e->numBytes < 1) return true;
@@ -489,11 +488,6 @@ API void poc_frame(float dt, int w, int h) {
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });
-        for (auto& t : magic::Things()) if (magic::KindOf(t.model) == (int)k && n < MAX_INSTANCES) {
-            const Model& m = skeletons[kinds[k].skeleton].model; Body b; const float f = magic::Between(); for (int i = 0; i < 3; i++) { b.angle[i] = t.angle[i]; b.origin[i] = t.was[i] + (t.pos[i] - t.was[i]) * f; } b.scale = t.scale;
-            const int last = std::max(0, m.actions[0].keys - 1); const float q = t.model == 2 ? std::min(t.frame, (float)last) : std::fmod(t.frame, (float)std::max(1, last)); const int i = (int)q; m.Animate(0, 0, (float)std::min(i + 1, last) + (q - i), (float)i, b, scratch); // o gelo (2) para no último quadro
-            store((int)k, t.pos[0], t.pos[1]); boneData[(size_t)n * stride - 1] = 2 + std::round(std::clamp(t.glow, 0.f, 8.f) * 64) + std::min(t.u - std::floor(t.u), .999f);
-        }
     }
     first[kinds.size()] = n;
     statPose = emscripten_get_now() - now; statInst = n;
@@ -502,12 +496,12 @@ API void poc_frame(float dt, int w, int h) {
     world::View wv{PV, eye, {view[5] > 0 ? 1e8f : camDist_ + 2200, view[5] > 0 ? 2e8f : camDist_ + 3600}, clock_, {cx, cy}, !(view[5] > 0 && (int)view[6] & 2)}; world::Draw(wv);
     if (bust.kind >= 0) PoseBust(&boneData[(size_t)n * stride], stride, dt);
     const float len = std::sqrt(invPV[0] * invPV[0] + invPV[1] * invPV[1]), up = std::sqrt(invPV[4] * invPV[4] + invPV[5] * invPV[5] + invPV[6] * invPV[6]), sx[3] = {invPV[0] / len, invPV[1] / len, 0}, sy[3] = {invPV[4] / up, invPV[5] / up, invPV[6] / up};
-    magic::Draw(sx, sy); if (!n && bust.kind < 0) return fx::Draw(wv, sx, sy);
+    if (!n && bust.kind < 0) return fx::Draw(wv, sx, sy);
     glUseProgram(progModel); glUniformMatrix4fv(uPV, 1, 0, PV); glUniform1i(uTex, 0); glUniform1i(uBones, 1); glUniform3fv(uEye, 1, eye); glUniform2fv(uFade, 1, wv.fade);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n + (bust.kind >= 0), GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
     if (n) DrawParts([&](int k) { return std::pair{first[k], first[k + 1] - first[k]}; });
-    fx::Draw(wv, sx, sy); glUseProgram(progModel);
+    magic::Draw(PV, sx, sy); fx::Draw(wv, sx, sy); glUseProgram(progModel);
     if (bust.kind >= 0) {
         // Janela própria por cima da cena, com campo de visão de 10 graus olhando para +Y: 0x0089F727 no main.exe.
         const float *r = bust.rect, *c = bust.cam, t = 1 / std::tan(5 * .01745329f), zn = 20, zf = 2000, A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf);

@@ -348,26 +348,41 @@ O jogador aprende magias com pergaminhos e orbes, escolhe uma na barra ou na lis
 | Fórmulas de dano e de ajuda | `FormulaData.xml` e os scripts Lua do servidor | `server/skills.mjs`, `server/lua.mjs` |
 | Dano mágico e poder do cajado | scripts Lua e `ItemList.xml` | `server/combat.mjs`, `server/items.mjs` |
 | Barra, ícones, lista | interface do cliente e `Interface/newui_skill*` | `web/skills.js` |
-| Movimentos e efeitos | `main.exe` (endereços em `wiki/Main_EXE.md`) | `src/magic.cpp` |
+| Movimentos, efeitos e sons | `main.exe` (endereços em `wiki/Main_EXE.md`) | `tools/magias/`, `web/magias/`, `src/magic.cpp` |
 
 **Mensagens novas.** Para o servidor: 14 lançar, 15 pôr na barra. Para a página: 19 alguém lançou, 20 lista de magias e barra. O dano de magia vai na 14 com o bit 32 no tipo.
 
-**Efeitos lidos do `main.exe`:** 1, 2, 4, 5, 7, 8, 9, 10, 11, 13, 14, 17, 19 a 23, 26, 27, 28 e 60. É leitura estática: modelo, vida, velocidade e cor vêm de lá, e nada foi visto em execução.
+**Efeitos: como foram obtidos.** O código do `main.exe` que recebe, move e desenha cada magia roda fora do jogo, num emulador de x86 (`tools/emu.cjs`). O gravador (`tools/magias/gravar.cjs`) anota, a cada 1/25 de segundo, tudo o que esse código manda desenhar, iluminar e tocar: placas, fitas, modelos `.bmd`, cores, tamanhos, giros, transparência, luzes e sons. A página repete a gravação. As 41 magias foram gravadas; as que dependem do alvo, em três distâncias (2, 4 e 6 casas). São 3 MB em `web/magias`, e cada magia só é baixada quando é conhecida ou aparece na tela.
 
-**Efeitos ESTIMADOS**, montados com modelos e imagens do próprio cliente, mas sem ler a receita original:
+Isso é execução do código original num palco montado por nós, **não** é gravação do cliente em jogo.
 
-- 3 (raio) e 12 (laser);
-- 24, 41, 56, 214, 240, 241, 245, 260, 261, 271, 274, 283, 292, 2004, 2006, 2028, 2091 e 2105, ou seja, quase todas as magias das classes novas.
+**Adaptações nossas na reprodução:**
+
+- a distância entre as gravações é esticada, e o efeito acompanha o relevo do terreno;
+- entre dois passos de 1/25 s as posições são suavizadas;
+- a espera antes do efeito encurta com a velocidade de ataque;
+- os sorteios (faíscas, fumaça) são os mesmos toda vez que a magia é lançada;
+- desenhos que somam luz saem depois dos demais.
+
+**Efeitos ESTIMADOS ou incompletos:**
+
+- 24 (flecha tripla): o caminho da arma na mão não foi reproduzido; as três flechas foram criadas à mão, com o modelo comum, e o resto (fogo, luz, som) é do executável;
+- 271: o que o executável cria é só o rastro da arma; não há outro desenho;
+- rastro da arma (19 a 23, 41, 56 e 271): largura, duração e cor são nossas;
+- 19 a 23: as faíscas saem no chão do alvo, porque o alvo do palco não tem ossos;
+- 240, 245, 271, 214, 24, 2004 e 2006: a ação do corpo vem da tabela `AttackSpeedDataTable.h` do servidor;
+- volume e lado do som conforme a distância: a curva é nossa.
+
+Nenhuma dessas magias usou os arquivos `Effect/*.ein` no código executado.
 
 **Também estimado ou escolhido:**
 
-- o movimento do corpo em 10, 12, 14, 24, 41, 56 e nas ajudas da elfa foi deduzido;
 - a área atingida das magias marcadas com `est` em `server/skills.mjs`;
 - sete pergaminhos (grupo 15: 37, 47, 51, 54, 55, 56 e 64) foram ligados à magia pelo nome, porque o código do servidor não traz esses itens;
 - a magia nova vai para a primeira casa vazia da barra.
 
 **Diferença do cliente original.** O botão direito antes girava a câmera; agora lança a magia, e quem gira é o botão do meio.
 
-**Não feito:** sons das magias, ícone de ajuda ativa, Soul Barrier, venenos e congelamento contínuos, magias contra jogadores e as demais magias da lista. As magias 292, 2004, 2006 e 2028 não têm item que as ensine; por enquanto só as contas de teste as possuem.
+**Não feito:** ícone de ajuda ativa, Soul Barrier, venenos e congelamento contínuos, magias contra jogadores e as demais magias da lista. As magias 292, 2004, 2006 e 2028 não têm item que as ensine; por enquanto só as contas de teste as possuem.
 
 **Provas.** `npm test` confere aprendizado, recusas, gasto, dano e ajuda pela rede. `node tests/magic.mjs` repete na tela com barra, tecla, lista e botão direito, lança as 41 magias e fotografa em `results/magias-*.png`. Nada foi comparado com o cliente original em execução.

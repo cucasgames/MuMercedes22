@@ -379,7 +379,7 @@ Leitura estática; as velocidades foram obtidas executando a rotina `0x0116E98B`
 | :--- | :--- |
 | `0x0101BA54` | recepção da magia de alvo único |
 | `0x011758B9` | `SetPlayerMagic`: ação 161 ou 162; montado 300/301; com asa 165 ou 302; classe 14 usa 266/303 |
-| `0x0118A926` → `0x01177E28`, `0x01182597` | golpe: tempo do ataque em c+0x29, magia em c+0x2E, alvo em c+0x48; o efeito nasce perto do quadro 5,5 |
+| `0x0118A926` → `0x01177E28`, `0x01182597` | golpe: tempo do ataque em c+0x29, magia em c+0x2E, alvo em c+0x48; na execução emulada o efeito nasce 13 passos (0,52 s) depois |
 | `0x011A46C8`, `0x011A4738` | `CreateEffect` |
 | `0x0A984B88` | conjunto de efeitos: 200 entradas de `0x3D8` bytes |
 | `0x0121DB28` | movimento dos efeitos, chamado por `0x012FC1A8` |
@@ -406,10 +406,37 @@ Quadros por passo de 1/25 s (o segundo número é somado por ponto de velocidade
 | 168 | 0,6 | 0,002 |
 | 169 | 0,5 | 0,002 |
 
-Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill00`, `newui_skillbox` e `newui_skillbox2`. Ícones de 20×28, 25 por linha; o índice é o `IconNumber`. Modelos, vidas e cores de cada magia estão em `web-poc/src/magic.cpp`.
+Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill00`, `newui_skillbox` e `newui_skillbox2`. Ícones de 20×28, 25 por linha; o índice é o `IconNumber`. O que cada magia desenha está gravado em `web-poc/web/magias`.
+
+**Mapa usado para gravar as magias** (obtido executando o código num emulador, `web-poc/tools/emu.cjs` e `web-poc/tools/magias/palco.cjs`; valores vistos em execução emulada, não no cliente em jogo):
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x010255AE` | recepção da magia de área (0x52) |
+| `0x00FFC965` | lista de atingidos, C3 41:35: magia word+4, autor +6, contagem +8, alvos +0xA |
+| `0x0104C10D` → `0x00AAECA6`, `0x00AAB9B5` | golpes do Rage Fighter (0x24): autor +3/+4, magia +5/+6, alvo +7/+8 |
+| `0x00E298FE` | magia do próprio herói, separada por classe |
+| `0x00FDB4A6` → `0x00FDB952` | ajudas (buffs) |
+| `0x0115C263` | apaga os efeitos do personagem |
+| `0x0115A31A`, `0x01195037`, `0x00B1D9B9` | movimento, visual e runas do personagem |
+| `0x0107EA61`, `0x0107EAD7` | SetAction, sem e com magia |
+| `0x011A4643`, `0x011A4614` | variantes de CreateEffect |
+| `0x0132CF10`, `0x013801B0`, `0x01380200` | fitas (joints): criar, mover, desenhar |
+| `0x0148E133`, `0x01387C8B`, `0x01387C9D` | partículas: criar, mover, desenhar; a lista fica em `0x0A864234` |
+| `0x014915C7`, `0x01490F8C`, `0x01490E13` | sprites: criar, marcar visíveis, desenhar; vetor em `0x0A8947C8` |
+| `0x01326B3E` | CreateBlur, rastro da arma; vetor em `0x0AB0BEF8`, 1000 × 0x386C |
+| `0x0165D50F` | RenderSprite |
+| `0x014CFE13` | placa no chão: textura, x, y, tamanho em casas, luz, giro, alfa, altura |
+| `0x0C280224` | mistura atual: 0 nenhuma, 1 (0, SRC_COLOR), 2 alfa, 3 (ONE, ONE), 4 (0, 1−SRC_COLOR), 5 (ONE, 1−SRC_COLOR), 6 alfa sem profundidade. As trocas ficam de `0x0165B981` a `0x0165BCE4` |
+| `0x0165BE05` | BindTexture |
+| `0x014CCB85`, `0x014CE9FC` | luz no terreno; altura do terreno |
+| `0x007B2019` | toca som pelo número |
+| `0x0108404D`, `0x01083DBC`, `0x01084C62`, `0x01085952` | Animation, PlayAnimation, Transform, osso para o mundo |
+| `0x0108AB08`, `0x01087FDE` | RenderBody e RenderMesh. Sinais: 2 textura, 0x40 soma, 0x80 escurece, 4 e 0x200 a 0x1000 cromo |
+| `0x00754E4A` | registra o desenho próprio de cada modelo de efeito (tipo, função), consultado em `0x015FB348`. Sem ele os modelos saem opacos, com fundo preto |
 
 **Arquivos de dados das magias (abertos em 2026-12-22):**
 
 - `Data/Local/skill.bmd`: 750 registros de 120 bytes, cifrados com XOR `FC CF AB` (a chave recomeça a cada registro), mais 4 bytes finais. O índice é o código da magia; 514 têm nome. Os campos conferidos por amostra são nome (EUC-KR), nível, dano, mana, alcance e o código. Não foi achado campo de modelo ou efeito. As magias 240, 241, 245 e 283 estão vazias nele.
-- `Data/Effect/*.ein`: 415 arquivos, todos JSON válido. Descrevem partículas: textura, cor, vida, velocidade, tamanho, giro e emissão. O executável cita 13 pelo nome completo; quem usa os demais não foi localizado.
+- `Data/Effect/*.ein`: 415 arquivos, todos JSON válido. Descrevem partículas: textura, cor, vida, velocidade, tamanho, giro e emissão. O executável cita 13 pelo nome completo; quem usa os demais não foi localizado. Nenhuma das 41 magias gravadas os usou.
 - `Data/Skill` e `Data/Effect`: 499 dos 583 modelos `.bmd` têm o nome no executável.

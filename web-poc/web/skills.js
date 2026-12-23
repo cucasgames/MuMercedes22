@@ -1,15 +1,35 @@
 // Magias na página: carga dos efeitos, barra mcSkillHotKey (teclas 1 a 0), lista das magias conhecidas e lançamento com o botão direito.
 import { call, G, get, lift, path } from './avm1.js';
 
-// Modelos e imagens na ordem de Model e Tex, em src/magic.cpp. O número é a malha de luz: -2 são todas.
-const MODELS = [['Skill/Poison01', -2], ['Skill/Fire01', 1], ['Skill/Ice01', -2], ['Skill/Ice02', -2], ['Skill/Storm01', 0], ['Skill/Circle01', 0], ['Skill/Circle02', 0], ['Skill/Magic02', 0], ['Skill/Blast01', 0], ['Skill/Inferno01', -2], ['Skill/Stone01', 0], ['Skill/Stone02', 0], ['Skill/m_waves', 0], ['Skill/m_Piercing', -2],
-  ['Skill/Arrow01', 1], ['Skill/SwordForce', 0], ['Effect/lightofbird_attack', 0], ['Effect/alchemist_skill_magic', -2], ['Effect/cs_skill_part1', 0], ['Effect/cs_skill_part2', 0], ['Effect/ak_skill_sword', 2], ['Effect/gunman_ice_stone02_big', 0], ['Effect/gunman_ice_stone01_chip', 0], ['Effect/spin_cross', 0], ['Effect/magicpin01', 0], ['Skill/combo', 0]];
-const IMAGES = ['Fire01', 'smoke01', 'Flame01', 'Thunder01', 'Spark03', 'Explotion01', 'JointThunder01', 'JointSpirit01', 'JointLaser01', 'JointEnergy01', 'Magic_Ground2', 'blur01', 'Kwave'];
-// Vem depois de entrar no jogo, sem segurar a tela: até acabar, a magia funciona e só o efeito não aparece.
+// As gravações ficam em web/magias (tools/magias/gravar.cjs). O índice vem ao entrar no jogo; cada magia, quando é conhecida ou aparece na tela.
+// Até a magia chegar, ela funciona e só o efeito não aparece.
 let effects = null;
 export const loadEffects = cli => (effects ??= (async () => {
-  const at = f => `/assets/${f}.bmd`; await Promise.all(MODELS.map(async ([f, glow], i) => { try { const [k] = await cli.loadCast([{ skeleton: at(f), idle: 0, walk: 0, parts: [at(f)], glow }]); cli.m._magic_model(i, k); } catch (e) { cli.m._magic_model(i, -1); cli.info.missing.push(f); } }));
-  await Promise.all(IMAGES.map(async (f, i) => { try { cli.m._magic_texture(i, await cli.texture(`/assets/Effect/${f}.jpg`)); } catch { cli.m._magic_texture(i, -1); cli.info.missing.push(f); } })); cli.m._magic_ready();
+  const { m } = cli, clips = new Map(), models = new Map(), lost = f => { if (!cli.info.missing.includes(f)) cli.info.missing.push(f); return -1; };
+  const index = await (await fetch('/magias/indice.json')).json(); for (const [n, k] of Object.entries(index)) m._magic_motion(+n, k.act, k.pace[0], k.pace[1] + k.pace[2], k.blade ? 1 : 0, k.speed);
+  const key = f => f.replace(/\.bmp$/i, '.jpg').replace(/\.(\w+)$/, x => x.toLowerCase()), image = f => cli.texture('/assets/' + key(f)), alpha = f => /\.tga$/i.test(f) ? 1 : 0;
+  // A imagem da malha está na pasta do modelo ou numa das outras duas de efeitos.
+  const skin = async (dir, f) => { for (const d of new Set([dir, 'Skill', 'Effect', 'Monster', 'Item/texture'])) try { return await image(d + '/' + f); } catch { /* tenta a pasta seguinte */ } return lost(dir + '/' + f); };
+  const model = f => { if (!models.has(f)) models.set(f, (async () => { try {
+    const { bytes } = await cli.load('/assets/' + f + '.bmd'), k = cli.withBytes(bytes, (p, n) => m._magic_bmd(p, n)); if (k < 0) return lost(f); const dir = f.split('/')[0];
+    await Promise.all(Array.from({ length: m._magic_meshes(k) }, async (_, i) => { const t = m.UTF8ToString(m._magic_mesh(k, i)); if (!t) return; const id = await skin(dir, t); if (id >= 0) m._magic_skin(k, i, id, alpha(t)); })); return k;
+  } catch { return lost(f); } })()); return models.get(f); };
+  const sounds = new Map(), last = new Map(); let audio = null;
+  const need = n => { if (!clips.has(n) && index[n]) clips.set(n, (async () => {
+    const r = await fetch(`/magias/${n}.bin.gz`); if (!r.ok) return lost('magias/' + n); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), size = new DataView(b.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
+    const [im, mo] = await Promise.all([Promise.all(head.images.map(f => f[0] === '?' ? -1 : image(f).catch(() => lost(f)))), Promise.all(head.models.map(f => f[0] === '?' ? -1 : model(f)))]);
+    const meta = new Int32Array([head.target, head.world, head.takes.length, ...head.takes.flatMap(t => [t.dist, t.hit, t.steps]), im.length, ...im.flatMap((t, i) => [t, alpha(head.images[i])]), mo.length, ...mo]);
+    cli.withBytes(b.subarray(4 + size), (p, n2) => cli.withBytes(new Uint8Array(meta.buffer), q => m._magic_clip(n, p, n2, q))); return head;
+  })().catch(() => lost('magias/' + n))); return clips.get(n); };
+  // Som com volume e lado pela posição. ESTIMADO: some a 15 casas do personagem; a curva do cliente não foi lida.
+  const wave = f => { if (!sounds.has(f)) sounds.set(f, fetch('/assets/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).catch(() => { lost(f); return null; })); return sounds.get(f); };
+  m.magia = n => { need(n); };
+  m.som = async (n, i, x, y, rx, ry) => {
+    if (localStorage.getItem('som') === '0') return; const head = await clips.get(n), f = head?.sounds?.[i]; if (!f) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
+    audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {}); const w = await wave(f); if (!w || performance.now() - now > 400) return;
+    const dx = x - m._poc_stat(9) * 100, dy = y - m._poc_stat(10) * 100, far = Math.hypot(dx, dy) / 1500; if (far >= 1) return; const s = audio.createBufferSource(), g = audio.createGain(), p = audio.createStereoPanner(); s.buffer = w; g.gain.value = .5 * (1 - far); p.pan.value = Math.max(-1, Math.min(1, (dx * rx + dy * ry) / 1500)); s.connect(g).connect(p).connect(audio.destination); s.start();
+  };
+  image('Effect/blur01.jpg').then(t => m._magic_blur(t), () => lost('Effect/blur01.jpg')); return { need };
 })());
 
 const DIGITS = [49, 50, 51, 52, 53, 54, 55, 56, 57, 48], W = 32, H = 38;
@@ -44,7 +64,7 @@ export function skills({ cli, S, page, system }) {
     get list() { return list; }, get chosen() { return byId(chosen); }, get spells() { return spells; }, choose, register, toggle, refresh, get open() { return !box.hidden; },
     // Resposta de "enter" e mensagem 20. Magias novas entram nas casas vazias: escolha nossa, para a barra não começar vazia.
     show(l, s) {
-      const old = new Set(list.map(k => k.id)); list = l; spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
+      const old = new Set(list.map(k => k.id)); list = l; loadEffects(cli).then(e => l.forEach(k => e.need(k.id))).catch(() => {}); spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
       for (const k of list) if (!spells.includes(k.id) && (blank || (old.size && !old.has(k.id)))) { const i = spells.indexOf(0); if (i < 0) break; spells[i] = k.id; send(new Uint8Array([15, i, k.id & 255, k.id >> 8])); }
       if (!byId(chosen)) chosen = spells.find(Boolean) ?? list[0]?.id ?? 0; close(); refresh();
     },

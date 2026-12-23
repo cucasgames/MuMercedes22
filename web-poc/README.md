@@ -42,6 +42,8 @@ Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELI
 Na primeira execução o servidor cria a conta `teste` com senha sorteada e a anota em `dados/conta-de-teste.txt`.
 A pasta `dados/` fica fora do Git. Nada disso lê ou grava os bancos do servidor de verdade.
 
+**Efeitos das magias.** `node tools/magias/gravar.cjs 4 10` executa o código do `main.exe` e regrava as magias 4 e 10 em `web/magias` (sem número, regrava todas; leva de segundos a minutos por magia). `RESUMO=1` só mostra o que a magia desenha e toca. Depois rode `node tools/magias/gravar.cjs indice`. Precisa de `MuClient/unpacked_main.exe` e de um `bash build.sh` anterior; não compile durante a gravação.
+
 `node tools/magias.mjs`, com o servidor desligado, cria as contas `magias1` e `magias2`: as 16 classes no nível 300 e com magias. As senhas ficam em `dados/contas-das-magias.txt`.
 
 Controles: clique anda ou ataca; botão direito lança a magia escolhida (segurado, repete); teclas 1 a 0 escolhem a magia da barra; botão do meio gira a câmera; roda aproxima.

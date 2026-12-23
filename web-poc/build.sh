@@ -22,6 +22,7 @@ $EMCC $FLAGS src/main.cpp src/world.cpp src/fx.cpp src/magic.cpp src/terrain.cpp
   -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF32,HEAPF64
 $EMCC $FLAGS tests/core.cpp src/bmd.cpp $OBJS -o dist/core_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -fexceptions
 $EMCC $FLAGS tests/info.cpp src/bmd.cpp $OBJS -o dist/info.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
+$EMCC $FLAGS tests/bones.cpp src/bmd.cpp $OBJS -o dist/bones.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/terrain.cpp src/terrain.cpp $OBJS -o dist/terrain_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/files.cpp $OBJS -o dist/files_test.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
 $EMCC $FLAGS tests/dump.cpp $OBJS -o dist/dump.cjs -sENVIRONMENT=node -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB
