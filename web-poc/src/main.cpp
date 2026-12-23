@@ -333,6 +333,10 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) { statRejects++; prey = 0; }
     else if (d[0] == 14 && n == 17) Blow(d);
+    else if (d[0] == 25 && n == 13) { // magia de monstro: quem, alvo, ação e quadros por segundo x 100
+        auto it = actors.find(rd<uint32_t>(d + 1)), t = actors.find(rd<uint32_t>(d + 5)); if (it != actors.end() && it->second.kind >= 0 && it->second.state != Actor::DEAD) {
+            Actor& a = it->second; Halt(a); if (t != actors.end() && t != it) { const float dx = t->second.x - a.x, dy = t->second.y - a.y; if (dx || dy) a.turn = a.angle = std::atan2(dy, dx) * 57.2957795f + 90; }
+            const Model& model = ModelOf(a); if (d[9] < model.actions.size() && model.actions[d[9]].keys > 1) { a.state = Actor::SWING; a.action = d[9]; a.anim = 0; a.rate = rd<uint16_t>(d + 10) * .01f; a.queued = -1; a.asked = a.blade = false; } else Swing(a, 0); } }
     else if (d[0] == 19 && n == 15) { Spell(d); ToPage(d, (int)n); }
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);

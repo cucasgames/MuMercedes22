@@ -640,3 +640,22 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **`MacroSub`**: `ShowWindow(1..8)` escolhe a página; `SetMacroSubOption(vetor de 28)` e externo `onClickbtnSave`.
 - **Cliques nas casas**: `requestSkillSlotClick` e `requestSkillSlotClickR` com tipo e índice.
 - **`TopMenu`**: `setPlayMacro`, `setMacroGauge({lv, value, maxValue})` e `setTooltipText`, este em resposta a `OverMacroGauge`; externo `("topmenu", "MacroMenu", nome)`.
+
+### Magias dos monstros, Doppelganger e Kanturu (S22 Part 1-1, leitura estática de `unpacked_main.exe`)
+
+| Endereço | O que é | Confiança |
+| :--- | :--- | :--- |
+| `0x0105BD9C` | Tabela de casos dos pacotes S2C | Observado |
+| `0x0105589E` → `0x0102E876` | Pacote `0x69`: origem `+6`, alvo `+8`, número da magia `+3`/`+4` | Observado |
+| `0x01173FB1` / `0x0107EA61` | `SetPlayerAttack` / `SetAction`; a classe do monstro fica em personagem `+0x14E` | Observado |
+| `0x00B37473`, `0x00C3867B` | Rotinas de ataque dos monstros do Raklion (há uma por mapa) | Observado |
+| `0x00CC49B0` | Cria a barra do Doppelganger em (413, 327), tela de 640 por 480 | Observado |
+| `0x00C84525`–`0x00C8510F` | Desenha a barra: fundo 227×87, trilho em `x+59`, `y+78`, 167×7; enche da direita para a esquerda | Observado |
+| `0x00C8534A` | Carrega `Double_back`, `Double_bar(R/O/Y)`, `Double_Baricon04/01` e `Double_Micon01` | Observado |
+| `0x00FFA08E` | Monstros que passaram: limite `+4`, total `+5` | Observado |
+| `0x00FFA0E2` | Bando mais adiantado: posição `/22` | Observado |
+| `0x00FFA7D9` | Tempo `+4`, quantidade `+6`, pessoas a partir de `+8` (4 bytes: id e, em `+3`, posição); usa `(22 − posição) / 22` | Observado |
+| `0x00FFA013` | Ice Walker: tipo 0 mostra na posição `+5`, tipo 1 esconde | Observado |
+| `0x008138C0`, `0x0081395A`, `0x008139DF`, `0x00813CFA` | Alinhamento das telas: resultado 0, placar 9, painel 9, Kanturu 0 | Observado |
+
+`Local/monsterskill.bmd`: cabeçalho `int` 150, registros de 48 bytes, XOR `fc cf ab`.

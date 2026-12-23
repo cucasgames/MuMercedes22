@@ -778,3 +778,37 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Falta.** Itens de ajuda (as três casas da tela), o controle do corvo (a tela original esconde esse quadro), o Helper Plus e o registro de caça (tecla End). O Drain Life e o Bat Flock seguem as regras lidas, mas não têm teste próprio. Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/missions.test.mjs`, `tests/missions.mjs`, `tests/helper.test.mjs` e `tests/helper.mjs`.
+
+## 29. Etapa 8 — invasões, chefes e mais eventos
+
+**De onde vieram as regras.** Os arquivos `MuServer/Data/Events` e os processos do GameServer de cada evento. Magias, ações e ritmo dos monstros foram comparados com `Local/monsterskill.bmd` do cliente: 138 de 150 monstros são idênticos nos dois lados e 12 têm diferença pequena. Nesses casos vale o servidor.
+
+**O que funciona.**
+- **Invasões:** Dragão Vermelho, Rei Esqueleto, Mago Branco e Dourada, nos horários do servidor.
+- **Kalima:** mapa perdido, portal e os sete andares.
+- **Raklion (Selupan), Kanturu (Maya e Nightmare, Torre do Refino), Medusa e Loren Deep:** fases, portas, limites de pessoas e prêmios.
+- **Magias dos monstros:** cada chefe usa a própria lista, com chance, alcance e ação do modelo.
+- **Doppelganger:** até quatro grupos, um caminho para cada um, monstros em bandos, baús, expulsão com três passagens, batalha final e baú do vencedor.
+- **Illusion Temple:** duas equipes, dez pedras, relíquias, rodadas, quatro magias do evento (teclas A, S, D e F, como na tela) e prêmios.
+- **Telas originais:** `KanturuEvent`, `CursedTempleinfo`, `CursedTempleScore` e `CursedTempleResult`. A barra do Doppelganger não é uma tela GFx: foi desenhada com as imagens `Double_*` e as medidas lidas no `main.exe`.
+
+**Escolhido por nós.**
+- A janela de eventos substitui a conversa com o NPC na entrada do Doppelganger e do Illusion Temple.
+- As magias de Restrição e de Queima-Escudo, sem alvo marcado, pegam o inimigo mais perto no alcance.
+- Shift com a roda do mouse troca a magia do templo e Shift com o botão direito a usa. O texto do cliente fala no botão da roda, que aqui gira a câmera.
+- A barra do Doppelganger fica presa à direita em telas largas.
+- `/evento dg` e `/evento it` dispensam o mínimo de pessoas, só para teste.
+- Os textos são tradução ou paráfrase.
+
+**Falta.**
+- Efeitos visuais das magias dos chefes: o dano e a ação existem, o desenho próprio não.
+- Maya não tem corpo nos arquivos do cliente; as mãos têm comportamento simplificado.
+- Resistência aos males só em parte; magias especiais de elemento 27 ou maior; invocação só na Selupan.
+- Doppelganger: a contagem de golpes que empurram não foi confirmada, e o Ice Walker fora do caminho não conta como passagem.
+- Illusion Temple: troca de aparência, moeda e ranking do evento, e o ajuste de pontos da Elfa de energia.
+- Contribuição de Gens nos dois eventos: etapa 9.
+- Ligados no servidor, mas ainda não portados: Crywolf, Acheron Guardian, Arca Battle, Labirinto, chefe em grupo, God of Darkness, Ferea, Nixies, Evolution Monster, Tormented Square, Chaos Castle Survival e os minijogos.
+
+Nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/invasions.test.mjs`, `tests/raids.test.mjs`, `tests/groups.test.mjs` e `tests/rooms.mjs`.

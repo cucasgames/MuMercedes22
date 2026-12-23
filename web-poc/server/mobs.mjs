@@ -59,7 +59,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   function think(m, now, ground) {
     if (m.foe) {
       if (m.prey && chase(m, now, ground.hit)) return;
-      if (!m.prey) { let best = null; for (const p of ground.players()) if (fair(p) && far(m, p) < m.sees && (!best || far(m, p) < far(m, best))) best = p; if (best && rand(2) === 0) { m.prey = best; m.count = 30; m.next = now + 500; return; } }
+      if (!m.prey && !m.tame) { let best = null; for (const p of ground.players()) if (fair(p) && far(m, p) < m.sees && (!best || far(m, p) < far(m, best))) best = p; if (best && rand(2) === 0) { m.prey = best; m.count = 30; m.next = now + 500; return; } }
     }
     if (rand(2) === 0) { m.next = now + 500; return; }
     m.next = now + 1000; if (!m.range || m.dist < 1) return;
@@ -71,6 +71,8 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
       claim(m, x, y); m.path = p; m.next = now; return;
     }
   }
+  // Manda andar até uma casa, no máximo quinze passos por vez.
+  function stroll(m, x, y) { if (m.dead || m.still) return false; const p = findPath(world, m.x, m.y, x, y, 1500, open)?.slice(0, 14); if (!p?.length) return false; claim(m, ...p.at(-1)); m.path = p; m.next = Math.min(m.next, Date.now()); return true; }
   // Avança quem já pode agir. ground.step(m, x, y, ms) avisa cada passo, antes de mudar a posição; hit(m, p) é um golpe; hide e show, o corpo que some e o monstro que renasce.
   function tick(now, ground) {
     const { step } = ground; for (const m of [...list]) {
@@ -92,7 +94,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   const spawn = (n, x, y, dir, dist, more = {}) => { add(n, x, y, dir, dist); const m = list.at(-1); names[n] = nameOf(n); if (isNpc(n) && !people.includes(n)) people.push(n); if (m.trap) return Object.assign(m, more); if (!isNpc(n) && !m.foe) Object.assign(m, sheetOf(n)); Object.assign(m, more); if (more.hp) m.max = more.hp; return m; };
   const mold = (m, n) => { const { regen } = m; Object.assign(m, sheetOf(n), { regen }); names[n] = nameOf(n); }; // o mesmo corpo com outro tipo
   const move = (m, x, y) => { claim(m, x, y); Object.assign(m, { x, y, path: [] }); }, wipe = () => { const l = list.splice(0); taken.fill(0); return l; };
-  return { list, people, join, leave, tick, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };
+  return { list, people, join, leave, tick, stroll, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };
 }
 const DIRS = [0, 1, 2, 7, 0, 3, 6, 5, 4]; // RoadPathTable: 0 é (-1,-1) e segue no sentido horário
 export const dirOf = (dx, dy) => DIRS[(dy + 1) * 3 + dx + 1];

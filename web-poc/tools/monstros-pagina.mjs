@@ -6,17 +6,21 @@ const ITEM = 2797, HUMAN = 2710, MONSTER = 0x7a9, T = 25; // primeiro item, corp
 const dirs = new Map(), real = f => { // nome exato no disco: o cliente não diferencia maiúsculas
   let at = DATA, out = []; for (const p of f.split('/')) { if (!dirs.has(at)) dirs.set(at, new Map(fs.existsSync(at) ? fs.readdirSync(at).map(n => [n.toLowerCase(), n]) : [])); const n = dirs.get(at).get(p.toLowerCase()); if (!n) { missing.add(f); return f; } out.push(n); at = path.join(at, n); } return out.join('/');
 };
-const missing = new Set(), two = n => String(n).padStart(2, '0'), SPECIAL = { 1058: 'Skill/Skeleton01', 1059: 'Skill/Skeleton02', 1060: 'Skill/Skeleton03', 1062: 'Monster/DarkSkeletonWarrior', 1063: 'Monster/DarkSkeletonArcher', 1064: 'Monster/DarkSkeletonWarriorGeneral' };
+const missing = new Set(), two = n => String(n).padStart(2, '0'), SPECIAL = { 1058: 'Skill/Skeleton01', 1059: 'Skill/Skeleton02', 1060: 'Skill/Skeleton03', 1062: 'Monster/DarkSkeletonWarrior', 1063: 'Monster/DarkSkeletonArcher', 1064: 'Monster/DarkSkeletonWarriorGeneral', 1073: 'Skill/unitedsoldier_renew', 1074: 'Skill/illusionist' }; // 0x0164381F e 0x01643838
+// Corpo sem armadura: 76 modelos por peça a partir do 14099 (elmo, armadura, calça, luva e bota), um por classe.
+const bare = t => t >= 14099 && t < 14099 + 5 * 76 ? `Player/${['Helm', 'Armor', 'Pant', 'Glove', 'Boot'][Math.trunc((t - 14099) / 76)]}Class${two((t - 14099) % 76 + 1)}.bmd` : null, GATE = { 1046: 'Skill/HellGate' };
+const home = f => (fs.existsSync(path.join(DATA, 'Player', f)) ? 'Player/' : 'Item/') + f; // os conjuntos mais novos ficam em Item
 const out = {};
 for (const [key, r] of Object.entries(raw)) {
-  const [n, map] = key.split('@').map(Number); if (out[n]) continue; const k = { scale: r.scale }, item = t => items.get(t - ITEM), gear = [], light = v => v & 255 ? v & 255 : 0;
+  const [n, map] = key.split('@').map(Number); if (out[n] || r.t === undefined || n === 364) continue; // 364, Maya: o cliente não traz o modelo 121; quem se vê é o cenário do mapa 39
+  const k = { scale: r.scale }, item = t => items.get(t - ITEM), gear = [], light = v => v & 255 ? v & 255 : 0;
   const attach = [6, 7].flatMap(i => { const p = r.parts?.[i]; if (!p) return []; const d = item(p[0]); if (!d) return missing.add(`${key} item ${p[0]}`), []; gear[i - 6] = [d.id, d.kb, d.two]; return [{ file: real('Item/' + d.model), bone: p[2], id: d.id, lv: light(p[1]), glow: glow(d.id) }]; });
   if (r.wing) { const d = item(r.wing); attach.push({ file: real('Item/' + d.model), bone: 47, z: 15, keys: .25 * T, id: d.id, lv: 0, glow: glow(d.id) }); }
   if (r.t === HUMAN) {
     const body = [1, 2, 3, 4, 5].flatMap(i => r.parts[i] ? [r.parts[i]] : []); k.skeleton = 'Player/player.bmd'; [k.idle, k.walk] = armed(1, gear[0] ?? null, gear[1] ?? null); k.fight = swings(1, gear[0] ?? null, gear[1] ?? null);
-    if (SPECIAL[r.sub]) k.parts = [real(SPECIAL[r.sub] + '.bmd')]; else { k.parts = body.map(([t]) => real('Player/' + item(t).model)); if (body.some(p => p[1])) k.lv = body.map(([t, lv]) => [t - ITEM, lv]); }
+    if (SPECIAL[r.sub]) k.parts = [real(SPECIAL[r.sub] + '.bmd')]; else { k.parts = body.map(([t]) => real(bare(t) ?? home(item(t).model))); if (body.some(p => p[1])) k.lv = body.map(([t, lv]) => [t - ITEM, lv]); }
   } else {
-    const names = new Map(r.files), monster = r.t >= MONSTER && r.t < 2560, prop = r.t < 200, file = r.file ?? (prop ? `Object${map + 1}/Object${two(r.t + 1)}` : r.t === 1105 ? 'Skill/Ball01' : `Monster/Monster${two(r.t - MONSTER + 1)}`), v = r.speed;
+    const names = new Map(r.files), monster = r.t >= MONSTER && r.t < 2560, prop = r.t < 200, file = r.file ?? (prop ? `Object${map + 1}/Object${two(r.t + 1)}` : r.t === 1105 ? 'Skill/Ball01' : GATE[r.t] ? GATE[r.t] : `Monster/Monster${two(r.t - MONSTER + 1)}`), v = r.speed;
     k.skeleton = real(file + '.bmd'); k.idle = 0; k.walk = monster ? 2 : 0; k.parts = [k.skeleton, ...[1, 2, 3, 4, 5].flatMap(i => r.parts?.[i] && names.get(r.parts[i][0]) ? [real(names.get(r.parts[i][0]) + '.bmd')] : [])];
     if (v[0]) k.idleKeys = v[0] * T; if (monster) { if (v[2]) k.walkKeys = v[2] * T; k.fight = { blows: [3, 4, 4], keys: (v[3] ?? .33) * T, more: 0, draw: 0, shock: 5, shockKeys: (v[5] ?? .5) * T, die: 6, dieKeys: (v[6] ?? .55) * T }; }
   }

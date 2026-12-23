@@ -42,6 +42,11 @@ function wanted() {
   for (const f of ['DevilSquare_Classic_Monsters', 'DevilSquare_Classic']) for (const m of rd(`Events/DevilSquare/${f}.xml`).matchAll(/<\w+ [^>]*>/g)) { const a = attrs(m[0]); for (const k of ['Index', 'MonsterIndex']) if (a[k] !== undefined) for (const w of [9, 32]) add(+a[k], w); }
   const DAYS = [72, 69, 70, 71, 69, 70, 71]; for (const m of rd('Events/ImperialGuardian/ImperialGuardian_Monster_Spawn.xml').matchAll(/<Map Day="(\d)"[^>]*>([\s\S]*?)<\/Map>/g)) for (const x of m[2].matchAll(/<Spawn Index="(\d+)"/g)) add(+x[1], DAYS[m[1]]);
   for (const f of ['GoldenInvasion']) for (const m of rd(`Events/${f}.xml`).matchAll(/<Spawn [^>]*>/g)) { const a = attrs(m[0]); for (const k of [1, 2, 3, 4]) add(+a.Index, +(a['MapNumber' + k] ?? -1)); }
+  // Invasões, chefes, Kalima, Doppelganger e Illusion Temple.
+  for (const [n, ...l] of [[44, 0, 2, 3], [53, 2], [54, 2], [55, 0, 3], [56, 0, 3], [135, 0, 2, 3], [136, 0, 2, 3], [137, 0, 2, 3], [361, 39], [362, 39], [363, 39], [364, 39], [561, 56], [560, 56], [457, 58], [458, 58], [459, 58], [460, 58], [461, 58], [462, 58], [540, 79], [308, 79], [380, 45], [381, 45], [382, 45], [383, 45], [384, 45], [404, 45], [405, 45]]) for (const w of l) add(n, w);
+  for (let i = 0; i < 7; i++) add(152 + i, 0); for (let w = 24; w < 29; w++) add(w + 129, w); for (const n of [529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 541, 542, 841, 842, 843, 844, 881, 882, 883, 917, 961, 981]) add(n, 82);
+  for (const f of ['IllusionTemple_Renewal/IllusionTemple_Renewal_NPC', 'IllusionTemple_Renewal/IllusionTemple_Renewal_Monster', 'Kanturu/KanturuEvent_Monster', 'Raklion/RaklionHatchery_Monsters']) for (const m of rd(`Events/${f}.xml`).matchAll(/<(?:Monster|NPC|Spawn) [^>]*>/g)) { const a = attrs(m[0].replace('Index =', 'Index=')); add(+(a.Index ?? a.MonsterIndex), +(a.MapNumber ?? (f[0] === 'K' ? 39 : 58))); }
+  for (const m of rd('Events/LorenDeep.xml').matchAll(/MonsterIndex="(\d+)"/g)) add(+m[1], 30);
   // Invocações, campos e pedra das magias; os monstros da pedra saem no mapa de cada um.
   for (const n of [150, 151, 821, 822, 890, 918, 962, 982]) add(n, 0); for (const m of rd('Skills/ConfusionStone.xml').matchAll(/<Map Number="(\d+)"\s*MonsterIndex="(-?\d+)"/g)) add(+m[2], +m[1]);
   return maps;

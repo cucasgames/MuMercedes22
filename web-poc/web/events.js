@@ -3,12 +3,14 @@
 import { call, get, lift, path } from './avm1.js';
 const ALIGN = { door: 0, clock: 9, count: 0 }, IDS = { door: 'mcEventMapEntranceUI', clock: 'g_mcTimeCounter', count: 'g_mcRoundCount' }, GOLD = '#ffc832', RED = '#FF3319', WHITE = '#FFFFFF', GREEN = '#32e286'; // alinhamento 0x00813228, 0x0081250E e 0x00813A6F; cores 0x009DDE02
 const FILES = { door: 'EventMapEntranceUI', clock: 'TimeCounter', count: 'EventMapRoundCount' }, OTHER = ['Doppelganger', 'Illusion Temple', 'Labirinto', 'Chefe em grupo'];
-const NAMES = ['Chaos Castle', 'Blood Castle', 'Devil Square', OTHER[0], OTHER[1], 'Fortaleza Imperial', OTHER[2], OTHER[3]], HERE = [0, 1, 2, 5];
+const NAMES = ['Chaos Castle', 'Blood Castle', 'Devil Square', OTHER[0], OTHER[1], 'Fortaleza Imperial', OTHER[2], OTHER[3]], HERE = [0, 1, 2, 3, 4, 5];
 const TEXT = { TitleText: 'Eventos', TabBtnText0: 'Mapas de evento', TabBtnText1: 'Chefes', TabBtnText2: 'Guerras', EntranceTimeBtnText: 'Horários', SelectFloorTitleText: '', RequireItemText: 'Item exigido', RewardItemText: 'Prêmios', MonsterAttText: '', EnterBtnText: 'Entrar', ...Object.fromEntries(NAMES.map((n, i) => ['EventMapBtnText' + i, n])) };
 const ABOUT = {
   0: 'Vença todos os guardas e seja a última pessoa de pé. O chão desaba conforme restam menos, e os guardas podem explodir ao cair.',
   1: 'Elimine os monstros, destrua o portão e a estátua de cristal e devolva a arma divina ao Arcanjo antes que o tempo acabe.',
   2: 'Some pontos vencendo o maior número de monstros. Os chefes chegam nos últimos minutos.',
+  3: 'De um a quatro grupos defendem cada um o seu caminho. Se três monstros chegarem ao portal, o grupo sai. Quem resistir abre os baús e disputa o último com os outros.',
+  4: 'Duas equipes de cinco disputam dez pedras. Tire a relíquia da pedra amaldiçoada, leve até uma pedra livre e segure por dez segundos para ocupá-la.',
   5: 'Uma instância só sua: vença os monstros de cada zona, derrube os portões e siga pelo portal. O caminho muda a cada entrada.',
 };
 const clockText = ms => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }, number = n => n.toLocaleString('pt-BR');
@@ -29,7 +31,7 @@ export async function arena({ cli, S, bag, system, hud, play }) {
   function pick(i) { if (!HERE.includes(i)) return system(`${NAMES[i]}: este evento ainda não existe na versão web.`); at = i; send('door', 'SetEvent', i); draw(); const e = list.find(e => e.ev === i); if (e) pictures(e); }
   function toggle(on = !open) { if (on === open) return; open = on; if (on) { size = ''; fit(); ask(255); } else for (const i of icons.splice(0)) i.node.drop(); win.door.o._visible = on; send('door', 'SetVisible', on); S.move(...S.mouse); }
   const plain = t => String(t).replace(/[<>&]/g, ''), notice = (t, color = GOLD) => hud('hudNotice', 'addText', `<font color='${color}'>${plain(t)}</font><br>`), aim = l => { hud('hudNotice', 'clearEventMapText'); for (const t of l) hud('hudNotice', 'addEventMapText', `<font size='16' color='${GREEN}'>${plain(t)}</font><br>`); };
-  function over() { timer = null; last = ''; send('clock', 'CloseTimeCounter'); send('count', 'ClearAnimation'); aim([]); }
+  function over() { timer = null; last = ''; send('clock', 'CloseTimeCounter'); win.clock.o._visible = false; send('count', 'ClearAnimation'); aim([]); }
   function packet(d) {
     if (d.k === 'list') { list = d.l; if (d.open !== undefined) { at = d.open; toggle(true); } if (open) { send('door', 'SetEventEntraceData', NAMES.map((_, i) => ({ TabType: 0, EventIndex: i, IsActive: true }))); send('door', 'SetCurrentTab', 0); send('door', 'SetButtonAlarmVisibleFalseAll'); const t = {}; for (const e of list) if (e.ev < 5) { const l = e.times; t['EntranceTitleText_' + e.ev] = 'Horários: ' + e.name; t['EntranceDesc0_' + e.ev] = Array.from({ length: Math.ceil(l.length / 4) }, (_, i) => l.slice(i * 4, i * 4 + 4).join('   ')).join('\n'); t['EntranceDesc1_' + e.ev] = ''; } send('door', 'StoreTexts', { ...TEXT, ...t }); pick(at); } return; }
     if (d.k === 'break') return play('eHitGate2'); if (d.k === 'bridge') { cli.m._world_bridge(1); return play('eDownGate'); }

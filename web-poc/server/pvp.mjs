@@ -20,7 +20,7 @@ export function loadPvp(dataDir, h) {
   const guarded = p => p.zone.world.attr(p.x, p.y) & 1;
   function refuse(p, t) {
     if (p === t || t.dead || t.travel || p.zone !== t.zone) return 'Alvo inválido.'; if (p.duel || t.duel) return p.duel && p.duel === t.duel ? p.duel.state === 'fight' ? '' : 'Espere a rodada começar.' : 'Quem está em duelo só enfrenta o próprio adversário.';
-    const room = p.zone.event; if (room) return h.castle(p) ? room.phase === 'play' ? '' : 'Espere o evento começar.' : 'Neste evento não se ataca outro jogador.';
+    const room = p.zone.event; if (room) return room.fight ? room.fight(p, t) : h.castle(p) ? room.phase === 'play' ? '' : 'Espere o evento começar.' : 'Neste evento não se ataca outro jogador.';
     if (maps.get(p.zone.n)?.safe) return 'Neste mapa não se ataca outro jogador.'; if (p.char.level < minimum || t.char.level < minimum) return `Só se luta com outro jogador a partir do nível ${minimum}.`; if (h.ally(p, t)) return 'Vocês são da mesma guilda.'; if (guarded(p) || guarded(t)) return 'Não se ataca na área segura.'; return '';
   }
   // Um golpe: acerto pela taxa de PvP e pelo nível, dano pela defesa e o resto repartido entre SD e vida.
@@ -34,7 +34,7 @@ export function loadPvp(dataDir, h) {
 
   // ---- legítima defesa: quem apanha pode revidar por um minuto sem virar PK.
   function defend(p, t) { // p atacou t
-    if (pk(t).level > 4 || p.duel || h.castle(p)) return; if (p.guard?.has(t.id) && p.guard.get(t.id) > Date.now()) return;
+    if (pk(t).level > 4 || p.duel || p.zone.event) return; if (p.guard?.has(t.id) && p.guard.get(t.id) > Date.now()) return;
     t.guard ??= new Map(); const fresh = !(t.guard.get(p.id) > Date.now()); if (fresh && t.guard.size >= 7) return; t.guard.set(p.id, Date.now() + DEFENSE); if (fresh) for (const o of [p, t]) h.tell(o, `Legítima defesa: ${p.name} atacou ${t.name}!`);
   }
   function calm(p, now) { if (p.guard) for (const [id, until] of p.guard) if (now > until || !h.players.has(id)) { p.guard.delete(id); const o = h.players.get(id); if (o) h.tell(p, `A legítima defesa contra ${o.name} terminou.`); } }
@@ -42,7 +42,7 @@ export function loadPvp(dataDir, h) {
   const NAMES = { 1: 'Herói', 2: 'Quase herói', 3: 'Normal', 4: 'Fora da lei (aviso)', 5: 'Fora da lei, nível 1', 6: 'Fora da lei, nível 2' };
   function settle(p, was) { const k = pk(p); if (k.level !== was) { h.mark(p); h.tell(p, k.level === HERO ? 'Você agora é um herói!' : `Sua situação agora: ${NAMES[k.level]}.`); } if (k.level === 4 && was !== 4) h.tell(p, 'Atenção: matar mais alguém fará de você um fora da lei.'); h.save(); }
   function killer(p, t) {
-    if (h.castle(p) || p.duel || !(maps.get(p.zone.n)?.pk ?? true) || h.war?.(p, t)) return; if (p.guard?.has(t.id) && p.guard.get(t.id) > Date.now()) return; // em legítima defesa não conta
+    if (p.zone.event || p.duel || !(maps.get(p.zone.n)?.pk ?? true) || h.war?.(p, t)) return; if (p.guard?.has(t.id) && p.guard.get(t.id) > Date.now()) return; // em legítima defesa não conta
     const k = pk(p), v = pk(t).level, was = k.level;
     // No servidor original quem mata um assassino para antes da regra que faz o herói (user.cpp:8063), e ela só vale para alguém do grupo dele. Aqui ela vale também para o próprio assassino.
     if (v >= 6 || h.penalty(t) >= 6 && v < 5) { if (k.level > 3 || t.char.level <= 20) return; k.count = Math.max(-3, k.count - 1); if (k.count <= -3) { k.level = HERO; k.time = 0; } h.tell(p, k.count <= -3 ? 'Você venceu assassinos e protegeu o continente.' : `Assassino vencido: ${-k.count} de 3 para virar herói.`); return settle(p, was); }

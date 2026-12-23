@@ -1,0 +1,36 @@
+// Invasões dos mapas comuns e Kalima no servidor, sem navegador.
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
+import { start } from '../server/server.mjs'; import { DRAGON, KING, WIZARD, LOST, MARK, PASS as TICKET } from '../server/invasions.mjs';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-invasao-')), s = await start({ port: 0, accountsFile: path.join(tmp, 'contas.json') }), I = s.invasions, PASS = 'senha-do-teste', wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, what, ms = 6000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('tempo esgotado: ' + what); await wait(15); } };
+async function hero(name, cls, level) {
+  await s.accounts.add(name, PASS); const call = async (n, b, cookie = '') => { const r = await fetch(`http://127.0.0.1:${s.port}/api/${n}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(b) }); return { cookie: r.headers.get('set-cookie')?.split(';')[0], ...await r.json() }; };
+  const C = (await call('login', { account: name, password: PASS, server: 0 })).cookie; await call('create', { name, cls }, C); const c = s.accounts.data[name.toLowerCase()].chars[0]; c.level = level;
+  const e = await call('enter', { name }, C), ws = new WebSocket(`ws://127.0.0.1:${s.port}/world?ticket=${e.ticket}`), got = []; ws.on('message', d => { got.push(d); if (d[0] === 22) ws.send(Buffer.from([18])); }); await until(() => got.some(d => d[0] === 3), 'entrar'); const p = [...s.players.values()].find(p => p.name === name); p.hp = 1e9;
+  return { p, c, ws, json: () => got.filter(d => d[0] === 24).map(d => JSON.parse(d.toString('utf8', 5))), said: () => got.filter(d => d[0] === 13).map(d => d.toString('utf8', 5)) };
+}
+const go = async (h, map, x, y) => { s.missions; s.travel(h.p, { map, x, y, dir: 0 }); await until(() => h.p.zone.n === map && !h.p.travel, 'viajar ' + map); h.p.hp = 1e9; }, loot = z => [...s.loots.values()].filter(l => l.zone === z);
+const slay = (h, m) => { m.hp = 1; m.attack = { ...m.attack, block: 0, defense: 0, absorb: 0 }; for (let i = 0; i < 80 && !m.dead; i++) s.wound(h.p, m, { kind: 0, dmg: 5, cost: 0 }, 0); assert.ok(m.dead, 'não morreu: ' + m.type); };
+const drop = (h, from) => h.ws.send(Buffer.from([11, from, h.p.x, h.p.y])), at = (h, i) => +Object.keys(h.c.items).find(k => h.c.items[k].id === i);
+const day = +new Date(2026, 5, 1, 4, 0), hour = t => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
+assert.deepEqual([DRAGON, KING, WIZARD].map(t => hour(I.next(t, day))), [13, 8, 5.5]);
+
+const h = await hero('Cavaleiro', 1, 200), z = h.p.zone; await go(h, 0, 135, 128); const live = (n, z) => z.mobs.list.filter(m => m.type === 256 + n && !m.dead);
+// Dragão Vermelho: 3 s depois do aviso, dois no mapa sorteado
+{ let map; for (let i = 0; i < 60 && map !== 0; i++) map = I.dragon(); await until(() => live(44, h.p.zone).length, 'dragões', 5000); const n = live(44, h.p.zone).length; assert.ok(h.json().some(j => /dragões/.test(j.text ?? ''))); const m = live(44, h.p.zone)[0]; assert.equal(m.max, 15000); slay(h, m); await wait(950); assert.ok(loot(h.p.zone).length, 'o dragão não deixou nada'); assert.equal(live(44, h.p.zone).length, n - 1); I.end(DRAGON); await until(() => !live(44, h.p.zone).length, 'fim dos dragões'); }
+// Rei Esqueleto
+I.king(); assert.deepEqual(I.plan().filter(q => q.type === KING).map(q => q.n), [53, 54, 54, 55, 56, 56]); await go(h, 2, 210, 40); await until(() => live(53, h.p.zone).length === 1 && live(54, h.p.zone).length === 2, 'Titã em Devias'); { const [b] = live(53, h.p.zone); for (const f of live(54, h.p.zone)) assert.ok(Math.abs(f.x0 - b.x0) <= 4 && Math.abs(f.y0 - b.y0) <= 4); }
+// Mago Branco
+{ I.wizard(); assert.equal(I.bands().length, 3); const Z = h.p.zone; await until(() => live(135, Z).length === 1, 'mago'); assert.deepEqual([136, 137].map(n => live(n, Z).length), [15, 15]); assert.ok(live(136, Z).every(m => m.tame) && !live(137, Z).some(m => m.tame)); const boss = live(135, Z)[0], b = I.bands().find(b => b.map === 2);
+  for (const m of b.list) assert.ok(Math.hypot(m.x0 - b.x, m.y0 - b.y) <= 10); s.wound(h.p, boss, { kind: 0, dmg: 1, cost: 0 }, 0); await until(() => [...b.list].filter(m => m.prey === h.p || m.prey === null).length && b.prey === h.p, 'chamar o bando'); const n = loot(Z).length; slay(h, boss); await wait(950); assert.ok(loot(Z).slice(n).some(l => l.it?.id === 14 * 512 + 13), 'sem Jewel of Bless'); assert.ok(h.json().some(j => /venceu a tropa/.test(j.text ?? '')));
+  const k = loot(Z).length; for (const m of live(136, Z)) slay(h, m); await wait(950); const l = loot(Z).slice(k); assert.ok(l.length >= 14 && l.every(o => o.zen === 10000 || o.it?.id === 13 * 512 + 20 && o.it.dur === 30)); I.end(WIZARD); await until(() => !live(137, Z).length, 'recuo'); }
+// Kalima: cinco símbolos viram um Mapa Perdido
+await go(h, 0, 100, 60); let q = null; for (let y = 40; y < 90 && !q; y++) for (let x = 60; x < 200 && !q; x++) if (!h.p.zone.world.attr(x, y)) q = [x, y]; s.hop(h.p, ...q); h.c.items = Object.fromEntries(Object.entries(h.c.items).filter(([k]) => k < 12)); s.supply;
+const seal = n => ({ id: MARK, lv: 2, skill: 0, luck: 0, opt: 0, dur: n }), grab = async l => { const b = Buffer.alloc(5); b[0] = 10; b.writeUInt32LE(l.id, 1); h.ws.send(b); await wait(120); };
+await grab(s.toss(...q, { it: seal(4) })); if (!(at(h, MARK) >= 0)) console.log(h.said().slice(-3), q, h.p.x, h.p.y, h.p.dead); assert.equal(h.c.items[at(h, MARK)].dur, 4); await grab(s.toss(...q, { it: seal(1) })); assert.ok(!(at(h, MARK) >= 0)); const map = loot(h.p.zone).find(l => l.it?.id === LOST); assert.ok(map && map.it.lv === 2); await grab(map); assert.ok(at(h, LOST) >= 0);
+h.c.level = 100; h.c.items[at(h, LOST)].lv = 3; drop(h, at(h, LOST)); await wait(120); assert.match(h.said().at(-1), /não alcança/); h.c.level = 200; h.c.items[at(h, LOST)].lv = 2; const Z0 = h.p.zone; drop(h, at(h, LOST)); await until(() => h.p.zone.n === 25, 'Kalima 2'); await until(() => !h.p.travel, 'chegar'); assert.ok(!(at(h, LOST) >= 0)); assert.equal(live(153, Z0).length, 1); assert.equal([...I.gates][0].seats, 4);
+// o guardião vencido abre o andar seguinte; antes, o portão antigo vence
+for (const g of I.gates) g.until = 0; await until(() => !I.gates.size, 'portão some'); assert.equal(live(153, Z0).length, 0); h.p.hp = 1e9; const G = h.p.zone.mobs.list.find(m => [161, 181, 189, 197, 267].includes(m.type - 256)); assert.ok(G, 'sem guardião em Kalima 2'); s.hop(h.p, G.x, G.y); h.c.level = 250; slay(h, G); await until(() => h.p.zone.n === 26, 'Kalima 3'); await until(() => !h.p.travel, 'chegar 3');
+// ingresso: abre o andar do próprio nível
+await go(h, 0, ...q); for (const g of I.gates) g.until = 0; await until(() => !I.gates.size, 'some'); h.c.items[40] = { id: TICKET, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }; h.ws.send(Buffer.from([12, 40])); await until(() => I.gates.size, 'ingresso'); assert.equal([...I.gates][0].floor, 3); assert.ok(!h.c.items[40]); assert.deepEqual([[1, 40], [1, 39], [3, 20], [1, 400], [7, 350]].map(([cls, level]) => I.floorOf({ cls, level })), [0, -1, 0, 6, 6]);
+h.ws.close(); console.log('invasões e Kalima ok'); await s.close?.(); process.exit(0);

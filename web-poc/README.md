@@ -38,6 +38,7 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/muun.mjs      # inventário de MUUN, Monica e ataque (no jogo: tecla Y e /teste muun)
     node tests/missions.mjs  # missões: NPC, janela da tecla T e resumo
     node tests/helper.mjs    # MU Helper: opções (tecla Z), ligar e desligar (Home)
+    node tests/rooms.mjs     # Kanturu, Illusion Temple e Doppelganger
     node tests/character.mjs # janela do personagem: valores, pontos e fotos (0, 4... escolhe a classe)
     node tools/conferir-itens.mjs # compara os itens do cliente com os do servidor
     node tests/colors.mjs    # brilho por conjunto e capas
