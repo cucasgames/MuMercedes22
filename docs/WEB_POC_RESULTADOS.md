@@ -445,7 +445,7 @@ Quem soma o ponto é o servidor; a página só pede. Ele recusa sem pontos, no l
 - brilhos amostrados por 4 segundos; os sorteados, fora de Lorencia, ficam parados;
 - fichas do NPC 257 e do ritmo do 891 conferidas à mão. O objeto 181 do mapa 136 usa a regra comum, porque a leitura dele não termina.
 
-**Não reproduzido:** reflexos de cromo, sombras e ondas por cima das malhas, vento e ondulação próprios de cada mapa, partículas e bichos fora de Lorencia, música por mapa, e as variações dos mapas 30, 34 e 39 conforme o estado do evento.
+**Não reproduzido:** reflexos de cromo, sombras e ondas por cima das malhas, vento e ondulação próprios de cada mapa, e as variações dos mapas 30, 34 e 39 conforme o estado do evento.
 
 **Arquivos ausentes no próprio cliente:** 76 mapas pedem ao menos um arquivo que não existe, quase sempre textura de arma ou piso. Nada foi inventado no lugar.
 
@@ -588,7 +588,7 @@ O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais
 **Falta**
 
 - segunda página do baú, juntar pilhas no baú, conversa com três pessoas, foto na carta;
-- nas opções, "Dicas na tela" e "Trocar de modo" ficam guardadas sem efeito; "Música" espera a etapa 10;
+- nas opções, "Dicas na tela" e "Trocar de modo" ficam guardadas sem efeito; "Música" passou a valer na etapa 10 (seção 32);
 - as abas Conta e Celular do Gremory nunca recebem nada; os prêmios de eventos seguem indo à mochila ou ao chão.
 
 **Provas.** `tests/daily.test.mjs` (conserto, bau, troca, amigos, loja) e `tests/daily.mjs` (as mesmas e opcoes). Nada foi comparado com o cliente original rodando.
@@ -863,7 +863,7 @@ Nada foi comparado com o cliente original em funcionamento.
 - `/castelo dona|inscricao|marcas|cerco|fim [segundos]` existe só para teste.
 
 **Falta.**
-- O desenho da pedra no ar, o efeito dos portões e estátuas quebrando e o som da estátua.
+- O desenho da pedra no ar e o efeito dos portões e estátuas quebrando.
 - As pedras das máquinas ferem pessoas, mas não portões nem monstros.
 - Guardian (item 13,11 sem nível) não foi lido.
 - Magias 44, 45, 46, 57, 73, 74, 269 e 275: nenhum item do servidor as ensina, por isso ninguém as aprende.
@@ -871,3 +871,34 @@ Nada foi comparado com o cliente original em funcionamento.
 Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/siege.test.mjs` (servidor, quatro partes) e `tests/siege.mjs` (página, com duas pessoas).
+
+## 32. Etapa 10 — música, sons, efeitos, clima e bichos dos mapas
+
+Tudo saiu do `unpacked_main.exe`, executado pedaço a pedaço num emulador: as rotinas do cliente rodam de verdade e nós gravamos o que elas criam. Nada foi desenhado por nós.
+
+**Música e som de fundo** (`tools/sons.cjs` → `web/sons.json`, `web/sound.js`). 94 mapas com som de fundo e 90 com música, conforme o mapa, a área segura, o tipo de chão e o atributo da casa. Castelo, Kanturu, Illusion Temple, Raklion, Devil Square e Doppelganger trocam de música com o andamento do evento, avisado pelo servidor. Respeita o volume e a opção "Música".
+
+**Vozes dos monstros.** 242 fichas têm sons de andar, golpear e morrer, nos mesmos momentos e com o mesmo sorteio do cliente.
+
+**Efeitos presos aos objetos** (`tools/magias/cenario.cjs` → `web/cenario/`). Fogo, fumaça, cachoeiras, nuvens, vaga-lumes e luzes de 576 objetos, em 102 mapas. A rotina `0x01607C79`, que cria a maior parte deles, não tinha sido executada antes.
+
+**Clima** (`tools/magias/clima.cjs` → `web/clima/`). Neve, chuva com respingo, folhas e bolhas em 41 mapas; nos mapas 100, 101, 110 e 111 o clima depende do trecho em que a pessoa está. Lorencia segue com as folhas que já tinha.
+
+**Bichos.** Morcegos e ratos na Masmorra e nos mapas 116 a 120, morcegos na Torre Perdida, borboletas em Noria, corvos no Blood Castle, insetos no mapa 6 e seis tipos de peixe em Atlans. A velocidade dos peixes de Lorencia estava baixa demais (sorteava de 0 a 3; o cliente usa de 6 a 9) e foi corrigida.
+
+**Imagens com o mesmo número.** Nuvem, areia, fumaça e queda d'água têm arquivos diferentes conforme o mapa. `tools/magias/imagens.cjs` pergunta ao carregador do cliente qual vale em cada um.
+
+**Armadilha 106 de Kanturu.** Só aparece no mapa 39: o cliente não traz o modelo dela no 38.
+
+**Escolhas nossas e estimativas:**
+- altura da música (0,6) e do som de fundo (0,5);
+- os efeitos de objeto tocam até 2.800 unidades do herói, com no máximo 24 luzes ao mesmo tempo;
+- cada efeito é uma volta de cerca de 4 segundos, gravada em chão plano, no ângulo mais comum do objeto, e depois girada; o tamanho acompanha a escala do objeto na proporção medida;
+- o clima é uma volta de 5 segundos em volta do herói; a mudança lenta do vento não é reproduzida;
+- ritmo das asas e tempo até o pássaro pousar; o brilho das águas-vivas fica fixo, no cliente ele pulsa.
+
+**Não reproduzido:** sons sorteados do castelo; dragões de Icarus, baleias e cardumes pequenos de Atlans, águia do mapa 51 e bichos dos mapas 8, 33, 34, 54, 128 a 130, 133 e 134; ondulação do chão e reflexos de cromo.
+
+**Mapas sem cenário.** Os 20 mapas da seção de mapas continuam sem cenário: conferido outra vez, o cliente não traz as pastas nem aponta para outras. Do 115 só existem o relevo de passagem e a luz.
+
+**Prova:** `node tests/sound.mjs` e `node tests/scenery.mjs [mapa:tipo | mapa:c | mapa:b ...]`. Magias regravadas depois da mudança nas ferramentas saíram idênticas, byte a byte. Nada foi comparado com o cliente original em funcionamento.

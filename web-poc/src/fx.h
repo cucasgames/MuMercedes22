@@ -1,9 +1,11 @@
 // Efeitos do mapa: fogo, fumaça, folhas, luzes que piscam, pássaros e peixes.
 #pragma once
+#include <array>
+#include <vector>
 #include "world.h"
 #include <vector>
 namespace fx {
-struct Boid { bool live = false; int bird = 0, ai = 0, blocked = 0, timer = 0; float pos[3], angle = 0, scale = 1, speed = 1, anim = 0; };
+struct Boid { bool live = false; int bird = 0, mode = 0, kind = 0, ai = 0, blocked = 0, timer = 0; float pos[3], angle = 0, scale = 1, speed = 1, anim = 0, climb = 0; };
 extern std::vector<Boid> boids;
 bool Init();
 void Reset();
@@ -24,5 +26,6 @@ void Elemental(const float* ground, int value, int type);
 void Trail(uint32_t owner, int side, const float* at);
 // Para as magias: placa de luz somada neste quadro (cantos, uv e cor) e luz no chão no próximo passo.
 void Paint(unsigned tex, const float (*corners)[3], const float* uv, const float* rgb);
+void SceneLights(std::vector<std::array<float, 6>> l); // luzes do cenário neste quadro, da mais perto à mais longe
 void Lamp(float x, float y, float range, float r, float g, float b);
 }

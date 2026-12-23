@@ -65,7 +65,7 @@ GLuint progModel, boneTex;
 GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint, uCell; float cellAt[2] = {}; GLuint cellTex = 0; // desenho das cartas da 5ª classe: a casa da folha e a folha apagada
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, int> rests; // pose de descanso trocada pelo servidor: 2, portão do castelo aberto (0x00B1D972); -2, estátua fora do cerco (0x00B1DAFC). Nenhum dos dois pode ser escolhido
-std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
+std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[8] = {-1, -1, -1, -1, -1, -1, -1, -1}; // 0 anda, 1 voa, 2 a 7 peixes de Atlans
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
 uint32_t myId = 0, prey = 0; // prey: monstro que o jogador mandou atacar
 EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
@@ -238,11 +238,13 @@ template <class R> void DrawParts(R range, bool icon = false) {
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
+// Voz do monstro: 0 ao andar ou parar, uma vez em cada 16 (0x011713BA e 0x011711F9); 2 no golpe e no choque; 4 na morte. A página escolhe entre os dois sons.
+void Voice(const Actor& a, int slot) { if (a.type >= 256 && a.type < 65535 && (slot || !(std::rand() % 16))) magic::Voice(a.type - 256, slot, a.x, a.y); }
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
 void Swing(Actor& a, int speed) {
     a.mount.off = 3;
     const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false;
-    a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
+    Voice(a, 2); a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
 void Send(int type, uint32_t id);
 int options = 3; // janela de opções: 1 ataque automático, 2 nome das pessoas, 4 nome dos monstros
@@ -259,7 +261,7 @@ void Advance(uint32_t id, Actor& a, double now, float dt) {
     if (a.dur > 0) {
         double k = std::min(1.0, (now - a.start) / a.dur);
         a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = walk;
-        if (now > a.start + a.dur + 80) { a.dur = 0; act = idle; } // folga para o próximo passo chegar
+        if (now > a.start + a.dur + 80) { a.dur = 0; act = idle; Voice(a, 0); } // folga para o próximo passo chegar
     }
     if (a.mount.on()) act = a.mount.hands[act != walk || !(a.dur > 0) ? 0 : a.speed > 16 * 25 ? 2 : 1]; // correndo: acima da velocidade 15
     if (act != a.action) { a.action = act; a.anim = 0; }
@@ -304,7 +306,7 @@ void Blow(const uint8_t* d) {
     }
     if (t != actors.end() && t->second.kind >= 0) {
         Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
-        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { o.state = Actor::SHOCK; o.action = o.mount.on() ? o.mount.hands[0] : f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
+        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Voice(o, 2); o.state = Actor::SHOCK; o.action = o.mount.on() ? o.mount.hands[0] : f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);
 }
@@ -326,7 +328,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
         a.start = emscripten_get_now(); a.dur = rd<uint16_t>(d + 9);
         a.speed = std::hypot(a.tx - a.fx, a.ty - a.fy) / (float)std::max(1.0, a.dur / 1000);
         float dx = (float)d[7] - d[5], dy = (float)d[8] - d[6];
-        if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; if (a.state != Actor::DEAD) { a.state = Actor::FREE; a.queued = -1; }
+        if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; if (a.state != Actor::DEAD) { a.state = Actor::FREE; a.queued = -1; Voice(a, 0); }
         if (it->first == myId) statSteps++;
     } else if (d[0] == 3 && n == 10) { // aparece: id, casa, tipo (0 a 15 classes; 256 + número do MonsterList) e direção
         Actor a; a.type = rd<uint16_t>(d + 7); a.kind = -1; a.angle = (d[9] - 1) * 45.f; a.anim = (float)(rd<uint32_t>(d + 1) * 37 % 100) * .1f; a.x = a.tx = Center(d[5]); a.y = a.ty = Center(d[6]); actors[rd<uint32_t>(d + 1)] = a; }
@@ -337,13 +339,13 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     else if (d[0] == 25 && n == 13) { // magia de monstro: quem, alvo, ação e quadros por segundo x 100
         auto it = actors.find(rd<uint32_t>(d + 1)), t = actors.find(rd<uint32_t>(d + 5)); if (it != actors.end() && it->second.kind >= 0 && it->second.state != Actor::DEAD) {
             Actor& a = it->second; Halt(a); if (t != actors.end() && t != it) { const float dx = t->second.x - a.x, dy = t->second.y - a.y; if (dx || dy) a.turn = a.angle = std::atan2(dy, dx) * 57.2957795f + 90; }
-            const Model& model = ModelOf(a); if (d[9] < model.actions.size() && model.actions[d[9]].keys > 1) { a.state = Actor::SWING; a.action = d[9]; a.anim = 0; a.rate = rd<uint16_t>(d + 10) * .01f; a.queued = -1; a.asked = a.blade = false; } else Swing(a, 0); } }
+            const Model& model = ModelOf(a); if (d[9] < model.actions.size() && model.actions[d[9]].keys > 1) { Voice(a, 2); a.state = Actor::SWING; a.action = d[9]; a.anim = 0; a.rate = rd<uint16_t>(d + 10) * .01f; a.queued = -1; a.asked = a.blade = false; } else Swing(a, 0); } }
     else if (d[0] == 19 && n == 15) { Spell(d); ToPage(d, (int)n); }
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if ((a.type >= 256 + 131 && a.type <= 256 + 134) || a.type == 256 + 277 || a.type == 256 + 283) { // castelo: 0x00B1EF31 e 0x00B1EFEF
                 a.type = 65535; typeKind[a.type] = -1; a.kind = -1; } // portões e estátuas somem na hora (0x0075D085 e 0x0075D2A2)
-            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
+            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { Voice(a, 4); a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
     else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || (d[0] >= 20 && d[0] <= 24)) ToPage(d, (int)n);
     return true;
 }
@@ -427,7 +429,7 @@ API void poc_rest(uint32_t id, int action) { if (action == -1) rests.erase(id); 
 API uint32_t poc_actor(int i) { for (auto& [id, a] : actors) if (id != SCENE && i-- == 0) return id; return 0; }
 API void poc_type(int type, int kind) { typeKind[type] = kind; }
 API int poc_need() { for (auto& [id, a] : actors) if (id != SCENE && !typeKind.count(a.type)) return a.type; return -1; }
-API void poc_boids(int fish, int bird) { boidKind[0] = fish; boidKind[1] = bird; }
+API void poc_boid(int slot, int kind) { boidKind[slot & 7] = kind; }
 API float poc_kind_stride(int k) { return kinds[k].unitsPerKey; }
 // Acrescenta as malhas de um arquivo ao tipo. Devolve quantas entraram, ou -1.
 API int poc_part(int kind, const uint8_t* data, int size, int base) {
@@ -540,8 +542,8 @@ API void poc_frame(float dt, int w, int h) {
     if (look[0] >= 0) { cx = look[0]; cy = look[1]; }
     auto me = actors.find(myId); const float hero[3] = {cx, cy, world::terrain.HeightAt(cx, cy)};
     magic::Step(dt, [](uint32_t id) { auto it = actors.find(id); if (it == actors.end()) return magic::Where{}; const Actor& a = it->second; return magic::Where{true, {a.x, a.y, world::terrain.HeightAt(a.x, a.y)}, a.angle}; });
-    fx::Step(dt, hero, me != actors.end() ? (int)(me->second.still * 25) : look[0] >= 0 ? 0 : -1); std::vector<Actor> animals;
-    for (auto& b : fx::boids) if (b.live && boidKind[b.bird] >= 0) { Actor a; a.kind = boidKind[b.bird]; a.x = b.pos[0]; a.y = b.pos[1]; a.lift = b.pos[2]; a.angle = b.angle; a.anim = b.anim; a.size = b.scale; animals.push_back(a); }
+    magic::Scenery(dt, hero); fx::Step(dt, hero, me != actors.end() ? (int)(me->second.still * 25) : look[0] >= 0 ? 0 : -1); std::vector<Actor> animals;
+    for (auto& b : fx::boids) if (b.live && boidKind[b.kind] >= 0) { Actor a; a.kind = boidKind[b.kind]; a.x = b.pos[0]; a.y = b.pos[1]; a.lift = b.pos[2]; a.angle = b.angle; a.anim = b.anim; a.size = b.scale; animals.push_back(a); }
     for (auto& a : crowd) a.anim += dt * IDLE_KEYS;
     for (auto& [id, l] : loots) Fall(l, dt);
     // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.

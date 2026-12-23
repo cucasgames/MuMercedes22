@@ -20,7 +20,7 @@ assert.deepEqual([0, 2, 5, 8, 14].map(c => A.birth(c).map), [0, 3, 51, 3, 51]); 
 // Moradores de todos os mapas: todos nasceram e a página tem a ficha de cada um.
 const cards = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../web/monstros.json'))), D = path.resolve(import.meta.dirname, '../../MuClient/Data'); let people = 0, foes = 0, traps = 0; const none = new Set();
 for (const n of A.files.keys()) { const l = s.zone(n).mobs.list; assert.equal(s.zone(n).mobs.lost, 0, 'mapa ' + n); for (const m of l) { isNpc(m.type - 256) ? people++ : m.foe ? foes++ : m.trap && traps++; if (!cards[m.type - 256]) none.add(m.type - 256); if (m.foe) assert.ok(!(s.zone(n).world.attr(m.x, m.y) & 12)); } }
-assert.deepEqual([...none], []); const gone = new Set(); for (const k of Object.values(cards)) for (const f of [k.skeleton, ...k.parts, ...(k.attach ?? []).map(a => a.file)]) if (!fs.existsSync(path.join(D, f))) gone.add(f); assert.deepEqual([...gone], ['Object39/Object52.bmd']); // armadilha 106 (Kanturu): o próprio cliente não traz o modelo
+assert.deepEqual([...none], []); const gone = new Set(); for (const k of Object.values(cards)) for (const f of [k.skeleton, ...k.parts, ...(k.attach ?? []).map(a => a.file)]) if (!fs.existsSync(path.join(D, f))) gone.add(f); assert.deepEqual([...gone], []); assert.deepEqual(cards[106].maps, [39]); // armadilha 106 (Kanturu): o cliente só traz o modelo no mapa 39
 
 // ---- um jogador
 await s.accounts.add('viajante', PASS); const call = async (n, b, cookie = '') => { const r = await fetch(`http://127.0.0.1:${s.port}/api/${n}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(b) }); return { cookie: r.headers.get('set-cookie')?.split(';')[0], ...await r.json() }; };

@@ -212,6 +212,7 @@ API void world_area(int x0, int y0, int x1, int y1, int bit, int on) {
     for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { int i = y * MAP + x; if (on) terrain.wall[i] |= bit; else terrain.wall[i] &= ~bit; uint8_t p[4], w[4]; Cell(i, p, w);
         glBindTexture(GL_TEXTURE_2D, texCells); glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p); glBindTexture(GL_TEXTURE_2D, texWall); glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, w); }
 }
+API int world_floor(int x, int y) { return ready && x >= 0 && y >= 0 && x < MAP && y < MAP ? terrain.layer1[y * MAP + x] : -1; } // tipo do piso sob a casa
 API int world_attr(int x, int y) { return ready && x >= 0 && y >= 0 && x < MAP && y < MAP ? terrain.wall[y * MAP + x] : -1; }
 API void world_show_wall(int on) { showWall = on; }
 // Casa mais cheia de objetos, para a visita começar em um lugar interessante.

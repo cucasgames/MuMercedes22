@@ -105,6 +105,8 @@ void Flock(Boid& b, const float* before, int bird, float step) {
 int Cell(const float* p) { return std::clamp((int)(p[1] / 100), 0, 255) * MAP + std::clamp((int)(p[0] / 100), 0, 255); }
 
 // Pássaros 0x00A0A990 e 0x00A0E781; peixes 0x00A0BF80 e 0x00A0CF78.
+// mode dos que voam: 0 pássaro ou corvo, 1 morcego (0x00A0E483), 2 borboleta (0x00A0E55D). Dos que andam: 0 peixe do mapa 0, 1 rato, 2 inseto do mapa 6, 3 peixe de Atlans.
+bool Home(const Boid& b) { const int i = Cell(b.pos), a = terrain.wall[i]; return b.mode == 0 ? terrain.layer1[i] == 5 : b.mode == 3 ? a == 0 || a == 2 : a < 8; }
 void Animals(const float* hero, int standing) {
     static float before[64]; for (size_t i = 0; i < boids.size(); i++) { before[i * 2] = boids[i].pos[0]; before[i * 2 + 1] = boids[i].pos[1]; }
     static float last[64]; // posição de dois passos atrás, para saber o rumo de cada um
@@ -112,12 +114,18 @@ void Animals(const float* hero, int standing) {
         if (!b.live) {
             b.pos[0] = hero[0] + R(1024) - 512; b.pos[1] = hero[1] + R(1024) - 512; b.angle = 0; b.ai = b.blocked = 0;
             if (b.bird) { b.live = true; b.scale = .8f; b.speed = 1; b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]) + R(200) + 150; }
-            else if (terrain.layer1[Cell(b.pos)] == 5) { b.live = true; b.scale = (R(4) + 4) * .1f; b.speed = .6f / b.scale; b.timer = R(128); b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]); }
+            else if (Home(b)) { b.live = true; b.scale = (R(4) + 4) * .1f; b.speed = .6f / b.scale; b.timer = R(128); b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]);
+                if (b.mode == 3) { const bool deep = hero[1] * .01f >= 128; b.kind = deep ? 6 + R(2) : 2 + R(4); b.scale = (R(2) + 8) * .1f; b.speed = (deep ? .5f : 1) / b.scale; b.pos[2] += R(150) + 50; } } // 0x00A0C81C
             last[i * 2] = b.pos[0]; last[i * 2 + 1] = b.pos[1]; continue;
         }
         b.anim += b.bird ? (b.ai == 2 ? .25f : 1) : b.speed * .5f; // ritmo do pássaro ESTIMADO; o do peixe é metade da velocidade
         const float dx = b.pos[0] - hero[0], dy = b.pos[1] - hero[1], range = std::sqrt(dx * dx + dy * dy);
-        if (b.bird) {
+        if (b.bird && b.mode) {
+            const float h = terrain.HeightAt(b.pos[0], b.pos[1]);
+            if (b.mode == 1) { b.pos[2] = h - std::sin(b.climb) * 150 + 350; b.climb += .2f; Flock(b, last, 1, 13); }
+            else { if (!R(32)) { b.angle = (float)R(360); b.climb = (float)(R(15) - 7); } b.climb += (R(15) - 7) * .2f; if (b.pos[2] < h + 50) b.climb = b.climb * .8f + 1; if (b.pos[2] > h + 300) b.climb = b.climb * .8f - 1; b.pos[2] += b.climb; if (!R(4)) Flock(b, last, 1, 13); }
+            const float a = (b.angle - 90) * .0174532925f, v = b.mode == 2 ? .3f : 1; b.pos[0] += std::cos(a) * 25 * v; b.pos[1] += std::sin(a) * 25 * v; if (range > 600 + 900) b.live = false;
+        } else if (b.bird) {
             if (b.ai == 0) { b.speed = 1; if (standing >= 25 * 3 && range >= 200 && range <= 400) b.ai = 1; // o herói parado chama os pássaros para o chão; o tempo é ESTIMADO
                 b.pos[2] += R(16) - 8; float h = terrain.HeightAt(b.pos[0], b.pos[1]); b.pos[2] = std::clamp(b.pos[2], h + 100, h + 600); }
             else if (b.ai == 1) { b.pos[2] -= 20; float h = terrain.HeightAt(b.pos[0], b.pos[1]); if (b.pos[2] < h) { b.pos[2] = h; b.ai = 2; } }
@@ -127,8 +135,8 @@ void Animals(const float* hero, int standing) {
             Flock(b, last, 1, 13); float a = (b.angle - 90) * .0174532925f; b.pos[0] += std::cos(a) * 25 * b.speed; b.pos[1] += std::sin(a) * 25 * b.speed;
             if (range > 600 + 900) b.live = false; // longe da tela
         } else {
-            Flock(b, last, 0, 13); float a = (b.angle - 90) * .0174532925f, v = R(4) * b.speed; b.pos[0] += std::cos(a) * v; b.pos[1] += std::sin(a) * v; b.pos[2] = terrain.HeightAt(b.pos[0], b.pos[1]);
-            if (terrain.layer1[Cell(b.pos)] != 5) { b.angle = std::fmod(b.angle + 180, 360.f); b.pos[0] -= std::cos(a) * 3 * v; b.pos[1] -= std::sin(a) * 3 * v; if (++b.blocked >= 2) b.live = false; } else if (b.blocked > 0) b.blocked--;
+            Flock(b, last, 0, 13); float a = (b.angle - 90) * .0174532925f, v = (R(4) + 6) * b.speed; const float z = b.pos[2]; b.pos[0] += std::cos(a) * v; b.pos[1] += std::sin(a) * v; b.pos[2] = b.mode == 3 ? z : terrain.HeightAt(b.pos[0], b.pos[1]);
+            if (b.mode == 3 ? terrain.wall[Cell(b.pos)] == 1 || terrain.wall[Cell(b.pos)] >= 8 : b.mode != 2 && !Home(b)) { b.angle = std::fmod(b.angle + 180, 360.f); b.pos[0] -= std::cos(a) * 3 * v; b.pos[1] -= std::sin(a) * 3 * v; if (++b.blocked >= 2) b.live = false; } else if (b.blocked > 0) b.blocked--;
             if (range >= 1500) b.live = false;
         }
     }
@@ -140,7 +148,7 @@ const char* FS = R"(#version 300 es
 precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform float cut, alpha; out vec4 o; void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*col,alpha*c.a); })";
 std::vector<float> buf;
 void Quad(const float (*c)[3], const float* uv, const float* rgb) { for (int k : {0, 1, 2, 0, 2, 3}) { for (int i = 0; i < 3; i++) buf.push_back(c[k][i]); buf.push_back(uv[(k == 1 || k == 2) ? 2 : 0]); buf.push_back(uv[k > 1 ? 1 : 3]); for (int i = 0; i < 3; i++) buf.push_back(rgb[i]); } }
-std::map<GLuint, std::vector<float>> paints; std::vector<std::array<float, 6>> lamps;
+std::map<GLuint, std::vector<float>> paints; std::vector<std::array<float, 6>> lamps, sceneLamps;
 void Flush(GLuint tex) { if (buf.empty()) return; glBufferData(GL_ARRAY_BUFFER, buf.size() * 4, buf.data(), GL_STREAM_DRAW); glBindTexture(GL_TEXTURE_2D, tex); glDrawArrays(GL_TRIANGLES, 0, (int)buf.size() / 8); statDraws++; statTris += (int)buf.size() / 24; buf.clear(); }
 void Card(const Glint& g, const float* right, const float* up) {
     const float a = g.turn * .0174532925f, s = std::sin(a), k = std::cos(a), uv[] = {0, 0, 1, 1}, q[4][2] = {{-g.w, -g.h}, {g.w, -g.h}, {g.w, g.h}, {-g.w, g.h}}; float c[4][3];
@@ -169,6 +177,7 @@ void Aura(uint32_t owner, int level, const float* at) {
 void Trail(uint32_t owner, int side, const float* at) { Eye& e = eyes[(uint64_t)owner << 1 | side]; e.seen = auraTick; if (!steps && !e.path.empty()) return; e.path.insert(e.path.begin(), Point{{at[0], at[1], at[2]}, 3, 1}); if (e.path.size() > 8) e.path.pop_back(); }
 
 void Paint(unsigned tex, const float (*c)[3], const float* uv, const float* rgb) { auto& p = paints[tex]; std::swap(buf, p); Quad(c, uv, rgb); std::swap(buf, p); }
+void SceneLights(std::vector<std::array<float, 6>> l) { sceneLamps = std::move(l); }
 void Lamp(float x, float y, float range, float r, float g, float b) { if (lamps.size() < 12) lamps.push_back({x, y, range, r, g, b}); }
 
 bool Init() {
@@ -194,16 +203,18 @@ void Step(float dt, const float* hero, int standing) {
     // Sobe 10 por quadro, perdendo 0,3; some quando para. O número grande encolhe 5 por quadro até 15: 0x0148FB7B.
     damageRest = std::min(damageRest + dt * 25, 5.f); for (; damageRest >= 1; damageRest -= 1) { for (auto& d : damages) { d.pos[2] += d.rise; d.rise -= .3f; if (d.value >= 0) d.scale = std::max(15.f, d.scale - 5); } std::erase_if(damages, [](auto& d) { return d.rise <= 0; }); }
     glints.clear(); steps = 0; auraRest = std::min(auraRest + dt * 25, 5.f); for (; auraRest >= 1; auraRest -= 1) { steps++; auraTick++; MoveAura(); }
-    if (!on) return; rest = std::min(rest + dt * 25, 5.f);
+    rest = std::min(rest + dt * 25, 5.f);
     for (; rest >= 1; rest -= 1) {
         lightPlace.clear(); lightColor.clear(); glow52 = (R(6) + 4) * .1f; glowHouse = (R(4) + 4) * .1f;
         for (auto& l : lamps) Light(l[0], l[1], l[2], l[3], l[4], l[5]); lamps.clear();
+        if (!on) { for (auto& l : sceneLamps) if (lightPlace.size() < MAX_LIGHTS * 4) Light(l[0], l[1], l[2], l[3], l[4], l[5]); if (standing >= 0 && !boids.empty()) Animals(hero, standing); continue; }
         for (auto& q : parts) Move(q); std::erase_if(parts, [](auto& q) { return q.life <= 0 || q.scale <= 0; });
         // Os mais próximos primeiro, para o limite de luzes nunca apagar um fogo ao lado do herói.
         auto far = [&](const Source& s) { return (s.pos[0] - hero[0]) * (s.pos[0] - hero[0]) + (s.pos[1] - hero[1]) * (s.pos[1] - hero[1]); };
         std::sort(sources.begin(), sources.end(), [&](auto& a, auto& b) { return far(a) < far(b); });
         for (auto& s : sources) { if (far(s) > REACH * REACH) break;
             if (s.kind >= 0) Fire(s); else if (s.light == 90) { float l = (R(4) + 6) * .1f; Light(s.pos[0], s.pos[1], 3, l, l * .8f, l * .6f); } else { float l = (R(4) + 3) * .1f; Light(s.pos[0], s.pos[1], 3, l, l * .6f, l * .2f); } }
+        for (auto& l : sceneLamps) Light(l[0], l[1], l[2], l[3], l[4], l[5]);
         if (lightPlace.size() > MAX_LIGHTS * 4) { lightPlace.resize(MAX_LIGHTS * 4); lightColor.resize(MAX_LIGHTS * 3); }
         if (standing >= 0) { Leaves(hero); Animals(hero, standing); }
     }
@@ -248,7 +259,7 @@ void Draw(const world::View& v, const float* right, const float* up) {
 using namespace fx;
 // Liga os efeitos do mapa 1 com as texturas de fogo, fumaça e folha. Posições: 0x0160E265 a 0x0160E5AB.
 API void fx_start(int fire, int smoke, int leaf) {
-    Reset(); texFire = textures[fire]; texSmoke = textures[smoke]; texLeaf = textures[leaf]; leaves.resize(LEAVES); boids.resize(8); for (int i = 0; i < 5; i++) boids[i].bird = 1; // até 5 pássaros e 3 peixes: 0x00A0BF6C
+    Reset(); texFire = textures[fire]; texSmoke = textures[smoke]; texLeaf = textures[leaf]; leaves.resize(LEAVES); boids.resize(8); for (int i = 0; i < 5; i++) boids[i].bird = boids[i].kind = 1; // até 5 pássaros e 3 peixes: 0x00A0BF6C
     for (auto& o : terrain.objects) switch (o.type) {
         case 50: Emit(50, o, {{0, 0, 200}}, FIRE); break; case 51: Emit(51, o, {{0, -30, 60}}, FIRE); break; case 52: Emit(52, o, {{0, 0, 60}}, FIRE); break;
         case 55: Emit(55, o, {{-150, -150, 140}, {150, -150, 140}}, FIRE); break; case 80: Emit(80, o, {{90, -200, 30}, {90, 200, 30}}, FIRE); break;
@@ -262,4 +273,6 @@ API void fx_glare(int i, int tex) { glare[i] = textures[tex]; }
 API void fx_digits(int number, int comma, int miss) { digits[0] = textures[number]; digits[1] = textures[comma]; digits[2] = textures[miss]; }
 API int fx_damages() { return (int)damages.size(); }
 API void fx_stop() { Reset(); }
-API int fx_count(int i) { int n = 0; if (i == 0) return (int)parts.size(); if (i == 1) return (int)lightPlace.size() / 4; for (auto& b : boids) n += b.live && b.bird == (i == 2); return n; }
+// Bichos dos outros mapas: quantos voam, quantos andam e de que jeito.
+API void fx_fauna(int birds, int birdMode, int walkers, int walkMode) { boids.assign(std::min(birds + walkers, 30), {}); for (int i = 0; i < (int)boids.size(); i++) { boids[i].bird = i < birds; boids[i].mode = i < birds ? birdMode : walkMode; boids[i].kind = i < birds; } }
+API int fx_count(int i) { int n = 0; if (i == 0) return (int)parts.size(); if (i == 1) return (int)lightPlace.size() / 4; for (auto& b : boids) n += b.live && (i == 4 || b.bird == (i == 2)); return n; }

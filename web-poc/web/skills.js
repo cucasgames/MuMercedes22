@@ -1,6 +1,7 @@
 // Magias na página: carga dos efeitos, barra mcSkillHotKey (teclas 1 a 0), lista das magias conhecidas e lançamento com o botão direito.
 import { prefs } from './prefs.js';
 import { call, G, get, lift, path } from './avm1.js';
+import { MOBS } from './mobs.js';
 
 // As gravações ficam em web/magias (tools/magias/gravar.cjs). O índice vem ao entrar no jogo; cada magia, quando é conhecida ou aparece na tela.
 // Até a magia chegar, ela funciona e só o efeito não aparece.
@@ -16,17 +17,27 @@ export const loadEffects = cli => (effects ??= (async () => {
     await Promise.all(Array.from({ length: m._magic_meshes(k) }, async (_, i) => { const t = m.UTF8ToString(m._magic_mesh(k, i)); if (!t) return; const id = await skin(dir, t); if (id >= 0) m._magic_skin(k, i, id, alpha(t)); })); return k;
   } catch { return lost(f); } })()); return models.get(f); };
   const sounds = new Map(), last = new Map(); let audio = null;
-  const need = n => { if (!clips.has(n) && index[n]) clips.set(n, (async () => {
-    const r = await fetch(`/magias/${n}.bin.gz`); if (!r.ok) return lost('magias/' + n); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), size = new DataView(b.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
+  const need = n => index[n] ? film(n, 'magias/' + n) : clips.get(n);
+  const film = (n, file) => { if (!clips.has(n)) clips.set(n, (async () => {
+    const r = await fetch(`/${file}.bin.gz`); if (!r.ok) return lost(file); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), size = new DataView(b.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
     const [im, mo] = await Promise.all([Promise.all(head.images.map(f => f[0] === '?' ? -1 : image(f).catch(() => lost(f)))), Promise.all(head.models.map(f => f[0] === '?' ? -1 : model(f)))]);
     const meta = new Int32Array([head.target, head.world, head.takes.length, ...head.takes.flatMap(t => [t.dist, t.hit, t.steps]), im.length, ...im.flatMap((t, i) => [t, alpha(head.images[i])]), mo.length, ...mo]);
     cli.withBytes(b.subarray(4 + size), (p, n2) => cli.withBytes(new Uint8Array(meta.buffer), q => m._magic_clip(n, p, n2, q))); return head;
-  })().catch(() => lost('magias/' + n))); return clips.get(n); };
+  })().catch(() => lost(file))); return clips.get(n); };
+  // Efeitos dos objetos de cada mapa: web/cenario (tools/magias/cenario.cjs). Os números ficam acima dos das magias.
+  const scenes = await fetch('/cenario/indice.json').then(r => r.json()).catch(() => ({}));
+  m.cenario = async map => { m._magic_scenery(); sky = ''; await Promise.all(Object.entries(scenes[map] ?? {}).map(async ([type, [id, yaw, ...size]]) => { if (await film(1e5 + id, 'cenario/' + id) !== -1 && m.mapa === map) m._magic_scene(+type, 1e5 + id, yaw, ...size); })); };
+  // Clima: web/clima (tools/magias/clima.cjs). Em alguns mapas ele muda com o atributo do chão (0x800 e 0x1000).
+  const skies = await fetch('/clima/indice.json').then(r => r.json()).catch(() => ({})); let sky = '';
+  m.clima = (map, attr) => { const by = skies[map], w = by && (attr & 0x800 && by[2048] ? 2048 : attr & 0x1000 && by[4096] ? 4096 : 0), e = by?.[w], k = map + ':' + (e ? e[0] : ''); if (k === sky) return; sky = k; m._magic_sky(0, 0, 0, 1, 1); if (e) film(2e5 + e[0], 'clima/' + e[0]).then(h => { if (h !== -1 && sky === k) m._magic_sky(2e5 + e[0], ...e.slice(1)); }); };
+  if (m.mapa !== undefined) m.cenario(m.mapa);
   // Som com volume e lado pela posição. ESTIMADO: some a 15 casas do personagem; a curva do cliente não foi lida.
   const wave = f => { if (!sounds.has(f)) sounds.set(f, fetch('/assets/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).catch(() => { lost(f); return null; })); return sounds.get(f); };
   m.magia = n => { need(n); };
-  m.som = async (n, i, x, y, rx, ry) => {
-    if (!prefs.volume) return; const head = await clips.get(n), f = head?.sounds?.[i]; if (!f) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
+  m.som = async (n, i, ...at) => { const f = (await clips.get(n))?.sounds?.[i]; if (f) ring(f, ...at); };
+  m.voz = (n, slot, ...at) => { const l = MOBS[n]?.cries, f = l?.[slot === 4 ? 4 : slot + Math.floor(Math.random() * 2)]; if (f) { cli.info.cries = (cli.info.cries ?? 0) + 1; ring(f, ...at); } };
+  const ring = async (f, x, y, rx, ry) => {
+    if (!prefs.volume) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
     audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {}); const w = await wave(f); if (!w || performance.now() - now > 400) return;
     const dx = x - m._poc_stat(9) * 100, dy = y - m._poc_stat(10) * 100, far = Math.hypot(dx, dy) / 1500; if (far >= 1) return; const s = audio.createBufferSource(), g = audio.createGain(), p = audio.createStereoPanner(); s.buffer = w; g.gain.value = prefs.volume * .9 * (1 - far); p.pan.value = Math.max(-1, Math.min(1, (dx * rx + dy * ry) / 1500)); s.connect(g).connect(p).connect(audio.destination); s.start();
   };

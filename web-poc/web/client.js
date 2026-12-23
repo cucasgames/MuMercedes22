@@ -1,7 +1,7 @@
 // Cola fina entre o navegador e o WebAssembly.
 import { prefs } from './prefs.js';
 import criarCliente from '/dist/cliente.js';
-import { BIRD, FISH, LORENCIA, MOBS } from './mobs.js';
+import { faunaOf, LORENCIA, MOBS } from './mobs.js';
 import { mark, typeOf } from './rules.js';
 import { PETS, reins, rideOf } from './steeds.js';
 import { flowOf, grassOf, lightOf, modelsOf, tilesOf, worldOf } from './pastas.js';
@@ -135,7 +135,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     const [px, py, ax, ay, az, scale] = it.pose ?? [.5, .5, 270, -10, 0, .5], W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k), at = m._poc_icon(kind, W, H, (pad + w * px) * k, (pad + h * py) * k, scale * k, ax, turn ?? ay, az, HEIGHT[it.id >> 9] ?? 0);
     return new ImageData(new Uint8ClampedArray(m.HEAPU8.slice(at, at + W * H * 4).buffer), W, H);
   };
-  let digits, animals; // pássaros e peixes de Lorencia
+  let digits; const zoo = new Map(); // bichos já carregados, por modelo
 
   // Mapa: World{n} traz o chão, Object{n} traz os modelos. O mapa anterior é solto.
   let own = null, turn = Promise.resolve(); // texturas do mapa atual; um mapa de cada vez
@@ -147,8 +147,8 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const enterWorld = async (world, classes, kinds = []) => {
     const show = cli.onprogress; if (cli.world !== world) { cli.onprogress = f => show?.(f * .6); try { await loadWorld(world); } finally { cli.onprogress = show; } }
     digits ??= Promise.all(['Font_Damage', 'FontSC', 'font_miss'].map(n => texture('/assets/Interface/' + n + '.tga'))).then(t => m._fx_digits(...t)).catch(() => { digits = null; missing.push('Font_Damage'); });
-    animals ??= loadCast([FISH, BIRD]).then(([a, b]) => m._poc_boids(a, b)).catch(() => { animals = null; });
-    await stage(.6, 1, [animals, digits, ...classes.map(type), ...kinds.map(n => type(256 + n).catch(() => {}))]);
+    const f = faunaOf(world - 1), fauna = Promise.all((f?.cast ?? []).map(([, k]) => { const n = k.skeleton; if (!zoo.has(n)) zoo.set(n, loadCast([k]).then(([id]) => id)); return zoo.get(n); })).then(ids => { ids.forEach((id, i) => m._poc_boid(f.cast[i][0], id)); if (f && world !== 1) m._fx_fauna(...f.set); }).catch(() => { zoo.clear(); missing.push('bichos'); });
+    await stage(.6, 1, [fauna, digits, ...classes.map(type), ...kinds.map(n => type(256 + n).then(id => { const on = MOBS[n]?.maps; if (on) m._poc_type(256 + n, on.includes(world - 1) ? id : -1); }).catch(() => {}))]);
   };
   // Enquanto o jogador escolhe o personagem, adianta os moradores de Lorencia, um de cada vez para não travar a tela.
   let warming = null; const warm = () => (warming ??= (async () => { for (const n of LORENCIA) await type(256 + n).catch(() => {}); })());
@@ -175,7 +175,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     m._world_tiles(); await stage(.4, .6, tilesOf(map).map(async (f, i) => { if (!m._world_tile_used(i)) return; try { const tga = f.endsWith('.OZT'), r = tga ? flat((await load('/assets/' + f)).bytes) : await load('/assets/' + f, true, 256); withBytes(r.bytes, p => m._world_tile(i, p, r.w)); } catch { missing.push(f); } }));
     await Promise.all(grassOf(map).map(async ({ layer, file, add }) => { if (!m._world_tile_used(layer) || !(await rules).capim.includes(file.toLowerCase())) return; const tga = file.endsWith('.OZT'), r = await load('/assets/' + file, !tga), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) return missing.push(file); own.push(t); m._world_grass(layer, t, tga ? new DataView(r.bytes).getUint16(18, true) : r.h, +add); }));
     for (const f of flowOf(map)) m._world_flow(...f);
-    m._world_ready();
+    m._world_ready(); m._magic_scenery(); m.mapa = map; m.cenario?.(map);
     const by = new Map(), mdir = dir(-1); for (let i = 0; i < m._world_mesh_count(); i++) { const n = m.UTF8ToString(m._world_mesh_texture(i)).split('\\').pop().toLowerCase(); if (!n.startsWith('hide') && n !== 'bosbb.jpg') by.has(n) ? by.get(n).push(i) : by.set(n, [i]); }
     await stage(.6, .95, [...by].map(async ([n, list]) => {
       const base = n.replace(/\.[^.]+$/, ''), tga = n.endsWith('.tga'), mark = /_([rhsn]|dc|dt)+$/.exec(base)?.[0] ?? ''; if (mark.includes('h')) return; // marcas no nome da imagem: R soma à cena, H esconde (0x00F3D71F)

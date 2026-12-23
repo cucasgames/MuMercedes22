@@ -671,3 +671,19 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 | `0x00B1D7C4` | Pose de descanso: portão (277) com o efeito 13 usa a ação 2 e não pode ser escolhido | Observado |
 | `0x00B1D9B9` | A estátua (283) fica escondida e não pode ser escolhida fora do cerco | Observado |
 | `0x00B1EF31`, `0x00B1EFDF` | Portão e estátua na ação 6 (morte): somem na hora; sons `0x87` e `0x1EA`, efeitos `0x494` e `0x1AE` | Observado |
+
+### Sons, clima, bichos e efeitos dos mapas (S22 Part 1-1, leitura estática e emulada de `unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01663DF0`–`0x01665B85` | escolha da música e do som de fundo por mapa |
+| `0x00B1A51C`, `0x00C2594F`, `0x00B429EF`, `0x007514D4`, `0x00C360DA` | música conforme o estado: castelo, Kanturu, Illusion Temple, Devil Square, Raklion |
+| `0x011713BA`, `0x01173FB1`, `0x01174E2F` | voz do monstro ao andar, golpear e morrer |
+| `0x01607C79` | efeitos visuais do objeto de cenário (despacho em `0x0160B2E0`; classes de mapa pelo slot `0x34`, via `0x00C3A73F`) |
+| `0x0148E133` / `0x014915C7` | cria partícula / cria brilho; objeto com posição em `+0x158` e ângulo em `+0x164` |
+| `0x01329746` / `0x01329E54` | clima: cria e move / desenha (`this` = `0x0A85B580`, 200 vagas de `0xB4` bytes, viva em `+8`, posição em `+0x20`) |
+| `0x00C3AC73` / `0x00C3ADC1` | clima dos mapas com classe: criação (slot `0x64`) e movimento (slot `0x68`) |
+| `0x00A0A3F8` / `0x00A0BF09` | bichos que voam (`0x0C271968`, 40 vagas) / que andam (`0x0C27B328`, 10 vagas), `0x3D8` bytes cada, tipo em `+0x5C` |
+| `0x00A0E483` / `0x00A0E55D` / `0x00A0E781` | voo do morcego / da borboleta / do pássaro e do corvo |
+| `0x01649DA8` | modelos e imagens de cada mapa; as imagens `0x7F89`, `0x7F21`, `0x7F22`, `0x829A` e `0x8004` mudam de arquivo conforme o mapa |
+| `0x0163A103` | folha, floco e chuva: `World{n}\leaf01`, `leaf02`; chuva própria só nos mapas 95, 96, 110, 111, 143 e 144 |

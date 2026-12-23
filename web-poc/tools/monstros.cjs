@@ -11,12 +11,14 @@ const small = new Map(), asks = t => {
   if (small.has(t)) return small.get(t); const l = execFileSync(OD, ['-d', '--no-show-raw-insn', '--x86-asm-syntax=intel', '--start-address=' + t, '--stop-address=' + (t + 0x90), EXE]).toString().split('\n').filter(x => /^\s*[0-9a-f]+:/.test(x)), k = l.findIndex(x => /:\s+ret/.test(x)), z = l.slice(0, k).join('\n');
   const ok = k >= 0 && k < 45 && l.slice(0, k).every(x => /:\s+(push|mov|movzx|cmp|je|jne|jl|jle|jg|jge|ja|jb|jae|jbe|xor|sub|and|inc|pop|leave|test|jmp|call|add|nop)\b/.test(x)) && !/(jmp|call)\s+(dword|e)/.test(z) && (/0x209a5cc/.test(z) || (!/call/.test(z) && /\[ebp \+ 0x8\], 0x/.test(z))); small.set(t, ok); return ok;
 };
+// Sons: dois de andar, dois de golpe e o da morte (0x01643449), contados a partir do 210; a variação 9 usa os cinco seguintes.
+const { sounds: WAVES } = require('./sons.cjs'), wave = v => (WAVES.get(v) ?? '?' + v).replace(/^Data\//i, '');
 function make(f, n, map) {
-  const e = new Emu(), H = e.hooks = {}, files = new Map(), sounds = new Map(), own = new Map(); let made = null;
+  const e = new Emu(), H = e.hooks = {}, files = new Map(), own = new Map(); let made = null;
   H[0x6a39a3] = () => 0x3f000000; H[0xc425fd] = H[0xc427ae] = pop(1, E => M(E.arg(0))); H[0x108cc6b] = H[0x108cca5] = 'run';
   H[0x16302a6] = E => { const t = E.arg(0), i = E.arg(3); files.set(t, (text(E, E.arg(1)) + text(E, E.arg(2)) + (i === -1 ? '' : (i < 10 ? '0' : '') + i)).replace(/^Data\\/i, '').replace(/\\/g, '/')); E.w16(M(t) + 0x24, 64); E.w16(M(t) + 0x26, 64); E.w32(M(t) + 0x30, M(t) + 0x400); };
   H[0x162fc32] = () => 0; H[0x172e900] = E => { E.r[4] -= E.r[0]; return E.r[0]; }; H[0x172e1a6] = () => undefined; H[0x1bd9cc1] = () => 0; // o sorteio dá sempre zero
-  H[0x6854af] = pop(1, E => { E.w32(E.r[1], E.arg(0)); return E.r[1]; }); H[0x623430] = () => 0; H[0x106be3b] = pop(1, () => 0); H[0x7b1eee] = E => { sounds.set(E.arg(0), text(E, E.r32(E.arg(1)))); };
+  H[0x6854af] = pop(1, E => { E.w32(E.r[1], E.arg(0)); return E.r[1]; }); H[0x623430] = () => 0; H[0x106be3b] = pop(1, () => 0); H[0x7b1eee] = () => 0;
   H[0x1643449] = E => { own.set(E.arg(0), Array.from({ length: 10 }, (_, i) => E.arg(i + 1) << 16 >> 16)); };
   H[0x115f314] = E => { const a = [0, 1, 2, 3, 4].map(i => E.arg(i)), keep = E.r.slice(); for (let i = 0; i < 0x3600; i += 4) E.w32(C + i, 0); E.run(0x115d4f3, [C, a[1], a[2], a[3], a[4]]); E.r.set(keep); made = a[1]; return C; };
   for (const z of [0xb42962, 0x7e505a, 0x119e6b5, 0x119e628, 0xc3d474, 0x6efda2, 0xa7c39b, 0xad512d, 0x119bb1d]) H[z] = () => 0; H[0xc3b1ab] = H[0x7e52e1] = pop(4, () => 0); H[0x119e864] = pop(1, () => 0);
@@ -24,7 +26,7 @@ function make(f, n, map) {
   e.native = asks; e.w32(WORLD, map); e.limit = 3e5; const r = e.run(f, [n, 50, 50, 1], 0x33000000); if (r !== C || made === null) return null;
   const parts = Array.from({ length: 8 }, (_, k) => { const a = C + 0x1cc + k * 0x3fc, t = e.r16(a); return t === 0xffff || (t === 0 && k < 6) ? 0 : [t, e.r8(a + 2), e.r8(a + 5)]; }), speed = {}; for (let i = 0; i < 40; i++) { const v = e.rf(M(made) + 0x400 + i * 16 + 4); if (v) speed[i] = +v.toFixed(4); }
   const wing = e.r16(C + 0x21ac);
-  return { t: made, sub: e.r32(C + 0x32bc), scale: +e.rf(C + 0x32fc).toFixed(4), blend: e.r32(C + 0x32d0), alpha: +e.rf(C + 0x3304).toFixed(3), kind: e.r32(C + 0x32c4), file: files.get(made), files: [...files], parts, wing: wing === 0xffff ? 0 : wing, speed, sounds: (own.get(made) ?? []).map(v => sounds.get(v) ?? ''), by: f.toString(16) };
+  return { t: made, sub: e.r32(C + 0x32bc), scale: +e.rf(C + 0x32fc).toFixed(4), blend: e.r32(C + 0x32d0), alpha: +e.rf(C + 0x3304).toFixed(3), kind: e.r32(C + 0x32c4), file: files.get(made), files: [...files], parts, wing: wing === 0xffff ? 0 : wing, speed, sounds: Array.from({ length: 5 }, (_, i) => { const v = own.get(made)?.[i + (e.r32(C + 0x32bc) === 9 ? 5 : 0)] ?? -1; return v < 0 ? '' : wave(v + 210); }), by: f.toString(16) };
 }
 // Tabela de NPCs que o próprio programa traz pronta (0x00A75B3F); o arquivo dela, Data/meta/Npc.mpr, não vem neste cliente.
 function builtin() {

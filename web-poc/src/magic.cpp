@@ -20,11 +20,13 @@ struct Clip { int skill = 0; bool target = false, world = false; std::vector<Tak
 // Convenção de TextureScript no fim do nome da imagem: _R luz, _H escondida, _S deslize, _N sem luz.
 struct Skin { Image image; bool ready = false, bright = false, hidden = false, plain = false; };
 struct Effigy { mu::Model model; std::vector<Skin> skins; };
-struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; };
+struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; bool scene = false, air = false; float grow = 1, spread = 1; };
 struct Edge { float a[3], b[3], age; };
 struct Vert { float p[3], uv[2]; uint8_t rgba[4]; };
 struct Batch { GLuint tex; int mix; std::vector<Vert> v; };
-std::map<int, Clip> clips; std::map<int, Motion> motions; std::vector<Effigy> effigies; std::vector<Play> plays; std::map<uint32_t, std::vector<Edge>> blades;
+// Efeito de um objeto do mapa: a gravação dá a volta. phase espalha o começo, para dois fogos vizinhos não piscarem juntos.
+struct Prop { int clip; Play play; float phase; };
+std::vector<Prop> props; Play sky; int skyClip = 0; float skyBox[4], skyAt[2] = {0, 0}, skyShift[2] = {0, 0}; /* clima: uma gravação em volta do herói */ double sceneClock = 0; std::map<int, Clip> clips; std::map<int, Motion> motions; std::vector<Effigy> effigies; std::vector<Play> plays; std::map<uint32_t, std::vector<Edge>> blades;
 std::vector<Batch> solid, over; std::map<GLuint, std::vector<Vert>> glow; GLuint prog = 0, vao = 0, vbo = 0, blur = 0; int drawn = 0; float side[2] = {1, 0}; /* direita da câmera, para o lado do som */ Find place = nullptr;
 constexpr int SIZE[4] = {30, 62, 22, 82}; // bytes de cada desenho: placa, fita, chão e modelo
 
@@ -37,9 +39,10 @@ float Ground(float x, float y) { return world::terrain.HeightAt(x, y); }
 
 // Um lugar da gravação (0,0,0 é quem lança, olhando para -Y) no mapa: ajusta a distância do alvo, gira e acompanha o relevo.
 void Place(const Play& p, const float* in, float* out) {
-    float x = in[0], y = in[1]; const float d = (float)p.take->dist;
+    if (p.air) { out[0] = in[0] + skyShift[0]; out[1] = in[1] + skyShift[1]; out[2] = in[2] + Ground(out[0], out[1]); return; }
+    float x = in[0] * p.spread, y = in[1] * p.spread; const float d = (float)p.take->dist;
     if (p.clip->world) y += d; else { if (p.clip->target) y -= (p.dist - d) * std::clamp(-y / d, 0.f, 1.f); const float r = p.yaw * .0174532925f, s = std::sin(r), c = std::cos(r), q = x; x = q * c - y * s; y = q * s + y * c; }
-    out[0] = p.origin[0] + x; out[1] = p.origin[1] + y; out[2] = in[2] + Ground(out[0], out[1]);
+    out[0] = p.origin[0] + x; out[1] = p.origin[1] + y; out[2] = p.scene ? p.origin[2] + in[2] * p.spread : in[2] + Ground(out[0], out[1]);
 }
 std::vector<Vert>& Bin(GLuint tex, int mix) {
     if (mix == 3) return glow[tex]; auto& l = mix == 0 ? solid : over; if (l.empty() || l.back().tex != tex || l.back().mix != mix) l.push_back({tex, mix, {}}); return l.back().v;
@@ -67,16 +70,17 @@ void DrawModel(const Play& p, const Effigy& e, const uint8_t* a, const uint8_t* 
 }
 void DrawStep(const Play& p, const float* right, const float* up) {
     const uint8_t* base = p.clip->bytes.data(); const int s = std::max(0, p.step); int n, n2 = 0; const uint8_t* a = U16(base + p.take->at[s], n); std::vector<const uint8_t*> next; const float f = std::clamp(p.t - s, 0.f, 1.f);
-    if (s + 1 < (int)p.take->at.size()) { const uint8_t* b = U16(base + p.take->at[s + 1], n2); next.reserve(n2); for (int i = 0; i < n2; i++) { next.push_back(b); b += SIZE[*b]; } }
+    if (const int z = (int)p.take->at.size(); s + 1 < z || p.scene || p.air) { const uint8_t* b = U16(base + p.take->at[(s + 1) % z], n2); next.reserve(n2); for (int i = 0; i < n2; i++) { next.push_back(b); b += SIZE[*b]; } }
     for (int i = 0; i < n; i++, a += SIZE[*a]) {
         int idx, link; U16(a + 2, idx); U16(a + 4, link); const int kind = a[0], mix = a[1]; const uint8_t *q = a + 6, *r = link < n2 ? next[link] + 6 : nullptr;
+        if (p.air) for (int k = 0; k < 2; k++) { const float v = I16(q + k * 2) * .25f, lo = skyAt[k] + skyBox[k], w = std::fmod(v - lo, skyBox[2 + k]); skyShift[k] = lo + (w < 0 ? w + skyBox[2 + k] : w) - v; } // cada gota fica presa ao mapa e reaparece do outro lado da caixa do herói
         if (kind == 3) { const int m = p.clip->models[idx]; if (m >= 0) DrawModel(p, effigies[m], q, r, f); continue; }
         const GLuint tex = p.clip->images[idx].tex; if (!tex) continue; auto& bin = Bin(tex, mix); Vert c[4]; auto both = [&](int at, float k) { return r ? Mix(I16(q + at), I16(r + at), f) * k : I16(q + at) * k; }; drawn++;
         if (kind == 1) { // fita ou outra placa de quatro cantos
             for (int k = 0; k < 4; k++) { const int o = k * 14; const float at[] = {both(o, .25f), both(o + 2, .25f), both(o + 4, .25f)}; Place(p, at, c[k].p); c[k].uv[0] = I16(q + o + 6) / 4096; c[k].uv[1] = I16(q + o + 8) / 4096; for (int j = 0; j < 4; j++) c[k].rgba[j] = r ? (uint8_t)Mix(q[o + 10 + j], r[o + 10 + j], f) : q[o + 10 + j]; }
             Quad(bin, c); continue;
         }
-        const float at[] = {both(0, .25f), both(2, .25f), both(4, .25f)}, w = both(6, .25f), h = both(8, .25f); int t0, t1; U16(q + 10, t0); t1 = t0; if (r) U16(r + 10, t1); const float turn = Turn(t0 / 64.f, t1 / 64.f, f) * .0174532925f, sn = std::sin(turn), cs = std::cos(turn); const uint8_t *col = q + (kind ? 12 : 20), *cor = r ? r + (kind ? 12 : 20) : col;
+        const float at[] = {both(0, .25f), both(2, .25f), both(4, .25f)}, w = both(6, .25f) * p.grow, h = both(8, .25f) * p.grow; int t0, t1; U16(q + 10, t0); t1 = t0; if (r) U16(r + 10, t1); const float turn = Turn(t0 / 64.f, t1 / 64.f, f) * .0174532925f, sn = std::sin(turn), cs = std::cos(turn); const uint8_t *col = q + (kind ? 12 : 20), *cor = r ? r + (kind ? 12 : 20) : col;
         for (auto& k : c) for (int j = 0; j < 4; j++) k.rgba[j] = (uint8_t)Mix(col[j], cor[j], f);
         if (kind == 0) { // RenderSprite, 0x0165D50F: sempre de frente para a câmera
             float o[3]; Place(p, at, o); const float uv[] = {I16(q + 12) / 8192, I16(q + 14) / 8192, I16(q + 16) / 8192, I16(q + 18) / 8192};
@@ -95,6 +99,11 @@ void Enter(const Play& p) {
     for (a = U16(a, n); n--; a += 24) { const float in[] = {F32(a), F32(a + 4), 0}; float at[3]; Place(p, in, at); fx::Lamp(at[0], at[1], F32(a + 20), F32(a + 8), F32(a + 12), F32(a + 16)); }
     for (a = U16(a, n); n--;) { int s; a = U16(a, s); if (s != 65535) EM_ASM({ if (Module.som) Module.som($0, $1, $2, $3, $4, $5); }, p.clip->skill, s, p.origin[0], p.origin[1], side[0], side[1]); }
 }
+// Luzes do passo atual de um objeto, por ordem de distância do herói; o passo é o mesmo que se desenha.
+void Glow(const Play& p, std::vector<std::array<float, 6>>& out) {
+    int n; const uint8_t* a = U16(p.clip->bytes.data() + p.take->at[p.step], n); while (n--) a += SIZE[*a];
+    for (a = U16(a, n); n--; a += 24) { const float in[] = {F32(a), F32(a + 4), 0}; float at[3]; Place(p, in, at); out.push_back({at[0], at[1], F32(a + 20), F32(a + 8), F32(a + 12), F32(a + 16)}); }
+}
 void Flush(GLuint tex, const std::vector<Vert>& v) { if (v.empty()) return; glBindTexture(GL_TEXTURE_2D, tex); glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(Vert), v.data(), GL_STREAM_DRAW); glDrawArrays(GL_TRIANGLES, 0, (int)v.size()); statDraws++; statTris += (int)v.size() / 3; }
 const char* VS = R"(#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 t; layout(location=2) in vec4 c; uniform mat4 pv; out vec2 uv; out vec4 col; void main(){ uv=t; col=c; gl_Position=pv*vec4(p,1.); })";
@@ -104,6 +113,7 @@ precision highp float; in vec2 uv; in vec4 col; uniform sampler2D tex; uniform f
 
 Motion MotionOf(int skill) { auto i = motions.find(skill); if (i == motions.end()) return {-1, 0, 0, false}; Motion m = i->second; if (m.action == 161 || m.action == 162) m.action = 161 + std::rand() % 2; return m; }
 
+void Voice(int mob, int slot, float x, float y) { EM_ASM({ if (Module.voz) Module.voz($0, $1, $2, $3, $4, $5); }, mob, slot, x, y, side[0], side[1]); }
 void Cast(int skill, uint32_t from, uint32_t to, const float* spot, float keys) {
     auto i = clips.find(skill); if (i == clips.end()) { EM_ASM({ if (Module.magia) Module.magia($0); }, skill); return; } if (!place || plays.size() > 60) return;
     const Where me = place(from), him = to ? place(to) : Where{}; if (!me.ok) return; const float* t = him.ok ? him.pos : spot; const Clip& c = i->second; Play p; p.clip = &c; { auto m = motions.find(skill); if (m != motions.end() && m->second.base > 0 && keys > 0) p.rate = keys / m->second.base; } p.yaw = me.angle; p.dist = std::hypot(t[0] - me.pos[0], t[1] - me.pos[1]); p.take = &c.takes[0];
@@ -116,8 +126,23 @@ void Step(float dt, Find find) {
     dt = std::min(dt, .2f); std::erase_if(plays, [&](Play& p) {
         p.t += dt * 25 * (p.t < p.take->hit ? p.rate : 1); const int end = (int)p.take->at.size(); while (p.step < (int)p.t && p.step + 1 < end) { p.step++; Enter(p); } return p.t >= end; });
 }
+constexpr float SCENE_REACH = 2800; // além disso o objeto já está fora da tela. ESTIMADO
+void Scenery(float dt, const float* hero) {
+    sceneClock += dt * 25; std::vector<std::pair<float, Prop*>> near;
+    for (auto& q : props) { q.play.step = -1; const float x = q.play.origin[0] - hero[0], y = q.play.origin[1] - hero[1], d = x * x + y * y;
+        if (d < SCENE_REACH * SCENE_REACH) near.push_back({d, &q}); }
+    std::sort(near.begin(), near.end(), [](auto& a, auto& b) { return a.first < b.first; }); std::vector<std::array<float, 6>> lights;
+    for (auto& [d, q] : near) { if (!q->play.clip) { auto c = clips.find(q->clip); if (c == clips.end()) continue; q->play.clip = &c->second; q->play.take = &c->second.takes[0]; } const int n = (int)q->play.take->at.size(); if (!n) continue; q->play.t = (float)std::fmod(sceneClock + q->phase, n); q->play.step = std::min((int)q->play.t, n - 1); if (lights.size() < 64) Glow(q->play, lights); }
+    fx::SceneLights(std::move(lights));
+    sky.step = -1; if (auto c = clips.find(skyClip); skyClip && c != clips.end()) { sky.clip = &c->second; sky.take = &c->second.takes[0]; sky.air = true; sky.dist = 1; skyAt[0] = hero[0]; skyAt[1] = hero[1]; const int n = (int)sky.take->at.size(); if (n) { sky.t = (float)std::fmod(sceneClock, n); sky.step = std::min((int)sky.t, n - 1); } }
+}
 void Draw(const float* pv, const float* right, const float* up) {
-    side[0] = right[0]; side[1] = right[1]; drawn = 0; solid.clear(); over.clear(); for (auto& [t, v] : glow) v.clear(); for (auto& p : plays) if (p.step >= 0) DrawStep(p, right, up);
+    side[0] = right[0]; side[1] = right[1]; drawn = 0; solid.clear(); over.clear(); for (auto& [t, v] : glow) v.clear();
+    for (auto& q : props) if (q.play.step >= 0) { // só o que cai na tela, com folga
+        const float* o = q.play.origin; const float w = pv[3] * o[0] + pv[7] * o[1] + pv[11] * o[2] + pv[15], x = pv[0] * o[0] + pv[4] * o[1] + pv[8] * o[2] + pv[12], y = pv[1] * o[0] + pv[5] * o[1] + pv[9] * o[2] + pv[13]; if (w > -400 && std::fabs(x) < std::fabs(w) + 700 && std::fabs(y) < std::fabs(w) + 900) DrawStep(q.play, right, up);
+    }
+    if (sky.step >= 0) DrawStep(sky, right, up);
+    for (auto& p : plays) if (p.step >= 0) DrawStep(p, right, up);
     // Rastro da arma: uma tira entre os dois pontos da lâmina. ESTIMADO: é nosso, não vem da gravação.
     if (blur) for (auto& [id, l] : blades) for (size_t j = 0; j + 1 < l.size(); j++) { const float f = 1 - l[j].age / .22f, g = 1 - l[j + 1].age / .22f; const Edge &a = l[j], &b = l[j + 1]; Vert c[4]; const float* at[] = {a.b, b.b, b.a, a.a};
         for (int k = 0; k < 4; k++) { std::memcpy(c[k].p, at[k], 12); c[k].uv[0] = k == 0 || k == 3 ? f : g; c[k].uv[1] = k < 2 ? 0 : 1; for (int q = 0; q < 3; q++) c[k].rgba[q] = Byte(f * .5f); c[k].rgba[3] = 255; } Quad(glow[blur], c); }
@@ -137,6 +162,14 @@ using namespace magic;
 // 0: magias tocando; 1: desenhos do último quadro; 2: gravações carregadas; 3: rastros de arma.
 API int magic_count(int i) { return i == 0 ? (int)plays.size() : i == 1 ? drawn : i == 2 ? (int)clips.size() : (int)blades.size(); }
 API void magic_motion(int skill, int action, float pace, float more, int blade, float base) { motions[skill] = {action, pace * 25, more * 25, blade != 0, base * 25}; }
+// Cenário: 0 esquece tudo; scene prende a gravação a todos os objetos do tipo. yaw: ângulo em que ela foi feita.
+API void magic_sky(int clip, float x, float y, float w, float h) { skyClip = clip; skyBox[0] = x; skyBox[1] = y; skyBox[2] = std::max(w, 100.f); skyBox[3] = std::max(h, 100.f); }
+API void magic_scenery() { props.clear(); skyClip = 0; sky.step = -1; fx::SceneLights({}); }
+API int magic_scene(int type, int clip, float yaw, float scale, float grow, float spread) {
+    int n = 0; for (auto& o : world::terrain.objects) if (o.type == type) { Prop p{clip, {}, (float)((n * 37 + type * 13) % 100)}; std::memcpy(p.play.origin, o.pos, 12); p.play.yaw = o.angle[2] - yaw; const float k = o.scale / scale - 1; p.play.grow = std::max(.05f, 1 + grow * k); p.play.spread = std::max(.05f, 1 + spread * k); p.play.dist = 1; p.play.scene = true; p.play.clip = nullptr; props.push_back(p); n++; } return n;
+}
+API int magic_air() { return sky.step >= 0 ? sky.clip->bytes[sky.take->at[sky.step]] | sky.clip->bytes[sky.take->at[sky.step] + 1] << 8 : 0; } // desenhos do clima neste passo
+API int magic_props() { int n = 0; for (auto& q : props) n += q.play.step >= 0; return n; }
 API void magic_blur(int texture) { blur = textures[texture]; }
 API int magic_bmd(const uint8_t* data, int size) {
     Effigy e; std::string error; if (!e.model.Load(data, size, error)) return -1; e.skins.resize(e.model.meshes.size());

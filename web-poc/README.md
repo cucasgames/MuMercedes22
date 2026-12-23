@@ -41,6 +41,8 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/rooms.mjs     # Kanturu, Illusion Temple e Doppelganger
     node tests/gens.mjs      # Gens, aliança, guilda rival e guerra, com duas pessoas
     node tests/siege.mjs     # Castle Siege, com duas pessoas
+    node tests/sound.mjs     # música e som de fundo por mapa
+    node tests/scenery.mjs 57:c 7:b 2:30   # clima (c), bichos (b) e efeitos de objeto (mapa:tipo)
     node tests/character.mjs # janela do personagem: valores, pontos e fotos (0, 4... escolhe a classe)
     node tools/conferir-itens.mjs # compara os itens do cliente com os do servidor
     node tests/colors.mjs    # brilho por conjunto e capas
@@ -62,6 +64,8 @@ Medição no Chrome (feche outras abas da PoC): ligue o servidor com `POC_BASELI
 
 Na primeira execução o servidor cria a conta `teste` com senha sorteada e a anota em `dados/conta-de-teste.txt`.
 A pasta `dados/` fica fora do Git. Nada disso lê ou grava os bancos do servidor de verdade.
+
+**Som, efeitos e clima dos mapas.** `node tools/sons.cjs` refaz `web/sons.json`; `node tools/magias/cenario.cjs` (uns dois minutos) refaz `web/cenario`; `node tools/magias/clima.cjs` (meio minuto) refaz `web/clima`. Com `<mapa> <tipo>` ou `<mapa> <atributo>` só mostram o resultado.
 
 **Efeitos das magias.** `node tools/magias/gravar.cjs 4 10` executa o código do `main.exe` e regrava as magias 4 e 10 em `web/magias` (sem número, regrava todas; leva de segundos a minutos por magia). `RESUMO=1` só mostra o que a magia desenha e toca. Depois rode `node tools/magias/gravar.cjs indice`. Precisa de `MuClient/unpacked_main.exe` e de um `bash build.sh` anterior; não compile durante a gravação.
 

@@ -41,7 +41,7 @@ class Palco {
   constructor(o) {
     Object.assign(this, { cls: 0, dist: 400, skill: 9, act: -1, seed: 7 }, o); this.log = []; const e = this.e = new Emu(), t = this; e.limit = 2e6; let heap = 0x40000000; this.models = new Map(); this.images = new Map();
     const helpers = [], isPure = a => pure(a) || helpers.some(h => a > h && a < h + 0x300);
-    e.native = (a, nx) => { if (a === 0xb37b61 || a === 0xe41f2b) return false; if (nx && isPure(nx) && a < 0x172d000 && a > 0x401000) { if (!isPure(a) && !RUN.some(([x, y]) => a >= x && a < y)) helpers.push(a); return true; } return ONE.has(a) || (a >= 0xe41000 && a < 0xe43000) || RUN.some(([x, y]) => a >= x && a < y); };
+    e.native = (a, nx) => { if (a === 0xb37b61 || a === 0xe41f2b) return false; if (nx && isPure(nx) && a < 0x172d000 && a > 0x401000) { if (!isPure(a) && !helpers.includes(a) && !RUN.some(([x, y]) => a >= x && a < y)) helpers.push(a); return true; } return ONE.has(a) || (a >= 0xe41000 && a < 0xe43000) || RUN.some(([x, y]) => a >= x && a < y); };
     for (const [a, [n, c]] of Object.entries(GL)) e.api[a] = pop(c, E => { t.gl(n, E); return 0; });
     const ret = v => () => v, alloc = E => { const p = heap; heap += (E.arg(0) + 15) & ~15; return p; };
     Object.assign(e.hooks, {
@@ -92,4 +92,4 @@ class Palco {
   }
   draw() { this.call(0x130762c, [0, 0], 0xa984b88); this.call(0x1380200, [0, 0]); this.call(0x1387c9d, [0, 0], 0xa864234); this.call(0x1490f8c, [], 0xa8947c8); this.call(0x1490e13, [0], 0xa8947c8); }
 }
-module.exports = { Palco, HERO, C, O, PLAYER, models, images, sounds, sizeOf, infoOf, paceOf, pop, DATA };
+module.exports = { Palco, HERO, C, O, PLAYER, models, images, sounds, sizes, sizeOf, infoOf, paceOf, pop, DATA };
