@@ -29,7 +29,7 @@ constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGa
 constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // PlaySpeed 0,28 das ações do jogador (0x01641BCA) a 25 quadros por segundo; a base 25 é ESTIMADA
 
-struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; }; // mode: 0 opaca, 1 recorte, 2 luz somada
+struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; bool cell = false; }; // mode: 0 opaca, 1 recorte, 2 luz somada
 struct Layer { int mesh, wave; float rgb[3]; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
@@ -57,7 +57,7 @@ constexpr float LIFT[] = {-160, -100, -50, -70, 0}; // grupos 7 a 11, modelados 
 struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
-GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint;
+GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint, uCell; float cellAt[2] = {}; GLuint cellTex = 0; // desenho das cartas da 5ª classe: a casa da folha e a folha apagada
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[2] = {-1, -1}; // peixe e pássaro
 std::vector<float> boneData; float scratch[MAX_BONES][3][4];
@@ -70,13 +70,13 @@ float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int stat
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in float bone;
-uniform mat4 pv; uniform int base, wave, lit; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
+uniform mat4 pv; uniform vec2 cell; uniform int base, wave, lit; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
 void main(){
   int i=int(bone)*3; ivec2 r=ivec2(0,base+gl_InstanceID);
   vec4 a=texelFetch(bones,r+ivec2(i,0),0), b=texelFetch(bones,r+ivec2(i+1,0),0), c=texelFetch(bones,r+ivec2(i+2,0),0), q=vec4(p,1.);
   vec3 N=normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)));
   // BMD::Transform, 0x01084C62: direcao, fator 0.8, base 0.4 e minimo 0.2. So a cor final do vertice para em 1.
-  vec4 own=texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0); vec3 lum=own.rgb; uv=t;
+  vec4 own=texelFetch(bones,r+ivec2(textureSize(bones,0).x-1,0),0); vec3 lum=own.rgb; uv=t+cell;
   light=min(max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2)*lum*tint,1.);
   // Efeito de magia: own.w traz o brilho das malhas de luz (parte inteira, em 1/64, mais 2) e o deslize da imagem (fração).
   if(own.w>=2. && lit>0){ light=vec3(min((floor(own.w)-2.)/64.,1.)); uv.x+=fract(own.w); }
@@ -213,7 +213,7 @@ template <class R> void DrawParts(R range, bool icon = false) {
         for (auto& g : gpu) {
             if (!g.tex || g.mode == 3 || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
             auto [base, count] = range(g.kind); if (!count) continue;
-            glUniform1i(uBase, base); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); glBindTexture(GL_TEXTURE_2D, g.tex); Shape(g, count);
+            glUniform1i(uBase, base); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); if (g.cell) glUniform2fv(uCell, 1, cellAt); glBindTexture(GL_TEXTURE_2D, g.cell && cellTex ? cellTex : g.tex); Shape(g, count); if (g.cell) glUniform2f(uCell, 0, 0);
         }
     }
     glUniform1f(uCut, 0); glUniform1i(uLit, 0);
@@ -345,7 +345,7 @@ API int poc_init(const char* canvas) {
     emscripten_webgl_make_context_current(ctx);
     progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init()) return 0;
     uPV = glGetUniformLocation(progModel, "pv"); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
-    uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint"); uLit = glGetUniformLocation(progModel, "lit");
+    uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint"); uLit = glGetUniformLocation(progModel, "lit"); uCell = glGetUniformLocation(progModel, "cell");
     return 1;
 }
 
@@ -423,6 +423,8 @@ API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
 API void poc_mesh_tint(int mesh, int tint) { gpu[mesh].tint = tint; }
 API void poc_mesh_layer(int mesh, int wave, float r, float g, float b) { layers.push_back({mesh, wave, {r, g, b}}); }
 API void poc_waves(int chrome, int metal, int chrome2, int mix) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = waveTex[5] = textures[chrome2]; waveTex[8] = textures[mix]; }
+API void poc_mesh_cell(int mesh) { gpu[mesh].cell = true; }
+API void poc_cell(float u, float v, int texture) { cellAt[0] = u; cellAt[1] = v; cellTex = texture < 0 ? 0 : textures[texture]; }
 API void poc_mesh_use(int mesh, int texture, int mode) { gpu[mesh].tex = textures[texture]; gpu[mesh].mode = mode; }
 API void poc_texture_free(int i) { gpuBytes -= textureBytes[textures[i]]; textureBytes.erase(textures[i]); glDeleteTextures(1, &textures[i]); textures[i] = 0; }
 API int poc_texture_rgba(const uint8_t* px, int w, int h) { textures.push_back(Texture(w, h, px, true)); return (int)textures.size() - 1; }

@@ -23,22 +23,22 @@ export function loadBuffs(dataDir, h) {
     e.buffs[n] = { adds, power, bad: names.get(n)?.bad, until: secs < 0 ? FOREVER : Date.now() + secs * 1000, ...more }; settle(e); if (e.hold && e.ws) h.stop(e); return true;
   }
   const drop = (e, ...l) => { let any = false; for (const n of l) if (e.buffs?.[n]) { delete e.buffs[n]; any = true; } if (any) settle(e); return any; }, clear = e => { if (!e.buffs || !Object.keys(e.buffs).length) { e.buffs = {}; return; } e.buffs = {}; settle(e); };
-  const init = e => { e.buffs ??= {}; e.sum ??= {}; return e; }, top = p => Math.max(1, p.char.life + (p.more ?? 0)), held = e => e.hold > Date.now(), lame = e => e.slow > Date.now();
+  const init = e => { e.buffs ??= {}; e.sum ??= {}; return e; }, life = p => h.tree.top(p.char).life, top = p => Math.max(1, life(p) + (p.more ?? 0)), held = e => e.hold > Date.now(), lame = e => e.slow > Date.now();
   // Um segundo: prazos e danos contínuos.
   function beat(e, now) {
     let over = false; for (const n in e.buffs) { const b = e.buffs[n]; if (now >= b.until) { delete e.buffs[n]; over = true; } else if (b.dot && now >= (b.next ?? 0)) { b.next = now + 950; h.bleed(e, Math.max(1, int(b.dot(e))), b); if (e.dead || !e.buffs[n]) return over; } } if (over) settle(e); return over;
   }
   // Atributos com as ajudas que somam pontos: Bless e Increase Health.
-  const grown = p => { const { all = 0, vit = 0 } = p.sum, c = p.char; return all || vit ? { ...c, str: c.str + all, agi: c.agi + all, vit: c.vit + all + vit, ene: c.ene + all, cmd: (c.cmd ?? 0) + (c.cls === 4 ? all : 0), buffs: p.buffs } : { ...c, buffs: p.buffs }; };
+  const grown = p => { const { all = 0, vit = 0 } = p.sum, c = h.tree.grown(p.char); return all || vit ? { ...c, risen: true, str: c.str + all, agi: c.agi + all, vit: c.vit + all + vit, ene: c.ene + all, cmd: (c.cmd ?? 0) + (c.cls === 4 ? all : 0), buffs: p.buffs } : { ...c, risen: true, buffs: p.buffs }; };
   // Números de combate com tudo o que está ativo.
-  function able(p) {
-    const s = h.stats(grown(p)), m = p.sum, a = (m.atk ?? 0) - (m.weak ?? 0); if (a) s.hands = s.hands.map(([x, y]) => [Math.max(0, x + a), Math.max(0, y + a)]);
-    s.spell = [s.spell[0] + (m.mag ?? 0) + (m.magMin ?? 0) + a, s.spell[1] + (m.mag ?? 0) + a, s.spell[2] + (m.curse ?? 0), s.spell[3] + (m.curse ?? 0)].map(v => Math.max(0, int(v))); if (s.spell[1] < s.spell[0]) s.spell[1] = s.spell[0];
-    s.defense = Math.max(0, int((s.defense + (m.def ?? 0)) * (100 - (m.down ?? 0)) / 100) - (m.frail ?? 0)); s.rate += m.rate ?? 0; s.block += m.block ?? 0; s.luck = Math.min(CRIT, s.luck + (m.crit ?? 0)); s.exc = Math.min(EXC, (s.exc ?? 0) + (m.exc ?? 0));
-    if (m.speed) { s.speed = Math.min(SPEED[p.char.cls], s.speed + m.speed); s.wait = Math.max(200, int(800 - s.speed * 5.33)); } s.ignore = m.ignore ?? 0; s.pierce = m.pierce ?? 0; s.skill = m.skill ?? 0; return s;
+  function able(p, quick = 0) {
+    const s = h.stats({ ...grown(p) }), m = p.sum, a = (m.atk ?? 0) - (m.weak ?? 0); if (a) s.hands = s.hands.map(([x, y]) => [Math.max(0, x + a), Math.max(0, y + a)]);
+    s.spell = [s.spell[0] + (m.mag ?? 0) + (m.magMin ?? 0) + a, s.spell[1] + (m.mag ?? 0) + (m.magMax ?? 0) + a, s.spell[2] + (m.curse ?? 0), s.spell[3] + (m.curse ?? 0)].map(v => Math.max(0, int(v))); if (s.spell[1] < s.spell[0]) s.spell[1] = s.spell[0];
+    s.defense = Math.max(0, int((s.defense + (m.def ?? 0)) * (100 - (m.down ?? 0)) / 100) - (m.frail ?? 0)); s.rate += m.rate ?? 0; s.block += m.block ?? 0; if (m.evade) s.block += int(s.block * m.evade / 100); s.luck = Math.min(CRIT, s.luck + (m.crit ?? 0)); s.exc = Math.min(EXC, (s.exc ?? 0) + (m.exc ?? 0));
+    if (m.speed || quick) { s.speed = Math.min(SPEED[p.char.cls], s.speed + (m.speed ?? 0) + quick); s.wait = Math.max(200, int(800 - s.speed * 5.33)); } s.ignore = Math.min(100, s.ignore + (m.ignore ?? 0)); s.pierce = m.pierce ?? 0; s.skill = m.skill ?? 0; s.rise = m.rise ?? 0; return s;
   }
   // Atributos do monstro com os males que ele tem.
-  const foe = m => { const x = m.sum, a = m.attack; if (!x || !Object.keys(x).length) return a; const w = x.weak ?? 0; return { ...a, defense: Math.max(0, int(a.defense * (100 - (x.down ?? 0)) / 100) - (x.frail ?? 0)), block: int(a.block * (100 - (x.dodge ?? 0)) / 100), min: Math.max(0, a.min - w), max: Math.max(0, a.max - w) }; };
+  const foe = m => { const x = m.sum, a = m.attack; if (!x || !Object.keys(x).length) return a; const w = x.weak ?? 0; return { ...a, defense: Math.max(0, int(a.defense * (100 - (x.down ?? 0)) / 100) - (x.frail ?? 0)), block: int(a.block * (100 - (x.dodge ?? 0)) / 100), armor: a.defense, min: Math.max(0, a.min - w), max: Math.max(0, a.max - w) }; };
   // O que protege quem recebe o golpe: a barreira gasta mana, a proteção de grupo passa uma parte a quem protege. Devolve o dano que sobra.
   function guard(p, dmg, by) {
     if (dmg <= 0) return dmg; const wall = p.buffs[4]; if (wall) { const cost = p.mp * CUT / 1000; if (cost < p.mp) p.mp -= cost; dmg -= int(dmg * wall.power / 100); }
@@ -47,6 +47,6 @@ export function loadBuffs(dataDir, h) {
   // O que volta para quem bateu.
   function mirror(p, dmg) { if (dmg <= 0) return 0; const a = Math.min(MIRROR, p.sum.reflect ?? 0); let back = a ? int(dmg * a / 100) : 0; if (p.buffs[343] && roll(100) < Math.min(MIRROR, p.sum.barrier)) back += int(dmg * p.buffs[343].part / 100); return back; }
   // Escudo circular: quem bate perde AG.
-  const sap = (p, by) => { if (p.buffs[216] && by.ws && roll(100) < SHIELD.rate) { by.ag = Math.max(0, by.ag - SHIELD.ag); return true; } return false; };
-  return { give, drop, clear, init, beat, able, foe, guard, mirror, sap, top, held, lame, grown, on, show, settle, setting, names, roll, EXCELLENT };
+  const sap = (p, by) => { if (p.buffs[216] && by.ws && roll(100) < SHIELD.rate + h.tree.val(p.char, 706)) { by.ag = Math.max(0, by.ag - SHIELD.ag - int(h.tree.val(p.char, 703))); return true; } return false; };
+  return { give, drop, clear, init, beat, able, foe, guard, mirror, sap, life, top, held, lame, grown, on, show, settle, setting, names, roll, EXCELLENT };
 }

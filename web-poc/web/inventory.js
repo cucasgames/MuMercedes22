@@ -15,7 +15,7 @@ const VACANT = 1, FITS = 2, HELD = 3, UNDER = 4, BLOCKED = 5; // quadros de cada
 const WHY = { classe: 'Sua classe não pode usar este item.', requisito: 'Você ainda não atende aos requisitos deste item.', 'duas mãos': 'Uma arma de duas mãos precisa das duas mãos livres.', 'só um': 'Só é possível usar um destes por vez.' };
 
 // CursorRepair.OZT vira o ponteiro da página, uma vez.
-let hammered = false; async function hammer({ load }) { if (hammered) return; hammered = true; try { const t = tga((await load('/assets/Interface/CursorRepair.OZT')).bytes.subarray(4)), c = new OffscreenCanvas(t.w, t.h); c.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); document.documentElement.style.setProperty('--martelo', `url(${URL.createObjectURL(await c.convertToBlob())}) 4 4, pointer`); } catch (e) { console.warn('ponteiro do conserto', e); } }
+let hammered = false; async function hammer({ load }) { if (hammered) return; hammered = true; try { const t = tga(new Uint8Array((await load('/assets/Interface/CursorRepair.OZT')).bytes, 4)), c = new OffscreenCanvas(t.w, t.h); c.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); document.documentElement.style.setProperty('--martelo', `url(${URL.createObjectURL(await c.convertToBlob())}) 4 4, pointer`); } catch (e) { console.warn('ponteiro do conserto', e); } }
 
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
 const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };

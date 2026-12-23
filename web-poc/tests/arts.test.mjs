@@ -23,9 +23,9 @@ const all = {
     await Promise.all(Array.from({ length: 16 }, async (_, cls) => {
       const h = await hero('Classe' + 'abcdefghijklmnop'[cls], cls), { p, c } = h, list = need.filter(d => d.classes[cls] && d.shape); const foes = [dummy(h, 2, 0), dummy(h, 3, 0), dummy(h, 2, 1)];
       for (const d of list) {
-        cover.add(d.id); Object.assign(c, { skills: [d.id], items: {} }); if (d.shape.bow || d.id === 24) c.items = { 0: gear(8), 1: { id: id(4, 15), lv: 0, dur: 200, opt: 0 } }; if ([18, 1502].includes(d.id)) c.items = { 1: gear(15) };
+        cover.add(d.id); Object.assign(c, { skills: [d.id], items: {} }); if (d.shape.bow || d.id === 24) c.items = { 0: gear(8), 1: { id: id(4, 15), lv: 0, dur: 200, opt: 0 } }; if ([18, 1502].includes(d.id)) c.items = { 1: gear(15) }; if (d.id === 2109) c.items = { 0: gear(123) };
         s.arts.left(p); s.buffs.clear(p); for (const m of foes) { Object.assign(m, { hp: 1e9, dead: false }); m.buffs && s.buffs.clear(m); m.sum = {}; } Object.assign(p, { x: h.at[0], y: h.at[1], hp: 100000, mp: 90000, ag: 9000, path: [], goal: null, prey: null, spell: null, dead: false, nova: null, dir: 1 }); h.got.length = 0;
-        if (d.id === 15 || d.id === 63) continue; // precisam de grupo
+        if ([15, 63, 1125, 1126, 1127].includes(d.id)) continue; // precisam de grupo (15 e 63) ou do mal forte do círculo (tree.test.mjs circulo)
         const help = d.shape.kind === 'self' || d.shape.kind === 'help', spot = d.shape.kind === 'spot'; help ? h.cast(d.id, null, p.x, p.y) : spot ? h.cast(d.id, null, p.x + 1, p.y + 1) : h.cast(d.id, foes[0]); if (d.id === 40) { await wait(700); h.cast(40, null, p.x, p.y); }
         const slow = (d.shape.delay ?? 300) + ((d.shape.blow?.hits ?? d.shape.hits ?? 1) + 1) * (d.shape.gap ?? 150) + (d.id === 246 ? 1500 : 0) + 250; await wait(help && d.id !== 40 ? 120 : slow);
         const hurt = foes.map(m => m.hp < 1e9), buffs = Object.keys(p.buffs), sent = h.got.some(l => l[0] === 19), said = h.said().join('|'), on = foes.flatMap(m => Object.keys(m.buffs ?? {})); const worked = help ? sent : spot ? sent : d.id === 219 ? sent : hurt[0];

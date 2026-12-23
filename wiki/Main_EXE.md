@@ -408,6 +408,14 @@ Quadros por passo de 1/25 s (o segundo número é somado por ponto de velocidade
 
 Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill00`, `newui_skillbox` e `newui_skillbox2`. Ícones de 20×28, 25 por linha; o índice é o `IconNumber`. O que cada magia desenha está gravado em `web-poc/web/magias`.
 
+**Árvores de habilidade** (leitura estática, 2026-12-23): os títulos ficam no offset de arquivo `0x50B080` do `unpacked_main.exe`. As folhas das cartas da 5ª classe têm casas de 40×56, 25 por linha:
+
+| Endereço do nome | Folha | Índice da casa |
+| :--- | :--- | :--- |
+| `0x019B5739` | `texture\AbilitySkill_5th_Icon.jpg` | `IconNumber` da magia |
+| `0x019B578D` | `texture\AbilityOption_5th_Icon.jpg` | última coluna do `particlebook.txt` |
+| `0x019B57B5` | `texture\AbilityOption_non_5th_Icon.jpg` | a mesma, para carta que a pessoa não tem |
+
 **Mapa usado para gravar as magias** (obtido executando o código num emulador, `web-poc/tools/emu.cjs` e `web-poc/tools/magias/palco.cjs`; valores vistos em execução emulada, não no cliente em jogo):
 
 | Endereço | O que é |
@@ -440,6 +448,22 @@ Lista nativa de magias: classe `CNewUISkillList`, imagens `Interface\newui_skill
 - `Data/Local/skill.bmd`: 750 registros de 120 bytes, cifrados com XOR `FC CF AB` (a chave recomeça a cada registro), mais 4 bytes finais. O índice é o código da magia; 514 têm nome. Os campos conferidos por amostra são nome (EUC-KR), nível, dano, mana, alcance e o código. Não foi achado campo de modelo ou efeito. As magias 240, 241, 245 e 283 estão vazias nele.
 - `Data/Effect/*.ein`: 415 arquivos, todos JSON válido. Descrevem partículas: textura, cor, vida, velocidade, tamanho, giro e emissão. O executável cita 13 pelo nome completo; quem usa os demais não foi localizado. Nenhuma das 41 magias gravadas os usou.
 - `Data/Skill` e `Data/Effect`: 499 dos 583 modelos `.bmd` têm o nome no executável.
+
+### Desenho próprio dos modelos de efeito (leitura estática e emulação)
+
+Alguns modelos de efeito não passam pelo desenho comum: cada um tem função própria, registrada numa tabela. Quem emula só o caminho comum desenha a malha errada (era a causa do chão preto nas magias 266–268).
+
+| O quê | Endereço (VA) | Observação |
+| :--- | :--- | :--- |
+| Registro função → tipo de modelo | `0x00754E4A` (chama `0x0075A1D2`) | pares empilhados: tipo e função |
+| Funções próprias de desenho | `0x007534A3`–`0x007B1DA5` | uma por modelo |
+| Consulta à tabela | `0x015FB348` | sem registro, segue para `RenderBody(2)` em `0x015FB3FE` |
+| Liga/desliga `GL_CULL_FACE` | `0x0165B80C` | malha opaca desenha só a frente |
+| Máscara de profundidade | `0x0165B852` | |
+| Marcas no nome da textura | `0x00F3D71F` | sufixo depois do último `_`: `R H S N DC DT`; `master10_center`, `lightning_4sq`, `fire_sq` e `s195` ficam ocultos, `mu_rgb_lights` é brilhante |
+| Montagem do nome de arquivo (`sprintf`) | `0x0069E4D2` | nomes numerados de textura |
+| Carregar textura | `0x0166DA33` | |
+| Carregar modelo | `0x016302A6`, `0x0162FC32` | |
 
 ## Janela do personagem (`unpacked_main.exe`)
 

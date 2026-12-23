@@ -7,6 +7,7 @@ const MAIN = 0, SUB = 1, EXTRA = 2, RESULT = 3, CHARM = 14 * 512 + 53, AMULETS =
 const MENU = [['Equipamentos', 'mix'], ['Comum', 'box']]; // as outras três do original (pedra mágica, pedra lapidária e nível 380) ainda não existem
 const head = t => `<FONT color='#ffaa00' size='12'>${t}</FONT><BR>`, soft = t => `<FONT color='#d2d2d2'>${t}</FONT><BR>`, gold = t => `<FONT color='#e3c000'>${t}</FONT><BR>`;
 const page = (title, does, main, more) => head(title) + soft(does) + '<BR>' + gold('[Item principal]') + soft(main) + (more ? '<BR>' + gold('[Aumenta a chance]') + soft(more) : '');
+const PIECE = 'Ability Crystal';
 // [rótulo, receita, página, descrição]; sem receita é uma pasta.
 const TREE = ['Goblin do Chaos', null, [
   ['Melhoria de equipamento', 'nivel', page('Melhoria de equipamento', 'Sobe o item de +9 até +15.', 'Arma, armadura ou asa de +9 a +14', 'Talismã da sorte (até 10)') + '<BR>' + head('Atenção') + soft('Se a melhoria falhar, o item é destruído. Com o Talisman of Chaos Assembly ele volta a +0.')],
@@ -16,6 +17,12 @@ const TREE = ['Goblin do Chaos', null, [
     ['3ª asa', null, [['Relíquia da 3ª asa', 'base3', page('Relíquia da 3ª asa', 'Cria a relíquia usada para fazer a asa.', '2ª asa +9 ou mais, com opção +4 ou mais')], ['3ª asa', 'asa3', page('3ª asa', 'Cria uma das terceiras asas, por sorteio.', '3rd Wing Relic ou Condor Feather', 'Greater Spirit Stone')]]],
     ['4ª asa', null, [['Relíquia da 4ª asa', 'base4', page('Relíquia da 4ª asa', 'Cria a relíquia usada para fazer a asa.', '3ª asa +13 ou mais, com opção +4 ou mais')], ['4ª asa', 'asa4', page('4ª asa', 'Cria uma das quartas asas, por sorteio.', "4th Wing Relic ou Garuda's Feather", 'Greater Spirit Stone')]]],
     ['5ª asa', null, [['Relíquia da 5ª asa', 'base5', page('Relíquia da 5ª asa', 'Cria a relíquia usada para fazer a asa.', '4ª asa +13 ou mais, com opção +4 ou mais')], ['5ª asa', 'asa5', page('5ª asa', 'Cria uma das quintas asas, por sorteio.', '5th Wing Relic', 'Top Grade Spirit Stone')]]],
+  ]],
+  ['Cartas da 5ª classe', null, [
+    ['Carta de opção', null, [1, 2, 3, 4, 5].map(n => [`Azul, tipo ${n}`, 'carta' + n, page(`Carta azul, tipo ${n}`, 'Sorteia uma carta azul de opção. Ela vai para o livro de cartas.', PIECE)])],
+    ['Carta de elite', null, ['azul', 'verde', 'roxa'].map((k, i) => ['Elite ' + k, 'elite' + (i + 1), page('Carta de elite ' + k, 'Sorteia uma carta de elite. Ela vai para o livro de cartas.', PIECE)])],
+    ['Carta de habilidade', 'magia', page('Carta de habilidade', 'Sorteia uma carta de habilidade da sua classe.', PIECE)],
+    ['Cristal de melhoria', 'cristal', page('Cristal de melhoria', 'Cria o cristal que sobe o nível das cartas.', PIECE)],
   ]],
 ]];
 const FEATHER = { asa3: 13 * 512 + 53, asa4: 13 * 512 + 467 }; // a mesma página aceita a relíquia ou a pena

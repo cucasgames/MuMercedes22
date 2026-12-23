@@ -44,6 +44,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
 
   const skeletons = new Map(), missing = [], check = n => { if (n < 0) throw new Error(m.UTF8ToString(m._poc_error())); return n; };
 
+  const CARD = /ability(option|skill)_5th_icon$/, grays = new Map(), sheets = new Map();
   // Texturas de personagens e itens ficam guardadas: a mesma peça aparece na mochila, no corpo e em vários jogadores.
   const textures = new Map(), texture = key => {
     if (!textures.has(key)) textures.set(key, (async () => { const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga'), ext = tga ? '.OZT' : '.OZJ', own = () => load(base + ext, !tga), r = await (base.startsWith(ITEM) ? load(base.replace(ITEM, ITEM + 'texture/') + ext, !tga).catch(own) : own()), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw new Error(key); return t; })());
@@ -73,7 +74,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     dirs.forEach((d, i) => { if (!d) return; const [dir, cls] = d, name = m.UTF8ToString(m._poc_mesh_texture(base0 + i)).split('\\').pop().toLowerCase(); if (name.startsWith('hide')) return; const key = (cls !== undefined && skin(cls, name)) || dir + name; byTexture.has(key) ? byTexture.get(key).push(base0 + i) : byTexture.set(key, [base0 + i]); });
     await Promise.all([...byTexture].map(async ([key, meshes]) => {
       const base = key.replace(/\.[^.]+$/, ''), tga = key.endsWith('.tga');
-      try { const t = await texture(key); for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
+      try { const t = await texture(key); if (CARD.test(base)) { grays.set(t, await texture(base.replace('_5th_icon', '_non_5th_icon') + '.jpg')); for (const i of meshes) { m._poc_mesh_cell(i); sheets.set(ids[0], t); } } for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
     return ids;
   }
@@ -108,7 +109,10 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     return goods.get(key);
   };
   // Devolve os pixels do item num retângulo de w x h pontos, com folga em volta; k são pixels por ponto e turn, o giro sob o ponteiro.
+  // Cartas da 5ª classe: o modelo é o mesmo e muda a casa da folha AbilityOption_5th_Icon ou AbilitySkill_5th_Icon (40 x 56, 25 por linha); a folha non é a de quem não tem a carta.
+  const CARD_ROW = 25, CARD_U = 40 / 1024, CARD_V = 56 / 1024;
   const icon = (kind, it, w, h, pad, k, turn = null) => {
+    if (it.cell !== undefined) m._poc_cell(it.cell % CARD_ROW * CARD_U, Math.floor(it.cell / CARD_ROW) * CARD_V, it.gray ? grays.get(sheets.get(kind)) ?? -1 : -1); else m._poc_cell(0, 0, -1);
     const [px, py, ax, ay, az, scale] = it.pose ?? [.5, .5, 270, -10, 0, .5], W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k), at = m._poc_icon(kind, W, H, (pad + w * px) * k, (pad + h * py) * k, scale * k, ax, turn ?? ay, az, HEIGHT[it.id >> 9] ?? 0);
     return new ImageData(new Uint8ClampedArray(m.HEAPU8.slice(at, at + W * H * 4).buffer), W, H);
   };

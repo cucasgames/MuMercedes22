@@ -124,7 +124,8 @@ void Draw(const float* pv, const float* right, const float* up) {
     bool any = !solid.empty() || !over.empty(); for (auto& [t, v] : glow) any |= !v.empty(); if (!any) return;
     if (!prog) { prog = Program(VS, FS); glGenVertexArrays(1, &vao); glGenBuffers(1, &vbo); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); for (int i = 0; i < 3; i++) glEnableVertexAttribArray(i); glVertexAttribPointer(0, 3, GL_FLOAT, 0, sizeof(Vert), (void*)0); glVertexAttribPointer(1, 2, GL_FLOAT, 0, sizeof(Vert), (void*)12); glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, 1, sizeof(Vert), (void*)20); }
     glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, pv); glUniform1i(glGetUniformLocation(prog, "tex"), 0); const GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDisable(GL_CULL_FACE); glActiveTexture(GL_TEXTURE0);
-    glUniform1f(cut, 0); for (auto& b : solid) Flush(b.tex, b.v); glDepthMask(0); glEnable(GL_BLEND);
+    // Sem mistura, o cliente corta as faces de trás: 0x0165B902 chama 0x0165B80C.
+    glUniform1f(cut, 0); glEnable(GL_CULL_FACE); for (auto& b : solid) Flush(b.tex, b.v); glDisable(GL_CULL_FACE); glDepthMask(0); glEnable(GL_BLEND);
     // Misturas do cliente: 0x0165B981 a 0x0165BCE4.
     for (auto& b : over) { glUniform1f(cut, b.mix == 2 ? .25f : 0); switch (b.mix) { case 1: glBlendFunc(GL_ZERO, GL_SRC_COLOR); break; case 4: glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR); break; case 5: glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); break; default: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); } Flush(b.tex, b.v); }
     glUniform1f(cut, 0); glBlendFunc(GL_ONE, GL_ONE); for (auto& [t, v] : glow) Flush(t, v); glDisable(GL_BLEND); glDepthMask(1);

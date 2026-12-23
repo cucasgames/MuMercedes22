@@ -592,3 +592,55 @@ O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais
 - as abas Conta e Celular do Gremory nunca recebem nada; os prêmios de eventos seguem indo à mochila ou ao chão.
 
 **Provas.** `tests/daily.test.mjs` (conserto, bau, troca, amigos, loja) e `tests/daily.mjs` (as mesmas e opcoes). Nada foi comparado com o cliente original rodando.
+
+## 24. As magias que faltavam: ajudas, males, invocações, campos e efeitos
+
+Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista "Falta". Os números vêm de `SkillList.xml`, `FormulaData.xml`, `BuffEffectManager.xml` e dos scripts Lua do servidor; o desenho vem do `main.exe`, executado magia por magia (`tools/magias/gravar.cjs`) e guardado em `web/magias`: 222 magias, 38 MB comprimidos, baixados só quando a magia é usada (as maiores são 2089, 5,6 MB, e 2065, 3,7 MB).
+
+| Parte | De onde veio |
+| :--- | :--- |
+| Ajudas para si, para o alvo e para o grupo, com ícone e tempo | `BuffEffect.cpp`, `BuffEffectSlot.cpp`, `BuffEffectManager.xml` |
+| Males: veneno, gelo, atordoar, sono, sangramento e outros | `ObjAttack.cpp`, `BuffEffectManager.xml`, `SkillSettings.ini` |
+| Invocações, campos no chão, cargas e magias de grupo | `ObjUseSkill.cpp`, `FormulaData.xml` e scripts Lua |
+| Efeitos, sons e gestos | código do `main.exe` executado em emulador |
+
+**Magias só com o gesto.** 18, 62, 66, 215, 276, 284, 426, 642, 2001, 2012, 2036, 2090, 2093, 2095, 2096, 2107, 2108 e 2109 não criaram nenhum desenho em nenhum dos caminhos testados. Na página têm o gesto e o som gravados. O cliente original pode desenhar algo por um caminho que não achamos.
+
+**Estimado ou escolhido por nós**
+
+- forma do golpe de 2001, 284, 52, 78, 225, 731 e 732; a cegueira deixa o monstro parado;
+- a invocação 2031 anda pelo menos no ritmo de quem a chamou.
+
+**Falta**
+
+- a resistência a males não entra na conta; 295, 396 e 397 não têm efeito visível até a etapa 5;
+- 62, 76, 2098 e 2099 esperam montarias e pets; 275, 44, 45, 46, 57, 73, 74, 269 e 67 a 72 são ensinadas na etapa de guerras; 298 ficou de fora;
+- os nomes das ajudas seguem em inglês, como nos arquivos;
+- uma magia do Slayer pede `Monster/blade02.jpg` e `blade02_red.jpg`, que o cliente só tem em `Item/texture`; não sabemos se o original as acha lá.
+
+**Provas.** `tests/arts.test.mjs` (todas, grupo, cargas, campos) e `LOTE=1/8` a `8/8 node tests/magic.mjs`. Nada foi comparado com o cliente original rodando.
+
+## 25. Árvores de habilidade da 3ª, 4ª e 5ª classe
+
+| Parte | Como funciona | De onde veio |
+| :--- | :--- | :--- |
+| 3ª e 4ª classe | botões "3ª" e "4ª" na janela do personagem; pontos, requisitos, melhorias de magias e passivas | `MasterLevelSkillTreeSystem.cpp`, `SkillTree4th.cpp`, `SkillTreeData_3rd.xml`, `SkillTreeData_4th.xml`, telas e textos do cliente |
+| Tabuleiro da 5ª | botão "5ª" na janela do personagem; 41 casas, círculos que se completam por cor | `AbilityCard.cpp`, `AbilityTree5th/*.xml` e tela `SkillTree5th` |
+| Livro de cartas | 305 cartas; o livro do cliente e o do servidor não têm nenhuma diferença | `particlebook.txt` e `AbilityCardBook.xml` |
+| Subir, trocar e converter cartas | gasta cartas iguais, cristais e zen | `AbilityCardLevelUp.xml`, `AbilityCardReduction.xml`, tela `SkillTree5thLevelUpPopup` |
+| Fazer cartas | pasta "Cartas da 5ª classe" no Goblin do Chaos | combinações 3001 a 3010 do servidor |
+| 24 magias da 5ª classe | mais os golpes extras Nuke, Bolt e Área | servidor, com efeito gravado do `main.exe` |
+
+**Escolhido por nós**
+
+- clicar na casa abre a escolha, e o botão direito retira; o original também arrasta;
+- o armazém de cartas em grade (`SkillTree5thInventory`) não é usado: o livro mostra as mesmas cartas;
+- habilidades de custo 10 exigem os requisitos; no original essa conferência é pulada.
+
+**Falta**
+
+- 704, 707, 763, 792, 793 e 925 não têm campo de efeito nos arquivos do servidor;
+- o texto do cliente diz que 766 e 769 reduzem a espera, mas o servidor não faz isso; seguimos o servidor;
+- opções elementais das cartas esperam a etapa 5; zerar as árvores ainda não existe.
+
+**Provas.** `tests/tree.test.mjs` (aprender, contas, circulo, todas, cartas, quinta), `tests/tree.mjs`, `tests/cards.mjs` e `tests/chaos.mjs`.

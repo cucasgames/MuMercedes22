@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, total } from '../web/rules.js';
 import { lua } from './lua.mjs';
+import { loadTree } from './tree.mjs';
 const ORDER = ['WIZARD', 'KNIGHT', 'ELF', 'GLADIATOR', 'DARKLORD', 'SUMMONER', 'RAGEFIGHTER', 'GROWLANCER', 'RUNEWIZARD', 'SLAYER', 'GUNCRUSHER', 'LIGHTWIZARD', 'LEMURIAMAGE', 'ILLUSIONKNIGHT', 'ALCHEMIST', 'CRUSADER'];
 const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'], VARS = ['Strength', 'Dexterity', 'Vitality', 'Energy', 'Leadership', 'Level'];
 
@@ -27,18 +28,19 @@ export function loadStatus(dataDir) {
   const base = num(/local Exp = (.+)/.exec(table)?.[1]), high = num(/Exp = Exp \+ (.+)/.exec(table)?.[1]), limit = +/Level > (\d+)/.exec(table)[1];
   const exp = L => L < 1 ? 0 : base(0, 0, 0, 0, 0, L) + (L > limit ? high(0, 0, 0, 0, 0, L) : 0);
 
-  const master = masterTable(dataDir);
+  const master = masterTable(dataDir), tree = loadTree(dataDir);
   const tags = [...read('Map/MiniMap.xml').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<Tag ([^>]*)\/>/g)].map(m => Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(a => [a[1], a[2]])));
   // Os mesmos dois grupos de SendNPCInfo.cpp: portais (0) e NPCs (1). SyncType 2 só aparece com o NPC no mapa.
   const marks = (map, present) => tags.filter(t => +t.MapNumber === map && (!t.NPCIndex || t.SyncType === '1' || (t.SyncType === '2' && present(+t.NPCIndex)))).map(t => { const live = t.SyncType === '2' && present(+t.NPCIndex); return { type: t.NPCIndex ? 1 : 0, key: +t.Id, state: +(t.DisplayType ?? 1), text: t.Name, x: live ? live.x : +t.X, y: live ? live.y : +t.Y }; });
 
   // Sem item nem magia: AG e defesa cortam a fração e a defesa cai pela metade (ObjCalCharacter.cpp); o SD é CalcShieldPoint.
   const status = c => {
+    const t = tree.sum(c) ?? {}, full = tree.top(c); c = tree.grown(c);
     const v = [c.str, c.agi, c.vit, c.ene, c.cmd, c.level], def = Math.trunc(Math.trunc(defense[c.cls](...v)) * 10 / 20), sum = c.str + c.agi + c.vit + c.ene + (c.cls === 4 ? c.cmd : 0);
-    const sd = Math.trunc(sum * A[c.cls] / 10) + Math.trunc(total(c) ** 2 / B[c.cls]) + def;
-    return { name: c.name, cls: c.cls, level: total(c), evo: evoOf(c), life: c.life, hp: c.hp > 0 ? Math.min(c.hp, c.life) : c.life, points: c.points ?? 0, mana: c.mana, mp: c.hp === 0 ? c.mana : Math.min(c.mp ?? c.mana, c.mana), shield: c.hp === 0 ? sd : Math.min(c.shield ?? sd, sd), ag: Math.trunc(ag[c.cls](...v)), sd, ...(evoOf(c) >= 3 && c.level >= 400 ? { exp: c.mexp ?? 0, prevExp: 0, nextExp: master(c.ml ?? 0) } : { exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) }) };
+    const sd = Math.trunc(sum * A[c.cls] / 10) + Math.trunc(total(c) ** 2 / B[c.cls]) + def + Math.trunc(t.sd ?? 0);
+    return { name: c.name, cls: c.cls, level: total(c), evo: evoOf(c), life: full.life, hp: c.hp > 0 ? Math.min(c.hp, full.life) : full.life, points: c.points ?? 0, mana: full.mana, mp: c.hp === 0 ? full.mana : Math.min(c.mp ?? full.mana, full.mana), shield: c.hp === 0 ? sd : Math.min(c.shield ?? sd, sd), ag: Math.trunc(ag[c.cls](...v)) + Math.trunc(t.ag ?? 0), sd, ...(evoOf(c) >= 3 && c.level >= 400 ? { exp: c.mexp ?? 0, prevExp: 0, nextExp: master(c.ml ?? 0) } : { exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) }) };
   };
   // Topo de cada medidor.
-  const tops = c => { const s = status(c); return { life: c.life, mana: c.mana, sd: s.sd }; };
+  const tops = c => { const s = status(c); return { life: s.life, mana: s.mana, sd: s.sd }; };
   return { status, tops, marks, exp };
 }

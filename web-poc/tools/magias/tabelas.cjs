@@ -13,6 +13,7 @@ module.exports = () => {
   const go = (f, limit) => {
     const e = new Emu(); e.limit = limit; const str = a => { let s = ''; for (let c; c = e.r8(a++);) s += String.fromCharCode(c); return s; }, H = e.hooks;
     H[MODEL] = E => { const [t, d, n, i] = [0, 1, 2, 3].map(k => E.arg(k)); if (!models.has(t)) models.set(t, (str(d) + str(n) + (i < 0 ? '' : i < 10 ? '0' + i : i)).replace(/^Data\\/i, '').replace(/\\/g, '/')); return 0; };
+    H[0x69e4d2] = E => { let k = 2; const s = str(E.arg(1)).replace(/%(0?)(\d*)([dis])/g, (_, z, w, c) => { const v = E.arg(k++); return (c === 's' ? str(v) : String(v | 0)).padStart(+w || 0, z || ' '); }); for (let i = 0; i <= s.length; i++) E.w8(E.arg(0) + i, s.charCodeAt(i) || 0); return s.length; }; // sprintf dos nomes numerados
     H[MODELTEX] = () => 0; H[0x172e900] = E => { E.r[4] -= E.r[0]; }; H[TEXTURE] = E => { const x = E.arg(0), y = E.arg(1), [id, s] = x > 0x100000 ? [y, x] : [x, y]; if (s > 0x400000 && !images.has(id)) images.set(id, str(s).replace(/\\/g, '/')); return 1; };
     try { e.run(f, [0, 0, 0, 0]); } catch { /* o carregador para em algo da tela; o que já leu vale */ }
   };

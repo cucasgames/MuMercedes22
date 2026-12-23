@@ -29,7 +29,10 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/shop.mjs      # lojas: conversa, preço, compra e venda
     node tests/combat.mjs    # combate: golpes, dano, morte, nível, revide e volta
     node tests/drops.mjs     # itens no chão, poções e atalhos
-    node tests/magic.mjs     # magias: barra, teclas, lista e foto de cada efeito (SO=5,9 escolhe quais)
+    node tests/magic.mjs     # magias: barra, teclas, lista e foto de cada efeito (SO=5,9 escolhe quais; LOTE=1/8 a 8/8 testa as outras 159, por classe)
+    node tests/buffs.mjs     # ajudas e males na página
+    node tests/tree.mjs 1    # árvores da 3ª e da 4ª classe (o número é a classe)
+    node tests/cards.mjs 1   # cartas da 5ª classe (no jogo, /teste cartas dá os materiais)
     node tests/character.mjs # janela do personagem: valores, pontos e fotos (0, 4... escolhe a classe)
     node tools/conferir-itens.mjs # compara os itens do cliente com os do servidor
     node tests/colors.mjs    # brilho por conjunto e capas

@@ -40,6 +40,8 @@ export function loadItems(dataDir, clientData) {
   };
   // Poder mágico da arma no nível dela (CItem::Convert); no excelente soma um quarto do valor pelo nível do item.
   const power = it => { const d = defs.get(it.id); if (!d.pow) return 0; return grown(d.pow + (it.exc && d.drop ? Math.trunc(d.pow * 25 / d.drop) + 5 : 0), it.lv); };
+  // Desenho de cada carta da 5ª classe: última coluna do particlebook.txt do cliente. Igual ao AbilityCardBook.xml do servidor, conferido carta por carta.
+  const icons = new Map(openLang(path.dirname(clientData)).read('particlebook.txt').toString('latin1').split('\n').map(l => l.trim().split(/\s+/).map(Number)).filter(v => v.length >= 21).map(v => [[id(v[0], v[1]), v[2] & 255, v[3] & 255].join(), v[20]]));
   const bag = char => Object.fromEntries(Object.entries(char.items).map(([p, it]) => [p, view(it)]));
   const make = a => { const d = defs.get(id(+(a.Cat ?? 0), +a.Index)); if (!d) return null; const lv = n(a.Level); return { id: d.id, lv, skill: n(a.Skill), luck: n(a.Luck), opt: n(a.Option), dur: n(a.Durability) || durability(d, lv) }; };
 
@@ -90,5 +92,5 @@ export function loadItems(dataDir, clientData) {
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
   const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 1; it.dur = durability(defs.get(it.id), it.lv, it); } } };
-  return { defs, durability, fade, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
+  return { defs, icons, durability, fade, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell };
 }

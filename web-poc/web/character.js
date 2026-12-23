@@ -23,7 +23,7 @@ const NAME = {
 };
 const plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), paint = (t, c) => `<font color='${COLORS[c]}'>${plain(t)}</font><br>`;
 
-export async function character({ cli, S, system, changed }) {
+export async function character({ cli, S, system, changed, branches }) {
   const win = S.blank(S.root, 'ficha', 998); let wake; const born = new Promise(r => { wake = r; });
   let frame = null, rows = [], fixed = {}, data = null, open = false, size = '', last = 0; const shown = new Map(), ask = (...b) => cli.withBytes(new Uint8Array(b), (p, n) => cli.m._poc_send(p, n)), send = (f, ...a) => call(get(frame.o, f), frame.o, ...a.map(lift));
   // Valor e bônus de uma linha. Zero vira "-", como no original.
@@ -44,7 +44,7 @@ export async function character({ cli, S, system, changed }) {
       if (name === 'UIInit' && a[0] === ID) { wake(); return true; } if (!open) return false;
       if (name === 'onClickButton') { const now = performance.now(); if (STAT[a[0]] !== undefined && data?.points && now - last >= PAUSE) { last = now; ask(17, STAT[a[0]]); } return true; }
       if (name === 'CloseWindow' && S.inside(win, win.world(), ...S.mouse)) { toggle(false); return true; }
-      if (name === 'onClickbtnElementalInfo') return true; const tree = { onClickbtnMasterSkillTree: '3ª', OnClick4thSkillTree: '4ª', OnClick5thSkillTree: '5ª' }[name]; if (tree) { system(`Árvore de magias da ${tree} classe: ainda não existe na versão web.`); return true; } return false;
+      if (name === 'onClickbtnElementalInfo') return true; const tree = { onClickbtnMasterSkillTree: '3ª', OnClick4thSkillTree: '4ª', OnClick5thSkillTree: '5ª' }[name]; if (tree) { if (!branches) system(`Árvore de magias da ${tree} classe: ainda não existe na versão web.`); else branches(parseInt(tree)); return true; } return false;
     },
     // Entrada no jogo: d é a resposta do servidor.
     show(d) { rows = d.sheet; data = { points: d.status.points, values: {} }; fixed = { 1: [titleOf(d.who)], 4: [d.server] }; send('SetCharacterName', plain(d.status.name)); build(); },

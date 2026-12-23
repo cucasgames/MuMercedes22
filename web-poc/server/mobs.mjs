@@ -17,7 +17,7 @@ export const isNpc = n => NPCS.has(n), isTrap = n => (n >= 100 && n <= 110) || n
 export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs que mudam de mapa, postos por fora
   const block = new RegExp(`<Map Number="${map}"[^>]*>([\\s\\S]*?)</Map>`).exec(read(dataDir, 'Monsters/MonsterSpawn.xml'));
   const info = new Map([...read(dataDir, 'Monsters/MonsterList.xml').matchAll(/<Monster [^>]*>/g)].map(m => { const a = attrs(m[0]); return [+a.Index, a]; }));
-  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
+  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, extra: +a.ExtraDefense || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
   const list = [], taken = new Uint8Array(65536);
   const add = (n, x, y, dir, dist) => {
     if (away.has(n)) return; const a = info.get(n) ?? {}; taken[y * 256 + x]++;
@@ -44,7 +44,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   // Emotion 1 de gObjMonsterBaseAct: bate se alcança; senão anda até perto do alvo. Devolve false quando desiste.
   function chase(m, now, hit) {
     const p = m.prey; if (!fair(p) || --m.count < 0) return m.prey = null, false; const d = far(m, p);
-    if (d <= m.reach) { if (!clear(m, p)) { m.prey = null; m.next = now + 500; return true; } if (m.x !== p.x || m.y !== p.y) m.dir = dirOf(Math.sign(p.x - m.x), Math.sign(p.y - m.y)); m.next = now + m.pace; hit(m, p); return true; }
+    if (d <= m.reach) { if (!clear(m, p)) { m.prey = null; m.next = now + 500; return true; } if (m.x !== p.x || m.y !== p.y) m.dir = dirOf(Math.sign(p.x - m.x), Math.sign(p.y - m.y)); m.next = now + m.pace + (m.buffs?.[278]?.lag ?? 0); hit(m, p); return true; }
     let best = null, near = 1e9; for (let y = p.y - m.reach; y <= p.y + m.reach; y++) for (let x = p.x - m.reach; x <= p.x + m.reach; x++) { if (x < 0 || y < 0 || x > 255 || y > 255 || world.attr(x, y) & 15 || taken[y * 256 + x] || (x === p.x && y === p.y) || Math.trunc(Math.hypot(x - p.x, y - p.y)) > m.reach) continue; const k = Math.hypot(x - m.x, y - m.y); if (k < near) { near = k; best = [x, y]; } }
     const way = best && findPath(world, m.x, m.y, ...best, 500, open); m.next = now + 400; if (!way?.length || way.length > 14) return true; claim(m, ...best); m.path = way; m.next = now; return true;
   }
