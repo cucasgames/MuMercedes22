@@ -27,6 +27,8 @@ export function lacks(it, who) {
   const either = (it.ka === 14 && it.kb === 1) || ((it.ka === 18 || it.ka === 47) && it.kb === 15); // força OU energia
   if (either && (!o.str || !o.ene)) { delete o.str; delete o.ene; } return o;
 }
+// Dois retângulos de casas se tocam?
+export const clash = (x, y, w, h, a, b, c, d) => x < a + c && a < x + w && y < b + d && b < y + h;
 // bag: casa -> item. Devolve '' se o item da casa from pode ir para to, ou o motivo.
 export function refusal(bag, from, to, who) {
   const it = bag[from]; if (!it) return 'vazio'; if (from === to) return 'mesma casa';

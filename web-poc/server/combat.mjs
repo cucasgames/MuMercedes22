@@ -52,7 +52,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
 
   // Números do personagem com o que ele veste. Item com requisito não cumprido não conta (m_IsValidItem).
   function stats(c) {
-    const worn = Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; });
+    const worn = Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it), f = Math.fround(items.fade(it.dur, v.max)); if (f) { v.dmg = v.dmg.map(n => n - int(n * f)); v.def -= int(v.def * f); v.block -= int(v.block * f); } return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; });
     const group = v => v ? v.id >> 9 : -1, [right, left] = worn, bow = [right, left].some(v => v && (v.kb === BOW || v.kb === CROSSBOW)), raw = [c.str, c.agi, c.vit, c.ene];
     const name = c.cls === 2 && bow ? 'ElfWithBow' : NAMES[c.cls]; let [minL, minR, maxL, maxR] = C[name + 'DamageCalc'](...raw, c.cls === 4 ? c.cmd : 0).map(int);
     const plus = v => (v.opt ?? 0) * 4, wing = worn[7] && WING_DAMAGE.has(worn[7].id) ? plus(worn[7]) : 0; minL += wing; minR += wing; maxL += wing; maxR += wing;

@@ -3,15 +3,19 @@
 import { call, get, lift, path } from './avm1.js';
 import { font } from './gfx.js';
 import { groupOf } from './hotkeys.js';
+import { tga } from './images.js';
 import { BAG, BAG_END, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal, ROWS, typeOf } from './rules.js';
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
 const TEXT = { Title: 'Inventário', Zen: '0', Ruud: '0', PrivateStore: 'Loja', ExtensionBag: 'Expandir', Repair: 'Consertar', Disassemble: 'Desmontar', Divide: 'Dividir', Bundle: 'Juntar', Artifact: 'Artefato' };
-const NOT_YET = { onClickbtnPrivateStore: 'Loja pessoal', onClickbtnExtensionBag: 'Expansão do inventário', onClickbtnRepair: 'Conserto', onClickbtnDisassemble: 'Desmontar itens', onClickbtnDivide: 'Dividir itens', onClickbtnBundle: 'Juntar itens', onClickArtifact: 'Artefatos' };
+const NOT_YET = { onClickbtnPrivateStore: 'Loja pessoal', onClickbtnExtensionBag: 'Expansão do inventário', onClickbtnDisassemble: 'Desmontar itens', onClickbtnDivide: 'Dividir itens', onClickbtnBundle: 'Juntar itens', onClickArtifact: 'Artefatos' };
 // Casas do corpo: a tela numera pentagrama e brincos de 12 a 14; o servidor, de 236 a 238.
 const EQUIP = { 12: 236, 13: 237, 14: 238 }, toPlace = i => EQUIP[i] ?? i, toSlot = p => p >= 236 ? p - 224 : p;
 const VACANT = 1, FITS = 2, HELD = 3, UNDER = 4, BLOCKED = 5; // quadros de cada casa
 const WHY = { classe: 'Sua classe não pode usar este item.', requisito: 'Você ainda não atende aos requisitos deste item.', 'duas mãos': 'Uma arma de duas mãos precisa das duas mãos livres.', 'só um': 'Só é possível usar um destes por vez.' };
+
+// CursorRepair.OZT vira o ponteiro da página, uma vez.
+let hammered = false; async function hammer({ load }) { if (hammered) return; hammered = true; try { const t = tga((await load('/assets/Interface/CursorRepair.OZT')).bytes.subarray(4)), c = new OffscreenCanvas(t.w, t.h); c.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); document.documentElement.style.setProperty('--martelo', `url(${URL.createObjectURL(await c.convertToBlob())}) 4 4, pointer`); } catch (e) { console.warn('ponteiro do conserto', e); } }
 
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
 const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
@@ -33,6 +37,8 @@ export function describe(it, who, classes, price = '') {
   return out.join('');
 }
 
+// Preço do conserto na dica: no ferreiro, ou pela mochila, que custa mais.
+const fee = (it, own) => it.mend ? `Conserto: ${it.mend[own ? 1 : 0].toLocaleString('en-US')} zen` : it.max > 1 && it.dur >= it.max ? 'Está inteiro' : 'Este item não pode ser consertado';
 export async function inventory({ cli, S, system, store, use, changed }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
@@ -82,7 +88,7 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   function locate() { const [x, y] = local(...S.mouse), c = Math.floor((x - GRID[0]) / CELL), r = Math.floor((y - GRID[1]) / CELL); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) return BAG + r * COLS + c; for (const [p, [a, b, w, h]] of rects) if (x >= a && y >= b && x < a + w && y < b + h) return p; return null; }
 
   // ---- pegar e soltar
-  const hint = p => { const it = p === null ? null : bag[p]; if (!it || held) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = home.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes, !store()?.open || !isBag(p) ? '' : it.sell === null ? 'Este item não pode ser vendido aqui' : `Preço de venda: ${it.sell.toLocaleString('en-US')} zen`)); };
+  const hint = p => { const it = p === null ? null : bag[p]; if (!it || held) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = home.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes, mending ? fee(it, !smith()) : !store()?.open || !isBag(p) ? '' : it.sell === null ? 'Este item não pode ser vendido aqui' : `Preço de venda: ${it.sell.toLocaleString('en-US')} zen`)); };
   const under = p => isBag(p) ? (h => h < 0 ? null : h)(holder(p)) : bag[p] ? p : null;
   let lit = null; const light = p => { if (p === lit) return; const e = icons.get(lit); if (e && e.kind >= 0 && e.turn !== null) paint(e); lit = p; hint(p); };
   function lift_(p) { const it = bag[p], r = isBag(p) ? area(p, it) : [0, 0, it.w * CELL, it.h * CELL]; light(null); held = { from: p, it, icon: make(carry, 'item', 1, it, [0, 0, r[2], r[3]]) }; held.w = r[2]; held.h = r[3]; moved = false; from = [...S.mouse]; follow(); sync(); }
@@ -96,9 +102,13 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   const JEWELS = [14 * 512 + 13, 14 * 512 + 14, 14 * 512 + 16];
   function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
   function drop() { if (waiting || apply()) return; const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
-  function click(p) { if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
+  function click(p) { if (mending) { const at = under(p); if (at !== null) tellFix(at); return; } if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
+  // Modo de conserto: cada clique conserta um item. O ponteiro vira o martelo do cliente.
+  let mending = false; const smith = () => !!store()?.smith, tellFix = at => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify({ k: 'fix', ...(at !== undefined && { at }) })), (p, n) => cli.m._poc_send(p, n));
+  function mend(on = !mending) { if (on === mending) return false; mending = on; if (on) release(); document.body.classList.toggle('conserto', on); hammer(cli); if (on) system('Conserto: clique no item. Clique de novo no botão para parar.'); return true; }
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
+    if (mending) return void mend(false);
     if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null);
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
@@ -110,7 +120,7 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   const external = (name, ...a) => {
     const m = /^(EQUIP)?requestItemSlot(\w+)$/.exec(name); if (m) { const f = slot[m[2]]; if (f && open) f(m[1] ? toPlace(a[0]) : a[0] + BAG); return true; }
     if (name === 'EQUIPrequestSlotInfo') rects.set(toPlace(a[4]), a.slice(0, 4)); else if (name === 'UIInit') { if (++ready === 2) wake(); }
-    else if (name === 'CloseWindow') toggle(false); else if (NOT_YET[name]) system(`${NOT_YET[name]}: ainda não existe na versão web.`);
+    else if (name === 'CloseWindow') toggle(false); else if (name === 'onClickbtnRepair') mend(); else if (NOT_YET[name]) system(`${NOT_YET[name]}: ainda não existe na versão web.`);
     else return /^(TweenTimeSet|request|Appear|Leave|RollO|On|on(Over|Click)Coin|OffDrag)/.test(name); return true;
   };
   const start = async () => {
@@ -120,11 +130,14 @@ export async function inventory({ cli, S, system, store, use, changed }) {
   };
   function fit() { const k = `${S.w}x${S.h}x${S.scale}`; if (k === size) return; size = k; send(frame.o, 'SetScale', S.h < 768 ? 83 : 100); send(frame.o, 'SetWindowSize', S.w, S.h); send(tip.o, 'SetWindowSize', S.w, S.h); for (const e of icons.values()) if (e.kind >= 0) paint(e); }
   function toggle(on = !open) {
-    if (on === open || (on && !who)) return; if (!on) { light(null); release(); over = null; } open = on; win.o._visible = on; send(frame.o, 'SetVisible', on); painted.clear(); if (on) { size = ''; fit(); } sync(); S.move(...S.mouse);
+    if (on === open || (on && !who)) return; if (!on) { mend(false); light(null); release(); over = null; } open = on; win.o._visible = on; send(frame.o, 'SetVisible', on); painted.clear(); if (on) { size = ''; fit(); } sync(); S.move(...S.mouse);
   }
   return {
     external, start, toggle, release, get open() { return open; }, get held() { return held; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = home.world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
+    mend, tellFix, get mending() { return mending; }, get total() { return Object.values(bag).reduce((t, it) => t + (it.mend?.[smith() ? 0 : 1] ?? 0), 0); },
+    // Casa da mochila em que um item vindo de fora cairia, ou nulo fora dela.
+    aim(it) { if (!open) return null; const [x, y] = local(...S.mouse); if (x < GRID[0] || y < GRID[1] || x > GRID[0] + COLS * CELL || y > GRID[1] + ROWS * CELL) return null; const at = (v, g, n, max) => Math.max(0, Math.min(max - n, Math.round((v - g) / CELL - n / 2))); return BAG + at(y, GRID[1], it.h, ROWS) * COLS + at(x, GRID[0], it.w, COLS); },
     make, paint, width: () => S.w - home.world()[4], tip(html, r, node) { if (!html) return send(tip.o, 'SetInfoPopupClose'); const m = node.world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], html); },
     get zen() { return zen; }, get who() { return who; }, get classes() { return classes; }, lend(l) { const n = new Set(l); if (n.size === lent.size && [...n].every(p => lent.has(p))) return; lent = n; if (who) sync(); }, // itens que estão na máquina do Chaos
     show(data) { bag = { ...data.items }; who = data.who; classes = data.classes; waiting = null; send(frame.o, 'SetZenText', (zen = data.zen).toLocaleString('en-US')); send(frame.o, 'SetRuudText', data.ruud.toLocaleString('en-US')); send(frame.o, 'SetRageFighter', who.cls === 6); send(frame.o, 'SetMagicGladiator', who.cls === 3); send(frame.o, 'SetGhostKnight', who.cls === 13); },

@@ -17,7 +17,7 @@ export const isNpc = n => NPCS.has(n), isTrap = n => (n >= 100 && n <= 110) || n
 export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs que mudam de mapa, postos por fora
   const block = new RegExp(`<Map Number="${map}"[^>]*>([\\s\\S]*?)</Map>`).exec(read(dataDir, 'Monsters/MonsterSpawn.xml'));
   const info = new Map([...read(dataDir, 'Monsters/MonsterList.xml').matchAll(/<Monster [^>]*>/g)].map(m => { const a = attrs(m[0]); return [+a.Index, a]; }));
-  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
+  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, expLevel: +a.ExpLevel || 0 }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
   const list = [], taken = new Uint8Array(65536);
   const add = (n, x, y, dir, dist) => {
     if (away.has(n)) return; const a = info.get(n) ?? {}; taken[y * 256 + x]++;

@@ -1,12 +1,13 @@
 // Grupo, duelo, guilda e a janela de comandos: as telas GFx originais PartyFrame, CommandWindow, Duel, GuildCreateFrame, GuildInfoFrame e GuildPosition, mais a pergunta de sim ou não de Popups.
 // Quem decide tudo é o servidor. No jogo original escolhe-se a ação na janela de comandos (tecla D) e depois clica-se na pessoa; aqui também.
 import { call, get, lift, path } from './avm1.js';
+import { field } from './field.js';
 const IDS = { party: 'g_mcPartyFrame', command: 'g_mcCommandWindow', duel: 'g_mcDuel', create: 'g_mcGuildCreate', guild: 'g_mcGuildInfo', rank: 'g_mcGuildPosition' }, FILES = { party: 'PartyFrame', command: 'CommandWindow', duel: 'Duel', create: 'GuildCreateFrame', guild: 'GuildInfoFrame', rank: 'GuildPosition' };
 const NONE = 9; // alinhamento da janela: 9 no main.exe para estas telas; a posição vem do próprio filme
 export const PK = ['#96FFF0', '#568CEE', '#8CB1EE', '#FFDC00', '#FF9600', '#FF4400', '#FF0000']; // cor do nome por situação: 0x009EF325
-const GUILD = '#C8FF00', GREEN = '#32e286', PARTY = 5, CLAN = 6, RANKS = { 128: 'Mestre', 64: 'Assistente', 32: 'M. de batalha', 0: 'Membro' };
-const LATER = { Trade: 'Troca entre jogadores', Purchase: 'Compra em loja pessoal', Whisper: 'Sussurro', GuildUnion: 'Aliança de guildas', RivalOn: 'Guilda rival', RivalOff: 'Guilda rival', AddFriend: 'Lista de amigos', Follow: 'Seguir' };
-const ACTIONS = { Party: ['party', 'Clique na pessoa que você quer convidar para o grupo.'], Guild: ['join', 'Clique em quem lidera a guilda em que você quer entrar.'], Duel: ['duel', 'Clique na pessoa que você quer desafiar.'] };
+const GUILD = '#C8FF00', GREEN = '#32e286', WHISPER = 2, PARTY = 5, CLAN = 6, RANKS = { 128: 'Mestre', 64: 'Assistente', 32: 'M. de batalha', 0: 'Membro' };
+const LATER = { Purchase: 'Compra em loja pessoal', GuildUnion: 'Aliança de guildas', RivalOn: 'Guilda rival', RivalOff: 'Guilda rival', Follow: 'Seguir' };
+const ACTIONS = { Trade: ['trade', 'Clique na pessoa com quem você quer trocar.'], Party: ['party', 'Clique na pessoa que você quer convidar para o grupo.'], Guild: ['join', 'Clique em quem lidera a guilda em que você quer entrar.'], Duel: ['duel', 'Clique na pessoa que você quer desafiar.'], AddFriend: ['fadd', 'Clique na pessoa que você quer na sua lista de amigos.'], Whisper: ['whisper', 'Clique na pessoa com quem você quer falar em particular.'] };
 // Na tela o quadro 1 da paleta é o quadrado vazio; guardado, o vazio é 0.
 const plain = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), palette = hex => [...hex].map(c => parseInt(c, 16) + 1).join(','), hexed = s => String(s).split(',').slice(0, 64).map(n => (Math.max(0, Math.min(15, (Number(n) || 1) - 1))).toString(16)).join('').padEnd(64, '0');
 
@@ -22,8 +23,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   function withdraw() { asking++; const p = popup(), box = get(p, '_curPopup'); if (box) { box._visible = false; call(get(p, 'clearPopup'), p); } show('duel', false); }
   // Senha da conta: um campo do navegador, que esconde o que se digita. No original é uma tela própria.
   function secret(title, done) {
-    document.getElementById('senha')?.remove(); const f = document.createElement('form'); f.id = 'senha'; const t = document.createElement('p'), i = Object.assign(document.createElement('input'), { type: 'password', maxLength: 20, autocomplete: 'off', placeholder: 'Senha da conta' }), ok = Object.assign(document.createElement('button'), { textContent: 'Confirmar' }), no = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancelar', onclick: () => f.remove() });
-    t.textContent = title; i.setAttribute('aria-label', 'Senha da conta'); f.append(t, i, ok, no); f.onsubmit = e => { e.preventDefault(); const v = i.value; f.remove(); if (v) done(v); }; f.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') f.remove(); }; document.body.append(f); i.focus();
+    field({ title, label: 'Senha da conta', type: 'password' }, done);
   }
 
   // ---- nome sobre a cabeça: cor da situação de PK e nome da guilda
@@ -48,7 +48,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   function packet(d) {
     if (d.k === 'mark') { marks.set(d.id, d); dress(d.id); return true; } if (d.k === 'party') { party(d); return true; } if (d.k === 'partyhp') { state(d.l); return true; } if (d.k === 'duel') { duel(d); return true; }
     if (d.k === 'ask') { if (d.title === 'Duelo') { send('duel', 'SetDuelInfo', 'Duelo', 0, d.text); show('duel'); play('iDuelWindow'); } else question(d.title, d.text, ok => ask({ k: 'answer', ok })); return true; } if (d.k === 'asked') { withdraw(); return true; }
-    if (d.k === 'say') { hud('chat', 'AddChatInfo', { type: d.kind === 'party' ? PARTY : CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }
+    if (d.k === 'say') { hud('chat', 'AddChatInfo', { type: d.kind === 'whisper' ? WHISPER : d.kind === 'party' ? PARTY : CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }
     if (d.k === 'guild') { clan = d.g; rank = d.rank; if (open.guild) guild(); if (!clan) show('rank', false); return true; } if (d.k === 'guildnotice') { if (d.text) { hud('hudNotice', 'addText', `<font color='${GUILD}'>${plain(d.text)}</font><br>`); system('Aviso da guilda: ' + d.text); } return true; }
     if (d.k === 'guildnew') { send('create', 'ClearText'); send('create', 'SetGuildMasterName', names.get(me()) ?? ''); send('create', 'SetBtnFlagTradeVisible', false); send('create', 'ShowGuildCreateInfo'); show('create'); return true; }
     if (d.k === 'guildcheck') { if (d.ok) send('create', 'ShowGuildCreateCheck'); return true; } if (d.k === 'guildmade') { show('create', false); return true; } return false;
@@ -60,7 +60,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
     lock() { always = !always; system(always ? 'Ataque a jogadores ligado: não é preciso segurar CTRL.' : 'Ataque a jogadores desligado: segure CTRL para atacar.'); }, hostile: (id, ctrl) => ctrl || always || id === foe || map()?.map >= 18 && map()?.map <= 23 || map()?.map === 53, // Chaos Castle
    
     // Clique em outra pessoa: cumpre a ação escolhida na janela de comandos.
-    choose(id) { if (!chosen) return false; ask({ k: chosen, id }); chosen = null; send('command', 'ResetButton'); return true; },
+    choose(id) { if (!chosen) return false; const name = names.get(id) ?? ''; if (chosen === 'whisper') hud('chat', 'SetWhisper', name); else ask(chosen === 'fadd' ? { k: chosen, name } : { k: chosen, id }); chosen = null; send('command', 'ResetButton'); return true; },
     async start() {
       for (const k of Object.keys(IDS)) { await S.load(FILES[k], win[k], null); await born[k]; const o = path(IDS[k], win[k].o); if (!o) throw new Error('tela sem ' + IDS[k]); frame[k] = [...S.live].find(c => c.o === o); S.root.o[IDS[k]] = o; win[k].o._visible = false; send(k, 'SetAlign', NONE); send(k, 'SetVisible', false); }
       send('party', 'InitText', { Title: 'Grupo', PartyMemberMove: 'Ir até a pessoa', CancelMandate: 'Cancelar', Mandate: 'Passar liderança' }); send('command', 'InitTitle', 'Comandos'); send('command', 'InitBtnText', 'Trocar', 'Comprar', 'Grupo', 'Sussurrar', 'Guilda', 'Aliança', 'Rivalizar', 'Fim da rivalidade', 'Amigo', 'Seguir', 'Duelo');

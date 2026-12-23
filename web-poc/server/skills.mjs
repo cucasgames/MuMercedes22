@@ -58,7 +58,7 @@ export function loadSkills(dataDir, items) {
   const scroll = i => BOOK.has(i);
   // Aumento do dano mágico dado pela arma, em %: GetWizardWeaponMagicRate.
   function rate(c) {
-    const [r, l] = [worn(c, 0), worn(c, 1)], pow = v => { const m = items.power(v); return int(m / 2) + v.lv * 2; }, staff = v => v && (v.kb === STAFF || v.kb === STAFF2);
+    const [r, l] = [worn(c, 0), worn(c, 1)], pow = v => { const m = items.power(v), n = int(m / 2) + v.lv * 2; return n - int(n * items.fade(v.dur, v.max)); }, staff = v => v && (v.kb === STAFF || v.kb === STAFF2);
     if (staff(r) && staff(l)) return r.kb === STAFF && l.kb === STAFF ? int((pow(r) + pow(l)) * 65 / 100) : (r.kb === STAFF ? int(pow(r) * 65 / 100) : pow(r)) + (l.kb === STAFF ? int(pow(l) * 65 / 100) : pow(l));
     let t = 0; if (r && [2, STAFF, 13, 78, 90, 115, STAFF2].includes(r.kb)) t += pow(r); if (l && ([89, 114].includes(l.kb) || [55, 56].includes(l.ka))) t += pow(l); return t;
   }

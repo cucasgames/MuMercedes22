@@ -4,7 +4,7 @@
  html,body{margin:0;height:100%;background:#17191f;color:#e8e6df;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
  canvas{width:100%;height:100%;display:block;touch-action:none}
  #jogo{position:fixed;inset:0;pointer-events:none} .magias{position:fixed;display:flex;flex-wrap:wrap;transform-origin:bottom left;z-index:3} .magias canvas{cursor:pointer;width:32px;height:38px} .magia-dica{position:fixed;white-space:pre;color:#fff;background:#000c;border:1px solid #665;padding:4px 7px;font:12px Arial,sans-serif;pointer-events:none;z-index:4} .magias[hidden],.magia-dica[hidden]{display:none}
- #escrita{position:fixed;border:0;padding:0;margin:0;background:none;outline:0;font-family:Arial,sans-serif}
+ #escrita{position:fixed;border:0;padding:0;margin:0;background:none;outline:0;resize:none;overflow:hidden;white-space:nowrap;font-family:Arial,sans-serif}
  #hud{position:fixed;left:12px;top:44px;background:#101217dd;border:1px solid #3a3d47;border-radius:6px;padding:10px 12px;max-width:min(330px,calc(100% - 48px))}
  h1{font-size:14px;margin:0 0 6px} pre{margin:0 0 8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
  select{font:inherit;background:#23262f;color:inherit;border:1px solid #4a4e5a;border-radius:4px;padding:3px 6px} small{color:#a9a69c}
@@ -19,13 +19,14 @@
  #ui .lista{width:237px} #ui .baixo{width:560px;height:40px;white-space:nowrap} #ui .marca{width:450px;height:277px;pointer-events:none}
  #ui .criar{width:692px;height:712px;pointer-events:none} #ui .criar :is(button,input){pointer-events:auto}
  #ui .aviso{text-align:center;color:#ddd;font-size:13px} #ui .aviso.erro{color:#ff8d6b} #ui .criar .aviso{text-align:left}
+ body.conserto canvas{cursor:var(--martelo,crosshair)!important}
  #senha{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:6;width:min(300px,90vw);box-sizing:border-box;padding:14px;background:#101217f2;border:1px solid #6b5a35;border-radius:4px;display:flex;flex-wrap:wrap;gap:8px} #senha p{margin:0;width:100%} #senha input{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;background:#1d2029;color:inherit;border:1px solid #4a4e5a} #senha button{flex:1;font:inherit;padding:6px;background:#2b2417;color:#e8d9b0;border:1px solid #6b5a35;cursor:pointer}
  #som{position:fixed;right:10px;bottom:10px;background:#101217aa;color:#c6c6c6;border:1px solid #3a3d47;border-radius:4px;font:12px system-ui;padding:4px 8px;cursor:pointer}
  #espera{position:fixed;inset:0;background:#000;color:#c6c6c6;text-shadow:0 1px 2px #000} #espera>*{position:absolute}
  #arte{inset:0 0 auto;width:100%;height:83.4%;object-fit:cover;object-position:top} #faixa{inset:auto 0 0;height:16.7%;background-size:50% 100%;background-repeat:no-repeat;background-position:0 0,100% 0}
  #trilho{position:absolute;left:9%;top:40%;width:82%;height:15%} #barra{height:100%;width:0;background:#8d8a90 0 0/100% 100%} #aviso{position:absolute;left:9%;right:9%;top:66%;text-align:center} [hidden]{display:none!important}
 </style>
-<canvas id="tela"></canvas><canvas id="jogo" hidden></canvas><input id="escrita" autocomplete="off" spellcheck="false" aria-label="Mensagem" hidden><div id="ui"></div><button id="som" type="button" hidden>Som ligado</button><div id="espera"><canvas id="arte" width="1280" height="735"></canvas><div id="faixa"><div id="trilho"><div id="barra" role="progressbar" aria-label="Carregando"></div></div><div id="aviso" role="status">Carregando…</div></div></div>
+<canvas id="tela"></canvas><canvas id="jogo" hidden></canvas><textarea id="escrita" autocomplete="off" spellcheck="false" aria-label="Mensagem" rows="1" hidden></textarea><div id="ui"></div><button id="som" type="button" hidden>Som ligado</button><div id="espera"><canvas id="arte" width="1280" height="735"></canvas><div id="faixa"><div id="trilho"><div id="barra" role="progressbar" aria-label="Carregando"></div></div><div id="aviso" role="status">Carregando…</div></div></div>
 <div id="hud" hidden><h1>PoC C++/WebAssembly</h1><pre id="dados">Carregando…</pre>
 <label>Figurantes <select id="turba"><option>0<option>50<option>200<option>500<option>900</select></label><br>
 <small>Clique anda ou ataca. Botão direito lança a magia. Botão do meio gira a câmera. Roda aproxima. </small><br><label>Mapa <input type="number" id="mundo" min="1" max="200" style="width:4.5em"></label> <label><input type="checkbox" id="colisao"> Mostrar colisão</label></div>
@@ -70,6 +71,7 @@ function draw(m, cli, extra) {
 try {
   const cli = window.cli = await boot(c, visit ? CAST : [], visit || 95, paint), m = cli.m; let ui, playing = false, drag = null, held = false;
   // HUD por cima do jogo. As telas do cliente são de 1024x768: em janela menor o conjunto encolhe por igual.
+  const long = n => !!n?.char?.multiline && n.h > 40; // campo de várias linhas
   let H = null, over = false, pointer = null; const J = $('jogo'), field = $('escrita'), at = e => [e.clientX / H.S.fit, e.clientY / H.S.fit], active = () => playing && H?.on;
   const place = () => {
     const w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio), S = H.S, k = Math.min(1, w / 1024, h / 600); if (S.fit === k && S.w === Math.round(w / k) && S.h === Math.round(h / k) && S.scale === r * k) return;
@@ -81,17 +83,17 @@ try {
     // Digitar usa um campo de verdade sobre o campo desenhado: acentos e teclado do celular funcionam.
     S.typing = n => {
       field.hidden = !n; S.hidden = n; S.dirty = true; if (!n) return field.blur(); const b = n.bounds(n.world(), null), k = S.fit;
-      Object.assign(field.style, { left: b[0] * k + 'px', top: b[1] * k + 'px', width: (b[2] - b[0]) * k + 'px', height: (b[3] - b[1]) * k + 'px', fontSize: n.fmt.size * (b[3] - b[1]) / n.h * k + 'px', color: '#fff' });
+      Object.assign(field.style, { left: b[0] * k + 'px', top: b[1] * k + 'px', width: (b[2] - b[0]) * k + 'px', height: (b[3] - b[1]) * k + 'px', fontSize: n.fmt.size * (b[3] - b[1]) / n.h * k + 'px', color: '#fff', lineHeight: long(n) ? '1.2' : (b[3] - b[1]) * k + 'px', whiteSpace: long(n) ? 'pre-wrap' : 'nowrap', overflowY: long(n) ? 'auto' : 'hidden' });
       field.maxLength = n.o.maxChars > 0 ? n.o.maxChars : 60; field.value = n.plain; field.focus();
     };
-    field.oninput = () => S.type(field.value);
+    field.oninput = () => { if (!long(S.focus) && field.value.includes('\n')) field.value = field.value.replace(/\n/g, ' '); S.type(field.value); };
     return H;
   })().catch(e => { window.telas = null; throw e; }));
   const key = (e, down) => {
-    if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && long(H.S.focus) && ['Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.key === 'Alt') { e.preventDefault(); if (down && !e.repeat) H.drops.toggle(); return; } // mostra ou esconde os nomes dos itens no chão
     if (e.key === 'F12' && down) { e.preventDefault(); if (!e.repeat) H.crowd.lock(); return; } if (e.ctrlKey || e.altKey || e.metaKey) return; if (['Tab', 'Enter', 'ArrowUp', 'ArrowDown', ' ', '/', "'"].includes(e.key)) e.preventDefault(); if (down && e.repeat && e.key === 'Enter') return;
-    if (e.key === 'Escape' && !field.hidden) { if (down) H.send('chat', 'CloseEditText'); return; }
+    if (e.key === 'Escape' && !field.hidden) { if (down) { H.send('chat', 'CloseEditText'); H.S.focusOn(null); } return; }
     if (down && !e.repeat && field.hidden) H.hotkey(e.keyCode); H.S.press(e.keyCode, down, e.key.length === 1 ? e.key.charCodeAt(0) : 0); if (!field.hidden && H.S.focus) field.value = H.S.focus.plain;
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { if (H) for (const k of [...H.S.keys]) H.S.press(k, false); });

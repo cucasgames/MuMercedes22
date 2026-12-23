@@ -1,6 +1,6 @@
 // Mostra o código AS2 de uma tela, para estudo. Uso: node tools/as2.mjs tela.raw [filtro de classe]
-import fs from 'node:fs'; import { parse } from '../web/swf.js'; import { decode } from '../web/avm1.js';
-const [file, want = ''] = process.argv.slice(2), mv = parse(new Uint8Array(fs.readFileSync(file)));
+import fs from 'node:fs'; import { inflate, parse } from '../web/swf.js'; import { decode } from '../web/avm1.js';
+const [file, want = ''] = process.argv.slice(2), mv = parse(await inflate(new Uint8Array(fs.readFileSync(file))));
 const BIN = { 0x0a: '+', 0x0b: '-', 0x0c: '*', 0x0d: '/', 0x0e: '==', 0x0f: '<', 0x10: '&&', 0x11: '||', 0x13: 'eq', 0x21: '.', 0x29: 'lt', 0x3f: '%', 0x47: '+', 0x48: '<', 0x49: '==', 0x54: 'instanceof', 0x60: '&', 0x61: '|', 0x62: '^', 0x63: '<<', 0x64: '>>', 0x65: '>>>', 0x66: '===', 0x67: '>', 0x68: 'gt' };
 const PROPS = ['_x', '_y', '_xscale', '_yscale', '_currentframe', '_totalframes', '_alpha', '_visible', '_width', '_height', '_rotation', '_target', '_framesloaded', '_name', '_droptarget', '_url', '_highquality', '_focusrect', '_soundbuftime', '_quality', '_xmouse', '_ymouse'];
 function show(ins, ind, regs = {}) {
