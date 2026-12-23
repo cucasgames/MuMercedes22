@@ -62,7 +62,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   // ---- poções
   const rate = k => common(k), HEAL = ['AppleRecRate', 'SmallHealingPotionRecRate', 'HealingPotionRecRate', 'LargeHealingPotionRecRate'].map(rate), MANA = ['Small', '', 'Large'].map(s => rate(s + 'ManaPotionRecRate')), SD = ['Small', '', 'Large'].map(s => rate(s + 'SDPotionRecRate'));
   const BOTH = ['Small', '', 'Large'].map(s => [rate(s + 'ComplexPotionShieldRecRate'), rate(s + 'ComplexPotionHPRecRate')]), MORE = rate('HealPotionsRecBonus'), MORE_MANA = rate('ManaPotionsRecBonus');
-  const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : null;
+  const ELITE = [rate('EliteHealingPotionRecRate'), rate('EliteManaPotionRecRate')];
+  const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : i === id(14, 70) ? 'elitehp' : i === id(14, 71) ? 'elitemp' : null;
   // p: jogador no mundo (hp, mp, sd atuais e fill, o que ainda falta entrar); max: { life, mana, sd }. Devolve false se não bebeu.
   function drink(p, it, max, now) {
     const lame = p.buffs?.[240] ? 10 : 1, f = family(it.id); if (!f || now - (p.drank[f] ?? 0) < 100) return false; p.drank[f] = now; const i = it.id & 511, value = items.defs.get(it.id).value;
@@ -72,6 +73,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
       if (i === 0 && it.lv < 2) { const rest = p.fill.hp?.left ?? 0; p.hp = Math.min(max.life, p.hp + int((rest + t) / lame)); p.fill.hp = null; } // a maçã entra toda na hora
       else pour('hp', max.life, t, it.lv === 1 ? 2 : 3);
     } else if (f === 'mp') p.mp = Math.min(max.mana, p.mp + int((Math.max(0, value * 10 - it.lv) + int(max.mana * (MANA[i - 4] + (it.lv > 0 ? MORE_MANA : 0)) / 100)) / lame));
+    else if (f === 'elitehp') p.hp = Math.min(max.life, p.hp + int(max.life * ELITE[0] / 100 / lame)); // gObjUseElitePotion: entra toda na hora
+    else if (f === 'elitemp') p.mp = Math.min(max.mana, p.mp + int(max.mana * ELITE[1] / 100 / lame));
     else if (f === 'sd') pour('sd', max.sd, int(max.sd * SD[i - 35] / 100), 2);
     else if (f === 'both') { pour('sd', max.sd, int(max.sd * BOTH[i - 38][0] / 100), 4); pour('hp', max.life, int(int(max.life) * BOTH[i - 38][1] / 100), 4); }
     return true;

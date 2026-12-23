@@ -114,5 +114,5 @@ export function loadQuests(dataDir, clientData, { maps, items, events, players, 
     // Quem criou a sala saindo, ela fecha e os outros voltam à entrada.
     r.left = p => { if (p !== owner || r.phase === 'end') return; r.phase = 'end'; later(0, () => { events.evict(r, z.lobby); events.close(r); }); }; return r;
   }
-  return { list, lines, zones, state, jobs, have, ready, refuse, cost, offer, talk, answer, go, shut, show, accept, finish, clear, promote, drop, slain, wants, owned };
+  return { list, lines, zones, state, jobs, have, ready, refuse, cost, offer, talk, answer, go, shut, show, accept, finish, clear, promote, drop, slain, wants, owned, monsters: Object.fromEntries(monsters) };
 }

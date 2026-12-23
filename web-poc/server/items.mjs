@@ -115,5 +115,5 @@ export function loadItems(dataDir, clientData) {
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
   const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; delete it.ext; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 5; it.dur = durability(defs.get(it.id), it.lv, it); } } };
-  return Object.assign(api, { defs, icons, base, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell });
+  return Object.assign(api, { defs, icons, base, make, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell });
 }

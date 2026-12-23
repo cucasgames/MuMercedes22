@@ -47,7 +47,7 @@ export function loadFriends(file, { accounts, players, tell, send, purse }) {
   function burn(p, ids) { const b = book(p.name), n = b.mails.length; b.mails = b.mails.filter(m => !ids.includes(m.id)); if (b.mails.length !== n) { save(); mails(p); } }
 
   return {
-    data, online, real, whisper,
+    data, online, real, whisper, mutual: (a, b) => !!data[a]?.list.includes(b) && !!data[b]?.list.includes(a),
     ask(p, d) {
       const name = typeof d.name === 'string' ? d.name.slice(0, 10) : ''; if (d.k === 'whisper') return whisper(p, name, d.t); if (total(p.char) < FRIEND_LEVEL) return tell(p, `Amigos e cartas funcionam a partir do nível ${FRIEND_LEVEL}.`);
       if (d.k === 'friends') { list(p); mails(p); next(p); } else if (d.k === 'fadd') add(p, name); else if (d.k === 'fans') answer(p, name, d.ok === true); else if (d.k === 'fdel') drop(p, name); else if (d.k === 'ftalk') talk(p, name, d.t);

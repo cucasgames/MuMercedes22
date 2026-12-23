@@ -741,3 +741,40 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Mouse nas telas.** Um desenho sem função deixou de impedir o clique no botão que está atrás dele, na mesma janela, como no Flash. Uma janela continua cobrindo a de trás.
 
 **Provas.** `tests/muun.test.mjs` e `tests/muun.mjs`.
+
+## 28. Etapa 7 — missões e MU Helper
+
+### 28.1 Missões
+
+**Conferido nos dois lados.** O cliente e o servidor têm as mesmas 484 missões comuns e 186 missões guia. Só o teto de nível difere (1700 no servidor, 1800 no cliente): vale o servidor.
+
+**O que funciona.**
+- Conversa com o NPC, janela da tecla **T** com seis abas e resumo no canto, nas telas originais (`NpcQuestProgress`, `MyQuestInfo` e `winQuestSummary`).
+- Aceitar, desistir, cumprir e receber o prêmio: derrotar monstros, levar itens, falar com alguém, chegar a um lugar, subir de nível e entrar em eventos.
+- O botão "ir" leva ao mapa certo e a pessoa caminha até o ponto. A caminhada é feita pelo nosso servidor.
+
+**Limites declarados.** As falas estão em inglês, como no cliente. As missões de Gens esperam a etapa 9. A missão 1 está desligada nos arquivos do servidor. O NPC 257 abre direto a lista de missões; o original mostra antes um diálogo com opções. O Chaos Castle conta também para quem perde.
+
+### 28.2 MU Helper
+
+**De onde vieram as regras.** Custo, nível e tempo: `MuHelper.xml` e `gObjMuBotPayForUse`. Comportamento: `OfflineLevelling.cpp`, o caçador do próprio servidor, que lê as mesmas opções. Opções e posições: as telas `MacroMain` e `MacroSub` do cliente.
+
+**O que funciona.**
+- Tecla **Z** abre as opções; **Home** ou o botão do alto liga e desliga. A tela guarda tudo no personagem.
+- Exige nível 80 e campo aberto. Cobra zen a cada 5 minutos (nível × 7 × a taxa da faixa, de 1 a 5) e para com 1000 minutos de uso ou quando o zen não basta.
+- Caça no alcance escolhido, contado do ponto de partida, com magia básica, duas magias com regra (por tempo ou por quantidade de monstros), combo do cavaleiro e golpe comum.
+- Bebe poção de vida e de mana, cura, mantém ajudas, ajuda e cura o grupo, conserta itens, cuida do MUUN e do Guardião, volta ao ponto e aceita grupo de amigos e da guild.
+- Recolhe tudo ou só o escolhido: joias, conjuntos, excelentes, zen, MUUN e até 12 nomes.
+- As poções de elite `14,70` e `14,71` passaram a funcionar, com os valores de `Common.ini`.
+
+**Escolhido por nós.**
+- O ajudante roda **no servidor**; no jogo original ele roda no cliente e o servidor só cobra.
+- Os valores de quem nunca abriu a janela; não os achamos nos arquivos.
+- Andar por conta própria muda o centro da caça. "Alvo agrupado" escolhe quem tem mais vizinhos a até 2 casas.
+- "Aproximar" leva a pessoa a uma casa do alvo antes da magia: seguimos o texto da tela ("Use skills closely"), pois o servidor não lê essa opção.
+- Um monstro sem caminho é deixado de lado por 4 segundos, e um item que não coube, por 30.
+- Morrer, trocar de mapa, duelar ou entrar na área segura desliga. Com troca, baú ou loja aberta, ele espera.
+
+**Falta.** Itens de ajuda (as três casas da tela), o controle do corvo (a tela original esconde esse quadro), o Helper Plus e o registro de caça (tecla End). O Drain Life e o Bat Flock seguem as regras lidas, mas não têm teste próprio. Nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/missions.test.mjs`, `tests/missions.mjs`, `tests/helper.test.mjs` e `tests/helper.mjs`.

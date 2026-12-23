@@ -632,3 +632,11 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **Estados** `0x006E8461`: parado (1 chance em 500 por quadro de brincar), brincando, andando quando a distância passa do deslocamento e atacando até a animação acabar. Giro de 10 graus por passo. **Movimento** `0x006E9748`: mola com rigidez 1,4, atrito 20 e massa 25.
 - **Ícone** (`RenderItem3D`, `0x014C2726`): a escala é fixa em pixels; a casa só muda o ponto de apoio.
 - **Não lidos**: `CMuunRide` (MUUN montável) e `CMuunTransform` (transformação).
+
+### Missões e MU Helper (telas `.ozg` do cliente S22, leitura das ações Flash)
+
+- **Resumo de missões**: o cliente usa `winQuestSummary.ozg` (família `win*`: `initPosition`, `onFileLoad`, `setTextInfo`, `openWindow`, `SetQuestList`). `QuestSummary.ozg` é a versão antiga.
+- **`MacroMain`**: `SetMacroOption(vetor de 34, nomes)` e externo `SaveMacroOption`; casas por `isSlot(tipo, índice, x, y, largura, altura)` com tipo 0 magia, 1 ajuda, 2 lista e 3 item. `btnMenu` 0 a 3 abre poção, grupo, regra 1 e regra 2.
+- **`MacroSub`**: `ShowWindow(1..8)` escolhe a página; `SetMacroSubOption(vetor de 28)` e externo `onClickbtnSave`.
+- **Cliques nas casas**: `requestSkillSlotClick` e `requestSkillSlotClickR` com tipo e índice.
+- **`TopMenu`**: `setPlayMacro`, `setMacroGauge({lv, value, maxValue})` e `setTooltipText`, este em resposta a `OverMacroGauge`; externo `("topmenu", "MacroMenu", nome)`.
