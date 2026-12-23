@@ -99,11 +99,11 @@ export function loadItems(dataDir, clientData) {
   function move(char, from, to) { const why = refusal(seen(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);
   // Compra (CGBuyRequestRecv): poções entram na primeira pilha com espaço. Devolve '' ou o motivo da recusa.
-  function buy(char, npc, tab, place) {
+  function buy(char, npc, tab, place, levy = () => 0, collect = () => {}) {
     const s = shops.get(npc)?.[tab]?.find(s => s.place === place); if (!s) return 'Este item não está mais à venda.'; const it = s.it, cost = price(it)?.buy; if (cost === undefined) return 'Este item ainda não pode ser comprado na versão web.';
-    if (char.zen < cost) return 'Zen insuficiente.';
+    const tax = levy(cost); if (char.zen < cost + tax) return 'Zen insuficiente.';
     const pile = PILE.has(it.id) && it.dur === 1 ? Object.entries(char.items).find(([p, o]) => isBag(+p) && o.id === it.id && o.lv === it.lv && o.dur + 1 <= defs.get(it.id).stack) : null;
-    if (pile) pile[1].dur++; else if (put(char, it) < 0) return 'Não há espaço no inventário.'; char.zen -= cost; return '';
+    if (pile) pile[1].dur++; else if (put(char, it) < 0) return 'Não há espaço no inventário.'; char.zen -= cost + tax; collect(tax); return '';
   }
   // Venda (CGSellRequestRecv).
   const KEEP = o => o.id === id(14, 11) || (o.id === id(13, 20) && (o.lv === 1 || o.lv === 2)) || (o.id === id(12, 26) && o.lv >= 1 && o.lv <= 5);

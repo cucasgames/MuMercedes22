@@ -659,3 +659,15 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 | `0x008138C0`, `0x0081395A`, `0x008139DF`, `0x00813CFA` | Alinhamento das telas: resultado 0, placar 9, painel 9, Kanturu 0 | Observado |
 
 `Local/monsterskill.bmd`: cabeçalho `int` 150, registros de 48 bytes, XOR `fc cf ab`.
+
+### Castelo de Loren (mapa 30)
+
+| Endereço | O que é | Confiança |
+|---|---|---|
+| `0x0069C442` | "É o mapa do castelo?": recebe o mapa por parâmetro e compara com 30 | Observado |
+| `0x02278777` / `0x00B184F8` | Byte "cerco em andamento" e a rotina que o lê | Observado |
+| `0x00B1B471`, `0x00B1B66E`, `0x00B1B936` | Cria, move e desenha os objetos do mapa; os destroços dependem do byte do cerco | Observado |
+| `0x00B1C6AD` | Cria os monstros e NPCs do castelo | Observado |
+| `0x00B1D7C4` | Pose de descanso: portão (277) com o efeito 13 usa a ação 2 e não pode ser escolhido | Observado |
+| `0x00B1D9B9` | A estátua (283) fica escondida e não pode ser escolhida fora do cerco | Observado |
+| `0x00B1EF31`, `0x00B1EFDF` | Portão e estátua na ação 6 (morte): somem na hora; sons `0x87` e `0x1EA`, efeitos `0x494` e `0x1AE` | Observado |

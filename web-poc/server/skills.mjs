@@ -15,6 +15,7 @@ const one = { kind: 'one' }, est = true;
 const SHAPE = {
   1: one, 2: one, 3: one, 4: one, 7: one, 11: one, 17: one, 240: one, 60: { kind: 'ahead', wide: 1, max: 8 }, 214: { kind: 'one', delay: 700 },
   5: { kind: 'near', r: 1, max: 5, est }, 8: { kind: 'ahead', wide: 1, max: 5, est }, 9: { kind: 'around', max: 5, est }, 10: { kind: 'around', max: 5, est }, 12: { kind: 'ahead', wide: 1, max: 5, est }, 13: { kind: 'near', r: 2, max: 5, est }, 14: { kind: 'around', max: 5, est },
+  67: { kind: 'self' }, 68: { kind: 'self' }, 69: { kind: 'self' }, 70: { kind: 'help' }, 71: { kind: 'self' }, 72: { kind: 'self' }, // cerco: siege.mjs
   19: one, 20: one, 21: one, 22: one, 23: one, 24: { kind: 'ahead', wide: 1.5, max: 3, est }, 41: { kind: 'around', r: 2, max: 8 }, 56: { kind: 'ahead', wide: 2, max: 8 },
   260: { kind: 'one', hits: 4 }, 261: { kind: 'one', hits: 4 }, 271: one, 274: { kind: 'ahead', wide: 1.5, max: 5, hits: 3, est }, 283: { kind: 'near', r: 1, max: 5 }, 292: { kind: 'ahead', wide: 1, max: 5, est },
   2004: { kind: 'near', r: 2, max: 8, hits: 2 }, 2006: { kind: 'near', r: 2, max: 8, hits: 2 }, 2028: { kind: 'ahead', wide: 1.5, max: 8, hits: 2 }, 2105: { kind: 'near', max: 6 }, 241: { kind: 'ahead', wide: 2, max: 5, hits: 2, est }, 245: { kind: 'near', r: 2, max: 5 }, 2091: { kind: 'ahead', wide: 2, max: 6 },

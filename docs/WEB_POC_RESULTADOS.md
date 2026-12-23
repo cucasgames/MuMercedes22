@@ -834,3 +834,40 @@ Nada foi comparado com o cliente original em funcionamento.
 **Falta.** A guerra de futebol (BattleSoccer) não foi portada. Os bônus de experiência e de itens do mapa de batalha estão zerados no arquivo do servidor e não foram ligados. Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/gens.test.mjs` (servidor) e `tests/gens.mjs` (página, com duas pessoas).
+
+## 31. Etapa 9, segunda parte — Castle Siege
+
+**De onde vieram as regras.** `CastleSiege.xml` e os demais XML do castelo, `CastleSiege.cpp`, `CastleSiegeSync.cpp`, `GateSettings.xml` e o `main.exe`, lido para os modelos, as poses e o cenário. O endereço de cada rotina está em `wiki/Main_EXE.md`.
+
+**O que funciona.**
+- **Ciclo de 14 dias:** inscrição, entrega das marcas do senhor, escolha das três guildas de maior pontuação, preparação, cerco de duas horas e fim. O estado fica em `castelo.json`, ao lado das contas.
+- **Cerco:** cada lado na sua área, seis portões com alavanca, quatro estátuas, barreira, nove torres de canhão, máquinas de ataque e de defesa, os dois interruptores e o registro de 60 segundos na coroa. Quando a coroa é registrada, os lados trocam.
+- **Portões e estátuas:** Potion of Bless e Potion of Soul funcionam como no servidor; sem poção o dano é de 5% e a arma gasta.
+- **Dano entre pessoas:** 40% contra o outro lado e 20% contra o próprio. A morte no cerco não tira experiência nem faz fora da lei.
+- **Pedra da vida e soldados contratados,** usados a partir da mochila.
+- **Magias 67 a 72** (atordoar, soltar, mana, invisibilidade e as que as desfazem), por cargo na guilda e com as mortes que cada uma pede.
+- **Administração do castelo:** consertar e melhorar portões e estátuas, impostos das lojas, do Chaos e da zona de caça, cofre e combinação do senhor.
+- **Porteiro da zona de caça,** na tela original (`NpcGateKeeper`), com preço e acesso definidos pela dona.
+- **Prêmios do cerco,** entregues no baú de Gremory. Marca do castelo ao lado do nome.
+
+**Corrigido no caminho.**
+- Portões, estátuas, torres, máquinas e alavancas não tinham modelo na página: a leitura do cliente só cobria os monstros fixos dos mapas.
+- O vale de Loren não tinha regras de desenho. Caixas de marcação azuladas, que ninguém deve ver, apareciam pelo mapa. Agora ele tem os dois cenários do cliente: em paz e com os destroços do cerco.
+- Portão aberto fica recolhido e não pode ser clicado. Portões e estátuas somem na hora em que quebram. As estátuas só aparecem durante o cerco.
+
+**Escolhido por nós.**
+- O ciclo começa à meia-noite do dia em que o arquivo do castelo é criado, porque o servidor não traz uma data.
+- As conversas do castelo usam a tela de conversa com NPC. No cliente elas são janelas antigas, sem arquivo de tela.
+- O tempo de voo da pedra (2 segundos) e o de recarga da máquina (5 segundos) são **estimados**.
+- As alianças só ficam congeladas durante o cerco.
+- `/castelo dona|inscricao|marcas|cerco|fim [segundos]` existe só para teste.
+
+**Falta.**
+- O desenho da pedra no ar, o efeito dos portões e estátuas quebrando e o som da estátua.
+- As pedras das máquinas ferem pessoas, mas não portões nem monstros.
+- Guardian (item 13,11 sem nível) não foi lido.
+- Magias 44, 45, 46, 57, 73, 74, 269 e 275: nenhum item do servidor as ensina, por isso ninguém as aprende.
+
+Nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/siege.test.mjs` (servidor, quatro partes) e `tests/siege.mjs` (página, com duas pessoas).

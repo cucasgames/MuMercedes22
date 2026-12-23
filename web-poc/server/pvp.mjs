@@ -28,7 +28,7 @@ export function loadPvp(dataDir, h) {
     const [hit] = a.pvp, [, dodge] = b.pvp, la = total(p.char), lb = total(t.char), x = int(hit * 10000 / Math.max(1, hit + dodge)) / 10000, y = int(la * 10000 / (la + lb)) / 10000; let chance = int(x * 100 * 2 * y); if (lb - la >= 100) chance -= 5;
     if (roll(100) > chance) return { kind: MISS, dmg: 0, life: 0, sd: 0, cost: 0 };
     const r = h.combat.strike(p.char, a, { block: 0, defense: b.defense + (b.tree?.muun ? b.tree.muun.pvp.def + b.tree.muun.pvp.cut : 0), absorb: 0, person: true, resist: b.tree?.resist }, spell); if (r.kind === MISS) return { ...r, life: 0, sd: 0 }; let dmg = h.combat.shelter(b, r.dmg);
-    dmg = dmg * rates[p.char.cls][t.char.cls] / 100 * (maps.get(p.zone.n)?.rate ?? 100) / 100; if (h.castle(p)) dmg = dmg * 50 / 100; if (p.duel) dmg = dmg * inDuel / 100; dmg = int(dmg);
+    dmg = dmg * rates[p.char.cls][t.char.cls] / 100 * (maps.get(p.zone.n)?.rate ?? 100) / 100; if (h.castle(p)) dmg = dmg * 50 / 100; if (p.duel) dmg = dmg * inDuel / 100; dmg = int(dmg * (h.scale?.(p, t) ?? 100) / 100);
     const share = t.sd > 0 ? Math.max(0, Math.min(100, toShield[p.char.cls] - (a.tree?.sdCut ?? 0) + (b.tree?.sdKeep ?? 0))) : 0, sd = Math.min(Math.trunc(t.sd), int(dmg * share / 100)); return { ...r, dmg, sd, life: dmg - sd };
   }
 

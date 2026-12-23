@@ -29,7 +29,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   }
 
   // ---- nome sobre a cabeça: cor da situação de PK e nome da guilda
-  function dress(id) { const t = tag(id), k = marks.get(id); if (!t?.mc || !k) return; const n = plain(names.get(id) ?? ''); call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: `<font color='${PK[Math.min(6, k.pk)]}'>${n}</font>`, storeName: n })); call(get(t.mc, 'setStore'), t.mc, lift({ isOpen: !!k.shop, store: 'Loja', title: k.shop ?? '' })); call(get(t.mc, 'setGuildName'), t.mc, lift({ GuildName: k.guild ? `<font color='${GUILD}' size='12'>&lt; ${plain(k.guild)} &gt;</font>` : '' })); const top = get(t.mc, '_info'); call(get(top, 'setGensFrame'), top, k.gens ?? 29); call(get(top, 'setStrifeGens'), top, map()?.map === BATTLE && !!k.side && k.side !== marks.get(me())?.side); }
+  function dress(id) { const t = tag(id), k = marks.get(id); if (!t?.mc || !k) return; const n = plain(names.get(id) ?? ''); call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: `<font color='${PK[Math.min(6, k.pk)]}'>${n}</font>`, storeName: n })); call(get(t.mc, 'setStore'), t.mc, lift({ isOpen: !!k.shop, store: 'Loja', title: k.shop ?? '' })); call(get(t.mc, 'setGuildName'), t.mc, lift({ GuildName: k.guild ? `<font color='${GUILD}' size='12'>&lt; ${plain(k.guild)} &gt;</font>` : '' })); const top = get(t.mc, '_info'); call(get(top, 'setGensFrame'), top, k.gens ?? 29); call(get(top, 'setStrifeGens'), top, map()?.map === BATTLE && !!k.side && k.side !== marks.get(me())?.side); call(get(top, 'setCastleMark'), top, k.cs ?? 0); }
   // ---- grupo
   function party(d) {
     if (d) group = d; spots = d ? [] : spots; const boss = group.me === 0; show('party', group.l.length > 0);

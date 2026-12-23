@@ -17,9 +17,10 @@ const ask = (list, slot, args) => pop(args, E => { const a = Array.from({ length
 // Rotina curta que compara o mapa atual com números ("estou no mapa tal?"): sempre executada, por mais usada que seja.
 const asked = new Map(), asksMap = to => { if (!asked.has(to)) { const i = at(to), n = body(to); let r = false; if (i >= 0 && n < 160) for (let k = i; k < i + n && !r; k++) r = image.readUInt32LE(k) === WORLD; asked.set(to, r); } return asked.get(to); };
 const COUNT = 40, TIMES = Array.from({ length: 16 }, (_, i) => 1000 + i * 250); // malhas de faz de conta; quatro segundos amostrados
-function look(map, type, seen) {
+function look(map, type, seen, siege = 0) { // siege: o cliente troca os destroços do castelo quando o cerco começa (byte 0x02278777, lido em 0x00B184F8)
   const e = new Emu(), H = e.hooks = {}, draws = [], made = []; let time = 1000;
   H[0x6a39a3] = () => 0x3f000000; H[0xc425fd] = H[0xc427ae] = H[0xc4277d] = pop(1, () => MODEL); H[0x172daad] = () => OBJ; H[0x106c76c] = E => E.r[1]; H[0x106cb71] = 'run'; H[0x10639d5] = E => E.r[1]; H[0x106d495] = pop(1, () => 0);
+  H[0x69c442] = 'run'; // "é o mapa do castelo?", que recebe o mapa por parâmetro
   H[0xa6c87e] = H[0xa6c8a6] = 'run'; H[0x1bd9cc1] = () => 0x2000; H[0x172e900] = E => { E.r[4] -= E.r[0]; return E.r[0]; }; H[0x172e1a6] = () => undefined; H[0x172daf4] = () => 0;
   H[0x6a3ad9] = pop(8, E => { draws.push(['body', E.arg(0), E.fa(1), E.arg(2), E.fa(3), E.fa(4), E.fa(5), E.arg(6), E.arg(7)]); return 0; });
   H[0x6a3b34] = pop(8, E => { draws.push([E.arg(0), E.arg(1), E.fa(2), E.arg(3), E.fa(4), E.fa(5), E.fa(6), E.arg(7)]); return 0; });
@@ -28,7 +29,7 @@ function look(map, type, seen) {
   for (const [slot, n, via] of [[0x2c, 1, 0xc3a43e], [0x30, 1, 0xc3a59e], [0x34, 2, 0xc3a73f], [0x38, 3, 0xc3a890], [0x3c, 3, 0xc3aa00]]) H[via] = CLASS[map] ? ask([CLASS[map]], slot, n) : pop(n, () => 0);
   H[0x7e53e8] = ask(OLD, 0x18, 3); H[0x7e543f] = ask(OLD, 0x1c, 3); H[0x7e5394] = ask(OLD, 0x14, 2);
   e.native = to => { if (asksMap(to)) return true; const n = uses.get(to) || 0; return (to >= 0x6a0000 && to < 0xc40000 && (n <= 30 || body(to) < 60)) || (to >= 0x14d0000 && to < 0x1660000 && n <= 12); };
-  e.w32(WORLD, map); e.w32(0xb904220, 0); e.limit = 2e5; e.wf(0x7488a10, time); e.w16(MODEL + 0x24, COUNT); e.w16(MODEL + 0x26, COUNT); e.w16(MODEL + 0x28, 1);
+  e.w32(WORLD, map); e.w8(0x2278777, siege); e.w32(0xb904220, 0); e.limit = 2e5; e.wf(0x7488a10, time); e.w16(MODEL + 0x24, COUNT); e.w16(MODEL + 0x26, COUNT); e.w16(MODEL + 0x28, 1);
   for (let i = 0; i < 0x40; i += 4) e.w32(INIT + i, 0); e.w16(INIT, type); for (const i of [4, 8]) e.wf(INIT + i, 1000); e.wf(INIT + 0x28, 1); e.w8(INIT + 0x2d, 1); e.w8(INIT + 0x2e, 1);
   e.run(0x14dad70, [INIT]); const o = OBJ, st = () => ({ hide: e.r32(o + 0x68), blend: e.r32(o + 0x74), lum: +e.rf(o + 0xa8).toFixed(3), u: +e.rf(o + 0xac).toFixed(4), v: +e.rf(o + 0xb0).toFixed(4), speed: +e.rf(o + 0xbc).toFixed(4), z: +e.rf(o + 0x158 + 8).toFixed(2) });
   const born = st(), frames = []; for (const t of TIMES) { e.wf(CLOCK, t); e.w8(o, 1); e.run(0x160dad7, [o]); draws.length = 0; e.w8(o, 1); e.run(0x15fb0aa, [o, 0, 0, 0, -1, -1]); e.run(0x14d8e52, [o, 0, 0]); frames.push({ ...st(), draws: draws.slice() }); }
@@ -48,7 +49,7 @@ function rule(born, frames) {
 }
 // O cliente só registra a classe do Doppelganger no 82 (0x00C3C486), mas ela mesma diz valer de 82 a 90 (0x00BBF57D) e os nove usam o mesmo cenário.
 for (let n = 83; n <= 90; n++) CLASS[n] = CLASS[82];
-const work = list => { const out = {}, seen = new Map(); for (const [m, f] of list) for (const t of types(f)) { try { (out[m] ??= {})[t] = MARKS[m]?.includes(t) ? { '*': 0 } : look(m, t, seen); } catch (x) { (out[m] ??= {})[t] = { erro: x.message.slice(0, 160) }; } } return { out, seen: [...seen] }; };
+const work = list => { const out = {}, seen = new Map(); for (const [m, f] of list) for (const t of types(f)) { try { (out[m] ??= {})[t] = MARKS[m]?.includes(t) ? { '*': 0 } : look(m, t, seen); if (m === 30) (out.cerco ??= {})[t] = look(m, t, seen, 1); } catch (x) { (out[m] ??= {})[t] = { erro: x.message.slice(0, 160) }; } } return { out, seen: [...seen] }; };
 module.exports = { look, types, work };
 if (require.main === module && process.argv[2]) console.log(JSON.stringify(work([[+process.argv[2], +(process.argv[3] ?? +process.argv[2] + 1)]]).out, null, 0).replace(/"(\d+)":\{/g, '\n$1 {'));
 if (process.send) process.on('message', l => { process.send(work(l)); process.disconnect(); });
@@ -57,6 +58,7 @@ else if (require.main === module && !process.argv[2]) (async () => {
   const all = [...new Set([...M.files.keys(), 93, 94])].sort((a, b) => a - b).map(n => [n, worldOf(n)]), N = 6, out = {}, seen = new Map();
   await Promise.all(Array.from({ length: N }, (_, i) => new Promise((ok, no) => { const c = fork(__filename); c.on('message', r => { Object.assign(out, r.out); for (const [k, v] of r.seen) seen.set(k, (seen.get(k) || 0) + v); ok(); }); c.on('error', no); c.send(all.filter((_, k) => k % N === i)); })));
   const web = {}, bad = []; for (const [n, f] of all) for (const [t, r] of Object.entries(out[n] ?? {})) if (r.erro) bad.push(n + ':' + t + ' ' + r.erro); else if (Object.keys(r).length) (web[n] ??= {})[t] = r; // o que é comum não entra
+  web.cerco = Object.fromEntries(Object.entries(out.cerco).filter(([, r]) => Object.keys(r).length));
   const first = new Map(); for (const [n] of all) if (web[n]) { const k = JSON.stringify(web[n]); first.has(k) ? web[n] = first.get(k) : first.set(k, n); }
   web.capim = [...new Set(all.flatMap(([n]) => grassOf(n).map(g => g.file)))].filter(f => fs.existsSync(path.join(DATA, f))).map(f => f.toLowerCase()); // imagens de capim que existem
   fs.writeFileSync(path.join(__dirname, '../web/objetos.json'), JSON.stringify(web)); fs.writeFileSync(path.join(__dirname, '../dist/objetos-vistas.json'), JSON.stringify([...seen])); console.log('falhas:', bad.join('; ') || 'nenhuma'); console.log(Object.keys(out).length, 'mapas,', Object.values(out).reduce((a, o) => a + Object.keys(o).length, 0), 'objetos');

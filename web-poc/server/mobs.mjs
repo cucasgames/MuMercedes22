@@ -51,7 +51,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
     const way = best && findPath(world, m.x, m.y, ...best, 500, open); m.next = now + 400; if (!way?.length || way.length > 14) return true; claim(m, ...best); m.path = way; m.next = now; return true;
   }
   // Quem é atingido vira para quem bateu (90% das vezes se o alcança; sempre que não há parede no caminho).
-  function provoke(m, p) { if (m.dead || m.still || !fair(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
+  function provoke(m, p) { if (m.dead || m.still || !fair(p) || m.spare?.(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
   function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; taken[m.spot]--; m.rot = now + CORPSE; m.back = m.once ? Infinity : now + m.regen; }
   // Armadilha: gObjMonsterTrapAct. Direção 3 vigia a fila em X, 1 em Y, 8 a área em volta; sem alcance, só a própria casa.
   function spring(m, now, ground) { m.next = now + m.idle; for (const p of ground.players()) { if (!here(p)) continue; const dx = p.x - m.x, dy = p.y - m.y, r = m.reach; if (r > 0 ? m.dir === 3 ? dy === 0 && dx > 0 && dx <= r + 1 : m.dir === 1 ? dx === 0 && dy < 0 && -dy <= r + 1 : m.dir === 8 && Math.abs(dx) <= r && Math.abs(dy) <= r : dx === 0 && dy === 0) { m.next = now + m.pace; return ground.hit(m, p); } } }
@@ -59,7 +59,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   function think(m, now, ground) {
     if (m.foe) {
       if (m.prey && chase(m, now, ground.hit)) return;
-      if (!m.prey && !m.tame) { let best = null; for (const p of ground.players()) if (fair(p) && far(m, p) < m.sees && (!best || far(m, p) < far(m, best))) best = p; if (best && rand(2) === 0) { m.prey = best; m.count = 30; m.next = now + 500; return; } }
+      if (!m.prey && !m.tame) { let best = null; for (const p of ground.players()) if (fair(p) && !m.spare?.(p) && far(m, p) < m.sees && (!best || far(m, p) < far(m, best))) best = p; if (best && rand(2) === 0) { m.prey = best; m.count = 30; m.next = now + 500; return; } }
     }
     if (rand(2) === 0) { m.next = now + 500; return; }
     m.next = now + 1000; if (!m.range || m.dist < 1) return;

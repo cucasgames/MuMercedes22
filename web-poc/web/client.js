@@ -154,20 +154,23 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   let warming = null; const warm = () => (warming ??= (async () => { for (const n of LORENCIA) await type(256 + n).catch(() => {}); })());
   // Regras de desenho de cada objeto, lidas do main.exe: tools/objetos.cjs. Um número aponta para outro mapa de regras iguais.
   let rules; const ruleOf = async map => { rules ??= fetch('/objetos.json').then(r => r.json()); const all = await rules, r = all[map]; return (typeof r === 'number' ? all[r] : r) ?? {}; };
+  // O vale de Loren tem dois cenários: em paz e durante o cerco, com os destroços. As malhas são as mesmas; mudam as regras.
+  let siege = false, castle = null; const setRule = (r, from, k) => { const [mode, lum, u, v, a] = (r[k - from] ?? r['*'] ?? [1, 1, 0, 0, 1]) || [0, 1, 0, 0, 1]; withBytes(new Uint8Array(Float32Array.from([].concat(lum)).buffer), (p, n) => m._world_mesh_rule(k, mode, u, v, a, p, n / 4)); };
+  function siegeScene(on) { siege = on; if (!castle) return; for (const [t, from, to] of castle.models) for (let k = from; k < to; k++) setRule((on ? castle.war : castle.peace)[t] ?? {}, from, k); for (const u of castle.uses) m._world_mesh_use(...u); }
   // Imagem com transparência (OZT: 4 bytes repetidos e um TGA), esticada para 256 x 256, que é o tamanho de um piso.
   const flat = buf => { const d = new Uint8Array(buf), v = new DataView(buf), w = v.getUint16(16, true), h = v.getUint16(18, true), b = d[20] >> 3, top = d[21] & 32, at = 22 + d[4], o = new Uint8Array(262144); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const r = y * h >> 8, s = at + ((top ? r : h - 1 - r) * w + (x * w >> 8)) * b, q = (y * 256 + x) * 4; o[q] = d[s + 2]; o[q + 1] = d[s + 1]; o[q + 2] = d[s]; o[q + 3] = b === 4 ? d[s + 3] : 255; } return { bytes: o, w }; };
   async function openWorld(world) {
-    m._fx_stop(); if (own) { m._world_reset(); own.forEach(t => m._poc_texture_free(t)); } own = []; const map = world - 1, folder = worldOf(map), rule = { ...await ruleOf(map) }; m._world_open(map); if ((map >= 11 && map <= 17) || map === 52) delete rule[9], delete rule[10]; // tábuas da ponte: o main.exe as esconde até a ponte baixar (0x0160FC91)
+    m._fx_stop(); if (own) { m._world_reset(); own.forEach(t => m._poc_texture_free(t)); } own = []; const map = world - 1, folder = worldOf(map), rule = { ...await ruleOf(map) }; m._world_open(map); castle = map === 30 ? { peace: rule, war: await ruleOf('cerco'), models: [], uses: [] } : null; if ((map >= 11 && map <= 17) || map === 52) delete rule[9], delete rule[10]; // tábuas da ponte: o main.exe as esconde até a ponte baixar (0x0160FC91)
    
     const W = `/assets/World${folder}/`, enc = W + 'EncTerrain' + folder, dir = t => `/assets/Object${modelsOf(map, t)}/`;
     const need = async (url, f) => { if (!withBytes((await load(url)).bytes, f)) throw new Error(url + ': ' + m.UTF8ToString(m._world_error())); };
     await stage(0, .1, [need(enc + '.map', (p, n) => m._world_map(p, n)), need(enc + '.att', (p, n) => m._world_wall(p, n)), need(enc + '.obj', (p, n) => m._world_objects(p, n)), need(W + 'TerrainHeight.OZB', (p, n) => m._world_height(p, n))]);
     try { await need(W + lightOf(map), (p, n) => m._world_light(p, n)); } catch { missing.push(W + lightOf(map)); withBytes(new Uint8Array(58 + 3 * 65536).fill(255), (p, n) => m._world_light(p, n)); }
-    const hidden = r => r && r['*'] === 0 && Object.keys(r).every(k => k === '*' || k === 'speed' || r[k] === 0), names = []; for (let t = m._world_next_type(-1); t >= 0; t = m._world_next_type(t)) { const n = m.UTF8ToString(m._world_model_name(folder, t)); if (n && !hidden(rule[t])) names.push([t, n]); } // o que o cliente nunca desenha não é baixado
+    const hidden = r => r && r['*'] === 0 && Object.keys(r).every(k => k === '*' || k === 'speed' || r[k] === 0), names = []; for (let t = m._world_next_type(-1); t >= 0; t = m._world_next_type(t)) { const n = m.UTF8ToString(m._world_model_name(folder, t)); if (n && !(hidden(rule[t]) && (!castle || hidden(castle.war[t])))) names.push([t, n]); } // o que o cliente nunca desenha não é baixado
     const bmds = await stage(.1, .4, names.map(([t, n]) => load(dir(t) + n + '.bmd').catch(() => (missing.push(dir(t) + n + '.bmd'), null))));
     names.forEach(([t, n], i) => {
       const from = m._world_mesh_count(), r = rule[t]; if (!bmds[i]) return; if (withBytes(bmds[i].bytes, (p, k) => m._world_model(world, t, p, k)) < 0) return missing.push(n + ': ' + m.UTF8ToString(m._world_error())); m._world_speed(t, r?.speed ?? .16);
-      if (r) for (let k = from; k < m._world_mesh_count(); k++) { const [mode, lum, u, v, a] = (r[k - from] ?? r['*'] ?? [1, 1, 0, 0, 1]) || [0, 1, 0, 0, 1]; withBytes(new Uint8Array(Float32Array.from([].concat(lum)).buffer), (p, n) => m._world_mesh_rule(k, mode, u, v, a, p, n / 4)); }
+      if (r) for (let k = from; k < m._world_mesh_count(); k++) setRule(r, from, k); castle?.models.push([t, from, m._world_mesh_count()]);
     });
     m._world_tiles(); await stage(.4, .6, tilesOf(map).map(async (f, i) => { if (!m._world_tile_used(i)) return; try { const tga = f.endsWith('.OZT'), r = tga ? flat((await load('/assets/' + f)).bytes) : await load('/assets/' + f, true, 256); withBytes(r.bytes, p => m._world_tile(i, p, r.w)); } catch { missing.push(f); } }));
     await Promise.all(grassOf(map).map(async ({ layer, file, add }) => { if (!m._world_tile_used(layer) || !(await rules).capim.includes(file.toLowerCase())) return; const tga = file.endsWith('.OZT'), r = await load('/assets/' + file, !tga), t = withBytes(r.bytes, (p, n) => tga ? m._poc_texture_ozt(p, n) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) return missing.push(file); own.push(t); m._world_grass(layer, t, tga ? new DataView(r.bytes).getUint16(18, true) : r.h, +add); }));
@@ -176,9 +179,10 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     const by = new Map(), mdir = dir(-1); for (let i = 0; i < m._world_mesh_count(); i++) { const n = m.UTF8ToString(m._world_mesh_texture(i)).split('\\').pop().toLowerCase(); if (!n.startsWith('hide') && n !== 'bosbb.jpg') by.has(n) ? by.get(n).push(i) : by.set(n, [i]); }
     await stage(.6, .95, [...by].map(async ([n, list]) => {
       const base = n.replace(/\.[^.]+$/, ''), tga = n.endsWith('.tga'), mark = /_([rhsn]|dc|dt)+$/.exec(base)?.[0] ?? ''; if (mark.includes('h')) return; // marcas no nome da imagem: R soma à cena, H esconde (0x00F3D71F)
-      try { const r = await load(mdir + base + (tga ? '.OZT' : '.OZJ'), !tga), t = withBytes(r.bytes, (p, k) => tga ? m._poc_texture_ozt(p, k) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw 0; own.push(t); for (const i of list) m._world_mesh_use(i, t, tga ? 1 : 0, +mark.includes('r')); }
+      try { const r = await load(mdir + base + (tga ? '.OZT' : '.OZJ'), !tga), t = withBytes(r.bytes, (p, k) => tga ? m._poc_texture_ozt(p, k) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw 0; own.push(t); for (const i of list) { const u = [i, t, tga ? 1 : 0, +mark.includes('r')]; m._world_mesh_use(...u); castle?.uses.push(u); } }
       catch { missing.push(mdir + n); }
     }));
+    if (castle && siege) siegeScene(true);
     if (world === 1) {
       const t = await Promise.all([['/assets/Effect/Fire01.OZJ', 0], ['/assets/Effect/smoke01.OZJ', 0], [W + 'leaf01.OZT', 1]].map(async ([u, tga]) => { const r = await load(u, !tga), t = withBytes(r.bytes, (p, k) => tga ? m._poc_texture_ozt(p, k) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw new Error(u); own.push(t); return t; }));
       m._fx_start(...t);
@@ -196,5 +200,5 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, siegeScene, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }
