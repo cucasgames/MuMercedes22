@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, fitsClass, lacks, total } from '../web/rules.js';
+import { EARS, GIVES, loadEarrings } from './earring.mjs';
 const int = Math.trunc, id = (g, i) => g * 512 + i, KEYS = ['str', 'agi', 'vit', 'ene', 'cmd'];
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], /^-?\d+$/.test(m[2]) ? +m[2] : m[2]]));
 export const PHYSICAL = 0, MAGICAL = 1, DEFENSIVE = 2, BOOK = 3;
@@ -27,6 +28,7 @@ export const seedOf = n => n % 50, sphereLevel = n => int(n / 50) + 1;
 const EFFECT = { [PHYSICAL]: [-1, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11], [MAGICAL]: [-1, 0, 1, 3, 4, 12, 6, 7, 8, 9, 10, 13], [DEFENSIVE]: [-1, 2, 14, -1, 15, 16, 17, 18, 19, 20, 9, 21, -1, 22], [BOOK]: [-1, 0, 1, 3, 4, 23, 6, 7, 8, 9, 10, 24] };
 
 export function loadGear(dataDir, items, formula, growth) {
+  const ears = loadEarrings(dataDir, { items, formula });
   const read = f => fs.readFileSync(path.join(dataDir, 'Items', f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), block = (x, t) => new RegExp(`<${t}[ >][\\s\\S]*?</${t}>`).exec(x)?.[0] ?? '', rows = (x, t = 'Option') => [...x.matchAll(new RegExp(`<${t} ([^>]*?)/?>`, 'g'))].map(m => attrs(m[1]));
   const list = (a, k, n) => Array.from({ length: n }, (_, i) => a[k + (i + 1)] ?? -1), ini = fs.readFileSync(path.join(dataDir, 'CalcCharacter.ini'), 'latin1'), CAP = k => +new RegExp(`^${k}\\s*=\\s*(\\d+)`, 'm').exec(ini)[1];
   const top = { minus: CAP('MaxDamageDecreaseRate'), reflect: CAP('MaxDamageReflectRate'), shield: CAP('MaxShieldProtectionIncreaseRate'), double: CAP('MaxDoubleDamageRate'), triple: CAP('MaxTripleDamageRate') };
@@ -83,14 +85,16 @@ export function loadGear(dataDir, items, formula, growth) {
   const mend = [1, 2, 3, 4, 5, 6, 7], memos = [new WeakMap(), new WeakMap()]; // com e sem os atributos já somados
   // who: ficha com os pontos das árvores. Devolve as somas, com os mesmos nomes de tree.sum, ou null se nada soma.
   function sum(c, tree) {
-    if (!c.items) return null; const wear = []; for (let p = 0; p < 12; p++) wear.push(c.items[p] ?? 0); if (!wear.some(Boolean)) return null;
+    if (!c.items) return null; const wear = []; for (let p = 0; p < 12; p++) wear.push(c.items[p] ?? 0); for (const p of EARS) wear.push(c.items[p] ?? 0); if (!wear.some(Boolean)) return null;
     const plus = tree ? KEYS.map(k => int(tree[k] ?? 0)) : [0, 0, 0, 0, 0], key = JSON.stringify([c.cls, evoOf(c), total(c), c.str, c.agi, c.vit, c.ene, c.cmd, c.life, c.mana, plus, wear]), memo = memos[+!!c.risen], old = memo.get(c.items); if (old?.key === key) return old.t; const t = work(c, plus); memo.set(c.items, { key, t }); return t;
   }
   function work(c, plus) {
-    const base = {}; KEYS.forEach((k, i) => { base[k] = (c[k] ?? 0) + (c.risen ? 0 : plus[i]); }); let l, s, who = null;
+    const base = {}; KEYS.forEach((k, i) => { base[k] = (c[k] ?? 0) + (c.risen ? 0 : plus[i]); }); const rings = ears.lines(c), every = rings.reduce((n, [o, v]) => o === 24 ? n + v : n, 0); let l, s, who = null;
     // Um item sem requisito deixa de somar atributo, e isso pode derrubar outro: repete até não mudar.
-    if (c.risen) { l = usable(c, c); s = stat(l, base); } else for (let i = 0, was = ''; i < 13; i++) { l = usable(c, who ?? { ...c, ...Object.fromEntries(KEYS.map(k => [k, 1e6])) }); const now = l.map(Boolean).join(); if (now === was) break; was = now; s = stat(l, base); who = { ...c }; KEYS.forEach(k => { who[k] = base[k] + s[k]; }); }
+    if (c.risen) { l = usable(c, c); s = stat(l, base, every); } else for (let i = 0, was = ''; i < 13; i++) { l = usable(c, who ?? { ...c, ...Object.fromEntries(KEYS.map(k => [k, 1e6])) }); const now = l.map(Boolean).join(); if (now === was) break; was = now; s = stat(l, base, every); who = { ...c }; KEYS.forEach(k => { who[k] = base[k] + s[k]; }); }
     const t = {}, add = (k, v) => { if (v) t[k] = (t[k] ?? 0) + v; }, boost = (to, o) => (t.boosts ??= []).push([to, o]); KEYS.forEach(k => add(k, s[k])); const g = growth?.()[c.cls] ?? { perVit: 0, perEne: 0 }, life = c.life + int((s.vit + plus[2]) * g.perVit), mana = c.mana + int((s.ene + plus[3]) * g.perEne), lv = total(c);
+    // Brincos: ApplyOption.
+    for (const [o, v] of rings) if (GIVES[o]) add(GIVES[o], v); else if (o !== 24) { boost('phys', { add: v }); if (o === 28) boost('mag', { add: v }); }
     // Colar e anéis: a opção soma recuperação de vida; anéis de resistência.
     const guardians = { 171: 'perfect', 172: 'sd', 173: 'double', 174: 'stun', 175: 'exc', 176: 'crit' }; for (const p of [9, 10, 11]) { const it = l[p], v = it && accessory.get(it.id), k = it && guardians[it.id - id(13, 0)]; if (!v || !k) continue; const r = t.resist ??= {}; r[k] = (r[k] ?? 0) + v[it.lv] + (it.exc ? k === 'stun' && !it.lv ? 1 : 2 : 0); }
     // A opção de anéis, colares e de algumas asas devolve vida: 1% por ponto (GetLifeRecoveryOption).
@@ -123,6 +127,8 @@ export function loadGear(dataDir, items, formula, growth) {
     for (const [o, v] of lines) if (SET[o]) add(SET[o], v); else if (o >= 137 && o <= 140) add(['finalCrit', 'finalExc', 'finalDouble', 'finalMore'][o - 137], int(v / 100)); else if (!STATS.has(o) && ![5, 6, 7, 26, 27, 33, 121, 131].includes(o)) throw new Error('Opção de conjunto sem conta: ' + o);
     { const flat = of(26), lo = of(5) + flat, hi = of(6) + flat, pct = of(7), both = of(33, 131), mag = of(27, 121) + both; if (lo) boost('phys', { add: lo, end: 0 }); if (hi) boost('phys', { add: hi, end: 1 }); if (pct) boost('mag', { pct }); if (mag) boost('mag', { add: mag }); if (both) boost('hex', { add: both }); }
     if (t.grip && !([0, 1].some(p => c.items[p]) && [0, 1].every(p => !c.items[p] || items.defs.get(c.items[p].id).two))) delete t.grip; if (t.shieldPct) t.shieldPct = Math.min(t.shieldPct, top.shield);
+    // Bônus de conjunto dos lendários, pelo nível e pela fase: CItem::Convert, 0x1406B6BCE.
+    for (const [p, it] of l.entries()) { if (!it?.set || p > 6) continue; const d = items.defs.get(it.id), v = finish(it, d); if (v) if (d.ka !== 45) add('defense', v); else boost(LEGEND_ARM.has(d.kb) ? 'mag' : d.kb === 14 ? 'hex' : 'phys', { add: v }); }
     // Armas lendárias: a opção fixa e as duas escolhidas.
     for (const it of l) { const d = it && items.defs.get(it.id), o = d && it.set && plate[d.ka]; if (!o) continue; for (const [n, f] of o) if (n === 255 || it.arms?.includes(n)) { const v = int(formula('ExcellentOption', f, d.drop, lv));
       if (d.ka === 45) { if (n === 255) add('exc', v); else if (n === 0) add('pace', v); else if (n === 1) add('killLifePart', 1); else if (n === 2) add('killManaPart', 1); else boost(LEGEND_ARM.has(d.kb) ? 'mag' : d.kb === 14 ? 'hex' : 'phys', { add: v }); }
@@ -132,8 +138,8 @@ export function loadGear(dataDir, items, formula, growth) {
     for (const k in t.wing ?? {}) add(k, t.wing[k]); delete t.wing; if (t.minus) t.minus = Math.min(t.minus, top.minus); if (t.reflect) t.reflect = Math.min(t.reflect, top.reflect); return Object.keys(t).length ? t : null;
   }
   // Atributos que os itens somam, na ordem do servidor: asas, maestria, lendários, harmonia, conjuntos e encaixes de terra.
-  function stat(l, base) {
-    const s = { str: 0, agi: 0, vit: 0, ene: 0, cmd: 0 }, all = v => { for (const k of KEYS) if (k !== 'cmd' || base.cmd) s[k] += v; };
+  function stat(l, base, every = 0) {
+    const s = { str: 0, agi: 0, vit: 0, ene: 0, cmd: 0 }, all = v => { for (const k of KEYS) if (k !== 'cmd' || base.cmd) s[k] += v; }; all(every);
     if (l[7]?.grade) { const g = graded.get(items.defs.get(l[7].id).kb); for (const [n, r] of l[7].grade) if (n > 6) s[['str', 'vit', 'ene', 'agi'][n - 7]] += g?.get(n)?.values[r] ?? 0; }
     for (const it of l) { if (!it) continue; const d = items.defs.get(it.id); if (it.more && MASTERY.has(d.ka)) { const o = extra.find(o => o.id === it.more && o.kinds.includes(d.ka)); if (o?.n === 2) all(o.value); } if (it.more && d.ka === 45) for (const [n, f] of arm.get(it.more) ?? []) if (n === 3) all(int(formula('ExcellentOption', f, it.lv)));
       const h = it.harm; if (h) h.o.forEach((o, i) => { const e = EFFECT[harmonyType(d)][o]; if (e >= 0 && e < 4) s[['str', 'agi', 'vit', 'ene'][e]] += h.v[i]; }); const v = setStat(it, d); if (v) { if (d.gives === 6) all(v); else s[['str', 'agi', 'ene', 'vit', 'cmd'][d.gives - 1]] += v; } }
@@ -165,6 +171,8 @@ export function loadGear(dataDir, items, formula, growth) {
     const g = graded.get(d.kb), a = rows(block(gx, 'OptionMixCount'), 'OptionCount').find(a => a.ItemKindB === d.kb); if (!g || !a) return {}; const open = [...g.values()], rate = new Map(rows(new RegExp(`<ItemKind B="${d.kb}">[\\s\\S]*?</ItemKind>`).exec(block(gx, 'GradeRate'))[0]).map(r => [r.Index, Array.from({ length: 10 }, (_, i) => r[`Grade${i}Rate`])])), out = []; let n = draw([1, 2, 3, 4].map(i => a['Rate' + i] ?? 0), roll(10000)) + 1;
     while (n > 0 && open.length) { const i = roll(open.length), o = open[i]; if (roll(10000) + 1 > o.rate) continue; out.push([o.id, draw(rate.get(o.id), roll(1000000))]); open.splice(i, 1); n--; } return { grade: out };
   }
+  const armsText = (d, n) => d.ka === 45 ? n === 255 ? 'Chance de dano excelente, em %: +' : ['Velocidade de ataque +', 'Vida recuperada ao matar: vida/', 'Mana recuperada ao matar: mana/', 'Dano pelo nível +', 'Dano +'][n] : n === 255 ? d.ka === 48 ? 'Defesa elemental, em %: +' : 'Defesa básica pelo nível +' : ['Reflete, em % do dano: ', 'Taxa de defesa, em %: +', 'Vida máxima +', 'Mana máxima +', d.ka === 49 ? 'Efeito obsidiana +' : 'Dano recebido -'][n];
+  const finish = (it, d) => { if (!it.set || !isLegend(d)) return 0; const f = d.ka !== 45 ? 29 : LEGEND_ARM.has(d.kb) || d.kb === 14 ? 27 : 25, w = n => int(formula('ExcellentOption', n, it.lv, it.opt ?? 0)); return w(f) + (it.lv >= 10 ? w(f + 1) : 0); };
   // ---- dica do item, em português: [cor, texto]. a azul, s verde, o apagado, y dourado, r roxo. Os números saem das mesmas tabelas das contas.
   const STAT = ['Força', 'Agilidade', 'Energia', 'Vitalidade', 'Comando'], TEXT = {
     0: v => `Força +${v}`, 1: v => `Agilidade +${v}`, 2: v => `Energia +${v}`, 3: v => `Vitalidade +${v}`, 4: v => `Comando +${v}`, 5: v => `Dano mínimo +${v}`, 6: v => `Dano máximo +${v}`, 7: v => `Dano mágico +${v}%`, 8: v => `Dano +${v}`, 9: v => `Taxa de ataque +${v}`, 10: v => `Defesa +${v}`, 11: v => `Vida máxima +${v}`, 12: v => `Mana máxima +${v}`, 13: v => `AG máximo +${v}`, 14: v => `Recuperação de AG +${v}`, 15: v => `Chance de dano crítico +${v}%`, 16: v => `Dano crítico +${v}`, 17: v => `Chance de dano excelente +${v}%`, 18: v => `Dano excelente +${v}`, 19: v => `Dano das magias +${v}`, 20: v => `Chance de dano dobrado +${v}%`, 21: v => `Chance de ignorar a defesa +${v}%`, 22: v => `Defesa do escudo +${v}%`, 23: v => `Dano com arma de duas mãos +${v}%`, 24: v => `Todos os atributos +${v}`, 25: v => `Defesa básica +${v}`, 26: v => `Dano de ataque +${v}`, 27: v => `Dano mágico +${v}`, 28: v => `Ajuda de ataque +${v}`, 29: v => `Ajuda de defesa +${v}`, 30: v => `Ajuda Bless +${v}`, 31: v => `Chance de dano triplo +${v}%`, 33: v => `Magia e maldição +${v}`, 34: v => `Proteção sólida: ataque +${v}`, 35: v => `Proteção sólida: vida +${v}%`, 36: v => `Proteção sólida: defesa +${v}`, 132: v => `Dano recebido -${v}`, 133: v => `Defesa elemental +${v}`, 134: v => `Dano das magias da 4ª classe +${v}`, 137: v => `Golpe extra: chance de crítico +${int(v / 100)}%`, 138: v => `Golpe extra: chance de excelente +${int(v / 100)}%`, 139: v => `Golpe extra: chance de dobrar +${int(v / 100)}%`, 140: v => `Golpe extra: segundo golpe +${int(v / 100)}%`, 141: v => `Dano das magias da 5ª classe +${v}`, 143: v => `Ajuda elemental +${v}`, 145: v => `Cura +${v}`, 146: v => `Cura do grupo +${v}`, 147: v => `Dano do golpe extra +${v}`, 148: v => `Defesa contra golpe extra +${v}` };
@@ -179,10 +187,12 @@ export function loadGear(dataDir, items, formula, growth) {
     for (const o of live || []) if (owns(it, o.n)) out.push(['a', put(d.ka === 6 ? wingText(o.does) : [3, 4, 15, 18, 27, 33, 46, 55, 56].includes(d.ka) || o.kinds.has(3) ? EXD[o.n] : EXC[o.n], o.op === 3 ? o.value : o.op === 100 || o.op === 6 ? amount(o, 0, it, who) : o.value)]);
     if (it.up) for (const [o, v] of guard.get(it.id) ?? []) out.push(['r', TOP[o] + (o === 7 ? '' : v)]); if (it.harm) { const t = harmonyType(d); it.harm.o.forEach((o, i) => out.push(['y', HARM[EFFECT[t][o]] + it.harm.v[i]])); if (it.harm.b) out.push(['y', `Harmonia reforçada: nível ${it.harm.b}`]); }
     if (it.sock) { out.push(['r', 'Encaixes']); it.sock.forEach((n, i) => out.push(n < 0 ? ['o', `Encaixe ${i + 1}: vazio`] : ['a', `Encaixe ${i + 1}: ${stone(n)}`])); const b = bonuses[it.sb]; if (b) out.push(['a', 'Bônus: ' + SEED[b.effect] + b.value]); } if (it.grade) for (const [n, r] of it.grade) out.push(['r', `[${MARK[r] ?? r}] ` + put(GRADE[n], graded.get(d.kb)?.get(n)?.values[r])]);
-    const v = it.set ? setStat(it, d) : 0; if (v) out.push(['a', d.gives === 6 ? `Todos os atributos +${v}` : `${STAT[d.gives - 1]} +${v}`]);
+    if (it.more) { if (isLegend(d)) for (const [n, f] of (d.ka === 45 ? arm : body).get(it.more) ?? []) out.push(['r', ['', 'Defesa +', 'Defesa contra golpe extra +', 'Todos os atributos +', 'Dano extra Nuke +', 'Dano extra Bolt +', 'Dano extra de área +'][n] + int(formula('ExcellentOption', f, it.lv))]); else { const o = extra.find(o => o.id === it.more && o.kinds.includes(d.ka)); if (o) out.push(['r', o.n === 1 ? `Dano recebido -${o.value}` : `Todos os atributos +${o.value}`]); } }
+    if (it.set) for (const [n, f] of plate[d.ka] ?? []) if (n === 255 || it.arms?.includes(n)) out.push([n === 255 ? 'a' : 'y', armsText(d, n) + int(formula('ExcellentOption', f, d.drop, who.level + (who.ml ?? 0)))]);
+    { const n = finish(it, d); if (n) out.push(['a', `${d.ka !== 45 ? 'Defesa' : d.kb === 14 ? 'Maldição' : LEGEND_ARM.has(d.kb) ? 'Magia' : 'Dano'} do conjunto lendário +${n}`]); } const v = it.set ? setStat(it, d) : 0; if (v) out.push(['a', d.gives === 6 ? `Todos os atributos +${v}` : `${STAT[d.gives - 1]} +${v}`]);
     const s = sets.get(setOf(it)); if (s) { const l = c?.items ? usable(c, c.risen ? c : { ...c, ...Object.fromEntries(KEYS.map(k => [k, 1e6])) }) : [], n = worn(l).n.get(s.id) ?? 0, row = (o, on) => { for (const [k, x] of o) out.push([on ? 'a' : 'o', TEXT[k]?.(k >= 120 && k <= 151 ? int(formula('SetOption', x, it.lv)) : x) ?? `Opção ${k}: ${x}`]); }; out.push(['s', `Conjunto ${s.name}${n ? ` (${n} em uso)` : ''}`]); for (let i = 0; i < s.count; i++) { const o = i < 6 ? s.steps[i] : [s.special[i - 6]]; if (o?.length && o[0]) { out.push(['o', `${i + 2} peças:`]); row(o, n >= i + 2); } } if (s.full.length) { out.push(['o', 'Conjunto completo:']); row(s.full, n > s.count); } }
     return out;
   }
   items.tips = tips; items.title = it => { const s = it.set && sets.get(setOf(it)); return s ? s.name : ''; };
-  return { grades, tips, stone, excellent, ancient, holes, link, sum, excOf, owns, amount, setOf, sets, tiers, setLines, usable, worn, setStat, harmony, harmonyBonus, harmonyType, guard, mix380, seeds, bonuses, full, graded, extra, arm, body, plate, worth, isLegend, mastery: d => MASTERY.has(d.ka), top };
+  return { ears, grades, tips, stone, excellent, ancient, holes, link, sum, excOf, owns, amount, setOf, sets, tiers, setLines, usable, worn, setStat, harmony, harmonyBonus, harmonyType, guard, mix380, seeds, bonuses, full, graded, extra, arm, body, plate, worth, isLegend, mastery: d => MASTERY.has(d.ka), top };
 }

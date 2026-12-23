@@ -32,7 +32,7 @@ export function loadItems(dataDir, clientData) {
   // Quanto o desgaste tira do item: CItem::Convert e CheckDurabilityState.
   const fade = (dur, max) => dur <= 0 ? 1 : dur < Math.fround(max * Math.fround(.2)) ? .5 : dur < Math.fround(max * Math.fround(.3)) ? .3 : dur < max * .5 ? .2 : 0;
   const level = (d, lv) => !d.req.level ? 0 : d.id === id(13, 10) ? (lv <= 2 ? 20 : 50) : d.req.level + lv * ([23, 26, 27, 28].includes(d.kb) || d.ka === 2 || d.ka === 4 || (d.kb === 43 && !d.mastery) ? 4 : d.kb === 24 ? 5 : 0);
-  const api = { formula: null }, tri = lv => lv >= 10 ? (lv - 9) * (lv - 8) / 2 : 0, int = Math.trunc, more = (n, lv) => int(api.formula('ExcellentOption', n, lv)) + (lv >= 10 ? int(api.formula('ExcellentOption', n + 1, lv)) : 0);
+  const api = { formula: null }, tri = lv => lv >= 10 ? (lv - 9) * (lv - 8) / 2 : 0, int = Math.trunc, more = (n, lv) => int(api.formula('ExcellentOption', n, lv, lv, lv, lv)) + (lv >= 10 ? int(api.formula('ExcellentOption', n + 1, lv, lv, lv, lv)) : 0);
   // Números de um item com o nível, a excelência, o conjunto e a harmonia: CItem::Convert. formula vem do combate.
   const marks = (it, d) => { const plain = [24, 25, 26, 27, 28, 76, 106].includes(d.kb) || d.id === id(13, 37) || [6, 8].includes(d.type) || [6, 19].includes(d.ka); return { exc: !plain && !!(it.exc || it.ext), set: !!it.set }; };
   function base(it) {
@@ -56,7 +56,7 @@ export function loadItems(dataDir, clientData) {
   const view = it => {
     const d = defs.get(it.id), b = base(it), form = it.id === id(13, 19) ? [id(5, 10), id(0, 19), id(4, 18)][it.lv] : undefined; // arma do Arcanjo: o nível diz se é cajado, espada ou besta (0x014DD9B7)
     return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
-      dmg: b.dmg, block: b.block, def: b.def, pow: b.pow || b.curse, req: b.req, ...(it.pent && { pent: it.pent.map(e => typeof e === 'object' && e ? { ...e, view: face(e) } : e) }) };
+      dmg: b.dmg, block: b.block, def: b.def, pow: b.pow || b.curse, req: b.req, ...(it.pent && { pent: it.pent.map(e => typeof e === 'object' && e ? { ...e, view: face(e) } : e) }), ...(it.core && { core: { ...it.core, lines: api.coreLines?.(it.core) ?? [], view: view({ skill: 0, luck: 0, opt: 0, dur: 1, ...it.core }) } }) };
   };
   const power = it => { const b = base(it); return b.pow || b.curse; };
   // Desenho de cada carta da 5ª classe: última coluna do particlebook.txt do cliente. Igual ao AbilityCardBook.xml do servidor, conferido carta por carta.

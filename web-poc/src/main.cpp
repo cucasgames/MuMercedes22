@@ -30,7 +30,7 @@ constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // PlaySpeed 0,28 das ações do jogador (0x01641BCA) a 25 quadros por segundo; a base 25 é ESTIMADA
 
 struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; bool cell = false; }; // mode: 0 opaca, 1 recorte, 2 luz somada
-struct Layer { int mesh, wave; float rgb[3]; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
+struct Layer { int mesh, wave; float rgb[3]; GLuint tex = 0; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 // Arma ou asa: modelo próprio preso a um osso; os ossos dela vêm depois dos do corpo.
@@ -80,7 +80,7 @@ void main(){
   light=min(max(dot(vec3(1.3,0.,2.),N)*.8+.4,.2)*lum*tint,1.);
   // Efeito de magia: own.w traz o brilho das malhas de luz (parte inteira, em 1/64, mais 2) e o deslize da imagem (fração).
   if(own.w>=2. && lit>0){ light=vec3(min((floor(own.w)-2.)/64.,1.)); uv.x+=fract(own.w); }
-  if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
+  if(wave==9){} else if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
   else if(wave==5){ float d=dot(vec3(0.,-.1,-.8),N); uv=vec2(d,1.-d); light=min(tint*lum,1.); }
   else if(wave>0){ // brilho dos itens: RenderMesh, 0x01087FDE. A imagem escorrega conforme a normal.
     float w=mod(time,10.)*.1, v=mod(time,4.)*.25-.4; vec3 L=vec3(cos(time),sin(time*2.),1.); light=min(wave>2?tint*lum:tint,1.);
@@ -217,7 +217,7 @@ template <class R> void DrawParts(R range, bool icon = false) {
         }
     }
     glUniform1f(uCut, 0); glUniform1i(uLit, 0);
-    for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; const GLuint tex = l.wave == 6 || l.wave == 7 ? g.tex : waveTex[l.wave]; if (!g.tex || !tex) continue; auto [base, count] = range(g.kind); if (!count) continue;
+    for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; const GLuint tex = l.tex ? l.tex : l.wave == 6 || l.wave == 7 || l.wave > 8 ? g.tex : waveTex[l.wave]; if (!g.tex || !tex) continue; auto [base, count] = range(g.kind); if (!count) continue;
         glUniform1i(uBase, base); glUniform1i(uWave, l.wave); float c[3]; Pulse(l, c); glUniform3fv(uTint, 1, c); glBindTexture(GL_TEXTURE_2D, tex); Shape(g, count); }
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
@@ -422,6 +422,7 @@ API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
 // Brilho de uma malha pelo nível do item: cor da base e, em seguida, cada camada.
 API void poc_mesh_tint(int mesh, int tint) { gpu[mesh].tint = tint; }
 API void poc_mesh_layer(int mesh, int wave, float r, float g, float b) { layers.push_back({mesh, wave, {r, g, b}}); }
+API void poc_mesh_coat(int mesh, int wave, float r, float g, float b, int texture) { layers.push_back({mesh, wave, {r, g, b}, texture < 0 ? 0 : textures[texture]}); } // camada com textura própria; 9 é somada com a luz do vértice
 API void poc_waves(int chrome, int metal, int chrome2, int mix) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = waveTex[5] = textures[chrome2]; waveTex[8] = textures[mix]; }
 API void poc_mesh_cell(int mesh) { gpu[mesh].cell = true; }
 API void poc_cell(float u, float v, int texture) { cellAt[0] = u; cellAt[1] = v; cellTex = texture < 0 ? 0 : textures[texture]; }

@@ -15,10 +15,10 @@ const TABLE = { 3: [6181, 6180, 6182, 6183, 6184, 6187, 6194, 6414, 6611, 6616, 
 const PLUS_ZEN = [2000000, 2500000, 3000000, 3500000, 4000000, 4500000];
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 
-export function loadChaos(dataDir, { cards, collect, special, items, drops, tell, send, purse, save, near, roll = n => Math.floor(Math.random() * n) }) {
+export function loadChaos(dataDir, { ears, cards, cores, mastery, grades = () => ({}), collect, special, items, drops, tell, send, purse, save, near, roll = n => Math.floor(Math.random() * n) }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = f => { const t = read(f); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?\\d+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const box = ini('ChaosBox.ini'), common = ini('Common.ini'), xml = read('Items/ExcellentOptions.xml').replace(/<!--[\s\S]*?-->/g, '');
-  const KINDS = ['Normal', 'Enhanced', 'Socket'], plus = KINDS.map(k => [10, 11, 12, 13, 14, 15].map(l => box(`Mix${l}Rate_${k}`))), lucky = KINDS.map(k => box('MixAddLuckRate_' + k)), CHARMS = box('TOLMaxPercent');
+  const KINDS = ['Normal', 'Enhanced', 'Socket', 'Pentagram'], plus = KINDS.map(k => [10, 11, 12, 13, 14, 15].map(l => box(`Mix${l}Rate_${k}`))), lucky = KINDS.map(k => box('MixAddLuckRate_' + k)), CHARMS = box('TOLMaxPercent');
   const SOUL_RATE = common('UseSoulRate'), SOUL_LUCK = common('UseSoulWithLuckRate'), LIFE_RATE = common('UseLifeRate'), TOP = common('Is28Option') ? 7 : 4;
   const forClass = n => box(`Wing${n}CreateWingForClass`) === 1, late = new Set([...read('Items/Item380Option.xml').matchAll(/<Item ([^>]*)\/>/g)].map(m => attrs(m[1])).filter(a => a.Option1).map(a => id(+a.Cat, +a.Index)));
   // Opções próprias das asas: uma lista por tipo de asa e quantas cada uma pode receber.
@@ -40,7 +40,7 @@ export function loadChaos(dataDir, { cards, collect, special, items, drops, tell
   const relic = (tier, ok, sub, zen) => ({ ok, sub, free: [], rate: () => 100, zen: () => zen, make: () => fresh(id(20, 113 + tier), { dur: 1 }), result: id(20, 113 + tier) });
   const wing = (tier, from, stone, sub, max, zen, luck) => ({
     ok: it => it.id === from, sub, free: [stone], charm: true, rate: (it, n) => Math.min(max, 5 * n[0]), zen: () => zen, result: TABLE[tier][0], show: p => TABLE[tier][forClass(tier) ? p.char.cls : 0],
-    make: p => { const i = TABLE[tier][forClass(tier) ? p.char.cls : roll(16)]; let bits = tier === 3 ? draw(def(i).kb, many(def(i).kb)) : 0; if (roll(2)) { if (roll(1000) < 300) bits |= 32; } else if (roll(1000) < 400) bits |= 16; const k = roll(4), r = roll(1000); return fresh(i, { luck: chance(luck) ? 1 : 0, opt: k && r < [0, 120, 60, 30][k] ? k : 0, ...(bits && { wing: bits }) }); },
+    make: p => { const i = TABLE[tier][forClass(tier) ? p.char.cls : roll(16)]; let bits = tier === 3 ? draw(def(i).kb, many(def(i).kb)) : 0; if (roll(2)) { if (roll(1000) < 300) bits |= 32; } else if (roll(1000) < 400) bits |= 16; const k = roll(4), r = roll(1000); return fresh(i, { ...grades(def(i), roll), luck: chance(luck) ? 1 : 0, opt: k && r < [0, 120, 60, 30][k] ? k : 0, ...(bits && { wing: bits }) }); },
   });
   const MIX = {
     arma: { ok: it => it.lv >= 4 && it.opt > 0 && !it.set && it.id < id(12, 0), sub: [], free: [CHAOS, BLESS, SOUL], worth: true, start: [1, 0, 0], rate: (it, n) => Math.min(100, int(((items.price(it)?.buy ?? 0) + 40000 * n[0] + 100000 * n[1] + 70000 * n[2]) / 20000)), zen: r => r * 10000, result: ARMS[0],
@@ -56,12 +56,20 @@ export function loadChaos(dataDir, { cards, collect, special, items, drops, tell
     asa4: wing(4, id(20, 117), STONE3, [], box('RelicWing4MixMaxRate'), 20000000, box('Wing4MixLuckRate')), asa4p: wing(4, id(13, 467), STONE3, [[id(13, 466), 1], [CREST, 50], ...jewels(30)], box('FeatherWing4MixMaxRate'), 20000000, box('Wing4MixLuckRate')),
     asa5: wing(5, id(20, 118), STONE5, [], box('RelicWing5MixMaxRate'), 20000000, box('Wing5MixLuckRate')),
   };
+  // Núcleo das asas: WingCoreMix (616) e WingCoreLevelUpMix (618 a 632). Na falha, abaixo do nível 8 cai um; do 8 em diante volta a 0.
+  if (cores) Object.assign(MIX, {
+    nucleo: { ok: it => it.id === id(20, 159), sub: [[id(20, 158), 50], ...jewels(100)], free: [], rate: () => box('WingCoreRate'), zen: () => box('WingCoreRequireMoney'), result: cores.list[0], make: () => cores.birth() },
+    nucleoNivel: { ok: it => cores.isCore(it) && it.lv < 15, free: [], of(it) { const u = cores.steps[it.lv]; return { sub: [[u.item, u.n]], rate: () => u.rate, zen: () => u.zen, result: it.id, next: { ...it, lv: it.lv + 1 } }; }, up: it => { it.lv++; }, fail: it => { it.lv = it.lv < 8 ? Math.max(0, it.lv - 1) : 0; } },
+  });
+  // Brincos: EarringItem_UpgradeInInventory. Na falha cai um nível; do 7 em diante volta a 0.
+  if (ears) MIX.brinco = { ok: it => ears.is(it) && it.lv < 15, free: [], of(it) { const u = ears.steps[it.lv]; return { sub: [[u.item, u.n]], rate: () => u.rate, zen: () => u.zen, result: it.id, next: { ...it, lv: it.lv + 1 } }; }, up: it => relevel(it, it.lv + 1), fail: it => relevel(it, it.lv >= 7 ? 0 : Math.max(0, it.lv - 1)) };
   // Cartas da 5ª classe (combinações 3001 a 3010): sempre dão certo; pile é quanto gasta do próprio item principal.
   const PIECES = [id(20, 238), id(20, 164)], deal = (key, show, draw) => ({ ok: it => PIECES.includes(it.id), five: true, pile: box(key + 'CrystalCount'), sub: [[BLESS, box(key + 'BlessCount')]], free: [], rate: () => 100, zen: () => box(key + 'ReqMoney'), result: show, card: draw });
   for (let n = 1; n < 6; n++) MIX['carta' + n] = deal('CardOptionLevel' + n, id(20, 212 + n), c => cards.draw.kind(c, 108 + n)); ['Blue', 'Green', 'Purple'].forEach((k, i) => { MIX['elite' + (i + 1)] = deal('CardElite' + k, id(20, 228 + i), c => cards.draw.elite(c, 40 + i)); });
   MIX.magia = { ...deal('CardSkill', id(20, 165), c => cards.draw.skill(c)), show: p => cards.skills.find(s => s.cls === p.char.cls).id }; MIX.cristal = { ...deal('EnhancementStone', id(20, 239), null), ok: it => it.id === PIECES[1], make: () => fresh(id(20, 239), { dur: 1 }) };
-  // Melhoria +10 a +15: 0 comum e asa, 1 excelente, de conjunto, nível 380 e do Arcanjo. O que não existe na web (socket, pentagrama) fica de fora.
-  const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.ext || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : 0; };
+  // Melhoria +10 a +15: 0 comum e asa, 1 excelente, de conjunto, nível 380 e do Arcanjo. 2 com encaixes, 3 pentagrama.
+  const LUCKY = id(14, 189), MASTER = new Set(['mestre', 'alma', 'fase', 'faseElite']);
+  const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.ext || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : it.sock ? 2 : it.pent ? 3 : 0; };
   const step = it => ({ sub: [[BLESS, it.lv - 8], [SOUL, it.lv - 8], [CHAOS, 1]], rate: plus[graded(it)][it.lv - 9] + (it.luck ? lucky[graded(it)] : 0), zen: PLUS_ZEN[it.lv - 9] });
   const jewelable = it => { const d = def(it.id); if (it.id === id(4, 7) || it.id === id(4, 15) || it.id === id(0, 41)) return false; if (d.ka === 6) return [23, 24, 25, 26, 27, 28, 76, 80, 106].includes(d.kb) || it.id === id(12, 268); return it.id < id(12, 0); };
   const pend = 'Este item não serve para esta combinação.';
@@ -71,28 +79,45 @@ export function loadChaos(dataDir, { cards, collect, special, items, drops, tell
     const it = isBag(at) ? p.char.items[at] : null; if (!it) return { why: 'Coloque o item principal.' };
     const row = (i, need, free = false) => ({ id: i, need, have: have(p, i, at), free, name: def(i).name }), luck = Math.max(0, Math.min(CHARMS, charm, have(p, CHARM, at)));
     if (mix === 'nivel') {
-      if (!jewelable(it) || def(it.id).ka === 32) return { why: pend }; if (it.lv < 9) return { why: 'O item precisa estar em +9 ou mais. Até o +9, use as joias direto no item.' }; if (it.lv > 14) return { why: 'Este item já está em +15.' };
-      const s = step(it), a = AMULETS.find(i => have(p, i, at) > 0), sub = s.sub.map(([i, k]) => row(i, k)), guard = amulet && a !== undefined; return { it, sub, charm: luck, charms: have(p, CHARM, at), amulet: a, guard, rate: Math.min(100, s.rate + luck), zen: s.zen, result: { ...it, lv: it.lv + 1 }, short: sub.some(r => r.have < r.need), warn: !guard };
+      if (!jewelable(it) && !it.pent || def(it.id).ka === 32 || it.set && [45, 46, 47, 48, 49, 56].includes(def(it.id).ka)) return { why: pend }; if (it.lv < 9) return { why: 'O item precisa estar em +9 ou mais. Até o +9, use as joias direto no item.' }; if (it.lv > 14) return { why: 'Este item já está em +15.' };
+      const token = it.pent ? LUCKY : CHARM, luck = Math.max(0, Math.min(it.pent ? 1 : CHARMS, charm, have(p, token, at))), s = step(it), a = AMULETS.find(i => have(p, i, at) > 0), sub = s.sub.map(([i, k]) => row(i, k)), guard = amulet && a !== undefined; return { it, sub, charm: luck, token, charms: have(p, token, at), amulet: a, guard, rate: Math.min(100, s.rate + luck * (it.pent ? 10 : 1)), zen: s.zen, result: { ...it, lv: it.lv + 1 }, short: sub.some(r => r.have < r.need), warn: !guard };
     }
-    const m = Object.hasOwn(MIX, mix) ? MIX[mix] : null; if (!m || !m.ok(it)) return { why: pend }; if (m.five && evoOf(p.char) < 5) return { why: 'As cartas são de quem tem a 5ª classe.' }; if (m.worth && !items.price(it)) return { why: 'O preço deste item ainda não é calculado na versão web.' };
+    if (mastery && MASTER.has(mix)) {
+      let m = null, q; const seen = l => l.map(r => ({ id: r.id, need: r.n, have: r.have, free: false, name: def(r.id).name }));
+      if (mix === 'alma') { if (!mastery.soul(it)) return { why: 'Só armaduras comuns de conjunto servem aqui.' }; q = { sub: [], rate: 80, zen: 0, result: { id: mastery.HERO, lv: 0 } }; }
+      else if (mix === 'mestre') { const l = mastery.list(it); if (!l.length) return { why: mastery.why(it) }; const pick = Number.isInteger(n[0]) ? ((n[0] % l.length) + l.length) % l.length : 0; m = l[pick]; const extra = mastery.charmed(it) ? luck : 0; q = { m, pick, choices: l.length, charm: extra, charms: mastery.charmed(it) ? have(p, CHARM, at) : 0, sub: seen(m.sub.map(r => ({ ...r, have: mastery.have(p, r, at) }))), rate: Math.min(100, m.rate + extra), zen: m.zen, result: { id: m.out, lv: m.lv }, short: qty(it) < m.main.n }; }
+      else { const s = mastery.stage(it, mix === 'faseElite'); if (!s) return { why: 'Só armas, escudos e armaduras lendários abaixo de +15 com a opção no máximo servem aqui.' }; q = { m: s, charm: luck, charms: have(p, CHARM, at), sub: seen(s.sub.map(([id, k]) => ({ id, n: k, have: have(p, id, at) }))), rate: Math.min(100, s.rate + luck), zen: s.zen, result: s.up ? { ...it, lv: it.lv + 1, opt: 0 } : { ...it, opt: (it.opt ?? 0) + 1 } }; }
+      return { it, charm: 0, charms: 0, ...q, short: !!q.short || q.sub.some(r => r.have < r.need) };
+    }
+    let m = Object.hasOwn(MIX, mix) ? MIX[mix] : null; if (!m || !m.ok(it)) return { why: pend }; if (m.of) m = { ...m, ...m.of(it) }; if (m.five && evoOf(p.char) < 5) return { why: 'As cartas são de quem tem a 5ª classe.' }; if (m.worth && !items.price(it)) return { why: 'O preço deste item ainda não é calculado na versão web.' };
     const count = m.free.map((i, k) => Math.max(0, Math.min(255, Number.isInteger(n[k]) ? n[k] : m.start?.[k] ?? 1))).map((c, k) => Math.min(c, have(p, m.free[k], at)));
-    const sub = [...(m.pile ? [{ id: it.id, need: m.pile, have: have(p, it.id), free: false, name: def(it.id).name }] : []), ...m.sub.map(([i, k]) => row(i, k)), ...m.free.map((i, k) => row(i, count[k], true))], extra = m.charm ? luck : 0, rate = Math.min(100, m.rate(it, count) + extra); return { it, m, sub, count, charm: extra, charms: m.charm ? have(p, CHARM, at) : 0, rate, zen: m.zen(rate), result: { id: m.show?.(p) ?? m.result, lv: 0 }, short: sub.some(r => r.have < r.need) || rate <= 0 };
+    const sub = [...(m.pile ? [{ id: it.id, need: m.pile, have: have(p, it.id), free: false, name: def(it.id).name }] : []), ...m.sub.map(([i, k]) => row(i, k)), ...m.free.map((i, k) => row(i, count[k], true))], extra = m.charm ? luck : 0, rate = Math.min(100, m.rate(it, count) + extra); return { it, m, sub, count, charm: extra, charms: m.charm ? have(p, CHARM, at) : 0, rate, zen: m.zen(rate), result: m.next ?? { id: m.show?.(p) ?? m.result, lv: 0 }, short: sub.some(r => r.have < r.need) || rate <= 0 };
   }
   const place = (p, it) => { const k = items.put(p.char, it); if (k < 0) throw new Error('sem lugar para o resultado'); return k; }, room = (p, i) => { const probe = { items: { ...p.char.items } }; return items.put({ ...p.char, items: probe.items }, { id: i, lv: 0, dur: 1 }) >= 0; };
   const biggest = list => list.reduce((a, b) => { const [x, y] = [def(a), def(b)]; return y.w * y.h > x.w * x.h ? b : a; });
   const over = (p, good, t, at) => { save(); purse(p); send(p, { k: 'mixed', good, text: t, at }); };
   function enchant(p, mix, at, n, charm, amulet) {
     const q = quote(p, mix, at, n, charm, amulet); if (q.why) return tell(p, q.why); if (q.short) return tell(p, 'Faltam materiais.'); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); const { it } = q;
-    if (mix !== 'nivel' && !q.m.card) { // o lugar do resultado é conferido antes de cobrar, com o item principal já fora
-      const list = mix === 'arma' ? ARMS : mix === 'asa1' ? WINGS1 : mix === 'asa2' ? WINGS2 : TABLE[+mix[3]] && mix.startsWith('asa') ? TABLE[+mix[3]] : [q.m.result], left = { ...p.char.items }; if (!q.m.pile) delete left[at];
+    if (MASTER.has(mix)) return refine(p, mix, at, q);
+    if (mix !== 'nivel' && !q.m.card && !q.m.up) { // o lugar do resultado é conferido antes de cobrar, com o item principal já fora
+      const list = mix === 'arma' ? ARMS : mix === 'asa1' ? WINGS1 : mix === 'asa2' ? WINGS2 : TABLE[+mix[3]] && mix.startsWith('asa') ? TABLE[+mix[3]] : mix === 'nucleo' ? cores.list : [q.m.result], left = { ...p.char.items }; if (!q.m.pile) delete left[at];
       if (![...new Set([biggest(list), ...list])].every(i => room({ char: { ...p.char, items: left } }, i))) return tell(p, 'Não há espaço no inventário para o resultado.');
     }
-    p.char.zen -= q.zen; const good = chance(q.rate); if (q.m?.pile) { const k = q.m.card?.(p.char); for (const r of q.sub) spend(p, r.id, r.need); if (!k) { const out = q.m.make(p), i = place(p, out); return over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, i); } if (collect(p, k) < 0) { p.char.zen += q.zen; for (const r of q.sub) place(p, fresh(r.id, { dur: r.need })); return over(p, false, 'O armazém de cartas está cheio. Nada foi gasto.'); } return over(p, true, `Combinação bem-sucedida: ${cards.kinds.get(k.id).name}.`); } for (const r of q.sub) spend(p, r.id, r.need, at); if (q.charm) spend(p, CHARM, q.charm, at);
+    p.char.zen -= q.zen; const good = chance(q.rate); if (q.m?.pile) { const k = q.m.card?.(p.char); for (const r of q.sub) spend(p, r.id, r.need); if (!k) { const out = q.m.make(p), i = place(p, out); return over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, i); } if (collect(p, k) < 0) { p.char.zen += q.zen; for (const r of q.sub) place(p, fresh(r.id, { dur: r.need })); return over(p, false, 'O armazém de cartas está cheio. Nada foi gasto.'); } return over(p, true, `Combinação bem-sucedida: ${cards.kinds.get(k.id).name}.`); } for (const r of q.sub) spend(p, r.id, r.need, at); if (q.charm) spend(p, q.token ?? CHARM, q.charm, at);
     if (mix === 'nivel') {
       if (q.guard) spend(p, q.amulet, 1, at); if (good) { relevel(it, it.lv + 1); return over(p, true, `Combinação bem-sucedida: ${def(it.id).name} +${it.lv}.`, at); }
       if (q.guard) { reset(it); return over(p, false, 'A combinação falhou. O amuleto protegeu o item, que voltou a +0.', at); } delete p.char.items[at]; return over(p, false, 'A combinação falhou e o item foi destruído.');
     }
-    if (!good && q.m.fail) { q.m.fail(it); return over(p, false, 'A combinação falhou e o item perdeu força.', at); } spendMain(p, at); if (!good) return over(p, false, 'A combinação falhou.'); const out = q.m.make(p, q.rate), k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
+    if (good && q.m.up) { q.m.up(it); return over(p, true, `Combinação bem-sucedida: ${def(it.id).name} +${it.lv}.`, at); } if (!good && q.m.fail) { q.m.fail(it); return over(p, false, 'A combinação falhou e o item perdeu força.', at); } spendMain(p, at); if (!good) return over(p, false, 'A combinação falhou.'); const out = q.m.make(p, q.rate), k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
+  }
+  // Maestria e lendários: a falha gasta o item principal, menos nas fases dos lendários, em que só a opção cai.
+  function refine(p, mix, at, q) {
+    const { it, m } = q, fase = mix.startsWith('fase'); let out = null; if (mix === 'mestre') out = mastery.make(m, it); else if (mix === 'alma') out = fresh(mastery.HERO, { dur: 1 });
+    if (out) { const left = { ...p.char.items }; if (qty(it) <= (m?.main.n ?? 1)) delete left[at]; if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); }
+    p.char.zen -= q.zen; const good = chance(q.rate); if (mix === 'mestre') for (const r of m.sub) mastery.spend(p, r, at); else for (const r of q.sub) spend(p, r.id, r.need, at); if (q.charm) spend(p, CHARM, q.charm, at);
+    if (!good && ears?.is(it)) { relevel(it, 0); return over(p, false, 'A combinação falhou. O brinco voltou a +0.', at); }
+    if (fase) { mastery.grow(it, m.up, good); return over(p, good, good ? `Combinação bem-sucedida: ${def(it.id).name} +${it.lv}, opção +${it.opt * 4}.` : 'A combinação falhou e a opção do item caiu.', at); }
+    const need = def(it.id).stack ? m?.main.n ?? 1 : 1; if (def(it.id).stack && it.dur > need) it.dur -= need; else delete p.char.items[at]; if (!good) return over(p, false, 'A combinação falhou.'); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
   }
   function spendMain(p, at) { const it = p.char.items[at]; if (qty(it) > 1) it.dur--; else delete p.char.items[at]; }
 
@@ -103,9 +128,15 @@ export function loadChaos(dataDir, { cards, collect, special, items, drops, tell
   const REGULAR = [ticket(id(13, 16), id(13, 17), id(13, 18), 'BloodCastleInvitation', 'Capa da invisibilidade (Blood Castle)'), ticket(id(14, 17), id(14, 18), id(14, 19), 'DevilSquareInvitation', 'Convite do Devil Square'), ticket(id(13, 49), id(13, 50), id(13, 51), 'IllusionTempleInvitation', 'Pergaminho de sangue (Illusion Temple)'),
     { name: 'Fruta', need: [[CREATION, 1], [CHAOS, 1]], charm: true, rate: 90, zen: 3000000, level: 10, out: () => { const r = roll(100); return fresh(id(13, 15), { lv: r < 30 ? 0 : r < 55 ? 1 : r < 75 ? 2 : r < 95 ? 3 : 4, dur: 255 }); } },
     siege(BLESS, 0, 100000, 'Poção de Bless'), siege(SOUL, 1, 50000, 'Poção de Soul'), potion(id(14, 3), id(14, 35), 'SmallSDPotionMix', 'Poção pequena de SD'), potion(id(14, 38), id(14, 36), 'SDPotionMix', 'Poção de SD'), potion(id(14, 39), id(14, 37), 'LargeSDPotionMix', 'Poção grande de SD')];
+  // Pedra lapidar (EarringItemMix): 2 anéis excelentes dão 2, 2 colares excelentes 3, 2 brincos 4 e 10 joias iguais 1. Dez Soul seguem dando poção.
+  const LAPIS = [LIFE, CREATION, id(14, 31), id(14, 42), CHAOS];
+  function lapis(list) {
+    if (!ears) return null; const all = f => list.length === 2 && list.every(f), rare = it => !!(it.exc || it.ext), n = all(it => def(it.id).ka === 4 && rare(it)) ? 2 : all(it => def(it.id).ka === 2 && rare(it)) ? 3 : all(it => ears.is(it)) ? 4 : LAPIS.includes(list[0].id) && list.every(it => it.id === list[0].id) && list.reduce((t, it) => t + qty(it), 0) === 10 ? 1 : 0;
+    return n ? { name: `Pedra lapidar (${n})`, r: { out: () => fresh(id(13, 510), { dur: n }) }, n, rate: 100, zen: 50000 } : null;
+  }
   function match(p, at) {
     const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean); if (!list.length) return { why: 'Coloque os itens na caixa.' }; const sum = new Map(), low = new Map(); for (const it of list) { sum.set(it.id, (sum.get(it.id) ?? 0) + qty(it)); low.set(it.id, Math.max(low.get(it.id) ?? 0, it.lv)); }
-    const rare = special?.(list); if (rare) return rare; const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
+    const rare = special?.(list) ?? lapis(list); if (rare) return rare; const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
     if (r.need.some(([i, n, , upTo]) => upTo ? sum.get(i) > n : sum.get(i) !== n)) return { name: r.name, why: r.need[0][3] ? 'No máximo 25 joias por vez.' : `Quantidade errada: ${r.need.map(([i, n]) => `${n} ${def(i).name}`).join(', ')}.` };
     if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (total(p.char) < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
   }
@@ -133,7 +164,7 @@ export function loadChaos(dataDir, { cards, collect, special, items, drops, tell
     // Pedidos da tela: mix (consulta ou combina) e box (caixa comum).
     ask(p, d) {
       if (!p.box || !near(p, p.box)) { p.box = null; send(p, { k: 'goblinbye' }); return tell(p, 'Fale com o Goblin do Chaos primeiro.'); }
-      if (d.k === 'mix') { const mix = String(d.mix ?? ''), at = Number.isInteger(d.at) ? d.at : -1, charm = Number.isInteger(d.charm) ? d.charm : 0; if (d.go === true) return enchant(p, mix, at, list(d.n), charm, d.amulet === true); const { it, m, result, ...q } = quote(p, mix, at, list(d.n), charm, d.amulet === true); return send(p, { k: 'quote', mix, at, ...q, ...(q.sub && { sub: q.sub.map(r => ({ ...r, view: items.view({ id: r.id, lv: 0, dur: 1 }) })) }), ...(result && { result: items.view({ dur: 1, ...result }) }) }); }
+      if (d.k === 'mix') { const mix = String(d.mix ?? ''), at = Number.isInteger(d.at) ? d.at : -1, charm = Number.isInteger(d.charm) ? d.charm : 0; if (d.go === true) return enchant(p, mix, at, list(d.n), charm, d.amulet === true); const { it, m, result, ...q } = quote(p, mix, at, list(d.n), charm, d.amulet === true); if (it && result && !result.dur) result.dur = 1; return send(p, { k: 'quote', mix, at, ...q, ...(q.sub && { sub: q.sub.map(r => ({ ...r, view: items.view({ id: r.id, lv: 0, dur: 1 }) })) }), ...(result && { result: items.view({ dur: 1, ...result }) }) }); }
       if (d.go === true) return combine(p, list(d.at)); const { name, why, rate, zen } = match(p, list(d.at)); send(p, { k: 'boxed', name, why, rate, zen });
     },
   };

@@ -17,7 +17,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const grade = e => e.MaxLevel <= 0 ? 0 : e.MaxLevel <= e.MinLevel ? e.MinLevel : e.MinLevel + roll(e.MaxLevel - e.MinLevel + 1);
   function forge(e) {
     const d = items.defs.get(id(e.Cat, e.Index)), lot = /^-3;(\d+)/.exec(e.Exc), marks = e.Exc === -2 || lot ? gear.excellent(d, roll, lot ? +lot[1] : undefined) : {}, exc = marks.exc || marks.ext, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
-    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
+    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); gear.mark?.(it, d, lot ? +lot[1] : e.Exc === -2 ? undefined : 0); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   function fall(p, m, exp) {

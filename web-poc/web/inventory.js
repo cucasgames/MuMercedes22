@@ -1,6 +1,7 @@
 // Janela do inventário e dica do item: as telas GFx originais InventoryFrame e InfoPopup, com os itens desenhados em 3D por cima.
 // Chamadas e alinhamento lidos do main.exe: janela em 0x008EB39B e dica em 0x00CA4B01.
 import { call, get, lift, path } from './avm1.js';
+import { isCore, isWing5 } from './wing.js';
 import { font } from './gfx.js';
 import { groupOf } from './hotkeys.js';
 import { tga } from './images.js';
@@ -24,7 +25,7 @@ const TIP = { a: BLUE, s: GREEN, o: '#8C8C8C', y: GOLD, r: '#CC7FFF' }; // cores
 export function describe(it, who, classes, price = '') {
   const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', full = it.exc ? 'Excellent ' + it.name : it.name, out = [line(it.lv ? `${full} +${it.lv}` : full, it.exc || it.set ? GREEN : it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
   if (price) out.push(line(price, GOLD), gap);
-  if (it.dmg[1]) out.push(line(`${it.two ? 'Dano com duas mãos' : 'Dano com uma mão'}: ${it.dmg[0]} ~ ${it.dmg[1]}`)); if (it.def) out.push(line(`Defesa: ${it.def}`)); if (it.block) out.push(line(`Taxa de defesa: ${it.block}`)); if (it.speed) out.push(line(`Velocidade de ataque: ${it.speed}`));
+  if (it.dmg[1] && it.ka !== 19) out.push(line(`${it.two ? 'Dano com duas mãos' : 'Dano com uma mão'}: ${it.dmg[0]} ~ ${it.dmg[1]}`)); if (it.def && it.ka !== 19) out.push(line(`Defesa: ${it.def}`)); if (it.block) out.push(line(`Taxa de defesa: ${it.block}`)); if (it.speed) out.push(line(`Velocidade de ataque: ${it.speed}`));
   if (it.stack > 0) out.push(line(`Quantidade: ${it.dur}`)); else if (it.max > 1) out.push(line(`Durabilidade: [${it.dur}/${it.max}]`));
   const miss = lacks(it, who); if (it.req.level) out.push(line(`Nível mínimo: ${it.req.level}`, miss.level ? RED : WHITE)); if (miss.level) out.push(line(`(faltam ${miss.level})`, RED));
   for (const k in NEED) if (it.req[k]) { out.push(line(`${NEED[k]}: ${it.req[k]}`, miss[k] ? RED : WHITE)); if (miss[k]) out.push(line(`(faltam ${miss[k]})`, RED)); }
@@ -99,7 +100,7 @@ export async function inventory({ cli, S, system, store, stall, use, changed, in
   }
   // Joia em cima de um item, ou pilha em cima de pilha igual: o servidor resolve e manda a mochila de volta.
   const JEWELS = [14 * 512 + 13, 14 * 512 + 14, 14 * 512 + 16];
-  function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (it.pent && (held.it.ert || held.it.id === 14 * 512 + 316)) { release(); infuse(a, p); return true; } if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
+  function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (it.pent && (held.it.ert || held.it.id === 14 * 512 + 316) || isWing5(it) && isCore(held.it)) { release(); infuse(a, p); return true; } if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
   function drop() { if (waiting || apply()) return; const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
   function click(p) { if (mending) { const at = under(p); if (at !== null) tellFix(at); return; } if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
   // Modo de conserto: cada clique conserta um item. O ponteiro vira o martelo do cliente.
@@ -108,7 +109,7 @@ export async function inventory({ cli, S, system, store, stall, use, changed, in
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
     if (mending) return void mend(false);
-    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null); if (isBag(a) && bag[a].pent) return inspect(a); // pentagrama: abre a janela dele; arrastar é que veste
+    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && groupOf(bag[a].id)) return use(a); light(null); if (isBag(a) && (bag[a].pent || isWing5(bag[a]))) return inspect(a); // pentagrama: abre a janela dele; arrastar é que veste
     const list = isBag(a) ? [...BODY] : Array.from({ length: BAG_END - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }

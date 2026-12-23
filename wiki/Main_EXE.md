@@ -599,3 +599,17 @@ IDs que as telas anunciam em `UIInit`: `g_mcMyFriend`, `g_mcFriendWindow`, `g_mc
 | `0x0089B4F5` | linhas 100 a 114 da ficha. Contra o elemento seguinte: 90 % (PvP 234 %); dois adiante: 95 % (246 %); o mesmo: 100 % (260 %); três adiante: 105 % (272 %); o anterior: 110 % (286 %). As duas defesas usam a coluna PvE. O peso incide só sobre os números do próprio pentagrama |
 
 Telas: `ElementalMix` e `Pentagram` não anunciam nome em `UIInit`. Na `Pentagram`, `SetSlotInfo` leva cinco casas (1 aberta) e cinco postos; a casa 5 é a do próprio item.
+
+### Desenho próprio dos itens (S22 Part 1-3, leitura estática e emulada de `unpacked_main.exe`)
+
+| Endereço (VA) | O que é |
+| :--- | :--- |
+| `0x014E2D7C` | desenho do corpo de um item (vai até perto de `0x0155A36D`); os argumentos `[ebp+0x1c]` e `[ebp+0x20]` são -1 no uso comum |
+| `0x006A3AD9` / `0x006A3B34` | desenha o corpo todo / uma malha: [malha,] sinais, alfa, malha de luz, brilho, U, V, textura. Sinais `0x42`: textura somada |
+| `0x01087FDE` | rotina interna da malha. Em `0x01089D8C` compara a malha de luz com o **número de textura** gravado na malha (`word [malha+2]`); nos modelos conferidos do cliente ele é igual à posição da malha |
+| `0x0108CCDA` | acha a malha pelo nome da textura |
+| `0x00AAA816`, `0x00AAA4F6`, `0x00AAA9C6` | mapa de tipo para tipo base (objeto `0x02278640`) |
+| `0x01530DD3`, `0x01531611`, `0x0152C910`, `0x0150DC21`, `0x015100D2` | casos da Temple Guard Sword, da garra `0xB6F`, das Lightning Claws, dos itens do tipo 8 e da Absolute Blade (`0xB5F`) |
+| `0x07488A10` | relógio usado nas cores que pulsam |
+
+Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número de tipo do item = índice + `0xAED`. Imagens: 32543 `Chrome01`, 34273 `TempleGuard_sword_04_R`. Textos do núcleo de asa: 6301 a 6409.

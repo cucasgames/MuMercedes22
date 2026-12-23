@@ -70,14 +70,14 @@ export function loadArts(dataDir, h) {
     232: { hit: (p, m) => chill(m) },
     1500: own(p => give(p, 324, FOREVER, { reach: int(V(p, 802)) }, { over: STANCE })),
     1502: { check: p => arm(p, 1)?.kb === SHIELD ? '' : 'É preciso usar um escudo.', use: p => give(p, 325, FOREVER, { def: int(V(p, 810) / 2) }, { over: [324] }) },
-    1503: own((p, d) => { const E = n => d.value ? d.value(n) : 0, [a0, a1, a2] = run(d, p), life = a0 + V(p, 803) + E(1207), atk = a1 + V(p, 806) + E(1206), part = a2 + V(p, 804) + E(1208), l = kin(p).filter(o => o !== p); let gain = 0; for (const o of l) { const n = int(buffs.life(o) * life / 100); gain += n; give(o, 326, 180, { atk: int(atk), def: int(E(1209) / 2), life: -n }, { by: p }); } drop(p, 326); give(p, 326, 180, { life: gain + int(E(1205)), convert: part, def: int(E(1204)), block: int(E(1210)) }, { over: [324] }); }),
+    1503: own((p, d) => { const E = n => d.value ? d.value(n) : 0, [a0, a1, a2] = run(d, p), life = a0 + V(p, 803) + E(1207) + (sum0(p.char).solidLife ?? 0), atk = a1 + V(p, 806) + E(1206) + (sum0(p.char).solidAtk ?? 0), part = a2 + V(p, 804) + E(1208), l = kin(p).filter(o => o !== p); let gain = 0; for (const o of l) { const n = int(buffs.life(o) * life / 100); gain += n; give(o, 326, 180, { atk: int(atk), def: int(E(1209) / 2), life: -n }, { by: p }); } drop(p, 326); give(p, 326, 180, { life: gain + int(E(1205)), convert: part, def: int(E(1204)), block: int(E(1210)) }, { over: [324] }); }),
     // ---- Elfa
     51: { hit: (p, m) => freeze(m, buffs.setting('IceArrowTime')) },
     77: own(p => give(p, 6, FOREVER, { rise: V(p, 441) }, { power: V(p, 441) })),
     234: own((p, d, t) => shield(p, t?.ws ? t : p, run(d, p, sum(t?.ws ? t : p))[0])),
     2024: own(p => give(p, 395, F(39) * 60, { speed: int(F(40)), rate: 2000 })),
-    2026: own((p, d, t) => give(t?.ws ? t : p, 396, int(F(37, sum(p).ene)), {}, { power: int(F(36, sum(p).ene)) })),
-    2027: own((p, d, t) => give(t?.ws ? t : p, 397, int(F(37, sum(p).ene)), {}, { power: int(F(38, sum(p).ene)) })),
+    2026: own((p, d, t) => give(t?.ws ? t : p, 396, int(F(37, sum(p).ene)), {}, { power: int(F(36, sum(p).ene)) + (sum0(p.char).elementHelp ?? 0) })),
+    2027: own((p, d, t) => give(t?.ws ? t : p, 397, int(F(37, sum(p).ene)), {}, { power: int(F(38, sum(p).ene)) + (sum0(p.char).elementHelp ?? 0) })),
     // ---- Magic Gladiator
     55: { hit: (p, m) => { if (chance(45)) give(m, 58, 10, { down: 10 }); } },
     // ---- Dark Lord
@@ -120,11 +120,11 @@ export function loadArts(dataDir, h) {
     // ---- Light Wizard e Lemuria
     244: own((p, d) => { const f = V(p, 863) ? 863 : V(p, 862) ? 862 : V(p, 861) ? 861 : 0, [a, b, s] = f ? run(d, p, V(p, 861), int(V(p, 862))) : run(d, p, sum(p)); give(p, 343, s, { barrier: a }, { part: b }); }),
     246: { check: p => ground(p.zone).attr(p.x, p.y) & 1 ? 'Não se usa esta magia na área segura.' : '', use: (p, d, t, at) => { const m = field(p, d, 890, at.x, at.y, 30, () => h.blow(p, d, null, m, { quiet: true, center: m })); } },
-    2007: own((p, d, t) => { const o = t?.ws ? t : p; heal(p, o, run(d, p, { ...sum(o), Index: o === p ? 1 : 2 })[0] * (100 + V(p, 858)) / 100); }),
+    2007: own((p, d, t) => { const o = t?.ws ? t : p; heal(p, o, run(d, p, { ...sum(o), Index: o === p ? 1 : 2 })[0] * (100 + V(p, 858)) / 100 + (sum0(p.char).moreHeal ?? 0)); }),
     2008: own((p, d, t) => { const o = t?.ws && !t.duel ? t : p; shield(p, o, run(d, p, sum(o))[0]); }),
     2009: own((p, d, t) => { const o = t?.ws ? t : p, [v, s] = run(d, p, { ...sum(o), Index: o === p ? 1 : 2 }); if (!(o.buffs[2]?.power > int(v))) give(o, 347, s, { def: int(v) }, { power: int(v) }); }),
     2010: own((p, d, t) => { const o = t?.ws ? t : p, [v, s] = run(d, p, { ...sum(o), Index: o === p ? 1 : 2 }); if (!(o.buffs[1]?.power > int(v))) give(o, 346, s, { atk: int(v) }, { power: int(v) }); }),
-    2011: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 348); give(o, 348, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 857) + own4(d)) }); }),
+    2011: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 348); give(o, 348, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 857) + own4(d)) + (sum0(p.char).moreBless ?? 0) }); }),
     // ---- Illusion Knight, Alquimista e Crusader
     2031: { check: p => p.pet ? '' : (p.zone.n >= 18 && p.zone.n <= 23) || p.zone.n === 53 || p.zone.n === 97 ? 'Não se invoca neste mapa.' : '', use: (p, d) => { if (p.pet) return take(p.pet); const s = h.able(p).hands[0], [a, b, life] = run(d, p, ...s, top(p)), m = summon(p, d, 918); Object.assign(m, { attack: { ...m.attack, min: int(a) + int(V(p, 884)), max: int(b) + int(V(p, 884)) }, reach: m.reach + int(V(p, 883)), max: int(life), hp: int(life), pace: Math.max(m.pace, h.able(p).wait) }); } },
     2032: own(p => give(p, 405, FOREVER, { atk: int(sum(p).agi / 100) + int(V(p, 886)) + int(V(p, 885)) })),
@@ -136,8 +136,8 @@ export function loadArts(dataDir, h) {
   const rush = (p, d, t = d) => { if (far(p, t) <= 1.5) return; const s = clean(p.zone, t.x, t.y, 1); if (s) h.hop(p, ...s); }; // quem corre até o alvo: no original a posição vem do cliente (C1:D4)
   Object.assign(T, {
     425: own((p, d, t) => { const o = t?.ws ? t : p, bad = Object.keys(o.buffs).find(n => o.buffs[n].bad || SMALL.includes(+n)); if (bad && roll(100) + 1 <= buffs.setting('CureSuccessRate')) drop(o, +bad); }),
-    426: { use: (p, d) => { const v = int(run(d, p)[0] * (100 + V(p, 429)) / 100 + own4(d)); for (const o of kin(p)) heal(p, o, v); } },
-    430: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 142); give(o, 142, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 433) + own4(d)) }); }),
+    426: { use: (p, d) => { const v = int(run(d, p)[0] * (100 + V(p, 429)) / 100 + own4(d)) + (sum0(p.char).partyHeal ?? 0); for (const o of kin(p)) heal(p, o, v); } },
+    430: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 142); give(o, 142, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 433) + own4(d)) + (sum0(p.char).moreBless ?? 0) }); }),
     461: { hit: (p, m) => { if (roll(100) <= int(sum(p).ene / 200) + 5) give(m, 144, 7, {}, { hold: !m.ws }); } },
     565: own((p, d) => give(p, V(p, 567) ? 167 : 166, d.keep || 60)),
     651: { use: (p, d, t, at) => { const n = Math.max(Math.abs(at.x - p.x), Math.abs(at.y - p.y)); if (!n) return; let to = null; for (let i = 1; i <= 5; i++) { const x = Math.round(p.x + (at.x - p.x) * i / n), y = Math.round(p.y + (at.y - p.y) * i / n); if (p.zone.world.attr(x, y) & 13) break; to = [x, y]; } if (to) h.hop(p, ...to); } }, 813: { start: rush }, 631: { start: rush },
@@ -189,11 +189,12 @@ export function loadArts(dataDir, h) {
   });
   // Golpe extra das cartas Nuke, Bolt e de área, uma vez por uso das magias da 4ª e da 5ª classe: ApplyExtraAbility e GetExtraDamage.
   const REACH = [0, 4, 7], CROWD = [1, 2, 10], KIND = [1, .6, .3], double = +/^MaxDoubleDamageRate\s*=\s*(\d+)/m.exec(read('CalcCharacter.ini'))[1], triple = +/^MaxTripleDamageRate\s*=\s*(\d+)/m.exec(read('CalcCharacter.ini'))[1];
+  const sum0 = c => tree.sum(c) ?? {};
   function burstOf(p, d, first, range) {
-    if (!d.value || !first) return; const deck = tree.cards, i = [421, 422, 423].findIndex(n => p.buffs[n]), type = i >= 0 ? i : deck.extra(p.char); if (type < 0) return; const v = n => int(deck.value(p.char, n)), [min, max] = range.reduce((t, [a, b]) => [t[0] + a, t[1] + b], [0, 0]); if (min <= 0 || max <= 0) return; h.spark(p, first, 2086 + type);
+    if (!d.value || !first) return; const deck = tree.cards, T0 = sum0(p.char), core = tree.cores.sum(p.char), i = [421, 422, 423].findIndex(n => p.buffs[n]), type = i >= 0 ? i : deck.extra(p.char); if (type < 0) return; const v = n => int(deck.value(p.char, n)), [min, max] = range.reduce((t, [a, b]) => [t[0] + a, t[1] + b], [0, 0]); if (min <= 0 || max <= 0) return; h.spark(p, first, 2086 + type);
     for (const m of type ? [first, ...foes(p.zone, first, REACH[type]).filter(o => o !== first)].slice(0, CROWD[type]) : [first]) {
-      if (m.dead) continue; let kind = 0, dmg = int((min + roll(Math.max(1, max - min + 1))) * KIND[type]); if (chance(v(49) + v(68 + type))) kind = 1; if (chance(v(54) + v(71 + type))) kind = 2; if (kind) dmg = kind === 2 ? max + int(max * 20 / 100) : max; if (chance(Math.min(double, v(59) + v(74 + type)))) dmg *= 2; if (chance(Math.min(triple, v(77 + type)))) dmg *= 3;
-      dmg += v(32) + v(29 + type) - (m.ws ? int(deck.value(m.char, 3)) : m.attack.extra ?? 0); if (dmg > 0) h.jolt(p, m, dmg, kind);
+      if (m.dead) continue; let kind = 0, dmg = int((min + roll(Math.max(1, max - min + 1))) * KIND[type]); if (chance(v(49) + v(68 + type) + (T0.finalCrit ?? 0))) kind = 1; if (chance(v(54) + v(71 + type) + (T0.finalExc ?? 0))) kind = 2; if (kind) dmg = kind === 2 ? max + int(max * 20 / 100) : max; if (chance(Math.min(double, v(59) + v(74 + type) + (T0.finalDouble ?? 0)))) dmg *= 2; if (chance(Math.min(triple, v(77 + type)))) dmg *= 3;
+      dmg += v(32) + (T0.finalAll ?? 0) + v(29 + type) + (core[19 + type] ?? 0) + (T0.finalHit?.[type] ?? 0) - (m.ws ? int(deck.value(m.char, 3)) + (sum0(m.char).finalGuard ?? 0) + (tree.cores.sum(m.char)[22] ?? 0) : m.attack.extra ?? 0); if (dmg <= 0) continue; h.jolt(p, m, dmg, kind); if (!m.dead && roll(10000) < (T0.finalMore ?? 0)) h.jolt(p, m, dmg, kind);
     }
   }
   const scream = k => buffs.setting(k), SCREAM = { rate: scream('FireScreamExplosionRate'), more: scream('FireScreamExplosionDamage'), reach: scream('FireScreamExplosionAttackDistance') };

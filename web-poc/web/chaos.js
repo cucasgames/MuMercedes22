@@ -3,7 +3,7 @@
 import { call, get, lift, path } from './avm1.js';
 import { describe } from './inventory.js';
 const IDS = { menu: 'g_mcMixGoblinSel', mix: 'g_mcMUMix', box: 'g_mcMixInven' }, FILES = { menu: 'MixGoblinSel', mix: 'MUMix', box: 'MixInventoryFrame' }, NONE = 9, CELL = 26, COLS = 8, ROWS = 4, SIZE = COLS * ROWS, VACANT = 1, HELD = 3;
-const MAIN = 0, SUB = 1, EXTRA = 2, RESULT = 3, CHARM = 14 * 512 + 53, AMULETS = [14 * 512 + 96, 20 * 512 + 157], CHARMS = 10;
+const MAIN = 0, SUB = 1, EXTRA = 2, RESULT = 3, CHARM = 14 * 512 + 53, AMULETS = [14 * 512 + 96, 20 * 512 + 157], CHARMS = 10, LUCKY = 14 * 512 + 189;
 const MENU = [['Equipamentos', 'mix'], ['Comum', 'box']]; // as outras três do original (pedra mágica, pedra lapidária e nível 380) ainda não existem
 const head = t => `<FONT color='#ffaa00' size='12'>${t}</FONT><BR>`, soft = t => `<FONT color='#d2d2d2'>${t}</FONT><BR>`, gold = t => `<FONT color='#e3c000'>${t}</FONT><BR>`;
 const page = (title, does, main, more) => head(title) + soft(does) + '<BR>' + gold('[Item principal]') + soft(main) + (more ? '<BR>' + gold('[Aumenta a chance]') + soft(more) : '');
@@ -24,9 +24,22 @@ const TREE = ['Goblin do Chaos', null, [
     ['Carta de habilidade', 'magia', page('Carta de habilidade', 'Sorteia uma carta de habilidade da sua classe.', PIECE)],
     ['Cristal de melhoria', 'cristal', page('Cristal de melhoria', 'Cria o cristal que sobe o nível das cartas.', PIECE)],
   ]],
+  ['Núcleo de asa', null, [
+    ['Criar núcleo', 'nucleo', page('Criar núcleo', 'Cria um núcleo para a asa da 5ª classe. As opções extras são sorteadas.', 'Pure Wing Core')],
+    ['Subir o nível', 'nucleoNivel', page('Subir o nível do núcleo', 'Sobe um nível, até +15.', 'Núcleo de asa fora da asa') + '<BR>' + head('Atenção') + soft('Se falhar, o núcleo perde um nível. Do +8 em diante, volta a +0.')],
+  ]],
+  ['Maestria', null, [
+    ['Subir de grau', 'mestre', page('Subir de grau', 'Troca o equipamento pelo grau seguinte de maestria ou lendário.', 'Arma, escudo ou armadura do grau anterior') + '<BR>' + soft('Quando o item serve para mais de um resultado, clique no resultado para trocar.') + '<BR>' + head('Atenção') + soft('Se falhar, o item principal é perdido.')],
+    ['Alma do herói', 'alma', page('Alma do herói', 'Cria Ancient Hero\'s Soul.', 'Armadura comum de conjunto') + '<BR>' + head('Atenção') + soft('Se falhar, a armadura é perdida.')],
+  ]],
+  ['Brincos', null, [
+    ['Subir o nível', 'brinco', page('Subir o nível do brinco', 'Sobe um nível, até +15.', 'Brinco fora do corpo') + '<BR>' + head('Atenção') + soft('Se falhar, o brinco perde um nível. Do +7 em diante, volta a +0.')],
+    ['Próxima edição', 'mestre', page('Próxima edição do brinco', 'Troca o brinco pelo da edição seguinte. As opções são sorteadas de novo.', 'Brinco de +11 a +15') + '<BR>' + head('Atenção') + soft('Se falhar, o brinco volta a +0 e os materiais são perdidos.')],
+  ]],
+  ['Lendários', null, [['Subir a fase', 'fase', 'Pedras comuns'], ['Subir a fase (elite)', 'faseElite', 'Pedras de elite']].map(([n, k, s]) => [n, k, page(n, 'Sobe a opção até +16. Com a opção no máximo, sobe o nível.', 'Arma, escudo ou armadura lendária de conjunto', 'Talismã da sorte (até 10)') + '<BR>' + gold('[Pedras]') + soft(s) + '<BR>' + head('Atenção') + soft('Se falhar, a opção cai.')])],
 ]];
 const FEATHER = { asa3: 13 * 512 + 53, asa4: 13 * 512 + 467 }; // a mesma página aceita a relíquia ou a pena
-const BOX_HELP = soft('Ponha aqui os itens da mochila, com o botão direito ou arrastando.'), BOX_LIST = head('O que dá para fazer') + gold('Blood Castle: Scroll of Archangel + Blood Bone + 1 Chaos') + gold("Devil Square: Devil's Eye + Devil's Key + 1 Chaos") + gold('Fruta: 1 Creation + 1 Chaos') + gold('Poção de Bless ou Soul: até 25 joias') + gold('Poção pequena de SD: 3 poções grandes de vida');
+const BOX_HELP = soft('Ponha aqui os itens da mochila, com o botão direito ou arrastando.'), BOX_LIST = head('O que dá para fazer') + gold('Blood Castle: Scroll of Archangel + Blood Bone + 1 Chaos') + gold("Devil Square: Devil's Eye + Devil's Key + 1 Chaos") + gold('Opção 380: item de nível 380 +4 ou mais, com opção +4 ou mais, 1 Harmony e 1 Guardian') + gold('Fruta: 1 Creation + 1 Chaos') + gold('Pedra lapidar: 2 anéis ou 2 colares excelentes, 2 brincos ou 10 joias iguais') + gold('Poção de Bless ou Soul: até 25 joias') + gold('Poção pequena de SD: 3 poções grandes de vida');
 
 export async function chaos({ cli, S, system, bag, play, popup }) {
   const win = {}, frame = {}, born = {}, wake = {}, open = {}, slots = new Map(), icons = new Map(), nodes = []; let loading = null, size = '', goods = null, crate = null, cell = null, tip = null;
@@ -53,7 +66,7 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
   // A descrição fica na tela até haver um item principal que sirva.
   function turn() { if (shown) return; shown = true; send('mix', 'ChangePage', mix === 'nivel' ? 'mcItemMixPage' : 'mcWingMixPage'); send('mix', 'InitPage', { MainSlotTitle: 'Item principal', SubSlotTitle: 'Materiais', OptionalSlotTitle: mix === 'nivel' ? 'Materiais de apoio (talismãs)' : 'Materiais auxiliares', MixButtonLabel: 'Combinar' }); }
   function pick(n) { const c = nodes[n]; if (!c || c.mix === mix) return; mix = c.mix; text = c.text + '<BR>' + soft('Ponha o item principal com o botão direito ou arrastando.'); clear(); }
-  const extras = () => quote?.why ? [] : [...(charm ? [{ kind: 'charm', it: Object.values(bag.bag).find(o => o.id === CHARM), text: `${charm} / ${CHARMS}` }] : []), ...(amulet ? [{ kind: 'amulet', it: Object.values(bag.bag).find(o => AMULETS.includes(o.id)), text: '1 / 1' }] : [])].filter(e => e.it);
+  const extras = () => quote?.why ? [] : [...(charm ? [{ kind: 'charm', it: Object.values(bag.bag).find(o => o.id === (quote?.token ?? CHARM)), text: `${charm} / ${quote?.token === LUCKY ? 1 : CHARMS}` }] : []), ...(amulet ? [{ kind: 'amulet', it: Object.values(bag.bag).find(o => AMULETS.includes(o.id)), text: '1 / 1' }] : [])].filter(e => e.it);
   function draw() {
     if (!open.mix || !mix || !shown) return; const q = quote && !quote.why ? quote : null, sub = q?.sub ?? [], extra = extras(), tint = r => r.have >= r.need && (r.need > 0 || r.free) ? '#FFFFFF' : '#FF3319';
     slots.clear(); send('mix', 'SetSlotInfo', { SubSlotCount: sub.length, OptionalSlotCount: extra.length, bSelectable: false }); send('mix', 'SetSubItems', { SlotInfoList: sub.map(r => ({ Icon: 1, Quantity: `<font color='${tint(r)}'>${r.have} / ${r.need}</font>`, Countable: r.free })) }); send('mix', 'SetOptionalItems', { SlotInfoList: extra.map(e => ({ Icon: 1, Quantity: e.text })) });
@@ -67,8 +80,8 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
   // A tela avisa onde ficou cada casa; a posição usada é a da própria peça.
   function spot(type, i) { const page = at('mix', 'mcMUMix.mcPageList.' + (mix === 'nivel' ? 'mcItemMixPage' : 'mcWingMixPage')), base = type === MAIN || type === RESULT ? path('mcSrcSlotBlock.' + (type === MAIN ? 'mcSrcSlot' : 'mcResultSlot'), page.o) : path((type === SUB ? 'mcSubSlotBlock' : 'mcOptionalSlotBlock') + '.slot_' + i, page.o), o = path('mcSlot', base), c = [...S.live].find(n => n.o === o); if (!c) return; const m = c.world(), h = goods.world(); slots.set(type + ':' + i, [(m[4] - h[4]) / h[0], (m[5] - h[5]) / h[3], 53, 53]); }
   function start() {
-    if (busy || !quote || quote.why) return; const go = () => { busy = true; consult(true); }; if (mix !== 'nivel' || quote.guard) return go();
-    call(get(popup(), 'addPopup'), popup(), lift({ type: 'YesNo', datas: { title: 'Melhoria', msg: 'Se falhar, o item será destruído. Continuar?' }, callbackFunName: 'answer', callbackMovie: { answer: d => { if (get(d, 'result') === 'Yes' && open.mix) go(); else draw(); } } }));
+    if (busy || !quote || quote.why) return; const go = () => { busy = true; consult(true); }; const lose = { nivel: 'Se falhar, o item será destruído.', alma: 'Se falhar, a armadura será perdida.', mestre: 'Se falhar, o item principal será perdido.' }[mix]; if (!lose || quote.guard || quote.rate >= 100) return go();
+    call(get(popup(), 'addPopup'), popup(), lift({ type: 'YesNo', datas: { title: 'Atenção', msg: lose + ' Continuar?' }, callbackFunName: 'answer', callbackMovie: { answer: d => { if (get(d, 'result') === 'Yes' && open.mix) go(); else draw(); } } }));
   }
 
   // ---- combinação comum: a caixa aponta para itens que continuam na mochila até combinar
@@ -82,7 +95,7 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
 
   function grab(from) { // item da mochila vindo do botão direito ou arrastado
     const it = bag.bag[from]; if (!it || busy) return; hint(null); if (open.box) return stow(from); if (!mix) return system('Escolha uma combinação na lista.');
-    if (it.id === CHARM && main >= 0) charm = Math.min(CHARMS, charm + it.dur); else if (AMULETS.includes(it.id) && main >= 0 && mix === 'nivel') amulet = true; else { main = from; charm = 0; amulet = false; dose = null; quote = null; lend(); } consult();
+    if (it.id === (bag.bag[main]?.pent ? LUCKY : CHARM) && main >= 0) charm = Math.min(CHARMS, charm + it.dur); else if (AMULETS.includes(it.id) && main >= 0 && mix === 'nivel') amulet = true; else { main = from; charm = 0; amulet = false; dose = null; quote = null; lend(); } consult();
   }
   function close(tell = true) { if (!Object.values(open).some(Boolean)) return false; for (const k of Object.keys(IDS)) if (open[k]) show(k, false); wipe(); held = []; main = -1; quote = null; mix = null; busy = false; lend(); if (tell) bag.toggle(false); return true; }
   const dosed = i => quote.sub.filter(r => r.free).indexOf(quote.sub[i]);
@@ -92,8 +105,8 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
     sink: () => open.mix || open.box ? { inside: () => inside('mix') || inside('box'), sell() { const p = bag.held?.from; bag.release(); if (p >= 12 && p < 76) grab(p); else system('Guarde o item na mochila primeiro.'); }, grab } : null,
     packet(d) {
       if (d.k === 'goblin') { load().then(() => { close(false); show('menu'); }).catch(e => { console.error(e); system('A tela do Goblin não abriu.'); }); return true; } if (d.k === 'goblinbye') { close(); return true; }
-      if (d.k === 'quote') { if (!open.mix || d.at !== main) return true; quote = d; if (d.why) { system(d.why); return clear(), true; } else { turn(); charm = d.charm; amulet = d.guard; dose = d.count ?? null; } draw(); return true; } if (d.k === 'boxed') { if (open.box) { boxed = d; note(); } return true; }
-      if (d.k === 'mixed') { play(d.good ? 'eMix' : 'eBreak'); system(d.text); busy = false; if (open.mix) { const keep = mix === 'nivel' && bag.bag[d.at]?.lv >= 9 && bag.bag[d.at].lv < 15 ? d.at : -1; clear(); if (keep >= 0) { main = keep; lend(); consult(); } } else fill(); return true; } return false;
+      if (d.k === 'quote') { if (!open.mix || d.at !== main) return true; quote = d; if (d.why) { system(d.why); return clear(), true; } else { turn(); charm = d.charm; amulet = d.guard; dose = d.count ?? (d.choices ? [d.pick] : null); } draw(); return true; } if (d.k === 'boxed') { if (open.box) { boxed = d; note(); } return true; }
+      if (d.k === 'mixed') { play(d.good ? 'eMix' : 'eBreak'); system(d.text); busy = false; if (open.mix) { const o = bag.bag[d.at], keep = o && (mix === 'nivel' ? o.lv >= 9 && o.lv < 15 : mix === 'nucleoNivel' || mix === 'brinco' || mix?.startsWith('fase') ? o.lv < 15 : false) ? d.at : -1; clear(); if (keep >= 0) { main = keep; lend(); consult(); } } else fill(); return true; } return false;
     },
     // A mochila mudou: confere os materiais de novo.
     changed() { if (open.mix && busy) { busy = false; draw(); } else if (open.box && held.some(h => bag.bag[h.from]?.id !== h.it.id)) fill(); },
@@ -106,7 +119,7 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
         if (name === 'OnClickNext' || name === 'OnClickPrev') { const k = dosed(a[0]); if (k < 0 || busy) return true; dose = [...quote.count]; dose[k] = Math.max(0, dose[k] + (name === 'OnClickNext' ? 1 : -1)); consult(); return true; }
         if (name === 'OnOverSlot') { const e = [...icons.entries()].find(([k]) => k.startsWith(`${a[0]},${a[1]},`))?.[1]; hint(e?.shown ?? null, e?.r, goods); return true; }
         if (name === 'OnClickSlot' && bag.held) { const p = bag.held.from; bag.release(); if (p >= 12 && p < 76) grab(p); return true; }
-        if (name === 'OnClickRSlot' || name === 'OnClickSlot') { if (busy || name === 'OnClickSlot') return true; if (a[0] === MAIN) clear(); else if (a[0] === EXTRA) { const e = extras()[a[1]]; if (e?.kind === 'charm') charm = 0; else amulet = false; consult(); } return true; }
+        if (name === 'OnClickRSlot' || name === 'OnClickSlot') { if (busy) return true; if (a[0] === RESULT && quote?.choices > 1) { dose = [(quote.pick + 1) % quote.choices]; consult(); return true; } if (name === 'OnClickSlot') return true; if (a[0] === MAIN) clear(); else if (a[0] === EXTRA) { const e = extras()[a[1]]; if (e?.kind === 'charm') charm = 0; else amulet = false; consult(); } return true; }
       }
       if (open.box) { if (/^onClickbtnMix/.test(name)) { if (held.length && boxed && !boxed.why) ask({ k: 'box', at: held.map(h => h.from), go: true }); return true; } const m = /^requestItemSlot(\w+)$/.exec(name); if (m && inside('box')) { const h = under(a[0]); if (m[1] === 'Over') hint(h && !bag.held ? h.it : null, h && area(h), crate); else if (m[1] === 'Out') hint(null); else if (bag.held) { const p = bag.held.from; bag.release(); if (p >= 12 && p < 76) grab(p); } else if (h) { held = held.filter(o => o !== h); hint(null); fill(); } return true; } }
       if (name === 'CloseWindow' && Object.keys(IDS).some(inside)) { close(); return true; } return false;

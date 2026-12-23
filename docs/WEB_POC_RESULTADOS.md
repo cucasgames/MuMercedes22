@@ -667,8 +667,36 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Falta no pentagrama**
 
 - marca elemental (linha 85 da ficha) e as opções estendidas;
-- brincos, Guardião e cavalo ainda não somam;
+- Guardião e cavalo ainda não somam;
 - as magias 720 a 722 funcionam, mas o desenho delas não foi conferido;
 - nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/gear.test.mjs`, `tests/element.test.mjs`, `tests/forge.mjs` e `tests/elemental.mjs`.
+
+### 26.1. Núcleo de asa, maestria, lendários, brincos e o desenho próprio dos itens
+
+| Parte | O que funciona | De onde veio |
+| --- | --- | --- |
+| Núcleo das asas da 5ª classe | criar, subir até +15, encaixar e tirar; soma em dano, magia, maldição e números elementais | `WingCoreOption.xml`, `WingCoreSystem.cpp` e tela `SlottedWingInfo` |
+| Mapas 122 a 147 | penalidade de dano para quem não tem o equipamento pedido | `MapPenalty.xml` |
+| Maestria | 2517 combinações de grau e a alma do herói antigo | `MasteryItemMixInventory.xml`, `EnchantItemMix.cpp` |
+| Lendários | fases com pedras comuns ou de elite, conjunto, opções das armas e bônus | `ChaosBox.ini`, `Items/Legendary/*.xml` |
+| Brincos | nove edições: opções, par, defesa elemental, nível até +15, edição seguinte e pedra lapidar | `EarringAttribute.xml`, `PentagramMixNeedSource.xml`, `MasteryItemMix.xml` e `ChaosBox.cpp` |
+| Desenho próprio | 2249 itens com as camadas de luz e cromo que o cliente desenha, com 386 texturas | `0x014E2D7C` do `main.exe`, executado por `tools/shine.mjs` |
+
+**Cliente e servidor comparados.** `item.bmd` com `ItemList.xml` (`tools/conferir-itens.mjs`): números de combate e requisitos iguais; só a durabilidade de alguns itens sem uso em combate difere. As tabelas do núcleo, dos graus, da maestria, dos lendários e dos brincos conferidas batem, com uma exceção: **do +7 ao +14 do brinco, o cliente guarda 60 % de chance e o servidor 80 %**. Vale o do servidor.
+
+**Escolhido por nós**
+
+- as combinações dos brincos ficam na tela do Goblin; a tela própria `winEarringUpgrade` ainda não é usada;
+- dez Jewel of Soul na caixa seguem dando poção, não pedra lapidar; as outras cinco joias dão a pedra;
+- clicar no resultado troca entre os resultados possíveis; o núcleo não se mexe com troca, loja ou baú aberto.
+
+**Limites**
+
+- a cor das camadas que pulsam é a média de oito instantes, sem animação; o deslize da textura e as malhas escurecidas ficaram fora;
+- itens que usam o mesmo modelo herdam a regra de desenho; três imagens (itens 6624, 6787 e 6789) não foram encontradas;
+- o imposto do castelo não é cobrado (etapa 9); o Guardião e o cavalo somam junto das montarias (etapa 6);
+- nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/refine.test.mjs` e `tests/refine.mjs`.
