@@ -199,7 +199,7 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   // Longe: anda até o alcance.
   let way = null; for (let r = 11; r > 7 && !way; r--) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const p = findPath(w, m.x0 + dx, m.y0 + dy, free[0], free[1]); if (p?.length && p.length < 20) { way = [m.x0 + dx, m.y0 + dy]; break; } } if (way) { Object.assign(P, { x: way[0], y: way[1], path: [] }); await wait(100); P.seen.add(m.id); cast(4, m); await until(() => got(19).length, 9000); assert.ok(Math.hypot(P.x - m.x, P.y - m.y) < 7); }
   // Ajuda da elfa: cura e defesa por 60 segundos.
-  Object.assign(c, { cls: 2, skills: [26, 27, 28] }); Object.assign(P, { hp: 10, mp: 500, path: [], prey: null }); cast(26, null, P.x, P.y); await wait(100); assert.ok(P.hp >= 10 + 165); cast(27, null, P.x, P.y); await wait(100); assert.equal(P.buffs.def.value, 102); assert.ok(P.buffs.def.until > Date.now() + 58000); P.buffs = {};
+  Object.assign(c, { cls: 2, skills: [26, 27, 28] }); Object.assign(P, { hp: 10, mp: 500, path: [], prey: null }); cast(26, null, P.x, P.y); await wait(100); assert.ok(P.hp >= 10 + 165); cast(27, null, P.x, P.y); await wait(100); assert.equal(P.buffs[2].power, 102); assert.ok(P.buffs[2].until > Date.now() + 58000); s.buffs.clear(P);
   // Lugares da barra: cada magia ocupa um só, e só entra a que se conhece.
   const slot = (i, n) => a.ws.send(Buffer.from([15, i, n & 255, n >> 8])); slot(0, 26); slot(3, 27); slot(4, 26); slot(5, 9); await wait(80); assert.deepEqual(c.spells, [0, 0, 0, 27, 26, 0, 0, 0, 0, 0]);
   assert.deepEqual(K.refill({ cls: 0 }, { mana: 1000, ag: 100 }, false), { mp: 37, ag: 5 }); assert.deepEqual(K.refill({ cls: 1 }, { mana: 1000, ag: 100 }, true), { mp: 37, ag: 10 });

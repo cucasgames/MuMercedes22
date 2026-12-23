@@ -10,7 +10,7 @@ export function loadParty(dataDir, h) {
   const xml = fs.readFileSync(path.join(dataDir, 'ExpSystem.xml'), 'latin1').replace(/<!--[\s\S]*?-->/g, ''), tag = n => attrs(new RegExp(`<${n} [^>]*>`).exec(xml)[0]);
   const range = tag('ExpSystem').PartyExpGainRange, a = tag('PartyRegAddExp'), b = tag('PartySetAddExp'), same = [0, a.One, a.Two, a.Three, a.Four, a.Five], mixed = [0, a.One, b.Two, b.Three, b.Four, b.Five];
   const share = (n, hp, max) => max ? Math.max(0, Math.min(100, int(hp * 100 / max))) : 0;
-  const state = p => ({ i: p.party.list.indexOf(p), hp: share(p, p.hp, p.char.life), mp: share(p, p.mp, p.char.mana) });
+  const state = p => ({ i: p.party.list.indexOf(p), hp: share(p, p.hp, h.top(p)), mp: share(p, p.mp, p.char.mana) });
   const list = g => { for (const p of g.list) h.send(p, { k: 'party', me: g.list.indexOf(p), l: g.list.map(o => ({ id: o.id, name: o.name, map: o.zone.n, ...state(o) })) }); g.last = ''; };
   // Vida, mana e lugar de cada um, só quando mudam.
   function beat() { const done = new Set(); return players => { done.clear(); for (const p of players) { const g = p.party; if (!g || done.has(g)) continue; done.add(g); const l = g.list.map(o => ({ ...state(o), map: o.zone.n, x: o.x, y: o.y })), s = JSON.stringify(l); if (s === g.last) continue; g.last = s; for (const o of g.list) if (!o.travel) h.send(o, { k: 'partyhp', l }); } }; }

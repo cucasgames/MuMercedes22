@@ -73,9 +73,9 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   function tick(now, ground) {
     const { step } = ground; for (const m of [...list]) {
       if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
-      if (now < m.next || m.still) continue; if (m.trap) { spring(m, now, ground); continue; }
+      if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
       if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; }
-      const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed);
+      const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed) * (m.slow > now ? 3 : 1); // devagar: um terço da velocidade
       step(m, x, y, ms);
       m.next = now + ms + (m.path.length || m.prey ? 0 : m.guard ? 3000 : 500);
     }

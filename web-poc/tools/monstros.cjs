@@ -42,6 +42,8 @@ function wanted() {
   for (const f of ['DevilSquare_Classic_Monsters', 'DevilSquare_Classic']) for (const m of rd(`Events/DevilSquare/${f}.xml`).matchAll(/<\w+ [^>]*>/g)) { const a = attrs(m[0]); for (const k of ['Index', 'MonsterIndex']) if (a[k] !== undefined) for (const w of [9, 32]) add(+a[k], w); }
   const DAYS = [72, 69, 70, 71, 69, 70, 71]; for (const m of rd('Events/ImperialGuardian/ImperialGuardian_Monster_Spawn.xml').matchAll(/<Map Day="(\d)"[^>]*>([\s\S]*?)<\/Map>/g)) for (const x of m[2].matchAll(/<Spawn Index="(\d+)"/g)) add(+x[1], DAYS[m[1]]);
   for (const f of ['GoldenInvasion']) for (const m of rd(`Events/${f}.xml`).matchAll(/<Spawn [^>]*>/g)) { const a = attrs(m[0]); for (const k of [1, 2, 3, 4]) add(+a.Index, +(a['MapNumber' + k] ?? -1)); }
+  // Invocações, campos e pedra das magias; os monstros da pedra saem no mapa de cada um.
+  for (const n of [150, 151, 821, 822, 890, 918, 962, 982]) add(n, 0); for (const m of rd('Skills/ConfusionStone.xml').matchAll(/<Map Number="(\d+)"\s*MonsterIndex="(-?\d+)"/g)) add(+m[2], +m[1]);
   return maps;
 }
 function work(list) {
@@ -52,6 +54,7 @@ function work(list) {
 module.exports = { make, builtin, wanted, MAPS, MAIN };
 if (process.send) process.on('message', l => { process.send(work(l)); process.disconnect(); });
 else if (require.main === module) {
-  const all = [...wanted()].flatMap(([n, s]) => [...s].map(m => [n, m])), N = 6, out = {};
+  // Com "novos", só o que ainda não está no arquivo.
+  const old = path.join(ROOT, 'dist/monstros-bruto.json'), out = process.argv[2] === 'novos' ? JSON.parse(fs.readFileSync(old)) : {}, all = [...wanted()].flatMap(([n, s]) => [...s].map(m => [n, m])).filter(([n, m]) => !(`${n}@${m}` in out)), N = Math.min(6, all.length);
   Promise.all(Array.from({ length: N }, (_, i) => new Promise((ok, no) => { const c = fork(__filename); c.on('message', o => { Object.assign(out, o); ok(); }); c.on('error', no); c.on('exit', k => k && no(Error('saiu ' + k))); c.send(all.filter((_, k) => k % N === i)); }))).then(() => { fs.writeFileSync(path.join(ROOT, 'dist/monstros-bruto.json'), JSON.stringify(out)); console.log(Object.keys(out).length, 'casos'); });
 }
