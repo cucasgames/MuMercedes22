@@ -130,6 +130,6 @@ export function loadSkills(dataDir, items) {
     const l = foes.filter(m => m !== target && hit(m)).sort((a, b) => far(a, at) - far(b, at)); if (target && (hit(target) || s.kind !== 'around')) l.unshift(target); return l.slice(0, s.max).filter((m, i) => !(i >= s.sure) || Math.random() < .5);
   }
   // Recuperação a cada 3 s: gObjManaPotionFill.
-  const refill = (c, tops, safe, t = {}) => ({ mp: int(tops.mana * (3.7 + (t.healMana ?? 0)) / 100) || 1, ag: (safe ? 5 : 2) + int(tops.ag * ((c.cls === 1 || c.cls === 10 ? 5 : 3) + (t.healAg ?? 0)) / 100) + int(t.agBack ?? 0) });
+  const refill = (c, tops, safe, t = {}) => ({ mp: int(tops.mana * (3.7 + (t.healMana ?? 0)) / 100) + int(t.restMana ?? 0) || 1, ag: (safe ? 5 : 2) + int(tops.ag * ((c.cls === 1 || c.cls === 10 ? 5 : 3) + (t.healAg ?? 0)) / 100) + int(t.agBack ?? 0) });
   return { up, defs, list, known, learn, scroll, short, range, rate, wizard, scale, help, run, tome, wand, drain, targets, refill, books: BOOK, has: (id_, cls) => power.has(id_ * 100 + cls) };
 }

@@ -5,27 +5,19 @@ import { total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= a && v <= b;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
-const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
-export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.random() * n)) {
+export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n)) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const all = rows('Items/Drop/AllMonsterBag.xml'), each = rows(`Items/Drop/EachMonsterMapDrop/MonsterMap_(${map})_Bag.xml`), common = ini('Common.ini');
-  const xml = read('Items/ExcellentOptions.xml'), section = xml.match(/<Common>[\s\S]*?<\/Common>/g); // o primeiro bloco traz as opções; o segundo, quantas cada item recebe
-  const options = [...section[0].matchAll(/<Option ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ n: +a.Number, kinds: Array.from({ length: 9 }, (_, i) => +a['ItemKindA_' + (i + 1)]), rate: +a.Rate }));
-  const amounts = new Map([...section[1].matchAll(/<Kind ([^>]*)\/>/g)].map(m => attrs(m[1])).map(a => [+a.A, COUNT.map(c => +a[c] || 0)])), TOP = common('Is28Option') ? 8 : 5;
+  const TOP = common('Is28Option') ? 8 : 5;
 
   const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(total(p), e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
   const pick = list => { let n = 1 + roll(1000000); for (const e of list) if ((n -= e.Rate) <= 0) return e; return null; };
   const grade = e => e.MaxLevel <= 0 ? 0 : e.MaxLevel <= e.MinLevel ? e.MinLevel : e.MinLevel + roll(e.MaxLevel - e.MinLevel + 1);
-  // Opções de um excelente sorteado: MakeRandomExcOption. Cada uma é um bit, na ordem do protocolo.
-  function excellent(kind) {
-    const table = amounts.get(kind); if (!table) return 0; let r = roll(10001), n = table.findIndex(v => (r -= v) <= 0) + 1; const open = options.filter((o, i) => o.rate && o.n < 6 && o.kinds.includes(kind) && options.findIndex(q => q.n === o.n && q.kinds.includes(kind)) === i); let bits = 0;
-    n = Math.min(n, open.length); while (n > 0) { const i = roll(open.length); if (roll(10000) + 1 > open[i].rate) continue; bits |= 1 << (5 - open[i].n); open.splice(i, 1); n--; } return bits;
-  }
   function forge(e) {
-    const d = items.defs.get(id(e.Cat, e.Index)), exc = e.Exc === -2 ? excellent(d.ka) : 0, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
-    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; if (exc) it.exc = exc; it.dur = e.Durability || items.durability(d, it.lv, it); return it;
+    const d = items.defs.get(id(e.Cat, e.Index)), lot = /^-3;(\d+)/.exec(e.Exc), marks = e.Exc === -2 || lot ? gear.excellent(d, roll, lot ? +lot[1] : undefined) : {}, exc = marks.exc || marks.ext, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
+    const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   function fall(p, m, exp) {
@@ -39,12 +31,12 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
   // ---- sacos de prêmio dos eventos: ItemBags/*.xml, na ordem de Bag.cpp. Devolve { it } ou { zen }, sem o que o saco não deu.
   const SHORT = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'], bags = new Map(), num = o => { for (const k in o) if (/^-?\d+$/.test(o[k])) o[k] = +o[k]; return o; };
   const bagOf = f => { if (!bags.has(f)) { const x = read(`ItemBags/${f}.xml`), one = t => num(attrs(new RegExp(`<${t} [^>]*>`).exec(x)?.[0] ?? '')); bags.set(f, { conf: one('BagConfig'), ruud: one('Ruud'), sections: [...x.matchAll(/<DropSection [^>]*>([\s\S]*?)<\/DropSection>/g)].map(([, s]) => [...s.matchAll(/<DropAllow ([^>]*)>([\s\S]*?)<\/DropAllow>/g)].map(([, a, b]) => ({ ...num(attrs(a)), drops: [...b.matchAll(/<Drop ([^>]*)>([\s\S]*?)<\/Drop>/g)].map(([, d, l]) => ({ ...num(attrs(d)), items: [...l.matchAll(/<Item ([^>]*)\/>/g)].map(m => num(attrs(m[1]))) })) }))) }); } return bags.get(f); };
-  const setRates = [...read('Items/ItemSetType.xml').matchAll(/<Section Index="(\d+)" DropRate="(\d+)"/g)].map(m => [+m[1], +m[2]]), sets = new Map(); for (const [, g, body] of read('Items/ItemSetType.xml').matchAll(/<Section Index="(\d+)"\s*(?:Name="[^"]*"\s*)?>([\s\S]*?)<\/Section>/g)) sets.set(+g, [...body.matchAll(/<Item ([^>]*)>/g)].map(m => attrs(m[1])).filter(a => +a.TierI || +a.TierII || +a.TierIII || +a.TierIV).map(a => id(+g, +a.Index)));
+  const setRates = [...read('Items/Ancient/ItemSetType.xml').matchAll(/<Section Index="(\d+)" DropRate="(\d+)"/g)].map(m => [+m[1], +m[2]]), sets = new Map(); for (const [, g, body] of read('Items/Ancient/ItemSetType.xml').matchAll(/<Section Index="(\d+)"\s*(?:Name="[^"]*"\s*)?>([\s\S]*?)<\/Section>/g)) sets.set(+g, [...body.matchAll(/<Item ([^>]*)>/g)].map(m => attrs(m[1])).filter(a => +a.TierI || +a.TierII || +a.TierIII || +a.TierIV).map(a => id(+g, +a.Index)));
   const setLuck = ini('Items/Drop/ItemDropRateControl.ini')('AncItemLuckRate');
   // Item de conjunto sorteado: a seção pelo peso, o item por igual. Ficam de fora os conjuntos de maestria (tipos 14, 15 e 18) e os itens de evento.
   function suit() {
-    const open = setRates.map(([g, r]) => [g, r, (sets.get(g) ?? []).filter(i => { const d = items.defs.get(i); return d && ![12, 14, 15, 18].includes(d.ka); })]).filter(e => e[1] && e[2].length); let n = roll(open.reduce((t, e) => t + e[1], 0)); const e = open.find(e => (n -= e[1]) < 0); if (!e) return null;
-    const d = items.defs.get(e[2][roll(e[2].length)]), o = roll(100), it = { id: d.id, lv: 0, skill: d.skill ? 1 : 0, luck: roll(100) < setLuck ? 1 : 0, opt: o < 4 ? 3 : o < 12 ? 2 : o < 24 ? 1 : 0, set: 1 }; it.dur = items.durability(d, 0, it); return it;
+    const open = setRates.map(([g, r]) => [g, r, (sets.get(g) ?? []).filter(i => { const d = items.defs.get(i); return d && ![12, 14, 15, 18, 27, 33, 45, 46, 47, 48, 49, 55, 56].includes(d.ka); })]).filter(e => e[1] && e[2].length); let n = roll(open.reduce((t, e) => t + e[1], 0)); const e = open.find(e => (n -= e[1]) < 0); if (!e) return null;
+    const d = items.defs.get(e[2][roll(e[2].length)]), o = roll(100), it = { id: d.id, lv: 0, skill: d.skill ? 1 : 0, luck: roll(100) < setLuck ? 1 : 0, opt: o < 4 ? 3 : o < 12 ? 2 : o < 24 ? 1 : 0, ...gear.ancient(d, roll) }; it.dur = items.durability(d, 0, it); return it;
   }
   // O que o saco pode dar a esta pessoa, do mais provável ao menos.
   const inside = (file, p) => { const n = new Map(); for (const s of bagOf(file).sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel)); for (const d of a?.drops ?? []) for (const e of d.items) if (items.defs.has(id(e.Cat, e.Index)) && !(e.Cat === 14 && e.Index === 15)) n.set(id(e.Cat, e.Index), (n.get(id(e.Cat, e.Index)) ?? 0) + d.Rate / d.items.length); } return [...n].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
@@ -90,5 +82,5 @@ export function loadDrops(dataDir, items, map = 0, roll = n => Math.floor(Math.r
       const part = k === 'hp' ? int(f.max * ({ 2: 54, 4: 25 }[f.count] ?? 34) / 100) : int(f.max / f.count), n = Math.min(f.left, Math.max(1, part)); f.left -= n; p[k] += n; if (p[k] >= top) { p[k] = top; f.left = 0; } did = true; }
     return did;
   }
-  return { fall, bag, inside, forge, bound, open, family, drink, soak, excellent };
+  return { fall, bag, inside, forge, bound, open, family, drink, soak };
 }

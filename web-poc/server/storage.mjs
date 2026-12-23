@@ -9,7 +9,7 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
   const size = it => { const { w, h } = items.defs.get(it.id); return { w, h }; };
   // Uma casa serve quando o item inteiro cabe e não encosta em outro.
   const free = (map, at, it, rows, except = -1) => { const { w, h } = size(it), x = at % COLS, y = Math.floor(at / COLS); if (at < 0 || x + w > COLS || y + h > rows) return false; return !Object.entries(map).some(([k, o]) => +k !== except && clash(x, y, w, h, +k % COLS, Math.floor(k / COLS), size(o).w, size(o).h)); };
-  const view = map => Object.fromEntries(Object.entries(map).map(([k, it]) => [k, items.view(it)]));
+  const view = map => Object.fromEntries(Object.entries(map).map(([k, it]) => [k, items.face(it)]));
 
   // ---- baú: um por conta
   const chest = p => p.account.vault ??= { items: {}, zen: 0 };
@@ -53,7 +53,7 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
     if (!ok) return tell(p, `${t.name} recusou a troca.`); const why = refuse(p, t); if (why) { tell(p, why); return tell(t, 'A troca não pode começar agora.'); }
     if (!near(p, t, REACH)) { tell(p, 'Cheguem mais perto para trocar.'); return tell(t, 'Cheguem mais perto para trocar.'); } p.trade = { with: t, items: {}, zen: 0, ok: false }; t.trade = { with: p, items: {}, zen: 0, ok: false }; for (const o of [p, t]) report(o);
   }
-  function report(p) { const { trade } = p, o = trade.with, side = q => ({ items: Object.fromEntries(Object.entries(q.trade.items).map(([at, from]) => [at, { ...items.view(q.char.items[from]), from: q === p ? from : undefined }])), zen: q.trade.zen, ok: q.trade.ok }); send(p, { k: 'trade', me: side(p), you: { ...side(o), name: o.name, guild: guildOf(o) ?? '', level: total(o.char) } }); }
+  function report(p) { const { trade } = p, o = trade.with, side = q => ({ items: Object.fromEntries(Object.entries(q.trade.items).map(([at, from]) => [at, { ...items.face(q.char.items[from], q.char), from: q === p ? from : undefined }])), zen: q.trade.zen, ok: q.trade.ok }); send(p, { k: 'trade', me: side(p), you: { ...side(o), name: o.name, guild: guildOf(o) ?? '', level: total(o.char) } }); }
   function cancel(p, why = 'A troca foi cancelada.') { const t = p.trade?.with; if (!t) return; p.trade = t.trade = null; for (const o of [p, t]) if (players.has(o.id)) { send(o, { k: 'tradebye' }); tell(o, why); } }
   // Mexeu na oferta: as duas confirmações caem.
   const change = p => { const t = p.trade.with; p.trade.ok = t.trade.ok = false; report(p); report(t); };

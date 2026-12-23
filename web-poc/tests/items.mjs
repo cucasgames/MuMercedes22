@@ -23,7 +23,7 @@ const code = await withChrome(async open => {
     await wait(3000); await a.shot('itens-equipado.png');
     // A tecla I abre e fecha; o clique na janela não faz andar.
     await key(a, 'i', 73); await wait(2500); assert.equal(await a.ev('H.bag.open'), true); await move([5, 5]); await wait(300); await a.shot('itens-inventario.png'); const steps = await a.ev('cli.m._poc_stat(12)');
-    await move(await at(0)); await wait(600); await a.shot('itens-dica.png'); const tip = await said(); for (const x of ['Lighting Sword +9', '86 ~ 94', '(faltam 175)']) assert.ok(tip.includes(x), 'falta na dica: ' + x);
+    await move(await at(0)); await wait(600); await a.shot('itens-dica.png'); const tip = await said(); for (const x of ['Lighting Sword +9', '86 ~ 94', '(faltam 190)']) assert.ok(tip.includes(x), 'falta na dica: ' + x);
     // Pegar, levar, ver as casas pintadas e soltar. O outro jogador vê a armadura sair e voltar.
     const armor = mine[3]; assert.match(await kind(b), new RegExp(',' + armor.id + ',')); await click(3); assert.ok(await a.ev('!!H.bag.held')); await move(await at(13)); await wait(300); await a.shot('itens-nao-cabe.png'); await move(await at(53)); await wait(300); await a.shot('itens-levando.png');
     await click(53); assert.equal(await a.ev('H.bag.held'), null); const spot = Object.keys(mine).find(k => mine[k] === armor); assert.ok(+spot >= 12); await wait(600); assert.doesNotMatch(await kind(b), new RegExp(',' + armor.id + ',')); await wait(600); await a.shot('itens-sem-armadura.png');

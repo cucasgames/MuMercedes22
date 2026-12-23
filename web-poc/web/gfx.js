@@ -49,8 +49,10 @@ export class Text extends Node {
   constructor(S, char, ...a) {
     super(S, char, ...a); const c = char; Object.assign(this, { w: c.box[1] - c.box[0], h: c.box[3] - c.box[2], ox: c.box[0], oy: c.box[2], scroll: 1, lay: null, auto: c.autosize ? 'left' : 'none', shrink: 'none', valign: 'none', wrap: c.wrap, html: c.html });
     this.fmt = { color: c.color, size: c.size, bold: false, align: ['left', 'right', 'center', 'justify'][c.align] ?? 'left', left: c.left, right: c.right, leading: c.leading };
-    this.setText(c.text, c.html); const o = this.o = Object.create(TP); o[CLIP] = this; o.type = c.readonly ? 'dynamic' : 'input'; o.selectable = !c.noselect;
+    this.setText(c.text, c.html); const o = this.o = this.parent.past?.get(this.name) ?? Object.create(TP); o[CLIP] = this; o.type = c.readonly ? 'dynamic' : 'input'; o.selectable = !c.noselect;
   }
+  // Na linha do tempo, um quadro pode trocar o texto por outro de mesmo nome: as referências guardadas pela tela passam a valer para o novo.
+  drop() { if (this.entry && this.name) (this.parent.past ??= new Map()).set(this.name, this.o); super.drop(); }
   setText(s, html) { this.raw = String(s ?? ''); this.isHtml = html; this.runs = html ? markup(this.raw, this.fmt) : [{ ...this.fmt, t: this.raw.replace(/\r\n?/g, '\n') }]; this.changed(); }
   get plain() { return this.runs.map(r => r.t).join(''); }
   changed() {

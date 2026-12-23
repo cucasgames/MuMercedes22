@@ -15,7 +15,7 @@ const TABLE = { 3: [6181, 6180, 6182, 6183, 6184, 6187, 6194, 6414, 6611, 6616, 
 const PLUS_ZEN = [2000000, 2500000, 3000000, 3500000, 4000000, 4500000];
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 
-export function loadChaos(dataDir, { cards, collect, items, drops, tell, send, purse, save, near, roll = n => Math.floor(Math.random() * n) }) {
+export function loadChaos(dataDir, { cards, collect, special, items, drops, tell, send, purse, save, near, roll = n => Math.floor(Math.random() * n) }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = f => { const t = read(f); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?\\d+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const box = ini('ChaosBox.ini'), common = ini('Common.ini'), xml = read('Items/ExcellentOptions.xml').replace(/<!--[\s\S]*?-->/g, '');
   const KINDS = ['Normal', 'Enhanced', 'Socket'], plus = KINDS.map(k => [10, 11, 12, 13, 14, 15].map(l => box(`Mix${l}Rate_${k}`))), lucky = KINDS.map(k => box('MixAddLuckRate_' + k)), CHARMS = box('TOLMaxPercent');
@@ -61,7 +61,7 @@ export function loadChaos(dataDir, { cards, collect, items, drops, tell, send, p
   for (let n = 1; n < 6; n++) MIX['carta' + n] = deal('CardOptionLevel' + n, id(20, 212 + n), c => cards.draw.kind(c, 108 + n)); ['Blue', 'Green', 'Purple'].forEach((k, i) => { MIX['elite' + (i + 1)] = deal('CardElite' + k, id(20, 228 + i), c => cards.draw.elite(c, 40 + i)); });
   MIX.magia = { ...deal('CardSkill', id(20, 165), c => cards.draw.skill(c)), show: p => cards.skills.find(s => s.cls === p.char.cls).id }; MIX.cristal = { ...deal('EnhancementStone', id(20, 239), null), ok: it => it.id === PIECES[1], make: () => fresh(id(20, 239), { dur: 1 }) };
   // Melhoria +10 a +15: 0 comum e asa, 1 excelente, de conjunto, nível 380 e do Arcanjo. O que não existe na web (socket, pentagrama) fica de fora.
-  const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : 0; };
+  const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.ext || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : 0; };
   const step = it => ({ sub: [[BLESS, it.lv - 8], [SOUL, it.lv - 8], [CHAOS, 1]], rate: plus[graded(it)][it.lv - 9] + (it.luck ? lucky[graded(it)] : 0), zen: PLUS_ZEN[it.lv - 9] });
   const jewelable = it => { const d = def(it.id); if (it.id === id(4, 7) || it.id === id(4, 15) || it.id === id(0, 41)) return false; if (d.ka === 6) return [23, 24, 25, 26, 27, 28, 76, 80, 106].includes(d.kb) || it.id === id(12, 268); return it.id < id(12, 0); };
   const pend = 'Este item não serve para esta combinação.';
@@ -105,12 +105,12 @@ export function loadChaos(dataDir, { cards, collect, items, drops, tell, send, p
     siege(BLESS, 0, 100000, 'Poção de Bless'), siege(SOUL, 1, 50000, 'Poção de Soul'), potion(id(14, 3), id(14, 35), 'SmallSDPotionMix', 'Poção pequena de SD'), potion(id(14, 38), id(14, 36), 'SDPotionMix', 'Poção de SD'), potion(id(14, 39), id(14, 37), 'LargeSDPotionMix', 'Poção grande de SD')];
   function match(p, at) {
     const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean); if (!list.length) return { why: 'Coloque os itens na caixa.' }; const sum = new Map(), low = new Map(); for (const it of list) { sum.set(it.id, (sum.get(it.id) ?? 0) + qty(it)); low.set(it.id, Math.max(low.get(it.id) ?? 0, it.lv)); }
-    const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
+    const rare = special?.(list); if (rare) return rare; const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
     if (r.need.some(([i, n, , upTo]) => upTo ? sum.get(i) > n : sum.get(i) !== n)) return { name: r.name, why: r.need[0][3] ? 'No máximo 25 joias por vez.' : `Quantidade errada: ${r.need.map(([i, n]) => `${n} ${def(i).name}`).join(', ')}.` };
     if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (total(p.char) < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
   }
   function combine(p, at) {
-    const q = match(p, at); if (q.why) return tell(p, q.why); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); const out = q.r.out(q.n), left = { ...p.char.items }; for (const k of new Set(at)) if (isBag(k)) delete left[k];
+    const q = match(p, at); if (q.why) return tell(p, q.why); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); if (q.it) { p.char.zen -= q.zen; for (const k of new Set(at)) if (isBag(k) && p.char.items[k] !== q.it) delete p.char.items[k]; const good = chance(q.rate); if (good) q.it.up = 1; return over(p, good, good ? 'O item recebeu a opção do nível 380.' : 'A combinação falhou. O item ficou como estava.'); } const out = q.r.out(q.n), left = { ...p.char.items }; for (const k of new Set(at)) if (isBag(k)) delete left[k];
     if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); p.char.zen -= q.zen; p.char.items = left; if (!chance(q.rate)) return over(p, false, 'A combinação falhou.'); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
   }
 

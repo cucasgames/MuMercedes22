@@ -19,7 +19,7 @@ export function loadPrices(dataDir) {
   const JEWEL = { [id(14, 13)]: named(/bless/i), [id(14, 14)]: named(/soul/i), [id(12, 15)]: named(/chaos/i), [id(14, 16)]: named(/jeweloflife/i), [id(14, 22)]: named(/creation/i) }, rune = [named(/rune.*buy/i), named(/rune.*sell/i)];
   // d: ficha; it: { id, lv, skill, luck, opt, dur }; max: durabilidade cheia.
   return (d, it, max) => {
-    const g = it.id >> 9, i = it.id & 511, L = it.lv; if (it.set || g > 16) return null; const exc = bits(it.exc); if (exc && (d.ka === 6 && !WINGS.has(d.kb) || LEGEND.has(d.ka) || g > 13)) return null;
+    const g = it.id >> 9, i = it.id & 511, L = it.lv; if (it.set || g > 16) return null; const exc = d.ka === 6 ? bits(it.wing & 15) + (it.exc && !it.wing ? bits(it.exc) : 0) : bits(it.exc) + (it.ext?.length ?? 0); if (exc && (d.ka === 6 && !WINGS.has(d.kb) || LEGEND.has(d.ka) || g > 13)) return null;
     if (d.buyMoney) { const pile = g === 12 && (i === 99 || i === 401 || (i >= 404 && i <= 406)) ? it.dur : 1, s = Math.floor(d.buyMoney / cut); return { buy: round(d.buyMoney) * pile, sell: (s === 0 ? 1 : round(s)) * pile }; }
     if (d.type === 5 || d.ka === 32) return { buy: 0, sell: 0 }; if (d.type === 6 || PENDING.has(it.id)) return null;
     if (it.id === id(12, 288)) return { buy: it.dur * rune[0], sell: it.dur * rune[1] };

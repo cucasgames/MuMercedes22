@@ -38,7 +38,7 @@ export function loadStatus(dataDir) {
     const t = tree.sum(c) ?? {}, full = tree.top(c); c = tree.grown(c);
     const v = [c.str, c.agi, c.vit, c.ene, c.cmd, c.level], def = Math.trunc(Math.trunc(defense[c.cls](...v)) * 10 / 20), sum = c.str + c.agi + c.vit + c.ene + (c.cls === 4 ? c.cmd : 0);
     const sd = Math.trunc(sum * A[c.cls] / 10) + Math.trunc(total(c) ** 2 / B[c.cls]) + def + Math.trunc(t.sd ?? 0);
-    return { name: c.name, cls: c.cls, level: total(c), evo: evoOf(c), life: full.life, hp: c.hp > 0 ? Math.min(c.hp, full.life) : full.life, points: c.points ?? 0, mana: full.mana, mp: c.hp === 0 ? full.mana : Math.min(c.mp ?? full.mana, full.mana), shield: c.hp === 0 ? sd : Math.min(c.shield ?? sd, sd), ag: Math.trunc(ag[c.cls](...v)) + Math.trunc(t.ag ?? 0), sd, ...(evoOf(c) >= 3 && c.level >= 400 ? { exp: c.mexp ?? 0, prevExp: 0, nextExp: master(c.ml ?? 0) } : { exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) }) };
+    return { name: c.name, cls: c.cls, level: total(c), evo: evoOf(c), life: full.life, hp: c.hp > 0 ? Math.min(c.hp, full.life) : full.life, points: c.points ?? 0, mana: full.mana, mp: c.hp === 0 ? full.mana : Math.min(c.mp ?? full.mana, full.mana), shield: c.hp === 0 ? sd : Math.min(c.shield ?? sd, sd), ag: (a => a + Math.trunc(a * (t.agPct ?? 0) / 100))(Math.trunc(ag[c.cls](...v))) + Math.trunc(t.ag ?? 0), sd, ...(evoOf(c) >= 3 && c.level >= 400 ? { exp: c.mexp ?? 0, prevExp: 0, nextExp: master(c.ml ?? 0) } : { exp: c.exp ?? 0, prevExp: exp(c.level - 1), nextExp: exp(c.level) }) };
   };
   // Topo de cada medidor.
   const tops = c => { const s = status(c); return { life: s.life, mana: s.mana, sd: s.sd }; };

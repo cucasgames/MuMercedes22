@@ -7,12 +7,12 @@ import { masterTable } from './status.mjs';
 const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
 const PREFIX = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'];
 const MAGIC = n => n.replace('WithoutBow', '') + 'MagicDamageCalc', int = Math.trunc, id = (g, i) => g * 512 + i, BOW = 8, CROSSBOW = 9, GUN = 84;
-const WING_DAMAGE = new Set([id(12, 2), id(12, 134), id(12, 173), id(21, 0), id(13, 30), id(12, 130), id(12, 426), id(12, 480)]); // asas cuja opção soma dano, sem a marca extra: CItem::Convert
 export const NORMAL = 0, EXCELLENT = 2, CRITICAL = 3, MISS = 16; // tipos de dano do protocolo (0x00FE6481 no main.exe lê o tipo nos quatro bits baixos)
 const PAIR = new Set([1, 3, 4, 6, 9, 10]); // classes que batem com as duas mãos
 const COMBO = new Set([1, 3, 4, 9]);
 const MIGHT = { 1: [9, 'str', 'agi'], 2: [18, 'agi'], 3: [10, 'str', 'agi'], 4: [14, 'str', 'cmd'], 6: [11, 'agi', 'vit'], 7: [13, 'str', 'agi'], 9: [12, 'str', 'agi'], 13: [21, 'str', 'agi'], 15: [17, 'str', 'cmd'] }; // poder de combate: CalcCombatPower
 
+import { isLegend, loadGear, wingOption } from './gear.mjs';
 import { loadTree } from './tree.mjs';
 export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.random() * n)) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = read('CalcCharacter.ini');
@@ -34,7 +34,10 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const book = read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''), made = new Map(), formula = (tag, n, ...v) => {
     const k = tag + n; let f = made.get(k); if (!f) { const t = new RegExp(`<${tag}>[\\s\\S]*?ID="${n}" Data="([^"]*)"[\\s\\S]*?</${tag}>`).exec(book)?.[1]; if (!t || /[^\d+\-*/().%d^\s]/.test(t)) throw new Error('Fórmula não entendida: ' + k); let i = 0; made.set(k, f = new Function('a', `return ${t.replace(/%d/g, () => `(a[${i++}])`).replace(/\^/g, '**')};`)); f.count = i; }
     if (v.length < f.count) throw new Error('Faltam valores para a fórmula ' + k); return f(v);
-  };
+  }; items.formula = formula; const gear = tree.gear = loadGear(dataDir, items, formula, () => growth);
+  const push = (T, kind, lo, hi) => { for (const [to, o] of T.boosts ?? []) if (to === kind) { const up = v => v + (o.pct ? int(v * o.pct / 100) : o.add); if (o.end !== 1) lo = up(lo); if (o.end !== 0) hi = up(hi); } return [lo, hi]; }; // aumentos dos itens, na ordem
+  // O que as asas da 4ª e da 5ª classe e duas especiais somam a todo dano.
+  const wingPower = (w, cls) => !w ? 0 : w.id === id(12, 268) ? 100 + w.lv * 5 : w.id === id(12, 480) ? 300 : w.kb === 76 ? int(formula('Wing4thDamage', cls, w.lv)) : w.kb === 106 ? int(formula('Wing5thDamage', w.id === id(12, 185) ? 1 : 0, w.lv)) : 0;
   // Bônus por classe quando um atributo cresce: StatSpecialize.xml e StatSpecialize.cpp. Devolve { número da opção: [valor, valor máximo] }.
   const spec = read('StatSpecialize.xml').replace(/<!--[\s\S]*?-->/g, ''), topRate = +/MaxStatValue="([\d.]+)"/.exec(spec)[1] / 100, STAT = ['str', 'agi', 'vit', 'ene', 'cmd'], SPECIAL = Array.from({ length: 16 }, () => []);
   for (const m of spec.matchAll(/<Class ID="(\d+)">([\s\S]*?)<\/Class>/g)) for (const o of m[2].matchAll(/<Option ([^>]*)\/>/g)) {
@@ -59,10 +62,11 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const group = v => v ? v.id >> 9 : -1, [right, left] = worn, bow = [right, left].some(v => v && (v.kb === BOW || v.kb === CROSSBOW)), raw = [c.str, c.agi, c.vit, c.ene], stance = c.cls === 1 && c.buffs?.[325] || c.cls === 10 && c.buffs?.[380] ? 1 : 0, dark = c.cls === 5 && c.buffs?.[301] || stance ? 1 : 0; // IsSpecialBuff
     const name = c.cls === 2 && bow ? 'ElfWithBow' : NAMES[c.cls]; let [minL, minR, maxL, maxR] = C[name + 'DamageCalc'](...raw, c.cls === 4 ? c.cmd : stance).map(int); const lv = total(c), sword = v => v && v.id >> 9 === 0, big = c.buffs?.[365] && sword(right) && right.two, quick = c.buffs?.[366] && [right, left].some(v => sword(v) && !v.two), wave = c.buffs?.[367] && right && (right.kb === 12 || right.kb === 124); // cargas do Magic Gladiator: CalcChargeBuff
     if (big) { const n = int(formula('Character', 30, lv, c.str)); minL += n; minR += n; maxL += n; maxR += n; }
-    const plus = v => (v.opt ?? 0) * 4, wing = worn[7] && WING_DAMAGE.has(worn[7].id) ? plus(worn[7]) : 0; minL += wing + tr('min'); minR += wing + tr('min'); maxL += wing + tr('max'); maxR += wing + tr('max');
+    const plus = v => isLegend(v) ? 0 : (v.opt ?? 0) * 4, wk = worn[7] ? wingOption(worn[7]) : 0, wo = worn[7] ? plus(worn[7]) : 0, big5 = wingPower(worn[7], c.cls), wing = (wk === 80 ? wo : 0) + big5; minL += wing + tr('min'); minR += wing + tr('min'); maxL += wing + tr('max'); maxR += wing + tr('max');
     const more = special(c, name); if (more[1]) { minL += more[1][0]; minR += more[1][0]; maxL += more[1][1]; maxR += more[1][1]; }
     const arm = v => v && group(v) < 6 && ![10, 11, 75].includes(v.kb) ? v : null, r = arm(right), l = arm(left), half = v => group(v) === 5 ? 2 : 1;
-    if (r) { minR += int(r.dmg[0] / half(r)) + plus(r); maxR += int(r.dmg[1] / half(r)) + plus(r); } if (l) { minL += l.dmg[0] + plus(l); maxL += l.dmg[1] + plus(l); }
+    const hit = v => group(v) === 5 ? 0 : plus(v); if (r) { minR += int(r.dmg[0] / half(r)) + hit(r); maxR += int(r.dmg[1] / half(r)) + hit(r); } if (l) { minL += l.dmg[0] + hit(l); maxL += l.dmg[1] + hit(l); }
+    [minR, maxR] = push(T, 'phys', minR, maxR); [minL, maxL] = push(T, 'phys', minL, maxL);
     const H = tree.hands(c, r, group(left) === 6 ? left : l), kb = worn[7]?.kb, wingAtk = kb === 25 ? tr('wingAtk') : kb === 76 ? tr('wing4Atk') : 0, five = kb === 106; if (five) { const n = tr('wing5Atk'); minL += n; minR += n; maxL += n; maxR += n; }
     const melee = v => group(v) >= 0 && group(v) <= 3, both = melee(r) && melee(l) && PAIR.has(c.cls);
     if (both && c.cls === 6) [minL, minR, maxL, maxR] = C.CalcRageFighterTwoWeaponBonus(minL, maxL, minR, maxR).map(int); else if (both && COMBO.has(c.cls)) [minL, minR, maxL, maxR] = C[r.id === l.id ? 'CalcTwoSameWeaponBonus' : 'CalcTwoDifferentWeaponBonus'](minL, maxL, minR, maxR, c.cls).map(int);
@@ -73,16 +77,17 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const hands = both ? [[minR, maxR], [minL, maxL]] : [l && [BOW, CROSSBOW].includes(l.kb) && !r ? [minL, maxL] : melee(r) || group(r) === 5 || r?.two || [BOW, CROSSBOW].includes(r?.kb) ? [minR, maxR] : [minL, maxL]];
     // Defesa das casas 1 a 7; conjunto do mesmo índice todo em +10 ou mais aumenta de 5% a 30%.
     let defense = int(C.CalcDefense(c.cls, c.str, c.agi, stance)); for (let p = 1; p < 8; p++) if (worn[p]) defense += worn[p].def + (group(worn[p]) >= 7 && group(worn[p]) <= 11 && worn[p].def ? plus(worn[p]) : 0);
-    defense += tr('def') + (kb === 25 ? tr('wingDef') : kb === 76 ? tr('wing4Def') : 0) + (T.vitDef > 0 ? int(c.vit / T.vitDef) : 0);
+    if (wk === 83) defense += wo; defense += tr('def') + tr('defense') + (kb === 25 ? tr('wingDef') : kb === 76 ? tr('wing4Def') : 0) + (T.vitDef > 0 ? int(c.vit / T.vitDef) : 0);
     const suit = [2, 3, 4, 5, 6].filter(p => !(c.cls === 3 && p === 2) && !(c.cls === 6 && p === 5)), full = suit.every(p => worn[p] && worn[p].id % 512 === worn[6]?.id % 512), low = full ? Math.min(...suit.map(p => worn[p].lv)) : 0;
     if (low >= 10) defense += int(defense * ([5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] + (T.suit ?? 0)) / 100);
-    let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, c.ml ?? 0)) + (group(left) === 6 ? left.block : 0); if (full) block += int(block * 10 / 100); block += (more[6]?.[0] ?? 0) + tr('block') + int(H.b);
-    const pace = [r, l].filter(Boolean).map(v => v.speed), speed = Math.min(cap[c.cls], int(C.CalcAttackSpeed(c.cls, c.agi)[0]) + (pace.length ? int(pace.reduce((a, b) => a + b) / pace.length) : 0) + (worn[5]?.speed ?? 0) + (quick ? int(formula('Character', 32, lv, c.agi)) : 0) + int(H.s));
-    let guard = int(defense * 10 / 20) + (big ? int(formula('Character', 31, lv, c.str)) : quick ? int(formula('Character', 33, lv, c.agi)) : wave ? int(formula('Character', 35, lv, c.ene)) : 0); if (more[4]) { const h = int(more[4][0] / 2); guard += h + (low >= 10 ? int(h * [5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] / 100) : 0); } guard += int(H.g) + int((tr('guard') + (kb === 106 ? T.wing5Def ?? 0 : 0)) * 10 / 20) + (group(left) === 6 ? int((T.shieldGuard ?? 0) / 2) : 0); guard += Math.min(guard, tr('steel') + tr('perfect')); // GetPerfectDefense, com o teto SteelArmorLimitByDefense
+    let block = int(C.CalcDefenseSuccessRate_PvM(c.cls, ...raw, c.level, c.ml ?? 0)) + (group(left) === 6 ? left.block + (isLegend(left) ? 0 : 5 * (left.opt ?? 0)) : 0); if (full) block += int(block * 10 / 100); block += (more[6]?.[0] ?? 0) + tr('block') + int(H.b); for (const p of T.blockPct ?? []) block += int(block * p / 100);
+    const pace = [r, l].filter(Boolean).map(v => v.speed), speed = Math.min(cap[c.cls], int(C.CalcAttackSpeed(c.cls, c.agi)[0]) + (pace.length ? int(pace.reduce((a, b) => a + b) / pace.length) : 0) + (worn[5]?.speed ?? 0) + (worn[8]?.speed ?? 0) + (worn[9]?.speed ?? 0) + tr('pace') + (quick ? int(formula('Character', 32, lv, c.agi)) : 0) + int(H.s));
+    let guard = int(defense * 10 / 20) + (big ? int(formula('Character', 31, lv, c.str)) : quick ? int(formula('Character', 33, lv, c.agi)) : wave ? int(formula('Character', 35, lv, c.ene)) : 0); if (more[4]) { const h = int(more[4][0] / 2); guard += h + (low >= 10 ? int(h * [5, 10, 15, 20, 25, 30][Math.min(15, low) - 10] / 100) : 0); } guard += int(H.g) + int((tr('guard') + (kb === 106 ? T.wing5Def ?? 0 : 0)) * 10 / 20) + (group(left) === 6 ? int((T.shieldGuard ?? 0) / 2) + int(tr('shieldPct') * left.def / 100) : 0); guard += Math.min(guard, tr('steel') + tr('perfect')); // GetPerfectDefense, com o teto SteelArmorLimitByDefense
     const magic = C[MAGIC(NAMES[c.cls])](c.ene, dark).map(int); if (wave && !big) { const n = int(formula('Character', 34, lv, c.ene)); magic[0] += n; magic[1] += n; } if (more[9]) { magic[0] += more[9][0]; magic[1] += more[9][1]; } if (more[10]) { magic[2] += more[10][0]; magic[3] += more[10][1]; }
+    { const x = big5 + (wk === 81 ? wo : 0) + (right && [31, 21, 23, 25, 28, 30].map(n => id(0, n)).includes(right.id) || group(right) === 5 ? plus(right) : 0), y = big5 + (wk === 113 ? wo : 0); magic[0] += x; magic[1] += x; [magic[0], magic[1]] = push(T, 'mag', magic[0], magic[1]); if (c.cls === 5) { magic[2] += y; magic[3] += y; [magic[2], magic[3]] = push(T, 'hex', magic[2], magic[3]); } }
     { const m = tr('mag') + int(H.m) + wingAtk + (five ? tr('wing5Mag') : 0), k = tr('magCurse') + tr('curse') + int(H.c) + wingAtk; magic[0] += m + tr('magMin') + tr('magCurse'); magic[1] += m + tr('magMax') + tr('magCurse'); if (c.cls === 5) { magic[2] += k + tr('magCurseMin') + tr('hexMin') + (five ? tr('wing5Hex') : 0); magic[3] += k + tr('magCurseMax') + tr('hexMax') + (five ? tr('wing5Hex') : 0); magic[0] += tr('magCurseMin'); magic[1] += tr('magCurseMax'); } }
     // O alcance olha só o tipo da arma, mesmo sem o requisito: CGAttack, protocol.cpp.
-    return { hands, special: more, attack, power, bonus: bonus + blade, versus: int(H.p), tree: T, double: Math.min(100, (T.double ?? 0) + H.x), triple: Math.min(100, T.triple ?? 0), ignore: T.ignore ?? 0, exc: Math.min(70, T.exc ?? 0), wingAbsorb: tr('wingAbsorb'), shield: group(left) === 6 ? left.block : 0, armedBlock: !!worn[0], pvp: [int(C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, c.ml ?? 0)) + (more[3]?.[0] ?? 0) + tr('pvpRate'), int(C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, c.ml ?? 0)) + (more[7]?.[0] ?? 0) + tr('pvpBlock')], spell: magic, defense: guard, rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, c.ml ?? 0)) + (more[2]?.[0] ?? 0) + tr('rate'), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length + (T.crit ?? 0)),
+    return { hands, special: more, attack, power, bonus: bonus + blade, versus: int(H.p) + tr('versus'), grip: tr('grip'), minus: Math.min(60, tr('minus')), less: tr('less'), reflect: Math.min(70, tr('reflect')), tree: T, double: Math.min(100, (T.double ?? 0) + H.x), triple: Math.min(100, T.triple ?? 0), ignore: T.ignore ?? 0, exc: Math.min(70, T.exc ?? 0), wingAbsorb: tr('wingAbsorb'), shield: group(left) === 6 ? left.block : 0, armedBlock: !!worn[0], pvp: [int(C.CalcAttackSuccessRate_PvP(c.cls, ...raw, c.cmd ?? 0, c.level, c.ml ?? 0)) + (more[3]?.[0] ?? 0) + tr('pvpRate'), int(C.CalcDefenseSuccessRate_PvP(c.cls, ...raw, c.level, c.ml ?? 0)) + (more[7]?.[0] ?? 0) + tr('pvpBlock')], spell: magic, defense: guard, rate: int(C.CalcAttackSuccessRate_PvM(c.cls, ...raw, c.cmd, c.level, c.ml ?? 0)) + (more[2]?.[0] ?? 0) + tr('rate'), block, speed, wing: worn[7], luck: Math.min(80, 5 * worn.slice(0, 8).filter(v => v?.luck).length + (T.crit ?? 0)),
       wait: Math.max(200, int(800 - speed * 5.33)), reach: [0, 1].some(p => [BOW, CROSSBOW, GUN].includes(items.defs.get(c.items?.[p]?.id)?.kb)) ? 6 : 1 };
   }
   // MissCheck: devolve null se erra; true se acerta apesar de a defesa ser maior, e aí o dano cai para 30%.
@@ -93,16 +98,16 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   // Golpe do jogador. m: atributos do monstro. cost: vida gasta pela asa. spell: { range, scale } troca o dano das mãos pelo da magia.
   function strike(c, s, m, spell) {
     const weak = hits(s.rate, m.block), cost = s.wing ? int(W.Wings_DecreaseHP(s.wing.id, s.wing.dur, c.cls, 0)) : 0; if (weak === null) return { kind: MISS, dmg: 0, cost: 0 };
-    const kind = s.exc && roll(100) < s.exc ? EXCELLENT : s.luck && roll(100) < s.luck ? CRITICAL : NORMAL, armor = s.ignore && roll(100) < s.ignore ? 0 : Math.max(0, m.defense - (s.pierce ?? 0)); let dmg = Math.max(0, (spell?.range ?? s.hands).reduce((t, [a, b]) => t + (kind === EXCELLENT ? b + int(b * 20 / 100) : kind === CRITICAL ? b : between(a, b)), 0) + (kind === EXCELLENT ? s.tree.excDmg ?? 0 : kind === CRITICAL ? s.tree.critDmg ?? 0 : 0) - armor + (spell?.magic ? 0 : s.bonus) + (m.person ? s.versus : 0) + (s.gap <= 2 ? s.tree.close ?? 0 : s.gap >= 4 ? s.tree.far ?? 0 : 0));
+    const no = m.resist ?? {}, may = (v, k) => (v = (v ?? 0) - (no[k] ?? 0)) > 0 && roll(100) < v, kind = may(s.exc, 'exc') ? EXCELLENT : may(s.luck, 'crit') ? CRITICAL : NORMAL, armor = may(s.ignore, 'perfect') ? 0 : Math.max(0, m.defense - (s.pierce ?? 0)); let dmg = Math.max(0, (spell?.range ?? s.hands).reduce((t, [a, b]) => t + (kind === EXCELLENT ? b + int(b * 20 / 100) : kind === CRITICAL ? b : between(a, b)), 0) + (kind === EXCELLENT ? s.tree.excDmg ?? 0 : kind === CRITICAL ? s.tree.critDmg ?? 0 : 0) - armor + (spell?.magic ? 0 : s.bonus) + (m.person ? s.versus : 0) + (s.gap <= 2 ? s.tree.close ?? 0 : s.gap >= 4 ? s.tree.far ?? 0 : 0)); if (s.grip) dmg += int(dmg * s.grip / 100);
     if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, total(c)); if (s.wing) dmg = int(dmg * (100 + W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb)) / 100);
-    dmg = int(dmg * (100 - m.absorb) / 100); if (spell) dmg = Math.max(1, spell.scale(dmg)); if (s.rise) dmg += dmg * s.rise / 100; if (s.double && roll(100) < s.double) dmg *= 2; else if (s.triple && roll(100) < s.triple) dmg *= 3; return { kind, dmg: int(dmg + (s.tree.doubled ?? 0)), cost };
+    dmg = int(dmg * (100 - m.absorb) / 100); if (spell) dmg = Math.max(1, spell.scale(dmg)); if (s.rise) dmg += dmg * s.rise / 100; if (may(s.double, 'double')) dmg *= 2; else if (s.triple && roll(100) < s.triple) dmg *= 3; return { kind, dmg: int(dmg + (s.tree.doubled ?? 0)), cost };
   }
   // Golpe de uma invocação em um monstro.
   function beast(a, m) { const weak = hits(a.rate, m.block); if (weak === null) return { kind: MISS, dmg: 0, cost: 0 }; let dmg = Math.max(0, between(a.min, a.max) - m.defense); if (weak) dmg = int(dmg * 30 / 100); return { kind: NORMAL, dmg: int(floor(dmg, a.level) * (100 - m.absorb) / 100), cost: 0 }; }
   // Golpe do monstro.
   function suffer(m, s) {
     const weak = hits(m.rate, s.block); if (weak === null) return { kind: MISS, dmg: 0 }; let dmg = Math.max(0, between(m.min, m.max) - s.defense);
-    if (weak) dmg = int(dmg * 30 / 100); dmg = floor(dmg, m.level); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); return { kind: NORMAL, dmg: Math.max(0, dmg) };
+    if (weak) dmg = int(dmg * 30 / 100); dmg = shelter(s, floor(dmg, m.level)); return { kind: NORMAL, dmg: Math.max(0, dmg) };
   }
   // Experiência de um monstro para quem fez a parte `share` do dano.
   // worth é o valor antes do multiplicador do servidor: é dele que sai o zen.
@@ -135,9 +140,9 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
     c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
   }
-  // Asa de quem recebe o golpe de outro jogador.
-  const shelter = (s, dmg) => s.wing ? int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100) : dmg;
+  // Opções que diminuem o dano (em % e fixas) e a asa de quem recebe o golpe.
+  const shelter = (s, dmg) => (dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0)) <= 0 ? 0 : s.wing ? int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100) : dmg;
   // Escudo e arma que seguram o golpe: ObjAttack.cpp:3575. spell: o golpe foi magia que não é de mãos.
   function ward(s, dmg, spell) { const t = s.tree, lucky = v => v > 0 && v * 100 > roll(10000); if (dmg <= 0 || !t) return dmg; if (s.shield && lucky(t.protect)) { if ((dmg -= 10 * s.shield) <= 0) return 0; } if (s.armedBlock && !spell && lucky(t.stopWeapon) || s.shield && lucky(t.stopShield)) return 0; return dmg; }
-  return { tree, ward, shelter, rate, raise, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
+  return { tree, gear, ward, shelter, rate, raise, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }

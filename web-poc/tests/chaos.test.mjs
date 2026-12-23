@@ -1,7 +1,8 @@
 // Máquina do Chaos e joias no servidor, sem navegador. Os números esperados vêm do ChaosBox.ini, do Common.ini e do código do GameServer.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
-import { loadChaos } from '../server/chaos.mjs'; import { loadItems } from '../server/items.mjs'; import { start } from '../server/server.mjs';
+import { loadChaos } from '../server/chaos.mjs'; import { loadItems } from '../server/items.mjs'; import { start } from '../server/server.mjs'; import { loadCombat } from '../server/combat.mjs';
 const DATA = path.resolve(import.meta.dirname, '../../MuServer/Data'), CLIENT = path.resolve(import.meta.dirname, '../../MuClient/Data'), items = loadItems(DATA, CLIENT), id = (g, i) => g * 512 + i;
+loadCombat(DATA, items, path.resolve(import.meta.dirname, '../../Database/08_Seed_DefaultData.sql')); // põe as fórmulas em items
 const BLESS = id(14, 13), SOUL = id(14, 14), CHAOS = id(12, 15), LIFE = id(14, 16), CREATION = id(14, 22), CHARM = id(14, 53), SWORD = id(0, 5);
 let said = [], sent = []; const box = {}, make = roll => loadChaos(DATA, { items, tell: (p, t) => said.push(t), send: (p, o) => sent.push(o), purse() {}, save() {}, near: () => true, roll });
 const fair = make(), it = (i, more = {}) => { const o = { id: i, lv: 0, skill: 0, luck: 0, opt: 0, ...more }; o.dur = more.dur ?? (Math.max(1, items.durability(items.defs.get(i), o.lv, o))); return o; };

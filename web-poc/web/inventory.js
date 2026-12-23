@@ -20,8 +20,7 @@ let hammered = false; async function hammer({ load }) { if (hammered) return; ha
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
 const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
 const NEED = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando' };
-// Opções de um excelente, na ordem de ExcellentOptions.xml; cada uma é um bit, a primeira no 32.
-const EXC_ARMS = ['Chance de dano excelente +10%', 'Dano +1 a cada 20 níveis', 'Dano +2%', 'Velocidade de ataque +7', 'Vida recuperada ao matar: vida/8', 'Mana recuperada ao matar: mana/8'], EXC_WEAR = ['Vida máxima +4%', 'Mana máxima +4%', 'Dano recebido -4%', 'Reflete 5% do dano', 'Taxa de defesa +10%', 'Zen dos monstros +30%'];
+const TIP = { a: BLUE, s: GREEN, o: '#8C8C8C', y: GOLD, r: '#CC7FFF' }; // cores das linhas que o servidor manda: opções, conjunto, encaixes e harmonia
 export function describe(it, who, classes, price = '') {
   const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', full = it.exc ? 'Excellent ' + it.name : it.name, out = [line(it.lv ? `${full} +${it.lv}` : full, it.exc || it.set ? GREEN : it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
   if (price) out.push(line(price, GOLD), gap);
@@ -31,7 +30,7 @@ export function describe(it, who, classes, price = '') {
   for (const k in NEED) if (it.req[k]) { out.push(line(`${NEED[k]}: ${it.req[k]}`, miss[k] ? RED : WHITE)); if (miss[k]) out.push(line(`(faltam ${miss[k]})`, RED)); }
   if (it.part >= 0 && it.classes.some(c => !c)) { out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${c > 1 && c <= 5 ? NAMES[i][c - 1] : classes[i]}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
   if (it.luck || it.opt) out.push(gap);
-  if (it.exc) { const list = [1, 2].includes(it.ka) ? EXC_ARMS : [3, 4].includes(it.ka) ? EXC_WEAR : []; if (list.length) out.push(gap); list.forEach((t, i) => { if (it.exc & 32 >> i) out.push(line(t, BLUE)); }); }
+  if (it.tips?.length) { out.push(gap); for (const [k, t] of it.tips) out.push(line(t, TIP[k])); }
   if (it.luck) out.push(line('Sorte (Jewel of Soul: +25% de chance)', BLUE), line('Sorte (dano crítico: +5%)', BLUE));
   if (it.opt) out.push(line(wing ? `Opção adicional: nível ${it.opt}` : g < 6 ? `Dano adicional +${it.opt * 4}` : g === 6 ? `Taxa de defesa adicional +${it.opt * 5}` : g < 12 ? `Defesa adicional +${it.opt * 4}` : `Recuperação automática de vida ${it.opt}%`, BLUE));
   return out.join('');

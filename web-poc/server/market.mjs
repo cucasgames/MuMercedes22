@@ -17,7 +17,7 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
   // ---- baú de Gremory: por personagem, com prazo. kind: store (loja) ou char (prêmios)
   const hold = c => { const now = Date.now(); if (c.case?.l.some(e => e.until <= now)) c.case.l = c.case.l.filter(e => e.until > now); return c.case ??= { next: 1, l: [] }; }, room = (c, kind) => KIND[kind] - hold(c).l.filter(e => e.kind === kind).length;
   const put = (c, kind, why, seconds, goods) => { const b = hold(c); b.l.push({ id: b.next++, kind, why, until: Date.now() + seconds * 1000, ...goods }); };
-  const show = p => send(p, { k: 'case', l: hold(p.char).l.map(e => ({ ...e, ...(e.it && { it: items.view(e.it) }) })) });
+  const show = p => send(p, { k: 'case', l: hold(p.char).l.map(e => ({ ...e, ...(e.it && { it: items.face(e.it, p.char) }) })) });
   function prize(p, type, its) { if (room(p.char, 'char') < its.length) return false; for (const it of its) put(p.char, 'char', type, prizes.get(type) ?? 3600, { it }); tell(p, 'Um prêmio espera você no baú de Gremory.'); return true; }
   function take(p, n) {
     const b = hold(p.char), i = b.l.findIndex(e => e.id === n), e = b.l[i]; if (!e) return show(p); if (p.trade || p.vault) return tell(p, 'Termine o que está aberto primeiro.');
@@ -25,7 +25,7 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
   }
 
   // ---- ofertas
-  const face = o => ({ items: o.items.map(it => items.view(it)), zen: o.zen, bless: o.bless, soul: o.soul, sign: createHash('sha1').update(JSON.stringify(o)).digest('hex').slice(0, 10) }), faces = c => Object.fromEntries(Object.entries(shop(c).offers).map(([k, o]) => [k, face(o)]));
+  const face = o => ({ items: o.items.map(it => items.face(it)), zen: o.zen, bless: o.bless, soul: o.soul, sign: createHash('sha1').update(JSON.stringify(o)).digest('hex').slice(0, 10) }), faces = c => Object.fromEntries(Object.entries(shop(c).offers).map(([k, o]) => [k, face(o)]));
   const own = p => send(p, { k: 'stall', title: shop(p.char).title, offers: faces(p.char), open: !!p.stall }), price = d => { const l = [d.z, d.b, d.s].map(Number); return l.every(Number.isInteger) && l[0] >= 0 && l[0] <= items.MAX_ZEN && l[1] >= 0 && l[1] <= MAX_JEWELS && l[2] >= 0 && l[2] <= MAX_JEWELS && l.some(Boolean) ? { zen: l[0], bless: l[1], soul: l[2] } : null; };
   // O que não pode ser vendido em loja: coluna PersonalStore do ItemList, excelente completo (CanSellInStoreFullExcItem 0) e item com prazo.
   const barred = it => !items.defs.get(it.id).stall ? 'Este item não pode ser posto à venda.' : lit(it.exc ?? 0) >= 6 ? 'Item excelente com todas as opções não pode ser posto à venda.' : it.until ? 'Item com prazo não pode ser posto à venda.' : '';
