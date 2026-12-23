@@ -687,3 +687,14 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 | `0x00A0E483` / `0x00A0E55D` / `0x00A0E781` | voo do morcego / da borboleta / do pássaro e do corvo |
 | `0x01649DA8` | modelos e imagens de cada mapa; as imagens `0x7F89`, `0x7F21`, `0x7F22`, `0x829A` e `0x8004` mudam de arquivo conforme o mapa |
 | `0x0163A103` | folha, floco e chuva: `World{n}\leaf01`, `leaf02`; chuva própria só nos mapas 95, 96, 110, 111, 143 e 144 |
+
+### Loja do jogo (`CNewUIInGameShop`, base Part 1-1)
+
+| Endereço (VA) | O que é |
+| :--- | :--- |
+| `0x00C95E00`–`0x00C9B800` | Classe inteira: criação, desenho e botões, em grade 640 x 480 |
+| `0x00C96625` | Ações dos botões (não lido) |
+| `0xABD6CA`, `0xABEC30`, `0xAC0252`, `0xAC1462` | Caixas de compra (não lidas por dentro) |
+| `0xAC2CBA`, `0xAC3F45`, `0xAC4EFB`, `0xAC5991` | Lista B, presente, uso e lista A (não lidas por dentro) |
+
+Medidas (x, y, largura x altura): zonas (95,0) 76x23; categorias (13,31) 73x27, passo 33; itens em grade 3x3 com passo 122x121, nome y=40, modelo (102,51) 108x58, preço y=113, comprar (162,126) 52x26; páginas (231,397) e (307,397); baú com abas em (486,122) 49x20, busca (486,319) 90x17 e usar (572,396). Imagens `0x8043` a `0x8058`. Textos 2883 a 2959.

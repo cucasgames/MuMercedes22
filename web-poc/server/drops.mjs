@@ -20,11 +20,12 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); gear.mark?.(it, d, lot ? +lot[1] : e.Exc === -2 ? undefined : 0); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
-  function fall(p, m, exp) {
+  // plus: % a mais de itens de quem mais bateu (selos e amuletos): GetItemDropBonusRate. As faixas do zen e do resto andam junto.
+  function fall(p, m, exp, plus = 0) {
     const out = []; if (total(p) <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
-    const r = roll(2396); let e = null;
-    if (r < 180) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < 2180) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
-    else if (r < 2393 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
+    const a = plus > 0 ? int(180 * (100 + plus) / 100) : 180, b = a + (plus > 0 ? int(2000 * (100 + plus) / 100) : 2000), r = roll(Math.max(2396, b + 213)); let e = null;
+    if (r < a) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < b) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
+    else if (r < b + 213 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
     if (e) out.push({ it: forge(e) }); return out;
   }
 
@@ -62,8 +63,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   // ---- poções
   const rate = k => common(k), HEAL = ['AppleRecRate', 'SmallHealingPotionRecRate', 'HealingPotionRecRate', 'LargeHealingPotionRecRate'].map(rate), MANA = ['Small', '', 'Large'].map(s => rate(s + 'ManaPotionRecRate')), SD = ['Small', '', 'Large'].map(s => rate(s + 'SDPotionRecRate'));
   const BOTH = ['Small', '', 'Large'].map(s => [rate(s + 'ComplexPotionShieldRecRate'), rate(s + 'ComplexPotionHPRecRate')]), MORE = rate('HealPotionsRecBonus'), MORE_MANA = rate('ManaPotionsRecBonus');
-  const ELITE = [rate('EliteHealingPotionRecRate'), rate('EliteManaPotionRecRate')];
-  const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : i === id(14, 70) ? 'elitehp' : i === id(14, 71) ? 'elitemp' : null;
+  const ELITE = [rate('EliteHealingPotionRecRate'), rate('EliteManaPotionRecRate'), rate('EliteSDPotionRecRate')];
+  const family = i => between(i, id(14, 0), id(14, 3)) ? 'hp' : between(i, id(14, 4), id(14, 6)) ? 'mp' : between(i, id(14, 35), id(14, 37)) ? 'sd' : between(i, id(14, 38), id(14, 40)) ? 'both' : i === id(14, 8) ? 'cure' : i === id(14, 70) ? 'elitehp' : i === id(14, 71) ? 'elitemp' : i === id(14, 133) ? 'elitesd' : null;
   // p: jogador no mundo (hp, mp, sd atuais e fill, o que ainda falta entrar); max: { life, mana, sd }. Devolve false se não bebeu.
   function drink(p, it, max, now) {
     const lame = p.buffs?.[240] ? 10 : 1, f = family(it.id); if (!f || now - (p.drank[f] ?? 0) < 100) return false; p.drank[f] = now; const i = it.id & 511, value = items.defs.get(it.id).value;
@@ -76,6 +77,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     else if (f === 'elitehp') p.hp = Math.min(max.life, p.hp + int(max.life * ELITE[0] / 100 / lame)); // gObjUseElitePotion: entra toda na hora
     else if (f === 'elitemp') p.mp = Math.min(max.mana, p.mp + int(max.mana * ELITE[1] / 100 / lame));
     else if (f === 'sd') pour('sd', max.sd, int(max.sd * SD[i - 35] / 100), 2);
+    else if (f === 'elitesd') pour('sd', max.sd, int(max.sd * ELITE[2] / 100), 2);
     else if (f === 'both') { pour('sd', max.sd, int(max.sd * BOTH[i - 38][0] / 100), 4); pour('hp', max.life, int(int(max.life) * BOTH[i - 38][1] / 100), 4); }
     return true;
   }

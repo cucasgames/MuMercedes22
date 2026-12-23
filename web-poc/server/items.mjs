@@ -108,7 +108,7 @@ export function loadItems(dataDir, clientData) {
   // Venda (CGSellRequestRecv).
   const KEEP = o => o.id === id(14, 11) || (o.id === id(13, 20) && (o.lv === 1 || o.lv === 2)) || (o.id === id(12, 26) && o.lv >= 1 && o.lv <= 5);
   function sell(char, place) {
-    const it = char.items[place]; if (!it || !isBag(place)) return 'Só é possível vender o que está na mochila.'; if (it.on) return 'Desça da montaria antes.'; const gain = view(it).sell; if (gain === null || KEEP(it)) return 'Este item não pode ser vendido aqui.';
+    const it = char.items[place]; if (!it || !isBag(place)) return 'Só é possível vender o que está na mochila.'; if (it.on) return 'Desça da montaria antes.'; const gain = view(it).sell; if (gain === null || KEEP(it) || it.until) return 'Este item não pode ser vendido aqui.';
     if (char.zen + gain > MAX_ZEN) return 'Você não consegue carregar mais zen.'; delete char.items[place]; char.zen += gain; return '';
   }
   // O que os outros veem: mãos, armadura e asa (casas 0 a 7), com o nível, que decide o brilho. 0xFFFF é vazio.

@@ -49,7 +49,7 @@ export class Accounts {
     return a && same ? a : null;
   }
   // JGPGetCharList: sem personagem, só as classes de nível mínimo 0; depois, vale o maior nível da conta.
-  allowed(a) { const top = Math.max(0, ...a.chars.map(total)); return this.rules.classes.filter(c => c.minLevel <= top).map(c => c.id); }
+  allowed(a) { const top = Math.max(0, ...a.chars.map(total)); return this.rules.classes.filter(c => c.minLevel <= top || a.cards?.includes(c.id)).map(c => c.id); }
   create(a, name, cls) {
     const r = this.rules, today = new Date().toISOString().slice(0, 10);
     if (typeof name !== 'string' || !/^[\x21-\x7e]+$/.test(name) || [...name].some(c => r.symbols.has(c))) return 'O nome só pode ter letras e números, sem espaço nem símbolo.';

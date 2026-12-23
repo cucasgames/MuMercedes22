@@ -902,3 +902,18 @@ Tudo saiu do `unpacked_main.exe`, executado pedaço a pedaço num emulador: as r
 **Mapas sem cenário.** Os 20 mapas da seção de mapas continuam sem cenário: conferido outra vez, o cliente não traz as pastas nem aponta para outras. Do 115 só existem o relevo de passagem e a luz.
 
 **Prova:** `node tests/sound.mjs` e `node tests/scenery.mjs [mapa:tipo | mapa:c | mapa:b ...]`. Magias regravadas depois da mudança nas ferramentas saíram idênticas, byte a byte. Nada foi comparado com o cliente original em funcionamento.
+
+## 33. Loja do jogo (tecla X)
+
+**O catálogo é o do servidor** (`MuServer/Data/CashShop/512.2014.124`, regras de `CashShop.cpp`). As figuras e medidas da janela são as do cliente (`Interface/InGameShop`, classe `CNewUIInGameShop`).
+
+- **Os catálogos do cliente e do servidor não combinam.** Nenhuma categoria é igual, e só 2 dos 394 produtos do cliente têm o mesmo código no servidor. Na loja original deste pacote, quase toda compra daria erro. Os arquivos de `MuServer` e `MuClient` não foram alterados.
+- **Os nomes das abas são escolha nossa**, porque as categorias do servidor não têm nome em arquivo nenhum.
+- Das 237 ofertas, 165 funcionam na versão web. As outras aparecem apagadas e **não são vendidas**: Chaos Cards, Lucky Tickets, Rare Tickets, chaves, Magic Backpack, Vault Expansion, anéis de transformação, Contratos, bênção da Eunice, passes de temporada, ingressos de Varka e do Illusion Temple, pacotes que trazem algum desses itens e VIP.
+- **VIP:** o servidor o vende por 5.000 a 12.500 WCoin, mas `VIPSystem.xml` está com todos os bônus em zero. Quem comprasse não ganharia nada.
+- Funciona: comprar, baú da loja, presentes com recado, selos e pergaminhos (somam o tempo que resta, até 50 dias, e continuam depois da morte), itens com prazo, amuletos ligados na mochila, anéis e colares, frutas de reinício, talismãs, caixas da sorte, poção de SD e cartas que liberam Summoner e Rage Fighter.
+- **Moedas:** a configuração do servidor não dá nenhuma a quem joga. `node tools/moedas.mjs <conta> <wcoin|goblin> <valor>` credita. Não há pagamento de verdade.
+- Escolhas nossas: item com prazo não se vende, não se troca, não se larga e não se conserta; linhas da lista do baú e lugar dos textos nas caixas de compra seguem os quadros das figuras (não conferidos no `main.exe`).
+- Corrigido de passagem: o ovo de MUUN que sorteia zen (1 em 5) agora entrega o 1 milhão de zen.
+
+Testes: `cash.test.mjs` (servidor) e `cashshop.mjs` (tela, com fotos `loja-x*.png`). Nada foi comparado com o cliente original em funcionamento.

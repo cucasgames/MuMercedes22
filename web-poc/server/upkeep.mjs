@@ -14,7 +14,7 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
   const ini = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), key = (t, k) => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(\\d+)`, 'mi').exec(t); if (!m) throw new Error('Falta a configuração ' + k); return +m[1]; };
   const minLevel = key(ini('Common.ini'), 'SelfItemRepairMinLevel'), divisor = key(ini('PriceSettings.ini'), '\\w*divisor\\w*');
   const small = new WeakMap(), full = it => items.durability(items.defs.get(it.id), it.lv, it), round = v => v >= 1000 ? int(v / 100) * 100 : v > 100 ? int(v / 10) * 10 : v;
-  const fixable = it => { const d = items.defs.get(it.id); return !!d.fix && !NEVER.has(it.id) && !(it.id === id(13, 20) && it.lv <= 2) && !(it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5); };
+  const fixable = it => { const d = items.defs.get(it.id); return !!d.fix && !it.until && !NEVER.has(it.id) && !(it.id === id(13, 20) && it.lv <= 2) && !(it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5); };
   // Preço do conserto. own: feito pela mochila, sem ferreiro, custa 2,1 vezes. null quando não se conserta; 0 quando está inteiro.
   function cost(it, own) {
     if (!it || !fixable(it) || it.id === id(13, 10)) return null; const max = full(it); if (it.dur >= max) return 0; const p = items.price(it); if (!p) return null;
@@ -31,7 +31,7 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
   }
   const price = (c, own) => Object.values(c.items).reduce((t, it) => t + (less(c, cost(it, own)) || 0), 0);
   // Soma ao contador do item; devolve true quando ele perde 1 ponto.
-  function rub(it, n, top) { const v = (small.get(it) ?? 0) + Math.max(0, n); if (v <= top) { small.set(it, v); return false; } small.set(it, 0); it.dur = Math.max(0, it.dur - 1); return true; }
+  function rub(it, n, top) { if (it.until) return false; const v = (small.get(it) ?? 0) + Math.max(0, n); if (v <= top) { small.set(it, v); return false; } small.set(it, 0); it.dur = Math.max(0, it.dur - 1); return true; }
   const group = it => it ? it.id >> 9 : -1, plus = it => (it.opt ?? 0) * 4;
   function blade(it, def, top) { // top: quanto o contador aguenta
     const min = items.view(it).dmg[0]; return min && it.dur > 0 ? rub(it, int(def * 2 / (min + int(min / 2) + plus(it))), top) : false; }

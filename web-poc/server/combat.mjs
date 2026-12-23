@@ -143,6 +143,8 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const heal = (level, idle) => level > 100 || idle < 10000 ? 0 : idle < 15000 ? 1 : idle < 25000 ? 5 : 10;
   // Um ponto em um atributo: gObjLevelUpPointAdd, user.cpp:7497. Devolve o motivo da recusa.
   const limits = ['MaxStrength', 'MaxAgility', 'MaxVitality', 'MaxEnergy', 'MaxCommand'].map(constant);
+  // Devolve pontos já gastos: fruta de reinício (CashShopExMinusStatFruit).
+  function lower(c, k, v) { c[k] -= v; c.points = (c.points ?? 0) + v; if (k === 'vit') c.life -= growth[c.cls].perVit * v; if (k === 'ene') c.mana -= growth[c.cls].perEne * v; }
   function raise(c, n) {
     const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
     c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
@@ -151,5 +153,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const shelter = (s, dmg) => { const t = s.tree ?? {}, cut = v => { if (v && dmg > 1) dmg = int(dmg * (100 - v) / 100); }; dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0); if (dmg <= 0) return 0; cut(t.petCut); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); cut(t.dinoCut); if (!(s.life < 1)) cut(t.horseCut); cut(t.fenCut); return dmg; };
   // Escudo e arma que seguram o golpe: ObjAttack.cpp:3575. spell: o golpe foi magia que não é de mãos.
   function ward(s, dmg, spell) { const t = s.tree, lucky = v => v > 0 && v * 100 > roll(10000); if (dmg <= 0 || !t) return dmg; if (s.shield && lucky(t.protect)) { if ((dmg -= 10 * s.shield) <= 0) return 0; } if (s.armedBlock && !spell && lucky(t.stopWeapon) || s.shield && lucky(t.stopShield)) return 0; return dmg; }
-  return loaded = { loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, rate, raise, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
+  return loaded = { loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, rate, raise, lower, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }

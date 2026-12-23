@@ -43,6 +43,7 @@ import { loadArts } from './arts.mjs';
 import { CASTLES, loadRavens } from './mounts.mjs';
 import { MONICA, muunLooks } from './muun.mjs';
 import { loadMissions } from './missions.mjs';
+import { loadCash } from './cash.mjs';
 import { findNear, findPath, loadWorld, stepMs } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -183,7 +184,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   const survey = p => { for (const o of players.values()) sight(p, o); for (const m of p.zone.mobs.list) sight(p, m); for (const l of loots.values()) sight(p, l); };
   // Só andam os mapas com gente; o vazio é esquecido depois de um tempo, com o que ficou no chão.
   const loots = new Map(); let healed = 0; const timers = new Set();
-  const clock = setInterval(() => { if (players.size) { const now = Date.now(); events.tick(now); invasions.tick(now); raids.tick(now); siege.tick(now); arts.tick(now); ravens.tick(now); for (const p of players.values()) if (p.bot) helper.tick(p, now); for (const p of players.values()) p.zone.used = now; for (const z of zones.values()) if (now - z.used < 5000) z.mobs.tick(now, z.ground); else if (now - z.used > EMPTY && z.n && !z.event) { zones.delete(z.key); for (const r of rovers) if (r.spot.map === z.n) r.body = null; for (const l of loots.values()) if (l.zone === z) loots.delete(l.id); } for (const l of loots.values()) if (now >= l.until) clear(l); for (const r of rovers) if (now >= r.next) { r.next = now + r.every; rove(r); } if (now - healed >= 1000) { healed = now; pvp.tick(now); gens.tick(now); for (const z of zones.values()) for (const m of z.mobs.list) if (m.buffs && !m.dead) buffs.beat(m, now); for (const p of players.values()) { heal(p, now); follow(p, now); missions.pulse(p, now); if (!p.dead && !p.travel && ++p.worn % 10 === 0 && upkeep.idle(p.char, p.zone.world.attr(p.x, p.y) & 1)) frayed(p); pvp.calm(p, now); if (p.asked?.until <= now) reply(p, false); } party.beat(players.values()); } } }, 50);
+  const clock = setInterval(() => { if (!players.size) cash.tick(Date.now()); if (players.size) { const now = Date.now(); events.tick(now); invasions.tick(now); raids.tick(now); siege.tick(now); arts.tick(now); ravens.tick(now); cash.tick(now); for (const p of players.values()) if (p.bot) helper.tick(p, now); for (const p of players.values()) p.zone.used = now; for (const z of zones.values()) if (now - z.used < 5000) z.mobs.tick(now, z.ground); else if (now - z.used > EMPTY && z.n && !z.event) { zones.delete(z.key); for (const r of rovers) if (r.spot.map === z.n) r.body = null; for (const l of loots.values()) if (l.zone === z) loots.delete(l.id); } for (const l of loots.values()) if (now >= l.until) clear(l); for (const r of rovers) if (now >= r.next) { r.next = now + r.every; rove(r); } if (now - healed >= 1000) { healed = now; pvp.tick(now); gens.tick(now); for (const z of zones.values()) for (const m of z.mobs.list) if (m.buffs && !m.dead) buffs.beat(m, now); for (const p of players.values()) { heal(p, now); follow(p, now); missions.pulse(p, now); if (!p.dead && !p.travel && ++p.worn % 10 === 0 && upkeep.idle(p.char, p.zone.world.attr(p.x, p.y) & 1)) frayed(p); pvp.calm(p, now); if (p.asked?.until <= now) reply(p, false); } party.beat(players.values()); } } }, 50);
 
   // ---- combate
   // Mensagens: 14 golpe (quem bate, quem recebe, tipo, dano, vida que sobra em %, velocidade de ataque), 15 morte (quem morre e quem matou), 16 números do próprio personagem.
@@ -231,7 +232,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     const now = Date.now(), held = able(t), kept = combat.ward(held, r.dmg, !!(r.kind & 32)); if (kept !== r.dmg) { r.sd = Math.min(r.sd, kept); r.dmg = kept; r.life = kept - r.sd; } const back = Math.random() * 100 < (held.tree.revenge ?? 0) ? r.dmg : buffs.mirror(t, r.dmg), echo = Math.trunc(r.dmg * (held.reflect ?? 0) / 100); if (echo) later(10, () => { if (!p.dead && players.has(p.id)) bleed(p, echo, { by: t }); }); if (r.cost) p.hp = Math.max(0, p.hp - r.cost); if (r.dmg) { const n = buffs.guard(t, braced(t, r.dmg), p), k = n / r.dmg; Object.assign(r, { dmg: n, sd: Math.trunc(r.sd * k) }); r.life = n - r.sd; buffs.drop(t, 72); if (buffs.sap(t, p)) vital(p); if (back) later(10, () => { if (!p.dead && players.has(p.id)) bleed(p, back, { by: t }); }); } t.sd = Math.max(0, t.sd - r.sd); t.hp = Math.max(0, t.hp - r.life); jolted(t, r.dmg, held); if (r.dmg && held.tree.dinoCut && p.hp > 1) { p.hp--; vital(p); } t.fought = now; strike(p, t, r, percent(t.hp, buffs.top(t)), speed); if (r.cost) vital(p); if (!r.dmg) return; if (upkeep.armor(t.char, combat.stats(p.char).attack[0])) frayed(t); if (t.hp > 0) spring(t); sip(p); vital(t); pvp.defend(p, t); if (t.hp <= 0) perish(t, p);
   }
   function perish(p, by) {
-    helper.stop(p); storage.leave(p); market.shut(p);
+    helper.stop(p); storage.leave(p); market.shut(p); cash.fell(p);
     const room = p.zone.event, foe = by.ws && by !== p ? by : null, duel = p.duel; if (foe) room?.beat?.(foe, p); room?.died?.(p); room?.lost?.(p); p.dead = true; clearTimeout(p.timer); clearTimeout(p.cool); Object.assign(p, { timer: null, path: [], goal: null, prey: null, spell: null, fill: {}, nova: null }); buffs.clear(p); if (p.shop) { p.shop = null; p.ws.send(text(12, p.id, 'null')); }
     fallen(p, by); if (foe && !duel) { if (!unions.killed(foe, p)) pvp.killer(foe, p); gens.killed(foe, p); siege.killed(foe, p); } if (foe && duel) pvp.point(foe, p);
     const siegeDeath = siege.free(p), free = room?.noLoss || duel || siegeDeath || foe && (room || gens.battle(p.zone.n)), lost = free ? { exp: 0, zen: 0 } : combat.lose(p.char, hud.exp, party.penalty(p), !!foe); if (!room && !duel && !siegeDeath && !(foe && gens.battle(p.zone.n))) { const n = pvp.spill(p, !!foe), it = p.char.items?.[n]; if (it && toss(p.zone, p.x, p.y, { it }, p.char)) { delete p.char.items[n]; if (n < 8) show(p); tell(p, `Você deixou cair: ${items.defs.get(it.id).name}${it.lv ? ' +' + it.lv : ''}.`); purse(p); } }
@@ -264,7 +265,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   // Para onde vai quem morreu num evento: a cidade, ou o começo da própria sala.
   const haven = p => { const o = events.out(p.zone.event, p); return { ...maps.land(maps.exit(o.gate)), ...o.stay && { zone: p.zone } }; };
   function revive(p) {
-    if (!players.has(p.id)) return; for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); Object.assign(p, { dead: false, ...full(p) }); travel(p, p.duel ? spot(p.duel.a.gates[p.duel.who.indexOf(p)]) : p.zone.event ? haven(p) : siege.home(p) ?? maps.respawn(p.zone.n)); vital(p); p.zone.event?.back?.(p);
+    if (!players.has(p.id)) return; for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); Object.assign(p, { dead: false, ...full(p) }); cash.wake(p); travel(p, p.duel ? spot(p.duel.a.gates[p.duel.who.indexOf(p)]) : p.zone.event ? haven(p) : siege.home(p) ?? maps.respawn(p.zone.n)); vital(p); p.zone.event?.back?.(p);
   }
   // Gasta uma flecha. Devolve o motivo para não atirar, ou ''. Com Infinity Arrow não gasta, e a flecha +1 a +3 pede mais mana.
   function shoot(p, bow = [0, 1].find(k => AMMO[items.defs.get(p.char.items[k]?.id)?.kb])) {
@@ -347,13 +348,13 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   // O que o monstro deixa. O zen vem da experiência do último da lista de dano e só existe se o monstro perseguia quem o matou (gObjMonsterExpDivision).
   function spoils(p, m, at, part, chased, poor) {
     const last = players.get(part.at(-1)?.[0]), top = players.get(part.reduce((a, b) => b[1] > a[1] ? b : a)[0]), relic = top && (missions.drop(top, m) ?? quests.drop(top, m)); if (relic) return toss(at.zone, at.x, at.y, relic, relic.owner);
-    for (const o of drops.fall(p.char, m, chased && last ? combat.worth(total(last.char), m.attack, part.at(-1)[1] / m.max) * (100 + (combat.tree.sum(last.char)?.zenMore ?? 0)) / 100 : 0)) if (!poor || o.it) toss(at.zone, at.x + (o.dx ?? 0), at.y + (o.dy ?? 0), o, o.it ? top?.char : null);
+    for (const o of drops.fall(p.char, m, chased && last ? combat.worth(total(last.char), m.attack, part.at(-1)[1] / m.max) * (100 + (combat.tree.sum(last.char)?.zenMore ?? 0)) / 100 : 0, top && !gens.battle(at.zone.n) ? combat.tree.sum(top.char)?.dropMore ?? 0 : 0)) if (!poor || o.it) toss(at.zone, at.x + (o.dx ?? 0), at.y + (o.dy ?? 0), o, o.it ? top?.char : null);
   }
   function earn(p, m, share) {
     if (p.dead || share <= 0 || !combat.worthy(p.char, m.level)) return; const room = m.zone.event, exp = room?.exp ? Math.trunc(room.exp(p, m, share) * combat.rate) : Math.trunc(combat.reward(total(p.char), m.attack, share) * (room?.half ? .5 : 1)); learn(p, blessed(p, high.exp(p.zone.n, total(p.char), exp)));
   }
   // Ajudantes que aumentam a experiência.
-  const blessed = (p, exp) => Math.trunc(exp * (100 + (tree.sum(p.char)?.expMore ?? 0)) / 100);
+  const blessed = (p, exp) => { const t = tree.sum(p.char) ?? {}; return t.expNone ? 0 : Math.trunc(exp * (100 + (t.expMore ?? 0)) / 100); };
   function learn(p, exp) {
     const rose = steeds.feed(p.char, exp); for (const [it, n] of rose) tell(p, n > 0 ? `${items.defs.get(it.id).name} subiu para o nível ${steeds.lvl(it)}.` : `${items.defs.get(it.id).name} não sobe de nível: você não cumpre os requisitos do próximo.`); if (rose.length) purse(p);
     if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) Object.assign(p, full(p)); vital(p, { gain: exp, up }); accounts.save();
@@ -373,7 +374,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   }
   // Larga um item da mochila ou do corpo. Devolve o motivo da recusa ou ''.
   function lose(p, from, x, y) {
-    const it = p.char.items[from]; if (!it) return 'Não há item neste lugar.'; if (p.shop) return 'Feche a loja para largar itens.'; if (it.id === LOST) { const no = invasions.open(p, it.lv, x, y); if (!no) delete p.char.items[from]; return no; } const why = drops.bound(it); if (why) return why; const put = siege.place(p, it, x, y); if (put !== undefined) { if (!put) delete p.char.items[from]; return put; }
+    const it = p.char.items[from]; if (!it) return 'Não há item neste lugar.'; if (p.shop) return 'Feche a loja para largar itens.'; if (it.id === LOST) { const no = invasions.open(p, it.lv, x, y); if (!no) delete p.char.items[from]; return no; } const box = cash.box(it); if (box) { const got = drops.bag(box, p.char, p.zone.n); if (--it.dur <= 0) delete p.char.items[from]; for (const o of got) toss(p.zone, p.x, p.y, o, p.char); return ''; } const why = it.until ? 'Item com prazo não pode ser largado.' : drops.bound(it); if (why) return why; const put = siege.place(p, it, x, y); if (put !== undefined) { if (!put) delete p.char.items[from]; return put; }
     if (!close(p, { x, y, zone: p.zone }, THROW) || p.zone.world.attr(x, y) & 12) ({ x, y } = p); if (!toss(p.zone, x, y, { it }, drops.open(it.id) ? null : p.char)) return 'Não é possível largar itens aqui.'; delete p.char.items[from]; if (from < 8) show(p); if (from < 2) book(p); return '';
   }
   // Montar, descer ou trocar: CGInventoryEquipment.
@@ -393,12 +394,13 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
   // Ovo ou caixa de MUUN: abre o saco de prêmios com o número do item.
   function hatch(p, from) {
     const c = p.char, it = c.items[from], n = it.id & 511, file = eggs.find(f => f.startsWith(`Item_(20,${n},0)`)); if (!file) return tell(p, 'Este item ainda não pode ser usado na versão web.'); if (muuns.room(c) < 0) return tell(p, 'O inventário de MUUN está cheio.');
-    const got = drops.bag(file.slice(0, -4), c, p.zone.n).filter(o => o.it); if (!got.length) return tell(p, 'Não saiu nada: tente de novo.'); if (--it.dur <= 0) delete c.items[from]; for (const o of got) if (items.put(c, o.it) < 0) toss(p.zone, p.x, p.y, o, c); accounts.save(); purse(p); tell(p, 'Você ganhou: ' + got.map(o => items.defs.get(o.it.id).name).join(', ') + '.');
+    const all = drops.bag(file.slice(0, -4), c, p.zone.n), got = all.filter(o => o.it), zen = all.reduce((n, o) => n + (o.zen ?? 0), 0); if (!all.length) return tell(p, 'Não saiu nada: tente de novo.'); if (--it.dur <= 0) delete c.items[from]; if (zen) c.zen = Math.min(items.MAX_ZEN, (c.zen ?? 0) + zen); for (const o of got) if (items.put(c, o.it) < 0) toss(p.zone, p.x, p.y, o, c); accounts.save(); purse(p); tell(p, 'Você ganhou: ' + [...got.map(o => items.defs.get(o.it.id).name), ...zen ? [`${zen.toLocaleString('pt-BR')} de zen`] : []].join(', ') + '.');
   }
   function drink(p, from) {
     const it = isBag(from) && p.char.items[from]; if (!it) return; if (steeds.slot(it.id)) return mount(p, from); if (muuns.egg(it.id)) return hatch(p, from); if (skills.scroll(it.id)) { const why = skills.learn(p.char, it); if (why) return tell(p, why); delete p.char.items[from]; accounts.save(); tell(p, 'Você aprendeu uma nova magia.'); purse(p); return book(p); }
     if (it.id === PASS) { const why = invasions.pass(p); if (why) return tell(p, why); if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); return purse(p); }
     if (siege.drink(p, it)) { if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); return purse(p); }
+    const done = cash.drink(p, from); if (done !== undefined) { if (done) return tell(p, done); accounts.save(); purse(p); show(p); return vital(p); }
     if (!drops.family(it.id)) return tell(p, 'Este item ainda não pode ser usado na versão web.');
     if (!drops.drink(p, it, tops(p), Date.now())) return; if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); purse(p); vital(p);
   }
@@ -545,6 +547,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (d.k === 'deck' || d.k === 'dmove' || d.k === 'dup' || d.k === 'dcut' || d.k === 'dturn') return lay(p, d);
     if (d.k === 'tree' || d.k === 'learn' || d.k === 'side' || d.k === 'spread' || d.k === 'stat') return grow(p, d);
     const t = Number.isInteger(d.id) ? players.get(d.id) : null, who = t && t !== p && !t.travel && near(p, t) ? t : null, name = typeof d.name === 'string' ? d.name : '', i = Number.isInteger(d.i) ? d.i : -1;
+    if (/^cash/.test(d.k)) return cash.ask(p, d);
     if (d.k === 'answer') return reply(p, d.ok === true); if (d.k === 'leave') return party.kick(p, i); if (d.k === 'lead') return party.lead(p, i); if (d.k === 'guild') return guilds.show(p);
     if (d.k === 'guildout' || d.k === 'guildfire') return void sure(p, String(d.pass ?? '')).then(ok => ok && (d.k === 'guildout' ? guilds.leave(p) : guilds.fire(p, name))).catch(console.error);
     if (d.k === 'guildrank') return guilds.promote(p, name, d.rank); if (d.k === 'questbye') { p.quest = null; return; } if (p.dead) return; if (d.k === 'kanturu') return raids.ask(p, d); if (d.k === 'castle' || d.k === 'gatekeeper') return siege.ask(p, d); if (d.k === 'temple') return void p.zone.event?.spell?.(p, d.s); if (d.k === 'raven') { const prey = d.mode === 3 ? p.zone.mobs.list.find(m => m.id === d.id && m.foe && !m.dead && near(p, m)) ?? (who && !pvp.refuse(p, who) ? who : null) : null, why = ravens.order(p, d.mode, prey); return why ? tell(p, why) : send24(p, { k: 'raven', mode: p.raven.mode }); } if (d.k === 'quest') return quests.answer(p, i); if (d.k === 'pass') return quests.go(p); if (d.k === 'mq') return missions.ask(p, d); if (d.k === 'bot') return helper.ask(p, d);
@@ -564,6 +567,14 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     if (t[0] !== '@') return false; const g = guilds.of(p); if (!g) tell(p, 'Você não está em uma guilda.'); else if (t[1] === '>') guilds.notice(p, t.slice(2).trim()); else if (t[1] === '@') { if (!g.union) tell(p, 'A sua guilda não está em uma aliança.'); else if (t.length > 2) hear(unions.online(g), p, 'union', t.slice(2)); } else if (t.length > 1) hear(guilds.online(g), p, 'guild', t.slice(1)); return true;
   }
 
+  // ---- loja do jogo
+  const cash = loadCash(dataDir, { items, tree, buffs, players, tell, purse, show, vital, travel, send: send24, scroll: i => skills.scroll(i), save: () => accounts.save(), classes: rules.classes, war: n => gens.battle(n), lower: (p, k, v) => { combat.lower(p.char, k, v); vital(p); card(p, true); },
+    owner: name => Object.values(accounts.data).find(a => a.chars.some(c => c.name.toLowerCase() === name.toLowerCase())), online: a => [...players.values()].find(p => p.account === a), fare: (p, map) => maps.refuse(p.char, { map }, winged(p)),
+    desk: path.join(path.dirname(accounts.file), 'creditos'), account: n => accounts.data[n.toLowerCase()],
+    log: t => fs.appendFile(path.join(path.dirname(accounts.file), 'loja.log'), `${new Date().toISOString()} ${t}\n`, () => {}) });
+  { const ride = steeds.sum, tips = items.tips, joined = new WeakMap(); items.tips = (it, c) => [...tips(it, c) ?? [], ...cash.tips(it)];
+    steeds.sum = c => { const a = ride(c), b = cash.sum(c); if (!b) return a; if (!a) return b; const old = joined.get(b); if (old?.a === a) return old.t; const t = { ...a }; for (const k in b) t[k] = Array.isArray(b[k]) ? [...t[k] ?? [], ...b[k]] : typeof b[k] === 'number' ? (t[k] ?? 0) + b[k] : b[k]; joined.set(b, { a, t }); return t; }; }
+
   wss.on('connection', (ws, req) => {
     // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.
     const key = new URL(req.url, 'http://x').searchParams.get('ticket'), t = tickets.get(key); tickets.delete(key);
@@ -574,7 +585,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     const p = { id: nextId++, ws, account, char, name: char.name, type: typeOf(char), dir: 1, seen: new Set(), zone: zone(map), travel: false, gate: maps.at(map, x, y)?.index ?? 0, x, y, path: [], timer: null, cool: null, prey: null, aim: -1, ready: 0, fought: Date.now(), hp: char.hp > 0 ? Math.min(char.hp, tree.top(char).life) : tree.top(char).life, mp: 0, sd: 0, ag: 0, buffs: {}, wait: {}, sum: {}, hold: 0, slow: 0, beat: 0, worn: 0, trade: null, vault: null, spell: null, fill: {}, drank: {}, dead: false, left: false, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
     const top = hud.tops(char); p.mp = char.hp === 0 ? top.mana : Math.min(char.mp ?? top.mana, top.mana); p.sd = char.hp === 0 ? top.sd : Math.min(char.shield ?? top.sd, top.sd);
     p.ag = energy(p).ag; ws.send(msg(1, p.id));
-    players.set(p.id, p); arrived(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
+    players.set(p.id, p); arrived(p); cash.expire(p); cash.wake(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
 
     ws.on('message', (d, binary) => {
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
@@ -622,7 +633,7 @@ export function start({ port = 8090, dataDir = path.join(REPO, 'MuServer/Data'),
     ws.on('error', () => {});
     ws.on('close', () => { clearTimeout(p.timer); clearTimeout(p.cool); p.left = true; storage.leave(p); if (p.zone.event) events.leave(p); if (p.asked) reply(p, false); if (p.waiting) { const o = p.waiting; o.asked = null; p.waiting = null; send24(o, { k: 'asked' }); } if (p.duel) pvp.finish(p.duel, p); unions.left(p); party.leave(p); char.hp = p.dead ? 0 : p.hp; char.mp = p.mp; char.shield = p.sd; players.delete(p.id); friends.leave(p); market.shut(p, false); char.map = p.zone.n; char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); const g = guilds.of(p); if (g) guilds.refresh(g); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ cash, spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, port: server.address().port, close: () => { clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

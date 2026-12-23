@@ -62,7 +62,7 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
   function trade(p, d) {
     if (!p.trade) return; const T = p.trade, t = T.with; if (d.k === 'tbye') return cancel(p);
     if (d.k === 'tin') {
-      const it = p.char.items[d.from]; if (!it || !isBag(d.from)) return tell(p, 'Só se oferece o que está na mochila.'); if (offered(p, d.from)) return; if (it.on) return tell(p, 'Desça da montaria antes.'); if (!items.defs.get(it.id).swap && !(it.id === id(14, 21) && it.lv === 3) || sealed(it) || it.id === id(13, 38)) return tell(p, 'Este item não pode ser trocado.');
+      const it = p.char.items[d.from]; if (!it || !isBag(d.from)) return tell(p, 'Só se oferece o que está na mochila.'); if (offered(p, d.from)) return; if (it.on) return tell(p, 'Desça da montaria antes.'); if (it.until) return tell(p, 'Item com prazo não pode ser trocado.'); if (!items.defs.get(it.id).swap && !(it.id === id(14, 21) && it.lv === 3) || sealed(it) || it.id === id(13, 38)) return tell(p, 'Este item não pode ser trocado.');
       const map = laid(p), at = whole(d.at) ? d.at : Array.from({ length: TRADE }, (_, i) => i).find(i => free(map, i, it, TRADE / COLS)); if (at === undefined || at >= TRADE || !free(map, at, it, TRADE / COLS)) return tell(p, 'Não há espaço na troca.'); T.items[at] = d.from; return change(p);
     }
     if (d.k === 'tout') { if (T.items[d.at] === undefined) return; delete T.items[d.at]; return change(p); }

@@ -1,0 +1,6 @@
+// Credita (ou tira, com valor negativo) moedas da loja do jogo de uma conta. Só para quem administra: roda no computador do servidor.
+// Uso: node tools/moedas.mjs <conta> <wcoin|goblin> <valor>. O servidor lê o pedido em até um segundo; desligado, lê quando ligar. Tudo fica anotado em dados/loja.log.
+import { randomBytes } from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const [conta, moeda, v] = process.argv.slice(2), valor = Number(v), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dir = path.join(path.dirname(path.resolve(process.env.POC_ACCOUNTS ?? path.join(root, 'dados/contas.json'))), 'creditos');
+if (!/^[A-Za-z0-9]{4,10}$/.test(conta ?? '') || !['wcoin', 'goblin'].includes(moeda) || !Number.isSafeInteger(valor) || !valor || Math.abs(valor) > 1e7) { console.error('Uso: node tools/moedas.mjs <conta> <wcoin|goblin> <valor até 10 milhões>'); process.exit(1); }
+fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `${Date.now()}-${randomBytes(4).toString('hex')}`); fs.writeFileSync(f + '.novo', JSON.stringify({ conta, moeda, valor })); fs.renameSync(f + '.novo', f + '.json'); console.log(`Pedido anotado: ${valor} ${moeda} para ${conta}.`);
