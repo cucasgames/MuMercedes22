@@ -812,3 +812,25 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/invasions.test.mjs`, `tests/raids.test.mjs`, `tests/groups.test.mjs` e `tests/rooms.mjs`.
+
+## 30. Etapa 9, primeira parte — Gens, alianças, rivais e guerras de guilda
+
+**De onde vieram as regras.** `GensSystem.xml`, `GensSystem.cpp`, `GuildClass`, o tratamento de relações em `protocol.cpp` e os textos do cliente e do servidor. As telas são as originais (`GensRanking`, a janela da guilda e o nome sobre a cabeça, com os 28 brasões).
+
+**O que funciona.**
+- **Gens:** entrada com o Duprian (Lorencia) ou com o Vanert (Noria) a partir do nível 50, contribuição por vitória, postos, colocação, prêmio do mês, saída, janela na tecla B e brasão ao lado do nome.
+- **Vulcanus como mapa de batalha:** só entra quem tem Gens; os do outro lado são inimigos, não aparecem pelo nome e não são ouvidos. A morte lá não derruba itens, não tira experiência e não faz ninguém fora da lei.
+- **Alianças e rivais:** pedido pela tecla D, janela da guilda com as duas abas, saída, retirada e fim da rivalidade.
+- **Guerra de guildas:** `/war Nome` pelo mestre, 20 pontos para vencer, morte de mestre vale mais, placar na tela.
+- **Conversas:** `@@` para a aliança e `$` para o Gens.
+- O vencedor do Doppelganger recebe a contribuição de Gens que faltava na etapa 8. No Illusion Temple o arquivo do servidor não traz esse valor, por isso fica zero.
+
+**Mudança para quem já joga.** Criar guilda ou entrar em uma passou a exigir Gens, como no servidor. Grupo e guilda não misturam os dois lados.
+
+**Corrigido no caminho.** O resumo de missões, à direita, podia aparecer com as linhas vazias; isso já acontecia na etapa 7. A lista da tela calculava uma posição inválida antes de receber os dados.
+
+**Escolhido por nós.** O prazo de 30 segundos para responder aos pedidos, o placar da guerra no centro da tela (como o do duelo) e "Receber o prêmio" e "Sair do Gens" dentro da conversa de missões.
+
+**Falta.** A guerra de futebol (BattleSoccer) não foi portada. Os bônus de experiência e de itens do mapa de batalha estão zerados no arquivo do servidor e não foram ligados. Nada foi comparado com o cliente original em funcionamento.
+
+**Provas.** `tests/gens.test.mjs` (servidor) e `tests/gens.mjs` (página, com duas pessoas).

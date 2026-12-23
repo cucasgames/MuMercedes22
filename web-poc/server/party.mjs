@@ -19,7 +19,7 @@ export function loadParty(dataDir, h) {
   function refuse(p, t) {
     if (!t || t === p) return 'Escolha outra pessoa para o grupo.'; if (p.party?.list.length >= MAX_PARTY) return 'O grupo já está completo.'; if (p.duel || t.duel) return 'Não se forma grupo durante um duelo.';
     if (h.castle(p)) return 'Não se forma grupo dentro do Chaos Castle.'; if (p.asked || t.asked || p.waiting || t.waiting || p.shop || t.shop || p.mixing || t.mixing) return `${t.name} está ocupado agora.`;
-    if (p.party && p.party.list[0] !== p) return 'Só quem lidera o grupo pode convidar.'; if (t.party) return `${t.name} já está em um grupo.`; return '';
+    if (p.party && p.party.list[0] !== p) return 'Só quem lidera o grupo pode convidar.'; if (t.party) return `${t.name} já está em um grupo.`; return h.gens?.(p, t) ?? '';
   }
   function invite(p, t) { const why = refuse(p, t); if (why) return h.tell(p, why); h.ask(p, t, 'party', 'Grupo', `${p.name} convida você para um grupo.`); h.tell(p, `Você convidou ${t.name} para o grupo.`); }
   function answer(p, t, ok) {

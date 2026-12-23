@@ -81,7 +81,7 @@ export function loadDouble(h, k) { // h: o servidor; k: o que server/events.mjs 
     // Vence quem tem mais gente; no empate, mais mortes; depois, a maior soma de níveis (GetWinner).
     function finish(now) {
       const sum = t => [...t.list].reduce((a, p) => a + levelOfChar(p.char), 0), l = r.teams.filter(t => t.list.size).sort((a, b) => b.list.size - a.list.size || b.kills - a.kills || sum(b) - sum(a)); winner = l[0] ?? null; for (const t of l.slice(1)) { each(t, p => k.result(r, p, 'Doppelganger', ['Derrota', 'Outro grupo venceu a batalha.'])); eject(t, 503); } r.phase = 'loot'; r.end = now + STAY; if (!winner) return;
-      each(winner, p => { h.exp(p, R.exp); const got = [k.grant(p, { id: LIFE_JEWEL, dur: 1 }), ...k.reward(p, DG, lv, 'DG')]; k.result(r, p, 'Doppelganger', ['Vitória', `Experiência: ${R.exp.toLocaleString('pt-BR')}`, ...got.map(n => 'Prêmio: ' + n)]); });
+      each(winner, p => { h.exp(p, R.exp); h.contribute?.(p, 50 + int(levelOfChar(p.char) / 10)); /* BaseContributionReward e ContributionRewardLevelCalcValue */ const got = [k.grant(p, { id: LIFE_JEWEL, dur: 1 }), ...k.reward(p, DG, lv, 'DG')]; k.result(r, p, 'Doppelganger', ['Vitória', `Experiência: ${R.exp.toLocaleString('pt-BR')}`, ...got.map(n => 'Prêmio: ' + n)]); });
       r.box = r.add(PRIZE, 128, 128, 1, 0, { near: 3 }); r.tell('O baú da vitória está no centro. Você sai em 60 segundos.'); r.timer('Saída em', STAY);
     }
     r.slain = (p, m) => {

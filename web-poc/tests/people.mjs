@@ -9,7 +9,7 @@ const code = await withChrome(async open => {
   const pages = []; let failed = 0;
   try {
     for (const [i, [name, cls]] of [['Azul', 1], ['Verde', 2]].entries()) {
-      const a = 'gente' + i; await s.accounts.add(a, PASS); s.accounts.create(s.accounts.data[a], name, cls); const c = s.accounts.data[a].chars[0]; Object.assign(c, { level: 300, map: at.map, x: at.x + i * 2, y: at.y });
+      const a = 'gente' + i; await s.accounts.add(a, PASS); s.accounts.create(s.accounts.data[a], name, cls); const c = s.accounts.data[a].chars[0]; Object.assign(c, { level: 300, map: at.map, x: at.x + i * 2, y: at.y, gens: { side: 1, points: 10, cls: 14, rank: 0, reward: 0, kills: [], at: Date.now() } });
       const p = await open(`http://${i ? '127.0.0.1' : 'localhost'}:${s.port}/`); pages.push(p); await p.front(); await p.until('window.pronto', 60000); // endereços diferentes: cada aba com a sua sessão
       await p.ev(`fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'${a}',password:'${PASS}',server:0})}).then(()=>{delete window.pronto;location.reload();return 1})`);
       await wait(500); await p.until('window.pronto', 60000); await p.ev(`[...document.querySelectorAll('#ui button')].find(b=>b.textContent==='Entrar').click();1`); await p.until('cli.m._poc_stat(9) > 0 && document.getElementById("espera").hidden', 40000); await p.ev('telas.then(h => { window.H = h; return 1; })'); p.p = [...s.players.values()].find(p => p.name === name); p.c = c; c.zen = 5e6; s.purse(p.p);

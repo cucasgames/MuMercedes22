@@ -11,7 +11,7 @@ const code = await withChrome(async open => {
     const click = async (x, y) => { await p.mouse('mouseMoved', x, y); await wait(120); for (const t of ['mousePressed', 'mouseReleased']) { await p.mouse(t, x, y, { button: 'left', clickCount: 1 }); await wait(100); } await wait(300); };
     // Centro de um botão da tela, em pontos da janela.
     const spot = async (w, name) => JSON.parse(await p.ev(`(()=>{const n=f.${w}.at('${name}'),m=n.world(),c=document.querySelector('canvas').getBoundingClientRect(),q=c.width/H.S.w,b=n.o;return JSON.stringify([(m[4]+b._width*Math.abs(m[0]/(b._xscale/100))/2)*q,(m[5]+b._height*Math.abs(m[3]/(b._yscale/100))/2)*q])})()`)), press = async (w, name) => click(...await spot(w, name));
-    await p.until('f.sum.on && f.brief.length >= 1', 20000); await wait(1500); await p.shot('diario-resumo.png');
+    await p.until('f.sum.on && f.brief.length >= 1', 20000); await wait(1500); assert.ok(await p.ev(`(()=>{const n=['mcForms','_form','slQuestList','container','renderer0','txName'].reduce((n,k)=>[...n.kids.values()].find(c=>c.o?._name===k),f.sum.frame);return n.raw.length>0})()`), 'linhas do resumo'); await p.shot('diario-resumo.png');
     // Conversa com o soldado: escolher, ouvir, aceitar.
     const npc = s.mobs.list.find(m => m.type - 256 === 257 && Math.hypot(m.x - P.x, m.y - P.y) < 5); s.talk(P, npc); await p.until('f.talk && f.chat.on && f.talk.buttons', 20000); await wait(1500); await p.shot('diario-npc.png');
     const pick = (await p.ev('f.talk.buttons.findIndex(b=>b.i===440||b.i===441||b.i>=440)')); assert.ok(pick >= 0); await press('chat', `mcNpcQuest.mcNpcTalk.btnSelect${pick + 1}`); await p.until('f.talk.q', 4000); const which = await p.ev('f.talk.q[0]');

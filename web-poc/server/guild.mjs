@@ -12,10 +12,10 @@ export function loadGuilds(dataDir, file, h) {
   const of = p => Object.values(data).find(g => Object.hasOwn(g.members, p.name)) ?? null, rank = p => of(p)?.members[p.name], here = name => [...h.players.values()].find(p => p.name === name), online = g => Object.keys(g.members).map(here).filter(Boolean);
   // Vagas: um décimo do nível de quem lidera; Dark Lord soma um décimo do comando. O nível fica guardado para quando está fora do jogo.
   const seats = g => { const m = here(g.master); if (m) g.seats = Math.trunc(m.char.level / 10) + (m.char.cls === 4 ? Math.trunc((m.char.cmd ?? 0) / 10) : 0); return Math.min(conf.max, g.seats ?? conf.max); };
-  const view = g => ({ name: g.name, mark: g.mark, master: g.master, score: g.score ?? 0, notice: g.notice ?? '', seats: seats(g), members: Object.entries(g.members).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, r]) => ({ name, rank: r, on: !!here(name) })) });
+  const view = g => ({ name: g.name, mark: g.mark, master: g.master, score: g.score ?? 0, notice: g.notice ?? '', seats: seats(g), members: Object.entries(g.members).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, r]) => ({ name, rank: r, on: !!here(name) })), ...h.more?.(g) });
   const show = p => { const g = of(p); h.send(p, { k: 'guild', g: g && view(g), rank: g?.members[p.name] ?? null }); }, refresh = g => online(g).forEach(show);
   // Quem pode criar: nível, uma guilda por vez.
-  const barred = p => !conf.create ? 'A criação de guildas está fechada.' : of(p) ? 'Você já pertence a uma guilda.' : p.char.level < conf.level ? `Para criar uma guilda é preciso ter nível ${conf.level} ou mais.` : '';
+  const barred = p => !conf.create ? 'A criação de guildas está fechada.' : of(p) ? 'Você já pertence a uma guilda.' : p.char.level < conf.level ? `Para criar uma guilda é preciso ter nível ${conf.level} ou mais.` : h.gens && !h.gens(p) ? 'Para criar uma guilda é preciso fazer parte de um Gens.' : '';
   const talk = p => { const why = barred(p); if (why) return h.tell(p, 'Mestre das guildas: ' + why); h.send(p, { k: 'guildnew' }); };
   function named(name) {
     if (typeof name !== 'string' || !/^[\x21-\x7e]+$/.test(name) || /["']/.test(name) || [...name].some(c => h.rules.symbols.has(c))) return 'O nome da guilda não pode ter espaço nem símbolo.'; if (name.length < 3 || name.length > 8) return 'O nome da guilda deve ter de 3 a 8 letras.';
@@ -29,7 +29,7 @@ export function loadGuilds(dataDir, file, h) {
   // O pedido parte de quem quer entrar e vai para quem lidera ou assiste.
   function refuse(p, t) {
     if (!t || t === p) return 'Escolha quem lidera a guilda em que você quer entrar.'; if (of(p)) return 'Você já pertence a uma guilda.'; if (p.char.level < 6) return 'Para entrar em uma guilda é preciso ter nível 6 ou mais.'; const g = of(t);
-    if (!g || g.members[t.name] < ASSISTANT) return `${t.name} não lidera uma guilda.`; if (p.duel || t.duel) return 'Não durante um duelo.'; if (p.asked || t.asked || p.waiting || t.waiting || t.shop || t.mixing) return `${t.name} está ocupado agora.`; return Object.keys(g.members).length >= seats(g) ? 'A guilda está cheia.' : '';
+    if (!g || g.members[t.name] < ASSISTANT) return `${t.name} não lidera uma guilda.`; if (h.gens) { const a = h.gens(p), b = h.gens(t); if (!b) return 'Quem lidera a guilda não faz parte de um Gens.'; if (a !== b) return 'Para entrar na guilda é preciso ser do mesmo Gens de quem a lidera.'; } if (p.duel || t.duel) return 'Não durante um duelo.'; if (p.asked || t.asked || p.waiting || t.waiting || t.shop || t.mixing) return `${t.name} está ocupado agora.`; return Object.keys(g.members).length >= seats(g) ? 'A guilda está cheia.' : '';
   }
   function join(p, t) { const why = refuse(p, t); if (why) return h.tell(p, why); h.ask(p, t, 'guild', 'Guilda', `${p.name} quer entrar na sua guilda.`); h.tell(p, `Pedido enviado a ${t.name}.`); }
   function answer(p, t, ok) { if (!ok) return h.tell(p, `${t.name} recusou o seu pedido.`); const g = of(t); if (!g || of(p) || g.members[t.name] < ASSISTANT || Object.keys(g.members).length >= seats(g)) return h.tell(p, 'Não foi possível entrar na guilda.'); g.members[p.name] = MEMBER; save(); for (const o of online(g)) h.tell(o, `${p.name} entrou na guilda ${g.name}.`); h.mark(p); refresh(g); }
@@ -37,7 +37,7 @@ export function loadGuilds(dataDir, file, h) {
   // Sai da guilda; quem lidera desfaz a guilda inteira.
   function leave(p) {
     const g = of(p); if (!g) return; if (g.master !== p.name) { gone(p.name, g); save(); h.tell(p, `Você saiu da guilda ${g.name}.`); for (const o of online(g)) h.tell(o, `${p.name} saiu da guilda.`); return refresh(g); }
-    if (!conf.destroy) return h.tell(p, 'Não é permitido desfazer guildas.'); const l = Object.keys(g.members); delete data[g.name.toLowerCase()]; for (const n of l) { const o = here(n); if (o) h.tell(o, `A guilda ${g.name} foi desfeita.`); gone(n, g); } save();
+    if (!conf.destroy) return h.tell(p, 'Não é permitido desfazer guildas.'); const tied = h.dissolve?.(g); if (tied) return h.tell(p, tied); const l = Object.keys(g.members); delete data[g.name.toLowerCase()]; for (const n of l) { const o = here(n); if (o) h.tell(o, `A guilda ${g.name} foi desfeita.`); gone(n, g); } save();
   }
   const own = (p, name) => { const g = of(p); return !g || g.master !== p.name ? 'Só quem lidera a guilda pode fazer isso.' : !Object.hasOwn(g.members, name) ? 'Escolha um membro da lista.' : name === p.name ? 'Escolha outra pessoa.' : ''; };
   function fire(p, name) { const why = own(p, name); if (why) return h.tell(p, why); const g = of(p), t = here(name); if (t) h.tell(t, `Você foi retirado da guilda ${g.name}.`); gone(name, g); save(); refresh(g); h.tell(p, `${name} foi retirado da guilda.`); }
@@ -48,5 +48,5 @@ export function loadGuilds(dataDir, file, h) {
   }
   function notice(p, t) { const g = of(p); if (!g || g.master !== p.name) return h.tell(p, 'Só quem lidera a guilda escreve o aviso.'); g.notice = t.slice(0, 60); save(); for (const o of online(g)) { h.send(o, { k: 'guildnotice', text: g.notice }); show(o); } }
   const enter = p => { const g = of(p); if (!g) return; if (g.master === p.name) seats(g); show(p); refresh(g); if (g.notice) h.send(p, { k: 'guildnotice', text: g.notice }); };
-  return { conf, data, of, rank, talk, create, join, answer, leave, fire, promote, notice, show, enter, online, refresh, erase: name => { const g = Object.values(data).find(g => Object.hasOwn(g.members, name)); if (!g) return; delete g.members[name]; save(); }, leads: name => Object.values(data).some(g => g.master === name) };
+  return { conf, data, save, of, rank, talk, create, join, answer, leave, fire, promote, notice, show, enter, online, refresh, erase: name => { const g = Object.values(data).find(g => Object.hasOwn(g.members, name)); if (!g) return; delete g.members[name]; save(); }, leads: name => Object.values(data).some(g => g.master === name) };
 }

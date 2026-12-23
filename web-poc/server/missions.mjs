@@ -13,7 +13,7 @@ const DAY = 86400000, MAX_ZEN = 2e9, NEAR = 9, ZYRO = 568, BUFF = 3, GROUPS = { 
 const id = (g, i) => g * 512 + i, int = Math.trunc;
 const attrs = s => Object.fromEntries([...s.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], /^-?\d+$/.test(m[2]) ? +m[2] : m[2].replace(/&apos;/g, "'").replace(/&amp;/g, '&')]));
 
-export function loadMissions(dataDir, clientData, { items, maps, events, buffs, monsters, roll = n => Math.floor(Math.random() * n), tell, send, purse, save, learn, travel, spot, birth, collect, shop, near, zyro, classic, now = Date.now }) {
+export function loadMissions(dataDir, clientData, { items, maps, events, buffs, monsters, roll = n => Math.floor(Math.random() * n), tell, send, purse, save, learn, travel, spot, birth, contribute = () => 0, collect, shop, near, zyro, classic, now = Date.now }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const lang = openLang(path.dirname(clientData)), text = f => new TextDecoder('euc-kr').decode(lang.read(f)).split(/\r?\n/).map(l => l.split('\t'));
   // Falas: tipo 1 título, 2 conversa (várias páginas), 3 em andamento, 4 prêmio, 5 diário.
@@ -97,7 +97,7 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
     const c = p.char, make = (g, dur) => { const it = items.make({ Cat: int(g.id / 512), Index: g.id % 512, Level: g.lv }); if (dur) it.dur = dur; return birth(it); }, bag = { ...c, items: { ...c.items }, muun: { ...c.muun } }, l = [];
     for (const g of q.gifts) { const cap = items.defs.get(g.id)?.stack; if (cap) { for (let left = g.n; left > 0; left -= cap) l.push(make(g, Math.min(left, cap))); } else for (let k = 0; k < g.n; k++) l.push(make(g)); }
     for (const it of l) if (!collect.is(it.id) && items.put(bag, { ...it }) < 0) return 2; if (q.zen > 0 && (c.zen ?? 0) + q.zen > MAX_ZEN) return 1;
-    if (q.zen > 0) c.zen = (c.zen ?? 0) + q.zen; for (const it of l) if (collect.is(it.id)) collect.put(p, it); else items.put(c, it); if (q.exp > 0) learn(p, q.exp); purse(p); return 0;
+    if (q.zen > 0) c.zen = (c.zen ?? 0) + q.zen; for (const it of l) if (collect.is(it.id)) collect.put(p, it); else items.put(c, it); if (q.exp > 0) learn(p, q.exp); if (q.gensPoint > 0) contribute(p, q.gensPoint); purse(p); return 0;
   }
   const WHY = { 1: 'Você não pode carregar mais zen.', 2: 'Não há espaço no inventário para os prêmios.' };
   function pay(c, q) { let left = q.need; const i = id(q.a, q.b), stack = items.defs.get(i)?.stack; for (const [p, it] of Object.entries(c.items)) { if (left <= 0) break; if (!isBag(+p) || it.id !== i) continue; if (stack && it.dur > left) { it.dur -= left; left = 0; } else { left -= stack ? it.dur : 1; delete c.items[p]; } } }
@@ -105,7 +105,7 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
   // ---- conversa
   // Uma missão por capítulo: a ativa daquele NPC ou a primeira que a pessoa pode aceitar.
   function offers(c, npc) { const l = []; let last = -1; for (const q of main.values()) { if (q.start !== 2 || q.from !== npc) continue; const st = of(c, q.i); if (st ? st.s !== ACTIVE : !fits(c, q)) continue; if (q.ch === last) continue; const run = running(c, q.ch); if (run && run.i !== q.i) continue; l.push([q.i, st ? ready(c, q, st) ? 2 : 1 : 0]); last = q.ch; } return l; }
-  const list = p => { const t = p.giver; send(p, { k: 'mqnpc', npc: t.npc, name: prey(t.npc), help: t.npc === SOLDIER, shop: !!items.shops.get(t.npc)?.length, l: offers(p.char, t.npc) }); };
+  const list = p => { const t = p.giver; send(p, { k: 'mqnpc', npc: t.npc, name: prey(t.npc), help: t.npc === SOLDIER, gens: t.npc === 543 || t.npc === 544 || undefined, shop: !!items.shops.get(t.npc)?.length, l: offers(p.char, t.npc) }); };
   // Devolve true se o NPC cuida de missões. O avanço de "falar" vale para qualquer NPC.
   function speak(p, body) { const npc = body.type - 256; if (step(p, TALK, npc)) { show(p); save(); } if (!givers.has(npc)) return false; p.giver = { npc, body }; list(p); return true; }
   const facing = (p, npc) => p.giver?.npc === npc && near(p, p.giver.body);
@@ -119,6 +119,7 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
     tell(p, `Missão concluída: ${q.name}`); begin(p); check(p); show(p); if (p.giver) list(p); save(); return true;
   }
   function quit(p, i) { const c = p.char, q = main.get(i), st = q && of(c, i); if (!st || st.s !== ACTIVE) return false; if (q.cycle === KEEP) delete c.mq[i]; else Object.assign(st, { s: GIVEN_UP, d: now() }); tell(p, `Você desistiu da missão ${q.name}.`); begin(p); show(p); save(); return true; }
+  const betray = p => { for (const q of active(p.char)) if (q.gens === 1 || q.gens === 2) quit(p, q.i); }; // quem sai do Gens larga as missões dele
   // Leva ao portão da missão e, dali, anda até o ponto (o cliente original faz a caminhada sozinho).
   function go(p, q) { const g = maps.gates.get(q.gate); if (!g || p.zone.event || p.duel) return tell(p, 'Não é possível ir agora.'); if (total(p.char) < g.level) return tell(p, `É preciso ter nível ${g.level} para ir a ${maps.about(q.map).name}.`); p.bound = q.x > 0 && q.y > 0 ? { map: q.map, x: q.x, y: q.y } : null; travel(p, spot(q.gate)); }
   // Com o objetivo cumprido, volta ao NPC que deu a missão.
@@ -142,5 +143,5 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
     const q = main.get(d.i), g = p.char.gq && guide.get(p.char.gq.i), st = q && of(p.char, q.i); if (d.op === 'yes') return void accept(p, d.i); if (d.op === 'done') return void finish(p, d.i); if (d.op === 'quit') return void quit(p, d.i); if (d.op === 'help') return help(p); if (d.op === 'bye') { p.giver = null; return; } if (d.op === 'shop') return p.giver && near(p, p.giver.body) ? shop(p, p.giver.body) : undefined;
     if (d.op === 'go') { if (st?.s !== ACTIVE) return; return ready(p.char, q, st) && q.start === 2 ? back(p, q) : go(p, q); } if (d.op === 'all') return show(p); if (d.op === 'job') return send(p, { k: 'mqjob', ...job(p.char) }); if (d.op === 'days') return send(p, { k: 'mqdays', l: events.info(p).map(e => [e.name, e.used, e.limit]) }); if (d.op === 'gclaim') return claim(p); if (d.op === 'gskip') return skip(p, d.all === true); if (d.op === 'ggo' && g && p.char.gq.s === ACTIVE) return go(p, g);
   }
-  return { main, guide, catalog, givers, enter, pulse, arrived, slain, drop, wants, event, speak, ask, show, offers, fits, ready, of, renew, accept, finish, quit, claim, skip, facing, reward, seats, active, goal, counted };
+  return { betray, main, guide, catalog, givers, enter, pulse, arrived, slain, drop, wants, event, speak, ask, show, offers, fits, ready, of, renew, accept, finish, quit, claim, skip, facing, reward, seats, active, goal, counted };
 }

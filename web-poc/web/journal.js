@@ -14,7 +14,7 @@ export function journal({ cli, S, system, bag, popup, info, arenas }) {
 
   // ---- conversa
   const chat = screen({ S, file: 'NpcQuestProgress', id: null, z: 967, ready(w) { w.send('InitText', 'Concluir'); w.send('SetUPCText', 'Condição', 'Prêmio'); } });
-  const choices = () => [...talk.l.map(([i, s]) => ({ text: `${['', '[Em andamento] ', '[Concluída] '][s]}${main.get(i).name}`, i, s })), ...(talk.help ? [{ text: 'Receber ajuda de ataque e defesa', op: 'help' }] : []), ...(talk.shop ? [{ text: 'Abrir a loja', op: 'shop' }] : [])];
+  const choices = () => [...talk.l.map(([i, s]) => ({ text: `${['', '[Em andamento] ', '[Concluída] '][s]}${main.get(i).name}`, i, s })), ...(talk.help ? [{ text: 'Receber ajuda de ataque e defesa', op: 'help' }] : []), ...(talk.shop ? [{ text: 'Abrir a loja', op: 'shop' }] : []), ...(talk.gens ? [{ text: 'Receber o prêmio do mês', gens: 'gensprize' }, { text: 'Sair do Gens', gens: 'gensout' }] : [])];
   function face() {
     const t = talk; if (!t || !chat.on) return; const q = t.q && main.get(t.q[0]), say = q?.say, set = b => { t.buttons = b; chat.send('SetSelectBtnContent', b.map(o => flat(o.text) + ';').join('')); };
     chat.send('SetUIOpenText', 'Missões', q ? q.name : 'Escolha uma missão', t.name, info().who.name); chat.send('VisibleSelArrowBtn', false, false); chat.send('SetUIType', WORDS); chat.send('SetCharMent', '');
@@ -25,7 +25,7 @@ export function journal({ cli, S, system, bag, popup, info, arenas }) {
     set(t.q[1] ? [...(q.go ? [{ text: 'Ir ao lugar da missão', op: 'go' }] : []), { text: 'Desistir da missão', op: 'quit' }, back] : last ? [{ text: 'Aceitar', op: 'yes' }, back] : [{ text: 'Continuar', op: 'more' }, back]);
   }
   function hang(tell = true) { if (!talk) return false; talk = null; chat.show(false); if (tell) ask({ op: 'bye' }); return true; }
-  function choose(o) { const t = talk; if (!o || !t) return; const i = t.q?.[0]; if (o.i) { t.q = [o.i, o.s]; t.page = 0; return face(); } if (o.op === 'back') { t.q = null; t.page = 0; return face(); } if (o.op === 'more') { t.page++; return face(); } if (o.op === 'quit') return drop(i); if (o.op === 'yes') { t.q = null; t.page = 0; t.then = i; } if (o.op === 'go' || o.op === 'shop') { ask({ op: o.op, i }); return hang(false); } ask({ op: o.op, i }); }
+  function choose(o) { const t = talk; if (!o || !t) return; if (o.gens) { hang(); const send = () => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify({ k: o.gens })), (p, n) => cli.m._poc_send(p, n)); return o.gens === 'gensout' ? question(popup(), 'Gens', 'Sair do Gens? A contribuição será perdida.', yes => yes && send()) : send(); } const i = t.q?.[0]; if (o.i) { t.q = [o.i, o.s]; t.page = 0; return face(); } if (o.op === 'back') { t.q = null; t.page = 0; return face(); } if (o.op === 'more') { t.page++; return face(); } if (o.op === 'quit') return drop(i); if (o.op === 'yes') { t.q = null; t.page = 0; t.then = i; } if (o.op === 'go' || o.op === 'shop') { ask({ op: o.op, i }); return hang(false); } ask({ op: o.op, i }); }
   const drop = i => question(popup(), 'Desistir', `Desistir da missão<BR>${plain(main.get(i).name)}?`, yes => { if (yes) { ask({ op: 'quit', i }); if (talk) hang(); } });
 
   // ---- janela T
@@ -63,7 +63,7 @@ export function journal({ cli, S, system, bag, popup, info, arenas }) {
 
   // ---- resumo na tela: a guia e as primeiras em andamento
   // Tela nova do cliente (winQuestSummary): ela mesma se põe à direita, a 20% da altura.
-  const board = S.blank(S.root, 'resumo', 930), sum = { on: false, frame: null, send: (f, ...a) => call(get(sum.frame.o, f), sum.frame.o, ...a.map(lift)), inside: () => sum.on && S.inside(board, board.world(), ...S.mouse),
+  const board = S.blank(S.root, 'resumo', 930), sum = { on: false, frame: null, send: (f, ...a) => call(get(sum.frame.o, f), sum.frame.o, ...a.map(lift)), ready: () => { const l = [sum.frame?.o, 'mcForms', '_form', 'slQuestList'].reduce((o, k) => get(o, k)); if (!(get(l, 'totalColumns') > 0)) return false; if (!(get(l, '_scrollPosition') >= 0)) set(l, '_scrollPosition', 0); return true; }, inside: () => sum.on && S.inside(board, board.world(), ...S.mouse),
     open: () => (sum.loading ??= (async () => { board.o._visible = false; await S.load('winQuestSummary', board, null); sum.frame = [...S.live].find(c => { let n = c; while (n && n !== board) n = n.parent; return n && c !== board && get(c.o, 'initPosition'); }); if (!sum.frame) throw new Error('winQuestSummary não respondeu'); set(sum.frame.o, '_keyName', 'winQuestSummary'); sum.send('onFileLoad'); sum.send('setTextInfo', { title: 'Missões' }); })()).then(() => sum.show(true)),
     show(v) { sum.on = v; if (!sum.frame) return; board.o._visible = v; if (v) sum.send('openWindow'); }, fit() { const k = `${S.w}x${S.h}x${S.scale}`; if (k !== sum.size) { sum.size = k; sum.send('initPosition'); } } };
   function resume() { if (!sum.on || !book) return; const q = guide.get(g?.[0]); brief = [...(q ? [{ g: true, q, n: g[1], done: g[2] === READY }] : []), ...[...l].sort((a, b) => b[2] - a[2]).map(o => ({ q: main.get(o[0]), n: o[1], done: !!o[2] }))]; sum.send('SetQuestList', brief.map((o, Index) => ({ Index, Category: o.g ? 0 : o.q.tab, Name: `${o.g ? '[Guia] ' : ''}${plain(o.q.name)}`, Requirement: o.done ? "<font color='#FFAA00'>Cumprida! Clique aqui.</font>" : `<font color='#C8C8C8'>${plain(o.q.goal)}${o.q.need ? ` ${o.n}/${o.q.need}` : ''}</font>`, Completion: o.done }))); }
@@ -71,7 +71,7 @@ export function journal({ cli, S, system, bag, popup, info, arenas }) {
   return {
     show: () => ask({ op: 'all' }), win, chat, sum, toggle, open, get talk() { return talk; }, get tab() { return tab; }, get list() { return l; }, get guide() { return g; }, get brief() { return brief; }, get book() { return book; }, get picked() { return picked; }, choose, close: () => hang() || shut(), hide() { hang(false); shut(); sum.show(false); l = []; g = null; first = true; },
     packet(d) {
-      if (d.k === 'mq') { l = d.l; g = d.g; Promise.all([read(), first ? sum.open() : null]).then(() => { if (first) sum.late = 5; first = false; resume(); fill(); if (talk?.q?.[1] === 1) { const o = l.find(o => o[0] === talk.q[0]); if (o?.[2]) talk.q[1] = READY; face(); } }).catch(fail); return true; }
+      if (d.k === 'mq') { l = d.l; g = d.g; Promise.all([read(), first ? sum.open() : null]).then(() => { first = false; sum.late = true; fill(); if (talk?.q?.[1] === 1) { const o = l.find(o => o[0] === talk.q[0]); if (o?.[2]) talk.q[1] = READY; face(); } }).catch(fail); return true; }
       if (d.k === 'mqnpc') { const old = talk?.npc === d.npc ? talk : null; talk = { ...d, page: 0, q: null }; const next = old?.then && d.l.find(o => o[0] === old.then); if (next) talk.q = next; const t = talk; Promise.all([read(), chat.open()]).then(() => { if (talk === t) face(); else if (!talk) chat.show(false); }).catch(fail); return true; }
       if (d.k === 'mqbye') { hang(false); return true; } if (d.k === 'mqjob') { job = d; if (tab === JOB) fill(); return true; } if (d.k === 'mqdays') { days = d.l; if (tab === DAYS) fill(); return true; } return false;
     },
@@ -86,6 +86,6 @@ export function journal({ cli, S, system, bag, popup, info, arenas }) {
       if (name === 'onClickbtnLeaveQuestImmediately') { const o = listed[picked]; if (o) ask({ op: o[2] && !main.get(o[0]).npc ? 'done' : 'go', i: o[0] }); return true; } if (name === 'onClickbtnQuestGiveUp') { const o = listed[picked]; if (o) drop(o[0]); return true; }
       if (name === 'onClickbtnEnterTime' || name === 'onClickbtnEnterLevel') { shut(); arenas(); return true; } if (name === 'CloseWindow') return shut(); return false;
     },
-    tick() { if (chat.on) chat.fit(); if (win.on) win.fit(); if (sum.on) { sum.fit(); if (sum.late && !--sum.late) resume(); } }, // a lista desta tela só existe alguns quadros depois de abrir
+    tick() { if (chat.on) chat.fit(); if (win.on) win.fit(); if (sum.on) { sum.fit(); if (sum.late && sum.ready()) { sum.late = false; sum.send('SetMonsterSoulList', []); resume(); } } }, // a lista nasce vazia e sem linhas: a conta 0/0 deixa a posição dela inválida, e nenhuma linha recebe os dados
   };
 }

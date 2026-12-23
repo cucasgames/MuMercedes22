@@ -38,21 +38,21 @@ export function loadMaps(dataDir, clientData, startGates) {
   const it = (c, p) => c.items?.[p]?.id, pet = (g, i) => g * 512 + i;
   // Motivo para não atravessar um portão, ou ''. entry: portão pisado, que também tem nível próprio.
   function refuse(c, t, wings, entry) {
-    const need = Math.max(t.level, entry?.level ?? 0); if (t.map >= INSTANCE) return 'Este mapa só existe no servidor de instância.'; if (battle.has(t.map)) return 'Mapa de batalha dos Gens: é preciso ter uma facção.';
+    const need = Math.max(t.level, entry?.level ?? 0); if (t.map >= INSTANCE) return 'Este mapa só existe no servidor de instância.'; if (battle.has(t.map)) { const why = out.duty(c, t.map); if (why) return why; }
     if (t.map === 7 && Object.values(c.items ?? {}).some(o => o.on && [2, 3].some(i => o.id === pet(13, i)))) return 'Você não pode entrar aqui montado.'; const ring = i => it(c, 10) === pet(13, i) || it(c, 11) === pet(13, i), fly = wings || [3, 37].some(i => it(c, 8) === pet(13, i)) || [10, 39, 40].some(ring);
     if (((t.map === 10 || t.map === 132) && !fly && !ring(41)) || (t.map === 39 && !fly)) return 'Falta o equipamento exigido para entrar aqui: é preciso poder voar.';
     return total(c) < need ? `É preciso ter nível ${need} ou mais para entrar aqui.` : '';
   }
   // Comando de mover: MoveCommand.cpp, Move.
   function fare(c, w) {
-    if (w.battle) return 'Mapa de batalha dos Gens: é preciso ter uma facção.'; if (w.vip > 0) return 'Este mapa exige conta VIP.'; if (w.max > 0 && total(c) > w.max) return `O nível máximo para ir a este mapa é ${w.max}.`;
+    if (w.vip > 0) return 'Este mapa exige conta VIP.'; if (w.max > 0 && total(c) > w.max) return `O nível máximo para ir a este mapa é ${w.max}.`;
     if (total(c) < w.min) return `É preciso ter nível ${w.min} ou mais para entrar aqui.`; return c.zen < w.zen ? 'Zen insuficiente.' : '';
   }
   // Pasta do cenário no cliente, lida da função 0x01641294 do main.exe: os andares de Kalima, Blood Castle, Chaos Castle e das minas dividem a primeira pasta. O mapa pequeno tem um arquivo por mapa: 0x009D35E8.
   const maps = new Set(fs.readdirSync(path.join(clientData, 'Interface/GFx/NaviMap')).map(f => f.toLowerCase()));
   const lang = /<Map>([\s\S]*?)<\/Map>/.exec(fs.readFileSync(path.join(dataDir, 'Langs/English.xml'), 'latin1'))?.[1] ?? '', events = new Map([...lang.matchAll(/<Msg ID="(\d+)" Text="([^"]*)"/g)].map(m => [+m[1], m[2].replace('Imperial Fortress', 'Fortaleza Imperial')])); // salas de evento só têm nome aqui
   const about = n => { const f = `Navimap${String(n + 1).padStart(2, '0')}.OZP`; return { map: n, world: n + 1, name: names.get(n) ?? events.get(n) ?? `Mapa ${n}`, file: maps.has(f.toLowerCase()) ? f : '' }; };
-  return { files, bare, gates, warps, world, exit, land, town, respawn, birth, at, refuse, fare, about, view: n => views.get(n) ?? 15, has: n => files.has(n) };
+  const out = { files, bare, gates, warps, world, exit, land, town, respawn, birth, at, refuse, fare, about, view: n => views.get(n) ?? 15, has: n => files.has(n), duty: () => 'Mapa de batalha dos Gens: é preciso ter uma facção.' }; return out;
 }
 
 // NPCs que mudam de cidade de tempos em tempos: QuestNPCTeleport.xml. Começam no lugar do MonsterSpawn.xml e depois sorteiam um lugar em outro mapa (CQeustNpcTeleport::Run).
