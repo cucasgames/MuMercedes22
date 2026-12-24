@@ -10,7 +10,7 @@ export const DRAGON = 0, KING = 1, WIZARD = 3; // InvasionManager.xml; 2 é a Do
 // ---- tabelas do código do servidor
 const RED = 44, RED_MAPS = [[0, [[135, 61, 146, 70], [120, 204, 126, 219], [67, 116, 77, 131]]], [2, [[155, 16, 169, 55], [193, 110, 232, 126]]], [3, [[198, 161, 223, 175], [136, 50, 164, 59]]]], RED_TIME = 300 * SEC;
 const WIZ_MAPS = [[0, [66, 44, 191, 197]], [2, [111, 14, 232, 125]], [3, [136, 53, 223, 181]]], WIZ_TIME = 30 * MIN, BLESS = id(14, 13), RING = id(13, 20);
-export const LOST = id(14, 28), MARK = id(14, 29), PASS = id(13, 48);
+export const WHOLE = { [id(14, 29)]: id(14, 28), [id(14, 101)]: id(14, 102), [id(14, 110)]: id(14, 111), [id(13, 145)]: id(13, 146) }, LOST = id(14, 28), MARK = id(14, 29), PASS = id(13, 48);
 const FLOORS = [[40, 130], [131, 180], [181, 230], [231, 280], [281, 330], [331, 349], [350]], FLOORS_B = [[20, 110], [111, 160], [161, 210], [211, 260], [261, 310], [311, 349], [350]], KALIMA = [24, 25, 26, 27, 28, 29, 36], DOORS = [88, 89, 90, 91, 92, 93, 116];
 const GUARDS = new Set([161, 181, 189, 197, 267]), EARLY = new Set([3, 4, 6, 7]); // Magic Gladiator, Dark Lord, Rage Fighter e Grow Lancer entram antes
 const STAY = 180 * SEC, SEATS = 5;
@@ -75,8 +75,9 @@ export function loadInvasions(dataDir, h) { // h: o mesmo que os eventos recebem
   // Ingresso de Kalima (13,48): abre o andar do próprio nível.
   function pass(p) { return open(p, floorOf(p.char) + 1, p.x + rand(6) - 2, p.y + rand(6) - 2); }
   // Símbolo de Kundun do chão: soma na pilha do mesmo nível; cinco viram um Mapa Perdido, que cai aos pés. Devolve quanto sobra no chão, ou -1 se a pessoa ainda não tem pilha.
+  // Pedaços que viram outro item ao completar a pilha: o símbolo de Kundun, a ordem de Gaion, o espelho das dimensões e o mapa de Acheron (ItemGetCombineStack, protocol.cpp).
   function gather(p, it) {
-    const [k, o] = Object.entries(p.char.items).find(([k, o]) => isBag(+k) && o.id === MARK && o.lv === it.lv) ?? []; if (!o) return -1; const full = items.defs.get(MARK).stack; o.dur += it.dur; if (o.dur < full) return 0; const left = o.dur - full; delete p.char.items[k]; h.toss(p.zone, p.x, p.y, { it: lost(it.lv) }, p.char); return left;
+    const [k, o] = Object.entries(p.char.items).find(([k, o]) => isBag(+k) && o.id === it.id && o.lv === it.lv) ?? []; if (!o) return -1; const full = items.defs.get(it.id).stack; o.dur += it.dur; if (o.dur < full) return 0; const left = o.dur - full; delete p.char.items[k]; h.toss(p.zone, p.x, p.y, { it: it.id === MARK ? lost(it.lv) : { id: WHOLE[it.id], lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } }, p.char); return left;
   }
   // Quem vence o guardião de um andar abre a passagem para o seguinte.
   function slain(p, m) { const n = m.zone.n; if (GUARDS.has(m.type - 256) && n >= 24 && n <= 28) { if (p.kalima) return h.tell(p, 'Você já tem um portão de Kalima aberto.'); raise(p, m.zone, n + 129, m.x, m.y, n - 23, GATE_TIME, false); } }

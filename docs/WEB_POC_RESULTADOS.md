@@ -1040,3 +1040,34 @@ Arquivos: `server/crywolf.mjs` (o evento), `server/tactics.mjs` (tropas com tát
 **NOSSO / ESTIMADO:** o lugar do relógio na tela; as mensagens em português; a marca do ataque em área do Tanker. O brilho do altar contratado não muda, só a luz do relógio. `PlusChaosRate` só é mostrado no original: nenhuma mistura o usa.
 
 Testes: `node tests/crywolf.test.mjs` e `node tests/crywolf.mjs` (`results/crywolf-*.png`). Atalhos: `/evento crywolf`, `/evento crywolf seguinte`, `/evento balgass`.
+
+### Mapas 92 e 96
+
+São cópias de Acheron (91) e Debenter (95) que só existem nos dois eventos. O cliente repassa cenário, objetos e efeitos ao mapa anterior (`0x00B07DB3`, `0x00B089D1`). Quem aparecer neles fora de um evento volta para Noria.
+
+### Acheron Guardian
+
+Arquivo: `server/acheron.mjs`. Fontes: `AcheronGuardianEvent.cpp`, `gObjMonster.cpp`, `Events/AcheronGuardian.xml`.
+
+- **Quando:** todos os dias às 23h, menos quarta. Dura até 30 minutos.
+- **O que é:** um obelisco amaldiçoado de 10 milhões de vida, em um de três lugares e com um de cinco elementos; dez monstros do elemento e mais um por minuto, até 50.
+- **Prêmio:** quem mais feriu o obelisco recebe a bolsa `Event_AcheronGuardian_Reward`. Um minuto depois, todos voltam para Noria.
+- **Entrada:** Captain Slough, em Noria (196,113). Com ele também se vai a Acheron comum, gastando 1 Mapa Espiritual.
+- **Pedaços que se juntam:** ao pegar o quinto, viram o item inteiro: mapa de Acheron, ordem de Gaion e espelho das dimensões, além do símbolo de Kundun que já havia (`ItemGetCombineStack`).
+
+### Arca Battle
+
+Arquivos: `server/acheron.mjs` e `web/arca.js` (telas `ArkaBattleNotice`, `ArkaBattleProgress`, `ArkaBattleRegister` e `ArkaResultInfo`). Fontes: `ArcaBattle.cpp`, `protocol.cpp`, `Events/ArcaBattle/*.xml`.
+
+- **Quando:** quarta, às 22h: 10 min para quem lidera se inscrever, 10 min para a guilda, 3 min de espera, 5 min de entrada, 30 min de batalha e 10 min de encerramento.
+- **Quem entra:** guildas com 10 membros e mais de 10 Sinais do Lorde registrados com Sir Lesnar; até 20 pessoas por guilda e pelo menos 10 inscritas, senão a participação é cancelada. As guildas ficam travadas durante o evento.
+- **Obeliscos:** dois dos três lugares, com elementos sorteados. Três pessoas da mesma guilda, uma em cada aura, liberam o ataque só para a guilda delas. Quem destrói fica dono; ele volta em 20 s com 300 mil de vida.
+- **Pontos:** abates e contribuição como no original; a contribuição vai ao Gens. Troféu de Batalha por monstro e na primeira morte de cada pessoa.
+- **Fim:** 300 mil a 3 milhões de experiência; bolsa de vencedor ou perdedor para quem lidera; e a bênção do obelisco por sete dias para quem é da guilda dona: fogo ataque +25, água defesa +50, terra crítico +5, vento ataque +30, trevas dano recebido −10%, todas com +20% de experiência e +5% no dano elemental do mesmo elemento. Volta depois da morte e acaba na inscrição seguinte. Fica em `dados/acheron.json`.
+- **Troféus:** até 100 por troca com Sir Lesnar; a chance vai de 55% a 100% e a falha consome tudo.
+
+**NOSSO / ESTIMADO:** limite de dez guildas, as de mais sinais (a consulta ao banco veio vazia); quem morre volta à entrada; a troca de troféus é por conversa, com quantidades prontas, em vez da caixa do Chaos, e pede lugar para o prêmio em vez de um espaço 4 × 4; o preço de loja triplicado do servidor da Arca não foi usado. A bênção do vento segue o texto do servidor, porque o efeito 85 não é tratado nas fontes. O brilho das auras liberadas não foi feito: só aviso e painel.
+
+**Defeito corrigido:** duas telas na mesma camada se apagavam (soquetes e Illusion Temple contra as do Crywolf). Agora cada tela recebe uma camada só dela.
+
+Testes: `node tests/arca.test.mjs` e `node tests/arca.mjs` (`results/arca-*.png`, `results/acheron-horda.png`). Atalhos: `/evento acheron`, `/evento arca`, `/evento arca seguinte`.

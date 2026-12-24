@@ -68,6 +68,7 @@ else if (require.main === module && !process.argv[2]) (async () => {
   const all = [...new Set([...M.files.keys(), 93, 94])].sort((a, b) => a - b).map(n => [n, worldOf(n)]), N = 6, out = {}, seen = new Map();
   await Promise.all(Array.from({ length: N }, (_, i) => new Promise((ok, no) => { const c = fork(__filename); c.on('message', r => { Object.assign(out, r.out); for (const [k, v] of r.seen) seen.set(k, (seen.get(k) || 0) + v); ok(); }); c.on('error', no); c.send(all.filter((_, k) => k % N === i)); })));
   const web = {}, bad = []; for (const [n, f] of all) for (const [t, r] of Object.entries(out[n] ?? {})) if (r.erro) bad.push(n + ':' + t + ' ' + r.erro); else if (Object.keys(r).length) (web[n] ??= {})[t] = r; // o que é comum não entra
+  for (const n of [92, 96]) web[n] = web[n - 1]; // a classe da Arca só cuida dos obeliscos e repassa o resto à classe do mapa anterior (0x00B089D1, campo +1C posto em 0x00B07D9F)
   web.cerco = Object.fromEntries(Object.entries(out.cerco).filter(([, r]) => Object.keys(r).length));
   const first = new Map(); for (const [n] of all) if (web[n]) { const k = JSON.stringify(web[n]); first.has(k) ? web[n] = first.get(k) : first.set(k, n); }
   web.capim = [...new Set(all.flatMap(([n]) => grassOf(n).map(g => g.file)))].filter(f => fs.existsSync(path.join(DATA, f))).map(f => f.toLowerCase()); // imagens de capim que existem

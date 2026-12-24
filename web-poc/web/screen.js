@@ -1,6 +1,7 @@
 // Uma janela GFx do cliente, buscada só na primeira vez. id é o nome que a tela dá a si mesma em UIInit; nulo quando ela não tem nome: vale então o clipe de dentro.
 import { call, get, lift, path } from './avm1.js';
 export function screen({ S, file, id, z, align = 9, ready }) {
+  const taken = S.layers ??= new Set(); while (taken.has(z)) z += .01; taken.add(z); // duas janelas na mesma camada: a segunda apagaria a primeira
   const win = S.blank(S.root, 'janela-' + file, z); let wake; const born = new Promise(r => { wake = r; }); let loading = null, frame = null, on = false, size = '';
   const w = {
     id, get on() { return on; }, get frame() { return frame; }, win, get left() { return win.x; }, set left(v) { win.x = v; win.fit(); },

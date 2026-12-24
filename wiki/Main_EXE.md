@@ -717,3 +717,8 @@ Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.
 - `0x00B0898A`: usa o modelo `0x59B` (`Monster/ObeliskSmall.bmd`), o pilar pequeno das auras da Arca, como efeito.
 - `0x00B4A99C`, mapa 96: 637 a 641 → `Monster243` a `Monster247`.
 - Mapa 34: 340 → `Monster93`, 344 → `Monster92`, 345 → `Monster94`, 348 → `Monster100`, 349 → `Monster90`.
+
+### Mapas da Arca (92 e 96)
+
+- `0x00B07DB3`: pasta do cenário; para os mapas da lista da classe da Arca (92 e 96) devolve o número do mapa menos 1, então 92 usa `World92`/`Object92` (Acheron) e 96 usa `World96`/`Object96` (Debenter). Chamado dentro de `0x01641294`.
+- `0x00B07D9F`: guarda o mapa de base no campo `+0x1C` da classe (vtable `0x01D7D8BC`). `0x00B089D1`, `0x00B08A7D`, `0x00B08AD4`, `0x00B08C96` e `0x00B0AB06` (posições `+0x2C` a `+0x3C`) cuidam só dos obeliscos (modelos `0x88E` a `0x892` e `0x59B`) e repassam os outros objetos à classe do mapa de base.

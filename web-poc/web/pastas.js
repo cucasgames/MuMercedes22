@@ -2,8 +2,8 @@
 const span = (map, ...l) => l.some(v => Array.isArray(v) ? map >= v[0] && map <= v[1] : map === v), two = n => String(n).padStart(2, '0');
 const blood = n => span(n, [11, 17], 52), chaos = n => span(n, [18, 23], 53, 97), kalima = n => span(n, [24, 29], 36), temple = n => span(n, [45, 50], 98, 99), doppel = n => span(n, [82, 90]), kubera = n => span(n, [123, 127]), abyss = n => span(n, [128, 130]);
 
-// Pasta World com o relevo, a mistura de pisos e os objetos colocados: 0x01641294. O mapa 32 (Devil Square 5 a 7) usa tudo do 9: 0x0163897B.
-export const worldOf = n => n === 32 ? 10 : blood(n) ? 12 : chaos(n) ? 19 : kalima(n) ? 25 : temple(n) ? 99 : doppel(n) ? 83 : span(n, [102, 106]) ? 103 : kubera(n) ? 124 : n + 1;
+// Pasta World com o relevo, a mistura de pisos e os objetos colocados: 0x01641294. Arca War (92) e Debenter da Arca (96) usam o cenário do mapa anterior: 0x00B07DB3. O mapa 32 (Devil Square 5 a 7) usa tudo do 9: 0x0163897B.
+export const worldOf = n => n === 32 ? 10 : blood(n) ? 12 : chaos(n) ? 19 : kalima(n) ? 25 : temple(n) ? 99 : doppel(n) ? 83 : span(n, [102, 106]) ? 103 : kubera(n) ? 124 : span(n, 92, 96) ? n : n + 1;
 // Pasta Object com os modelos: 0x01653983. No mapa 128 os objetos 66 a 70 vêm da 129.
 export const modelsOf = (n, type = -1) => n === 128 && type >= 66 && type <= 70 ? 129 : blood(n) ? 12 : chaos(n) ? 19 : kalima(n) ? 25 : temple(n) ? 47 : doppel(n) ? 83 : kubera(n) ? 124 : abyss(n) ? 131 : n === 131 ? 132 : n === 132 ? 133 : worldOf(n);
 // Luz do chão: 0x0163901C e 0x00BA6E6F (as cinco minas de Kubera dividem a pasta e mudam a luz).
