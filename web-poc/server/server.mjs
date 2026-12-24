@@ -45,7 +45,7 @@ import { loadArts } from './arts.mjs';
 import { CASTLES, loadRavens } from './mounts.mjs';
 import { MONICA, muunLooks } from './muun.mjs';
 import { loadMissions } from './missions.mjs';
-import { loadCash } from './cash.mjs';
+import { loadCash, vipOf } from './cash.mjs';
 import { findNear, findPath, loadWorld, stepMs } from './world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -367,13 +367,13 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // O que o monstro deixa. O zen vem da experiência do último da lista de dano e só existe se o monstro perseguia quem o matou (gObjMonsterExpDivision).
   function spoils(p, m, at, part, chased, poor) {
     const last = players.get(part.at(-1)?.[0]), top = players.get(part.reduce((a, b) => b[1] > a[1] ? b : a)[0]), relic = top && (missions.drop(top, m) ?? quests.drop(top, m)); if (relic) return toss(at.zone, at.x, at.y, relic, relic.owner);
-    for (const o of drops.fall(p.char, m, chased && last ? combat.worth(total(last.char), m.attack, part.at(-1)[1] / m.max) * (100 + (combat.tree.sum(last.char)?.zenMore ?? 0)) / 100 : 0, top && !gens.battle(at.zone.n) ? combat.tree.sum(top.char)?.dropMore ?? 0 : 0)) if (!poor || o.it) toss(at.zone, at.x + (o.dx ?? 0), at.y + (o.dy ?? 0), o, o.it ? top?.char : null);
+    for (const o of drops.fall(p.char, m, chased && last ? combat.worth(total(last.char), m.attack, part.at(-1)[1] / m.max) * (100 + (combat.tree.sum(last.char)?.zenMore ?? 0)) / 100 : 0, top && !gens.battle(at.zone.n) ? combat.tree.sum(top.char)?.dropMore ?? 0 : 0, top && !gens.battle(at.zone.n) ? vipOf(top.account)?.drop ?? 0 : 0)) if (!poor || o.it) toss(at.zone, at.x + (o.dx ?? 0), at.y + (o.dy ?? 0), o, o.it ? top?.char : null);
   }
   function earn(p, m, share) {
     if (p.dead || share <= 0 || !combat.worthy(p.char, m.level)) return; const room = m.zone.event, exp = room?.exp ? Math.trunc(room.exp(p, m, share) * combat.rate) : Math.trunc(combat.reward(total(p.char), m.attack, share) * (room?.half ? .5 : 1)); learn(p, blessed(p, high.exp(p.zone.n, total(p.char), exp)));
   }
   // Ajudantes que aumentam a experiência.
-  const blessed = (p, exp) => { const t = tree.sum(p.char) ?? {}; return t.expNone ? 0 : Math.trunc(exp * (100 + (t.expMore ?? 0)) / 100); };
+  const blessed = (p, exp) => { const t = tree.sum(p.char) ?? {}; return t.expNone ? 0 : Math.trunc(Math.trunc(exp * (100 + (vipOf(p.account)?.xp ?? 0)) / 100) * (100 + (t.expMore ?? 0)) / 100); }; // o VIP entra na taxa do servidor, e os selos por cima (user.cpp:11363)
   function learn(p, exp) {
     const rose = steeds.feed(p.char, exp); for (const [it, n] of rose) tell(p, n > 0 ? `${items.defs.get(it.id).name} subiu para o nível ${steeds.lvl(it)}.` : `${items.defs.get(it.id).name} não sobe de nível: você não cumpre os requisitos do próximo.`); if (rose.length) purse(p);
     if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) Object.assign(p, full(p)); vital(p, { gain: exp, up }); accounts.save();
@@ -606,7 +606,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     const p = { id: nextId++, ws, account, char, name: char.name, type: typeOf(char), dir: 1, seen: new Set(), zone: zone(map), travel: false, gate: maps.at(map, x, y)?.index ?? 0, x, y, path: [], timer: null, cool: null, prey: null, aim: -1, ready: 0, fought: Date.now(), hp: char.hp > 0 ? Math.min(char.hp, tree.top(char).life) : tree.top(char).life, mp: 0, sd: 0, ag: 0, buffs: {}, wait: {}, sum: {}, hold: 0, slow: 0, beat: 0, worn: 0, trade: null, vault: null, spell: null, fill: {}, drank: {}, dead: false, left: false, shop: null, goal: null, budget: MSGS_PER_SECOND, at: Date.now() };
     const top = hud.tops(char); p.mp = char.hp === 0 ? top.mana : Math.min(char.mp ?? top.mana, top.mana); p.sd = char.hp === 0 ? top.sd : Math.min(char.shield ?? top.sd, top.sd);
     p.ag = energy(p).ag; ws.send(msg(1, p.id));
-    p.since = Date.now(); players.set(p.id, p); peak = Math.max(peak, players.size); arrived(p); cash.expire(p); cash.wake(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
+    p.since = Date.now(); players.set(p.id, p); peak = Math.max(peak, players.size); arrived(p); cash.expire(p); cash.wake(p); cash.greet(p); guilds.enter(p); unions.enter(p); gens.show(p); friends.enter(p); missions.enter(p); if (market.hold(char).l.length) tell(p, `Há ${market.hold(char).l.length} item(ns) no seu baú de Gremory.`);
 
     ws.on('message', (d, binary) => {
       const now = Date.now(); p.budget = Math.min(MSGS_PER_SECOND, p.budget + (now - p.at) / 1000 * MSGS_PER_SECOND); p.at = now;
@@ -655,7 +655,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     ws.on('error', () => {});
     ws.on('close', () => { clearTimeout(p.timer); clearTimeout(p.cool); p.left = true; storage.leave(p); if (p.zone.event) events.leave(p); if (p.asked) reply(p, false); if (p.waiting) { const o = p.waiting; o.asked = null; p.waiting = null; send24(o, { k: 'asked' }); } if (p.duel) pvp.finish(p.duel, p); unions.left(p); party.leave(p); char.hp = p.dead ? 0 : p.hp; char.mp = p.mp; char.shield = p.sd; players.delete(p.id); friends.leave(p); market.shut(p, false); char.map = p.zone.n; char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); const g = guilds.of(p); if (g) guilds.refresh(g); });
   });
-  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ cash, spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, site, admin, port: server.address().port,
+  return new Promise(ok => server.listen(port, '127.0.0.1', () => ok({ cash, blessed, spells, siege, raids, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, site, admin, port: server.address().port,
     // Desligar com gente dentro: todos saem com lugar e vida anotados antes de fechar o banco.
     stop: async () => { clearInterval(clock); server.close(); await admin?.close(); for (const p of players.values()) p.ws.close(1001, 'servidor desligando'); const end = Date.now() + 5000; while (players.size && Date.now() < end) { await new Promise(r => setTimeout(r, 50)); if (Date.now() > end - 3000) for (const p of players.values()) p.ws.terminate(); } wss.close(); accounts.close(); },
     close: () => { admin?.close(); accounts.close(); clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));

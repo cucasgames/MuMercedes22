@@ -21,12 +21,15 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   // plus: % a mais de itens de quem mais bateu (selos e amuletos): GetItemDropBonusRate. As faixas do zen e do resto andam junto.
-  function fall(p, m, exp, plus = 0) {
+  // again: % do VIP. Cada 100 é mais um sorteio de item, sem zen. NOSSO: na conta do servidor o total do sorteio cresce junto com o bônus, e +200% só levaria os itens de 7,5% para 8%.
+  function fall(p, m, exp, plus = 0, again = 0) {
     const out = []; if (total(p) <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
     const a = plus > 0 ? int(180 * (100 + plus) / 100) : 180, b = a + (plus > 0 ? int(2000 * (100 + plus) / 100) : 2000), r = roll(Math.max(2396, b + 213)); let e = null;
     if (r < a) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < b) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
     else if (r < b + 213 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
-    if (e) out.push({ it: forge(e) }); return out;
+    if (e) out.push({ it: forge(e) });
+    for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)) : [], o = pick(l); if (o) out.push({ it: forge(o) }); }
+    return out;
   }
 
   // ---- sacos de prêmio dos eventos: ItemBags/*.xml, na ordem de Bag.cpp. Devolve { it } ou { zen }, sem o que o saco não deu.

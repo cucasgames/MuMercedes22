@@ -1,6 +1,6 @@
 // Página de administração: outro endereço, outra porta e outra senha. Só atende neste computador; de fora, chega-se por túnel SSH.
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { monitorEventLoopDelay } from 'node:perf_hooks'; import { fileURLToPath } from 'node:url'; import { promisify } from 'node:util';
-import { PASSWORD } from './accounts.mjs'; import { titleOf, total } from '../web/rules.js';
+import { vipOf } from './cash.mjs'; import { PASSWORD } from './accounts.mjs'; import { titleOf, total } from '../web/rules.js';
 const derive = promisify(scrypt), DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../admin'), FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/admin.js': ['admin.js', 'text/javascript'], '/admin.css': ['admin.css', 'text/css'] };
 const HOURS = 8, TRIES = 5, KEEP = 14; // sessão em horas, tentativas por minuto e quantas cópias ficam: escolhas nossas
 const PARTY = { bc: ['Blood Castle', 1], ds: ['Devil Square', 2], cc: ['Chaos Castle', 0], dg: ['Doppelganger', 3], it: ['Illusion Temple', 4], ouro: ['Invasão Dourada'], dragao: ['Dragão Vermelho'], rei: ['Rei Esqueleto'], mago: ['Mago Branco'] };
@@ -14,7 +14,7 @@ export function openAdmin(h, port) {
   const log = (what, ...l) => fs.appendFileSync(path.join(h.dir, 'administracao.log'), `${new Date().toISOString()} ${[what, ...l].join(' ').replace(/[\r\n]+/g, ' ')}\n`);
   const fail = t => { throw Object.assign(new Error(t), { said: true }); }, find = n => (typeof n === 'string' && h.accounts.of(n)) || fail('Conta não encontrada.'), here = a => [...h.players.values()].find(p => p.account === a), words = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
   const person = p => ({ id: p.id, name: p.name, account: p.account.name, title: titleOf(p.char), level: total(p.char), map: h.maps.about(p.zone.n).name, x: p.x, y: p.y, since: p.since });
-  const row = a => ({ name: a.name, chars: a.chars.length, top: Math.max(0, ...a.chars.map(total)), wcoin: a.coins?.wcoin ?? 0, goblin: a.coins?.goblin ?? 0, ban: h.accounts.banned(a), online: here(a)?.name ?? null });
+  const row = a => ({ name: a.name, chars: a.chars.length, top: Math.max(0, ...a.chars.map(total)), wcoin: a.coins?.wcoin ?? 0, goblin: a.coins?.goblin ?? 0, ban: h.accounts.banned(a), vip: vipOf(a) && { name: vipOf(a).name, until: a.vip.until }, online: here(a)?.name ?? null });
   const tail = (name, n) => { const f = path.join(h.dir, name); if (!fs.existsSync(f)) return []; const size = fs.statSync(f).size, from = Math.max(0, size - 65536), b = Buffer.alloc(size - from), d = fs.openSync(f, 'r'); try { fs.readSync(d, b, 0, b.length, from); } finally { fs.closeSync(d); } const l = b.toString('utf8').split('\n').filter(Boolean); if (from) l.shift(); return l.slice(-n).reverse(); };
   const copies = () => { const d = path.join(h.dir, 'copias'); return fs.existsSync(d) ? fs.readdirSync(d).filter(n => /^\d{4}-\d\d-\d\dT\d{6}$/.test(n)).sort() : []; };
   // Cópia: o banco das contas e os arquivos de guildas, Gens, amigos, castelo e ajustes. Fora ficam as senhas da administração.

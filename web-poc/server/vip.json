@@ -1,0 +1,5 @@
+{
+  "nota": "Bônus do VIP na versão web, em %, na ordem Bronze, Silver, Gold e Platinum. Escolhidos pelo dono em 23/12/2026. O VIPSystem.xml do servidor original não foi alterado: lá todos estão em zero.",
+  "xp": [50, 100, 150, 200],
+  "drop": [50, 100, 150, 200]
+}

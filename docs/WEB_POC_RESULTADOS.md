@@ -909,8 +909,8 @@ Tudo saiu do `unpacked_main.exe`, executado pedaço a pedaço num emulador: as r
 
 - **Os catálogos do cliente e do servidor não combinam.** Nenhuma categoria é igual, e só 2 dos 394 produtos do cliente têm o mesmo código no servidor. Na loja original deste pacote, quase toda compra daria erro. Os arquivos de `MuServer` e `MuClient` não foram alterados.
 - **Os nomes das abas são escolha nossa**, porque as categorias do servidor não têm nome em arquivo nenhum.
-- Das 237 ofertas, 165 funcionam na versão web. As outras aparecem apagadas e **não são vendidas**: Chaos Cards, Lucky Tickets, Rare Tickets, chaves, Magic Backpack, Vault Expansion, anéis de transformação, Contratos, bênção da Eunice, passes de temporada, ingressos de Varka e do Illusion Temple, pacotes que trazem algum desses itens e VIP.
-- **VIP:** o servidor o vende por 5.000 a 12.500 WCoin, mas `VIPSystem.xml` está com todos os bônus em zero. Quem comprasse não ganharia nada.
+- Das 237 ofertas, 169 funcionam na versão web. As outras aparecem apagadas e **não são vendidas**: Chaos Cards, Lucky Tickets, Rare Tickets, chaves, Magic Backpack, Vault Expansion, anéis de transformação, Contratos, bênção da Eunice, passes de temporada, ingressos de Varka e do Illusion Temple, pacotes que trazem algum desses itens e os ingressos de canal pago sem nível de VIP.
+- **VIP:** no servidor original, `VIPSystem.xml` está com todos os bônus em zero. Na versão web ele tem bônus próprios (seção 35).
 - Funciona: comprar, baú da loja, presentes com recado, selos e pergaminhos (somam o tempo que resta, até 50 dias, e continuam depois da morte), itens com prazo, amuletos ligados na mochila, anéis e colares, frutas de reinício, talismãs, caixas da sorte, poção de SD e cartas que liberam Summoner e Rage Fighter.
 - **Moedas:** a configuração do servidor não dá nenhuma a quem joga. `node tools/moedas.mjs <conta> <wcoin|goblin> <valor>` credita. Não há pagamento de verdade.
 - Escolhas nossas: item com prazo não se vende, não se troca, não se larga e não se conserta; linhas da lista do baú e lugar dos textos nas caixas de compra seguem os quadros das figuras (não conferidos no `main.exe`).
@@ -960,3 +960,20 @@ O limite padrão ficou em 300. A busca de caminho dos monstros gastava quase tod
 ### Publicação
 
 `node tools/pacote.mjs <pasta>` monta só o que o jogo lê (184 MB, mais uns 4 GB dos recursos do cliente com `--com-cliente`) e confere que não vai senha. Oito testes de servidor passaram dentro do pacote; dois não valeram ali: `server` usa uma ferramenta que compara com arquivos que não vão junto, e `siege` estourou o tempo com cinco testes simultâneos (os dois passam no projeto). O roteiro está em `web-poc/publicar/LEIA-ME.md`. **Nada foi publicado.** Linux, Caddy e HTTPS não foram testados.
+
+## 35. VIP com bônus de experiência e de itens
+
+| VIP | Preço por 30 dias | Experiência | Itens dos monstros |
+| :--- | :--- | :--- | :--- |
+| Bronze | 5.000 WCoin | +50% | +50% |
+| Silver | 7.500 WCoin | +100% | +100% |
+| Gold | 10.000 WCoin | +150% | +150% |
+| Platinum | 12.500 WCoin | +200% | +200% |
+
+Preços e prazo são do servidor; os bônus foram escolhidos pelo dono em 23/12/2026 e ficam em `web-poc/server/vip.json`. **`MuServer/Data/VIPSystem.xml` não foi alterado:** no servidor original o VIP continua sem bônus.
+
+- Vale para a conta toda, a qualquer hora do dia. Os selos de experiência multiplicam por cima, como em `user.cpp:11363`.
+- **O sorteio de itens é nosso.** Em `ItemDropControl.cpp:1107` o total do sorteio cresce junto com o bônus, e +200% só levaria a chance da lista geral de 7,5% para 8%. Aqui cada 100% é mais um sorteio de item, sem zen a mais; em 40.000 mortes, o +200% deu três vezes mais itens.
+- Não vale para o zen, para os itens de missão nem para os mapas de batalha dos Gens, onde o servidor também não dá bônus de itens.
+- Como em `IGC_VipAdd`, comprar de novo soma o prazo, já no nível novo: 30 dias de Bronze mais 30 de Platinum viram 60 de Platinum. Nível menor que o atual é recusado.
+- Selos e bichos com bônus de itens continuam na conta original, com o mesmo ganho pequeno.

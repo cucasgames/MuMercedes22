@@ -16,6 +16,11 @@ const RAISE = id(13, 69), MOVE = id(13, 70), LUCK = id(14, 11), WORKS = new Set(
 const TWISTS = new Set([76, 77, 78, 122].map(i => id(13, i))); // anéis que trocam o corpo da pessoa por um monstro
 const MASTER = new Set([id(13, 93), id(13, 94)]), SEAL = new Set([id(13, 43), id(13, 44), id(13, 45), id(13, 62), id(13, 63)]);
 
+// VIP (tipo 4): o prazo é em dias, ao contrário dos outros. Um por conta, de 1 a 4 (VIPSystem.xml); o bilhete é o 13,124 com o nível do VIP. Os bônus estão em vip.json.
+const PASS = id(13, 124), TIERS = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'], BONUS = JSON.parse(fs.readFileSync(new URL('./vip.json', import.meta.url), 'utf8')), isVip = o => o.Type === 4 && id(o.Cat, o.Index) === PASS && o.Level >= 1 && o.Level <= 4 && o.Duration > 0;
+if (![BONUS.xp, BONUS.drop].every(l => l?.length === 4 && l.every(v => Number.isInteger(v) && v >= 0 && v <= 1000))) throw new Error('vip.json: quatro números de 0 a 1000 em xp e em drop');
+export const vipOf = (a, now = Date.now()) => a?.vip?.until > now ? { ...a.vip, name: TIERS[a.vip.type], xp: BONUS.xp[a.vip.type - 1], drop: BONUS.drop[a.vip.type - 1] } : null;
+
 export function loadCash(dataDir, h) {
   const { items, tree } = h, read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = (f, tag) => [...read(f).matchAll(new RegExp(`<${tag} ([^>]*?)/?>`, 'g'))].map(m => attrs(m[1])), num = o => { for (const k in o) if (/^-?\d+$/.test(o[k])) o[k] = +o[k]; return o; };
   const pet = (t => k => { const m = new RegExp(`^${k}\\s*=\\s*(-?\\d+)`, 'm').exec(t); if (!m) throw new Error('Falta em PetSettings.ini: ' + k); return +m[1]; })(read('PetSettings.ini'));
@@ -37,10 +42,10 @@ export function loadCash(dataDir, h) {
     it.dur = o.Durability || (d.stack ? 1 : items.durability(d, it.lv, it)); if (o.Type === 2 && o.Duration > 0) it.until = now + o.Duration * 60000; return it;
   }
   function works(o) {
-    const i = o && id(o.Cat, o.Index), d = items.defs.get(i); if (!d) return false; if (o.Type === 1) return !!adds(i, nobody); if (o.Type === 3) return CARD[i] !== undefined; if (o.Type > 3) return false;
+    const i = o && id(o.Cat, o.Index), d = items.defs.get(i); if (!d) return false; if (o.Type === 1) return !!adds(i, nobody); if (isVip(o)) return true; if (o.Type === 3) return CARD[i] !== undefined; if (o.Type > 3) return false;
     return !TWISTS.has(i) && (d.part >= 0 || WORKS.has(i) || !!FRUIT[i] || charm(i) !== undefined || o.Cat === 14 && !!adds(i, nobody) || h.scroll(i));
   }
-  const span = m => m % 1440 === 0 ? `${m / 1440} dia${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`, face = o => { const d = items.defs.get(id(o.Cat, o.Index)); return { i: d.id, lv: o.Level, name: d.name + (o.Level ? ` +${o.Level}` : ''), n: d.stack || FRUIT[d.id] || o.Cat === 13 && o.Durability > 0 && o.Durability < 255 ? o.Durability || 1 : 0, time: o.Type >= 1 && o.Type <= 4 && o.Duration > 0 ? span(o.Duration) : '' }; };
+  const span = m => m % 1440 === 0 ? `${m / 1440} dia${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`, face = o => { const d = items.defs.get(id(o.Cat, o.Index)); return { i: d.id, lv: o.Level, name: isVip(o) ? `VIP ${TIERS[o.Level]}` : d.name + (o.Level ? ` +${o.Level}` : ''), n: d.stack || FRUIT[d.id] || o.Cat === 13 && o.Durability > 0 && o.Durability < 255 ? o.Durability || 1 : 0, time: o.Type >= 1 && o.Type <= 4 && o.Duration > 0 ? span(o.Type === 4 ? o.Duration * 1440 : o.Duration) : '' }; };
   const sales = rows(`CashShop/${BOOK}/CashItem_List.xml`, 'Item').map(num).filter(o => o.CanBuy && NAMES[o.ShopCategory]).map(o => {
     const parts = (o.PackageID ? packs.get(o.PackageID) ?? [] : [o.UniqueID2]).map(k => infos.get(k)).filter(k => k && items.defs.has(id(k.Cat, k.Index))), all = o.PackageID ? packs.get(o.PackageID)?.length : 1;
     return { key: o.GUID, cat: o.ShopCategory, coin: o.CoinType, price: o.CoinValue, back: o.GPRewardValue, gift: !!o.CanGift, pack: !!o.PackageID, luck: !!o.RandomItemSelect, parts, ok: parts.length > 0 && parts.length === all && parts.every(works) };
@@ -52,16 +57,16 @@ export function loadCash(dataDir, h) {
   const page = (cat, q) => (q ? [...new Map(sales.filter(o => o.parts.some(k => items.defs.get(id(k.Cat, k.Index)).name.toLowerCase().includes(q))).map(o => [`${o.coin},${o.price},${o.parts.map(k => k.ID)}`, o])).values()].slice(0, 90) : sales.filter(o => o.cat === cat)).map(o => { const l = o.parts.map(face); return { key: o.key, coin: o.coin, price: o.price, ok: o.ok, gift: o.gift, luck: o.luck, name: o.pack ? `Pacote: ${l[0].name}` : l[0].name, ...(o.pack ? { l: l.map(f => `${f.name}${f.n > 1 ? ` x${f.n}` : ''}${f.time ? ` (${f.time})` : ''}`) } : {}), it: sketch(o.parts[0]), i: l[0].i, lv: l[0].lv, n: l[0].n, time: o.pack ? '' : l[0].time, text: o.pack ? '' : hint(o.parts[0]) }; });
   const WORD = { pace: 'velocidade de ataque', min: 'dano', mag: 'magia', curse: 'maldição', def: 'defesa', life: 'vida', mana: 'mana', expMore: '% de experiência', dropMore: '% de itens deixados', healLife: '% da vida recuperada', healMana: '% da mana recuperada', critDmg: 'dano crítico', excDmg: 'dano excelente', crit: '% de chance crítica', exc: '% de chance excelente', sd: 'SD', ag: 'AG', zenMore: '% de zen', minus: '% de dano recebido a menos', killManaPart: 'mana ao matar' };
   const words = a => Object.entries(a ?? {}).map(([k, v]) => k === 'expNone' ? 'não ganha experiência' : k === 'killManaPart' ? 'recupera mana ao matar monstros' : WORD[k] ? `+${v}${WORD[k][0] === '%' ? '' : ' '}${WORD[k]}` : '').filter(Boolean).join(', ');
-  const hint = o => { const i = id(o.Cat, o.Index); return PER[gifts.get(i)?.Option1] ? `+${gifts.get(i).Value1} de ${PER[gifts.get(i).Option1].toUpperCase()} por nível` : words(CHARMS[i] ?? adds(i, nobody) ?? null); };
+  const hint = o => { const i = id(o.Cat, o.Index); return isVip(o) ? `+${BONUS.xp[o.Level - 1]}% de experiência e +${BONUS.drop[o.Level - 1]}% de itens dos monstros, para todos os personagens da conta` : PER[gifts.get(i)?.Option1] ? `+${gifts.get(i).Value1} de ${PER[gifts.get(i).Option1].toUpperCase()} por nível` : words(CHARMS[i] ?? adds(i, nobody) ?? null); };
 
   // ---- a conta: moedas e baú
   const vault = a => { const b = a.cash ??= { next: 1, l: [] }; return b; }, coins = a => a.coins ??= { wcoin: 0, goblin: 0 }, KEY = ['wcoin', 'goblin'];
-  const refresh = (p, more = {}) => { const a = p.account, b = vault(a); h.send(p, { k: 'cash', wcoin: coins(a).wcoin, goblin: coins(a).goblin, box: b.l.map(e => ({ ...face(infos.get(e.o)), it: sketch(infos.get(e.o)), u: e.n, from: e.from, text: e.text })), ...more }); };
+  const refresh = (p, more = {}) => { const a = p.account, b = vault(a); h.send(p, { k: 'cash', vip: vipOf(a) && { name: vipOf(a).name, until: a.vip.until }, wcoin: coins(a).wcoin, goblin: coins(a).goblin, box: b.l.map(e => ({ ...face(infos.get(e.o)), it: sketch(infos.get(e.o)), u: e.n, from: e.from, text: e.text })), ...more }); };
   const show = p => refresh(p, { open: true, zones: ZONES.map((coin, i) => ({ name: coin ? 'Goblin Point' : 'WCoin', coin, cats: cats[i].map(c => [c, NAMES[c]]) })) });
   const log = (...l) => h.log?.(l.join(' '));
   // Quem ainda não pode comprar isto: CheckBuyCondition, CashShop.cpp:1830.
   function barred(a, p, s) {
-    for (const o of s.parts) { const i = id(o.Cat, o.Index); if (CARD[i] !== undefined && (a.cards?.includes(CARD[i]) || vault(a).l.some(e => id(infos.get(e.o).Cat, infos.get(e.o).Index) === i))) return 'A conta já tem esta carta.'; if ((MASTER.has(i) || i === id(13, 181)) && evoOf(p.char) < 3) return 'Só um personagem mestre pode comprar este selo.'; } return '';
+    for (const o of s.parts) { const i = id(o.Cat, o.Index); if (CARD[i] !== undefined && (a.cards?.includes(CARD[i]) || vault(a).l.some(e => id(infos.get(e.o).Cat, infos.get(e.o).Index) === i))) return 'A conta já tem esta carta.'; if (isVip(o) && vipOf(a)?.type > o.Level) return `Sua conta já é VIP ${vipOf(a).name}.`; if ((MASTER.has(i) || i === id(13, 181)) && evoOf(p.char) < 3) return 'Só um personagem mestre pode comprar este selo.'; } return '';
   }
   function pay(p, s, to, from, text) {
     const mine = coins(p.account), k = KEY[s.coin]; if (!s.ok) return SOON; if (mine[k] < s.price) return 'Você não tem moedas suficientes.'; const l = s.luck ? [s.parts[Math.floor(Math.random() * s.parts.length)]] : s.parts, box = vault(to); if (box.l.length + l.length > BOX) return 'O baú da loja está cheio.';
@@ -80,6 +85,8 @@ export function loadCash(dataDir, h) {
   function use(p, n) {
     const b = vault(p.account), at = b.l.findIndex(e => e.n === n), o = infos.get(b.l[at]?.o); if (!o) return h.tell(p, 'Este item não está mais no baú.'); if (p.trade || p.dead) return h.tell(p, 'Agora não.'); const i = id(o.Cat, o.Index);
     if (o.Type === 1) { const why = light(p, i, o.Duration * 60); if (why) return h.tell(p, why); }
+    // Mesma conta do servidor (CashShop.cpp:1067 e IGC_VipAdd): nível menor que o atual não vale; o prazo novo soma ao que resta, já no nível novo.
+    else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); a.vip = { type: o.Level, until: Math.max(now, v?.until ?? 0) + o.Duration * 864e5 }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); }
     else if (o.Type === 3) { const l = p.account.cards ??= []; if (l.includes(CARD[i])) return h.tell(p, 'A conta já tem esta carta.'); l.push(CARD[i]); h.tell(p, 'A classe nova já pode ser criada na tela de personagens.'); }
     else { const it = forge(o); if (items.put(p.char, it) < 0) return h.tell(p, 'Não há espaço no inventário.'); h.tell(p, `${items.defs.get(i).name} foi para o inventário.`); h.purse(p); }
     b.l.splice(at, 1); h.save(); refresh(p);
@@ -118,7 +125,10 @@ export function loadCash(dataDir, h) {
       if (a && k && n) { grant(a, k, n); } log('credito', f, a ? a.name : 'conta desconhecida', k ?? '?', n, a && k && n ? 'feito' : 'recusado'); fs.rmSync(file);
     }
   }
-  let next = 0; const tick = now => { if (now < next) return; next = now + 1000; credit(); for (const p of h.players.values()) if (!p.travel) expire(p, now); };
+  // Avisa o VIP em vigor ao entrar e ao usar, e o fim do prazo.
+  function greet(p) { const v = vipOf(p.account); if (v) h.tell(p, `VIP ${v.name} até ${new Date(v.until).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}: +${v.xp}% de experiência e +${v.drop}% de itens.`); }
+  function lapse(p, now) { const v = p.account.vip; if (v && v.until <= now) { delete p.account.vip; h.save(); h.tell(p, `Seu VIP ${TIERS[v.type]} acabou.`); } }
+  let next = 0; const tick = now => { if (now < next) return; next = now + 1000; credit(); for (const p of h.players.values()) if (!p.travel) { expire(p, now); lapse(p, now); } };
 
   // ---- usar da mochila. Devolve undefined quando o item não é daqui, '' quando usou e o motivo quando não.
   function drink(p, from) {
@@ -141,5 +151,5 @@ export function loadCash(dataDir, h) {
   const tips = it => { if (it.id >> 9 === 16) return []; const out = [], a = CHARMS[it.id] ?? (it.id >> 9 === 14 && it.id >= id(14, 85) && it.id <= id(14, 87) ? adds(it.id, nobody) : null); if (a) out.push(['a', words(a)]); const j = it.id >> 9 === 13 && JEWEL[it.id & 511]; if (j) out.push(['a', { 109: '+4% de mana máxima', 110: '+4% de vida máxima' }[it.id & 511] ?? words(Object.fromEntries(Object.entries(j({ life: 0, mana: 0 })).filter(([k]) => k !== 'healLife')))], ['a', '+3% da vida recuperada']); if (it.until && items.defs.get(it.id).ka !== 12) out.push(['s', it.until <= Date.now() ? GONE : until(it)]); return out; };
 
   const ask = (p, d) => d.k === 'cash' ? show(p) : d.k === 'cashpage' ? h.send(p, { k: 'cashpage', cat: d.cat, l: page(d.cat, String(d.q ?? '').trim().toLowerCase().slice(0, 20)) }) : d.k === 'cashbuy' ? buy(p, d.key) : d.k === 'cashgift' ? gift(p, d.key, d.name, d.text) : d.k === 'cashuse' ? use(p, d.u) : undefined;
-  credit(); return { ask, credit, grant, sum, tick, wake, drink, light, fell, box, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
+  credit(); return { greet, ask, credit, grant, sum, tick, wake, drink, light, fell, box, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
 }
