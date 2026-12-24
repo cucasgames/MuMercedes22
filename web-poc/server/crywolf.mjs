@@ -62,7 +62,7 @@ export function loadCrywolf(dataDir, file, h) {
   const NEWS = { 1: 'Prepare-se para o ataque do exército de Balgass à Fortaleza de Crywolf.' }, count = (now, a, b) => { const s = Math.ceil((C.until - now) / SEC); return s < 60 ? `${a} em ${s} segundo(s).` : `${b ?? a} em ${int(s / 60)} minuto(s).`; };
   function tick(now) {
     if (now < beat.at) return; beat.at = now + SEC; const z = h.zones.get(CRYWOLF); if (z && z.dressed !== C.state + ':' + C.side) dress(z);
-    if (!C.state) { const d = new Date(now), day = d.toDateString(); if (START.DayOfWeek === d.getDay() && d.getHours() === START.Hour && d.getMinutes() === START.Minute && C.ran !== day) { C.ran = day; enter(1, now); } return; }
+    if (!C.state) { if (h.live?.('crywolf') === false) return; const d = new Date(now), day = d.toDateString(); if (START.DayOfWeek === d.getDay() && d.getHours() === START.Hour && d.getMinutes() === START.Minute && C.ran !== day) { C.ran = day; enter(1, now); } return; }
     if (z) z.used = now; if (C.state <= 3 && now - C.called >= 70 * SEC) { C.called = now; if (C.state === 1) all(NEWS[1]); if (C.state === 2) all(count(now, 'O contrato dos altares do lobo começa')); if (C.state === 3) all(count(now, 'O exército de Balgass ataca')); }
     if (C.state === 4 && C.boss?.dead) return enter(5, now);
     if (C.state === 3 || C.state === 4) altars(now);

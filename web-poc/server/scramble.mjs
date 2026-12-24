@@ -23,7 +23,7 @@ export function loadScramble(dataDir, h) {
   }
   function open(now) { level = round = 0; h.all('Começou o Scramble Words!'); draw(now); }
   function tick(now) {
-    if (state === 'closed') { if (!told && end - now <= 5 * MINUTE && end - now > 4 * MINUTE) { told = true; h.all('O Scramble Words começa em 5 minutos.'); } if (now >= end) open(now); }
+    if (state === 'closed') { if (h.live?.('palavras') === false) { if (now >= end) rest(now); return; } if (!told && end - now <= 5 * MINUTE && end - now > 4 * MINUTE) { told = true; h.all('O Scramble Words começa em 5 minutos.'); } if (now >= end) open(now); }
     else if (state === 'ready') { if (now >= end) draw(now); }
     else if (state === 'play') { if (now - said >= MINUTE) { said = now; speak(); } if (now >= end) { h.all('O Scramble Words terminou.'); rest(now); } }
   }

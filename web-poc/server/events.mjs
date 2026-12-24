@@ -1,6 +1,7 @@
 // Eventos e instâncias: Blood Castle, Devil Square, Chaos Castle, Imperial Guardian e Invasão Dourada.
 // Números e horários vêm de MuServer/Data/Events; a ordem dos acontecimentos, de BloodCastle.cpp, DevilSquare.cpp, ChaosCastle.cpp, ImperialGuardian.cpp e AttackEvent.cpp.
 // Cada sala é uma zona própria, com cópia do terreno: abrir a ponte de uma não mexe na outra.
+import { KEY } from './switches.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, isBag, total as levelOfChar } from '../web/rules.js';
@@ -48,10 +49,11 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
     [IG]: { times: null, levels: [[one(I, 'Event').ReqLevel, Infinity]], open: 0, max: 1, loot: attrs(/<ImperialGuardian [^>]*>/.exec(I)[0]).LootTime },
   };
   const igScale = one(read('ImperialGuardian/ImperialGuardian_Monster_Info.xml'), 'Monster');
+  const live = ev => h.live?.(KEY[ev] ?? (ev === IG ? 'ig' : 'grupo')) ?? true; // chaves do painel
   const forced = {}; // só na PoC: início pedido pelo comando de teste
   // Próximo começo, contando do relógio deste computador.
-  function next(ev, now = Date.now()) { if (forced[ev] > now) return forced[ev]; const t = conf[ev].times; if (!t) return null; const d = new Date(now); d.setHours(0, 0, 0, 0); for (let k = 0; k < 2; k++) { for (const m of t) { const v = new Date(d); v.setMinutes(m); if (+v > now) return +v; } d.setDate(d.getDate() + 1); } return null; }
-  const isOpen = (ev, now = Date.now()) => ev === IG || next(ev, now) - now <= conf[ev].open * MIN;
+  function next(ev, now = Date.now()) { if (forced[ev] > now) return forced[ev]; const t = conf[ev].times; if (!t || !live(ev)) return null; const d = new Date(now); d.setHours(0, 0, 0, 0); for (let k = 0; k < 2; k++) { for (const m of t) { const v = new Date(d); v.setMinutes(m); if (+v > now) return +v; } d.setDate(d.getDate() + 1); } return null; }
+  const isOpen = (ev, now = Date.now()) => { if (ev === IG) return live(IG) || forced[IG] !== undefined; const t = next(ev, now); return t !== null && t - now <= conf[ev].open * MIN; };
   const levelOf = (ev, lv) => conf[ev].levels.findIndex(([a, b]) => lv >= a && lv <= b);
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }, tally = c => { if (c.visits?.day !== today()) c.visits = { day: today() }; return c.visits; };
   const count = (p, ev) => { const v = tally(p.char); v[ev] = (v[ev] ?? 0) + 1; h.save(); };
@@ -203,7 +205,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const names = ev => NAMES[ev];
   function enter(p, ev, now = Date.now()) {
     if (!conf[ev]) return 'Este evento ainda não existe na versão web.'; if (p.dead || p.travel) return 'Agora não é possível entrar.'; if (roomOf(p)) return 'Você já está em um evento.'; if (p.shop) return 'Feche a loja antes de entrar.';
-    const c = p.char, lv = levelOf(ev, levelOfChar(c)); if (lv < 0) return `${names(ev)}: é preciso ter nível ${conf[ev].levels[0][0]} ou mais.`; if ((tally(c)[ev] ?? 0) >= LIMIT[ev] && !(ev === TOGETHER && Object.values(c.items).some(it => it.id === EXTRA && it.dur > 0))) return `${names(ev)}: você já entrou ${LIMIT[ev]} vezes hoje.`;
+    if (next(ev, now) === null && !isOpen(ev, now)) return `${names(ev)}: este evento está desligado no momento.`; const c = p.char, lv = levelOf(ev, levelOfChar(c)); if (lv < 0) return `${names(ev)}: é preciso ter nível ${conf[ev].levels[0][0]} ou mais.`; if ((tally(c)[ev] ?? 0) >= LIMIT[ev] && !(ev === TOGETHER && Object.values(c.items).some(it => it.id === EXTRA && it.dur > 0))) return `${names(ev)}: você já entrou ${LIMIT[ev]} vezes hoje.`;
     const t = ticket(c, ev); if (!t && EMPTY[ev]) return EMPTY[ev]; if (!isOpen(ev, now)) return `${names(ev)}: a entrada abre ${conf[ev].open} minuto${conf[ev].open > 1 ? 's' : ''} antes do começo, em ${wait(next(ev, now) - conf[ev].open * MIN - now)}.`;
     if (ev === DG) return double.enter(p, now); if (ev === TEMPLE) return temple.enter(p, now); if (ev === TOGETHER) return together.enter(p, now);
     if (ev === CC && !(p.zone.world.attr(p.x, p.y) & 1)) return 'Só é possível entrar no Chaos Castle a partir de uma área segura.'; if (ev === CC && c.zen < CC_COST[lv]) return `Entrar no Chaos Castle custa ${CC_COST[lv].toLocaleString('pt-BR')} de zen.`;
@@ -214,7 +216,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const wait = ms => { const m = Math.max(1, Math.ceil(ms / MIN)); return m >= 60 ? `${int(m / 60)} h ${m % 60} min` : `${m} min`; };
   // Tudo que a janela de eventos mostra.
   const face = n => items.view({ id: n, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }), BAGS = { [BC]: n => `Event_BloodCastle(${n})_Reward`, [CC]: n => `Event_ChaosCastle(${n})_Reward`, [DS]: () => 'Event_DevilSquare_Rank(1)_Reward', [IG]: () => 'Event_ImperialGuardian(1)_Reward', [DG]: () => 'Event_DoppelGanger_FinalChest_1', [TEMPLE]: n => `Event_IllusionTemple_Renewal_${n}` };
-  const info = p => { const now = Date.now(), c = p.char; return Object.keys(conf).map(Number).map(ev => { const lv = levelOf(ev, levelOfChar(c)), s = next(ev, now); return { ev, name: NAMES[ev], level: lv, levels: conf[ev].levels.map(([a, b]) => [a, b === Infinity ? 0 : b]), left: s && s - now, open: isOpen(ev, now), before: conf[ev].open, used: tally(c)[ev] ?? 0, limit: LIMIT[ev], ticket: ticket(c, ev)?.it.id ?? null, need: TICKET[ev].length ? face(ticket(c, ev)?.it.id ?? TICKET[ev][0][0]) : null, prizes: (BAGS[ev] ? drops.inside(BAGS[ev](Math.max(0, lv) + 1), c) : [id(20, 78), id(20, 110)]).slice(0, 4).map(face), times: (conf[ev].times ?? []).map(m => `${String(int(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), cost: ev === CC && lv >= 0 ? CC_COST[lv] : 0 }; }); };
+  const info = p => { const now = Date.now(), c = p.char; return Object.keys(conf).map(Number).map(ev => { const lv = levelOf(ev, levelOfChar(c)), s = next(ev, now); return { ev, name: NAMES[ev], off: s === null && !isOpen(ev, now), level: lv, levels: conf[ev].levels.map(([a, b]) => [a, b === Infinity ? 0 : b]), left: s && s - now, open: isOpen(ev, now), before: conf[ev].open, used: tally(c)[ev] ?? 0, limit: LIMIT[ev], ticket: ticket(c, ev)?.it.id ?? null, need: TICKET[ev].length ? face(ticket(c, ev)?.it.id ?? TICKET[ev][0][0]) : null, prizes: (BAGS[ev] ? drops.inside(BAGS[ev](Math.max(0, lv) + 1), c) : [id(20, 78), id(20, 110)]).slice(0, 4).map(face), times: (conf[ev].times ?? []).map(m => `${String(int(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), cost: ev === CC && lv >= 0 ? CC_COST[lv] : 0 }; }); };
   // A página carregou a sala: recebe o estado do terreno, o relógio e o placar.
   function arrive(p) { const r = roomOf(p); if (!r) return; if (r.areas.size) h.send(p, { k: 'areas', l: [...r.areas.values()] }); if (r.clock?.until > Date.now()) h.send(p, { k: 'timer', title: r.clock.title, ms: r.clock.until - Date.now() }); if (r.phase === 'play' || r.phase === 'loot') r.goal?.(); }
   // Saiu, viajou, morreu ou caiu a conexão.
@@ -229,6 +231,6 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const goldKinds = n => plan.filter(q => q.map === n && !q.dead).map(q => q.n);
 
   let last = 0;
-  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); tormented.tick(now); cups.tick(now); }
+  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst && (h.live?.('ouro') ?? true)) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); tormented.tick(now); cups.tick(now); }
   return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, tormented, cups, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88) || (n >= 102 && n <= 106) || n === 97, home: n => n >= 45 && n <= 49 || n >= 102 && n <= 106 || n === 97 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
 }

@@ -118,7 +118,7 @@ export function loadTourney(h, k) {
   let last = 0;
   function tick(now = Date.now()) {
     if (!enabled) return; if (now < last) { last = now; return; } if (now - last < SEC) return; const ms = last ? Math.min(now - last, 5 * SEC) : SEC; last = now;
-    if (!cycle && q.state === NONE) { const at = cal.next(now); if (at && at - now <= rule.notice * MIN) { cycle = { start: at, stage: cal.today(at), open: false, said: new Set() }; all(`Torneio do Tormented Square (${['', 'eliminatória', 'semifinal', 'final'][cycle.stage]}): ${Math.ceil((at - now) / MIN) - rule.before > 0 ? `abre em ${Math.ceil((at - now) / MIN) - rule.before} minuto(s)` : 'a entrada abriu'}.`); } } // 657
+    if (!cycle && q.state === NONE) { const at = cal.next(now); if (at && (cal.forced || (h.live?.('torneio') ?? true)) && at - now <= rule.notice * MIN) { cycle = { start: at, stage: cal.today(at), open: false, said: new Set() }; all(`Torneio do Tormented Square (${['', 'eliminatória', 'semifinal', 'final'][cycle.stage]}): ${Math.ceil((at - now) / MIN) - rule.before > 0 ? `abre em ${Math.ceil((at - now) / MIN) - rule.before} minuto(s)` : 'a entrada abriu'}.`); } } // 657
     if (cycle) {
       const rest = cycle.start - now, m = Math.ceil(rest / MIN); if (rest <= rule.before * MIN && rest > 5 * SEC) cycle.open = true;
       if (cycle.open && rest > 5 * SEC && !cycle.said.has(m)) { cycle.said.add(m); all(`Torneio do Tormented Square: a entrada fecha em ${m} minuto(s).`); } // 658
@@ -130,7 +130,7 @@ export function loadTourney(h, k) {
 
   // DB:00 e DB:03: o calendário e as três listas de classificação da tela OrdealSquareEnterMenu.
   function open(p) {
-    if (!enabled) return h.tell(p, 'O torneio do Tormented Square está desligado.'); const L = lists(), row = t => ({ name: title(t), points: t.points });
+    if (!enabled || !cycle && q.state === NONE && h.live?.('torneio') === false) return h.tell(p, 'O torneio do Tormented Square está desligado.'); const L = lists(), row = t => ({ name: title(t), points: t.points });
     h.send(p, { k: 'dsfwin', stage: cal.today(), open: entrance(), days: cal.stages, hours: [1, 2, 3].map(cal.hours), semi: L.semi.map(row), final: L.final.map(row), winner: L.winner.map(row), next: cal.next() });
   }
   function message(p, d) { if (d.k === 'dsfenter') request(p); else if (d.k === 'dsfaccept') accept(p, !!d.ok); else return false; return true; }

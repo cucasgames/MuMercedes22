@@ -125,14 +125,16 @@ export function loadMinigames(dataDir, h) {
 
   const GAMES = { rummy, bomb, bingo, ball }, SHOWN = { [RUMMY]: deal, [BOMB]: field, [BINGO]: board, [BALL]: mound };
   const on = { [RUMMY]: ru('Enable') === 1, [BOMB]: /<BombGame [^>]*Enable="1"/.test(bx), [BINGO]: bi('EventEnable') === 1, [BALL]: ba('EventEnable') === 1 }, open = Object.keys(on).map(Number).filter(t => on[t]);
+  const off = () => h.live?.('minigames') === false;
   function message(p, d) {
     if (d.k !== 'mini') return false; if (p.dead) return true; if (d.g === 'pocket') { const l = pocket.of(p.char), i = Number.isInteger(d.i) ? d.i : -1; if (d.op === 'move') { pocket.move(p.char, i, d.b); h.save(); pack(p); } else if ((d.op === 'use' || d.op === 'drop') && l[i]) { // o item passa pela casa HAND: usar e largar são os mesmos da mochila
       const c = p.char; c.items[HAND] = l[i]; try { if (d.op === 'use') h.use(p, HAND); else { const why = h.lose(p, HAND); if (why) h.tell(p, why); } } finally { if (!c.items[HAND]) delete l[i]; delete c.items[HAND]; } h.save(); h.purse(p); } else pack(p); return true; }
+    if (d.op === 'enter') { enter(p); return true; } if (off()) { h.tell(p, 'Os minigames estão desligados no momento.'); return true; }
     if (h.busy(p)) { h.tell(p, 'Não dá para abrir a janela do evento. Feche a outra janela.'); return true; } // texto 4189
-    if (d.op === 'enter') { enter(p); return true; } if (d.op === 'window') { if (open.includes(d.t)) { pack(p); SHOWN[d.t](p, { open: true }); } return true; } const t = { rummy: RUMMY, bomb: BOMB, bingo: BINGO, ball: BALL }[d.g]; if (on[t]) GAMES[d.g](p, d); return true;
+    if (d.op === 'window') { if (open.includes(d.t)) { pack(p); SHOWN[d.t](p, { open: true }); } return true; } const t = { rummy: RUMMY, bomb: BOMB, bingo: BINGO, ball: BALL }[d.g]; if (on[t]) GAMES[d.g](p, d); return true;
   }
   // Depois de cada mudança na mochila: só manda se o inventário de evento mudou.
-  const enter = p => { send(p, { g: 'banner', l: open }); pack(p); }; // na entrada e quando a página fica pronta
+  const enter = p => { send(p, { g: 'banner', l: off() ? [] : open }); pack(p); }; // na entrada e quando a página fica pronta
   const sync = p => { const k = JSON.stringify(p.char.pocket ?? {}); if (p.pocketed !== k) { p.pocketed = k; pack(p); } };
   return { message, pack, sync, open, points, game, enter, rows: ROWS, cols: COLS, bombs: BOMBS, lines };
 }

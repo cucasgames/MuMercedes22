@@ -73,13 +73,13 @@ export function loadSurvival(h, k) {
   let last = 0;
   function tick(now = Date.now()) {
     if (!enabled) return; if (now < last) { last = now; return; } if (now - last < SEC) return; last = now; if (r && !k.rooms.has(r)) r = null; // a sala fecha sozinha se todos saem antes do começo
-    if (!cycle && !r) { const at = cal.next(now); if (at && at - now <= rule.notice * MIN) { cycle = { start: at, stage: cal.today(at), open: false, said: new Set() }; all(`${NAME} (${['', 'eliminatória', 'semifinal', 'final'][cycle.stage]}) no Mercado de Loren: ${Math.ceil((at - now) / MIN) - rule.before > 0 ? `abre em ${Math.ceil((at - now) / MIN) - rule.before} minuto(s)` : 'a entrada abriu'}.`); } } // 567
+    if (!cycle && !r) { const at = cal.next(now); if (at && (cal.forced || (h.live?.('survival') ?? true)) && at - now <= rule.notice * MIN) { cycle = { start: at, stage: cal.today(at), open: false, said: new Set() }; all(`${NAME} (${['', 'eliminatória', 'semifinal', 'final'][cycle.stage]}) no Mercado de Loren: ${Math.ceil((at - now) / MIN) - rule.before > 0 ? `abre em ${Math.ceil((at - now) / MIN) - rule.before} minuto(s)` : 'a entrada abriu'}.`); } } // 567
     if (!cycle) return; const rest = cycle.start - now, m = Math.ceil(rest / MIN); if (rest <= rule.before * MIN && rest > 0) cycle.open = true;
     if (cycle.open && rest > 0 && !cycle.said.has(m)) { cycle.said.add(m); all(`${NAME}: a entrada fecha em ${m} minuto(s).`); } if (rest <= 0) { if (!r) cal.stage = null; cycle = null; } // 590
   }
 
   // AF:03: o calendário; AF:07: a classificação (0 certo, 1 vazia, 2 não se pode ver hoje)
-  function open(p) { if (!enabled) return h.tell(p, `O ${NAME} está desligado.`); h.send(p, { k: 'ccfwin', stage: cal.today(), open: entrance(), days: cal.stages, hours: [1, 2, 3].map(cal.hours), level: rule.level, next: cal.next() }); }
+  function open(p) { if (!enabled || !cycle && !r && h.live?.('survival') === false) return h.tell(p, `O ${NAME} está desligado.`); h.send(p, { k: 'ccfwin', stage: cal.today(), open: entrance(), days: cal.stages, hours: [1, 2, 3].map(cal.hours), level: rule.level, next: cal.next() }); }
   function ranking(p, type) {
     const today = cal.today(), ok = type === 1 ? today === 1 : type === 2 ? today === 2 || today === 3 : false; if (!ok) return h.send(p, { k: 'ccfrank', type, n: 2, l: [] }); // CheckRankingReqValid
     const l = lists()[type].slice(0, SHOWN).map((e, i) => ({ rank: i + 1, name: e.name, points: e.points })); h.send(p, { k: 'ccfrank', type, n: l.length ? 0 : 1, l, me: p.name });

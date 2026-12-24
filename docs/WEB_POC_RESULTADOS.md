@@ -1469,3 +1469,19 @@ As palavras do arquivo original são em inglês (*camera*, *forest*) e continuam
 NOSSO: a cor da resposta na conversa é a do arquivo, clareada para se ler no fundo escuro; o aviso lembra o comando.
 
 Testes: `node tests/scramble.test.mjs` (regras) e `node tests/scramble.mjs` (página, foto `palavras-rodada`). Na PoC, `/evento palavras` começa na hora.
+
+## 60. Chaves dos eventos no painel
+
+A aba **Eventos** da administração liga e desliga 24 eventos, um a um. A mudança vale na hora e fica em `dados/ajustes.json`. Código: `server/switches.mjs`.
+
+- **Desligado:** o evento não começa pelo horário e ninguém entra. O que já começou vai até o fim. A pessoa lê que o evento está desligado.
+- **Antecipar / Chamar agora:** funciona mesmo com a chave desligada e vale só para aquela vez. Existe para Blood Castle, Devil Square, Chaos Castle, Doppelganger, Illusion Temple, Invasão Dourada, Dragão Vermelho, Rei Esqueleto, Mago Branco e Scramble Words.
+- **Início:** a dona ou o dono do servidor pediu que a maioria comece desligada. NOSSO: ligados de início só Blood Castle, Devil Square, Chaos Castle e Invasão Dourada.
+- **Cerco:** desligado, fica na etapa "encerrado". Quem é dona do castelo continua. Religado, volta à etapa que o calendário marca; se a hora da batalha já chegou, espera a semana seguinte.
+- **Sem chave:** os chefes que dependem de alguém ir até eles (Selupan, Kanturu, Ferea, Nix e God of Darkness). São parte dos mapas.
+
+Corrigido junto: um cerco sem atacantes recomeçava sem parar durante a hora da batalha, repetindo o aviso para todos.
+
+Os testes ligam tudo; só o servidor de verdade usa a lista de desligados. Testes: `node tests/switches.test.mjs` (horários adiantados), `node tests/admin.test.mjs` e `node tests/admin.mjs`.
+
+**Adiado:** Jewel Upgrade, Extended Option e Consume Item. As regras originais foram lidas, mas nenhum saco de itens do servidor entrega as joias, e as regras do Jewel Upgrade parecem de exemplo: qualquer item de +10 a +15 vira o item 13,9.

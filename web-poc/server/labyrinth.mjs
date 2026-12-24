@@ -119,7 +119,7 @@ export function loadLabyrinth(dataDir, file, h) {
   }
 
   // ---- entrada: o Portal das Dimensões (NPC 758) em Labyrinth Entrance (mapa 114)
-  function refuse(p) { const c = p.char; if (total(c) < 400 || evoOf(c) < 3) return 'Só quem chegou ao nível mestre pode entrar.'; if (closed()) return 'A liga do Labirinto das Dimensões não está acontecendo hoje.'; return ''; } // CGReqGetLabyrinthLeagueInfo, textos 5056 e 5357
+  function refuse(p) { if (h.live?.('labirinto') === false) return 'O Labirinto das Dimensões está desligado no momento.'; const c = p.char; if (total(c) < 400 || evoOf(c) < 3) return 'Só quem chegou ao nível mestre pode entrar.'; if (closed()) return 'A liga do Labirinto das Dimensões não está acontecendo hoje.'; return ''; } // CGReqGetLabyrinthLeagueInfo, textos 5056 e 5357
   function talk(p, n) {
     if (n.type - 256 !== PORTAL) return false; const why = refuse(p); if (why) { h.tell(p, why); return true; }
     const b = book(p.char), top = board().slice(0, 10).map(([name, v], i) => ({ name, points: v.points, cls: v.cls, rank: i + 1 }));

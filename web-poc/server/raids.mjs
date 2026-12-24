@@ -122,8 +122,8 @@ export function loadRaids(dataDir, h) { // h: o mesmo dos eventos, com spells(),
   const mood = () => { for (const p of players.values()) { const n = p.zone.event ? 0 : p.zone.n, s = n === NEST && ['fight', 'closed'].includes(nest.state) ? 'luta' : n === TOWER && fighting() ? name().startsWith('nightmare') ? 'pesadelo' : 'luta' : ''; if ((p.mood ?? '') !== s) h.send(p, { k: 'mood', s: p.mood = s }); } };
   function tick(now) {
     if (now >= last && now - last < 250) return; last = now; mood(); if (nest.state !== 'idle' || inMap(NEST).length) brood(now); kanturu(now);
-    if (now >= medusa.at) { medusa.at = clock(hours, now); swamp(now); } if (medusa.until && now >= medusa.until) { medusa.until = 0; if (some(medusa.mobs)) all('A Medusa e suas ajudantes se foram.'); clean(h.zone(SWAMP), medusa.mobs); }
-    if (deep.at - now < 5 * MIN && !deep.warned) { deep.warned = true; all('O ataque a Loren Deep começa em 5 minutos.'); } if (now >= deep.at) { deep.at = clock(start, now); deep.warned = false; loren(now); } if (deep.on) siege(now);
+    if (now >= medusa.at) { medusa.at = clock(hours, now); if (h.live?.('medusa') ?? true) swamp(now); } if (medusa.until && now >= medusa.until) { medusa.until = 0; if (some(medusa.mobs)) all('A Medusa e suas ajudantes se foram.'); clean(h.zone(SWAMP), medusa.mobs); }
+    const on = h.live?.('loren') ?? true; if (on && deep.at - now < 5 * MIN && !deep.warned) { deep.warned = true; all('O ataque a Loren Deep começa em 5 minutos.'); } if (now >= deep.at) { deep.at = clock(start, now); deep.warned = false; if (on) loren(now); } if (deep.on) siege(now);
   }
   return { tick, slain, kinds: n => [...new Set(kinds2(n))], refuse, home, arrive, talk, ask, why, nest, K, name, go, medusa, deep, swamp, loren, spots: () => [NEST, TOWER, SWAMP, PASS_MAP], summon: m => m.type - 256 === SELUPAN && callUp(m.zone) };
 }

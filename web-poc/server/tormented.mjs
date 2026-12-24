@@ -154,7 +154,7 @@ export function loadTormented(h, k) {
   function tick(now = Date.now()) {
     if (!enabled) return; if (now < last) { last = now; return; } if (now - last < SEC) return; const ms = last && now > last ? Math.min(now - last, 5 * SEC) : SEC; last = now;
     const start = cycle?.start ?? next(now);
-    if (!cycle && start && now + rule.notice * MIN >= start && now < start) { cycle = { start, said: new Set(), open: false, begun: new Set() }; all(`[Tormented Square] abre em ${minutes(start - now)} minuto(s).`); } // 660
+    if (!cycle && start && (forced || (h.live?.('tormented') ?? true)) && now + rule.notice * MIN >= start && now < start) { cycle = { start, said: new Set(), open: false, begun: new Set() }; all(`[Tormented Square] abre em ${minutes(start - now)} minuto(s).`); } // 660
     if (cycle) {
       const rest = cycle.start - now, m = minutes(rest);
       if (rest <= rule.before * MIN && rest > 5 * SEC && !cycle.open) cycle.open = true;
@@ -166,7 +166,7 @@ export function loadTormented(h, k) {
   }
   // Levine (NPC 695) no Mercado de Loren: as quatro praças com a faixa de nível (textos 4473 a 4478); só a do nível do personagem fica ativa (ESTIMADO).
   function talk(p, n) {
-    if (n.type - 256 !== LEVINE) return false; if (!enabled) { h.tell(p, 'O Tormented Square (Batalha) está desligado.'); return true; }
+    if (n.type - 256 !== LEVINE) return false; if (!enabled || !cycle && h.live?.('tormented') === false) { h.tell(p, 'O Tormented Square (Batalha) está desligado.'); return true; }
     const lv = total(p.char), s = cycle?.start ?? next(); h.send(p, { k: 'tsqwin', rooms: units.map((u, i) => ({ min: u.min, max: u.max === Infinity ? 0 : u.max, on: lv >= u.min && lv <= u.max })), open: entrance(), left: s ? s - Date.now() : 0, before: rule.before, times: times.map(m => `${String(int(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`) }); return true;
   }
   function message(p, d) { if (d.k === 'tsqenter') request(p, d.room); else if (d.k === 'tsqaccept') accept(p, !!d.ok); else return false; return true; }

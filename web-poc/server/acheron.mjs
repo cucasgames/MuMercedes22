@@ -32,7 +32,7 @@ export function loadAcheron(dataDir, file, h) {
   }
   function shut(now, won) { all(won ? 'Vocês protegeram Acheron da horda amaldiçoada.' : 'A horda de espíritos corrompidos desapareceu.'); all('Quem está em Acheron volta para Noria em um minuto.'); wipe(A.mobs); wipe([A.ob]); A.ob = null; A.state = 5; A.until = now + guard.conf.ChannelClose * MIN; }
   function guardian(now) {
-    if (!A.state) { if (due(guard.start, now, A.ran) && C.state === 1) { A.ran = new Date(now).toDateString(); rise(now); } return; }
+    if (!A.state) { if ((h.live?.('acheron') ?? true) && due(guard.start, now, A.ran) && C.state === 1) { A.ran = new Date(now).toDateString(); rise(now); } return; }
     if (A.state === 5) { if (now >= A.until) { home(); A.state = 0; } return; }
     if (now >= A.end) return shut(now, false); if (now >= A.next) { A.next = now + MIN; A.mobs = A.mobs.filter(m => !m.dead); if (A.mobs.length < 50) wave(2, 1); } h.zones.get(A.ob.zone.n) && (A.ob.zone.used = now);
   }
@@ -75,7 +75,7 @@ export function loadAcheron(dataDir, file, h) {
   const status = t => t.owner ? 2 : t.on ? 1 : 0, view = (p, now) => { const g = guild(p), l = g ? here().filter(o => user(o) && guild(o) === g) : [], lead = g && l.find(o => o.name === g.master); return { k: 'arca', s: C.state, ms: Math.max(0, C.until - now), lead: [g?.master ?? '', ...(lead ? [spotOf(lead), `${lead.x}, ${lead.y}`] : ['-', '-'])], obs: live().map(t => [t.el, place(t.i), t.owner ? guildName(t.owner) : '', status(t), t.body && !t.body.dead ? Math.ceil(t.body.hp / t.body.max * 100) : 0]), crew: l.filter(o => o !== lead).slice(0, CREW).map(o => [o.name, o.dead ? 0 : 1, `${o.x}, ${o.y}`]) }; }, spotOf = p => p.zone.n === 96 ? 'Debenter' : p.x < 128 ? 'Alkmaar' : 'Ubaid';
   const CALL = { [OPEN]: m => `Arca Battle: inscrição de quem lidera a guilda aberta por ${m} minuto(s).`, [JOIN]: m => `Arca Battle: inscrição de quem é da guilda aberta por ${m} minuto(s).`, [WAIT]: m => `Arca Battle: a entrada abre em ${m} minuto(s). Espere em um lugar seguro.`, [GATHER]: () => 'A entrada da Arca Battle está aberta. Fale com Sir Lesnar.' };
   function battle(now) {
-    if (C.state === 1) { if (due(arena.start, now, C.ran) && !A.state) { C.ran = new Date(now).toDateString(); enter(OPEN, now); } return; }
+    if (C.state === 1) { if ((h.live?.('arca') ?? true) && due(arena.start, now, C.ran) && !A.state) { C.ran = new Date(now).toDateString(); enter(OPEN, now); } return; }
     const left = Math.max(1, Math.ceil((C.until - now) / MIN)); if (CALL[C.state] && now - C.called >= MIN) { C.called = now; all(CALL[C.state](left)); } for (const n of MAPS) { const z = h.zones.get(n); if (z) z.used = now; }
     if (C.state === GATHER || C.state >= PLAY) crowd(p => h.send(p, view(p, now)));
     if (C.state === PLAY) {
