@@ -19,6 +19,7 @@ const MASTER = new Set([id(13, 93), id(13, 94)]), SEAL = new Set([id(13, 43), id
 // VIP (tipo 4): o prazo é em dias, ao contrário dos outros. Um por conta, de 1 a 4 (VIPSystem.xml); o bilhete é o 13,124 com o nível do VIP. Os bônus estão em vip.json.
 const PASS = id(13, 124), TIERS = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'], BONUS = JSON.parse(fs.readFileSync(new URL('./vip.json', import.meta.url), 'utf8')), isVip = o => o.Type === 4 && id(o.Cat, o.Index) === PASS && o.Level >= 1 && o.Level <= 4 && o.Duration > 0;
 if (![BONUS.xp, BONUS.drop].every(l => l?.length === 4 && l.every(v => Number.isInteger(v) && v >= 0 && v <= 1000))) throw new Error('vip.json: quatro números de 0 a 1000 em xp e em drop');
+if (BONUS.peso?.length !== 4 || !BONUS.peso.every(v => v > 0)) throw new Error('vip.json: quatro números maiores que zero em peso');
 export const vipOf = (a, now = Date.now()) => a?.vip?.until > now ? { ...a.vip, name: TIERS[a.vip.type], xp: BONUS.xp[a.vip.type - 1], drop: BONUS.drop[a.vip.type - 1] } : null;
 
 export function loadCash(dataDir, h) {
@@ -85,8 +86,8 @@ export function loadCash(dataDir, h) {
   function use(p, n) {
     const b = vault(p.account), at = b.l.findIndex(e => e.n === n), o = infos.get(b.l[at]?.o); if (!o) return h.tell(p, 'Este item não está mais no baú.'); if (p.trade || p.dead) return h.tell(p, 'Agora não.'); const i = id(o.Cat, o.Index);
     if (o.Type === 1) { const why = light(p, i, o.Duration * 60); if (why) return h.tell(p, why); }
-    // Mesma conta do servidor (CashShop.cpp:1067 e IGC_VipAdd): nível menor que o atual não vale; o prazo novo soma ao que resta, já no nível novo.
-    else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); a.vip = { type: o.Level, until: Math.max(now, v?.until ?? 0) + o.Duration * 864e5 }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); }
+    // Como no servidor (CashShop.cpp:1067 e IGC_VipAdd), nível menor que o atual não vale e o prazo novo soma ao que resta. NOSSO, pedido pelo dono: o que resta de um nível mais barato é convertido pelo peso; no servidor, viraria dia por dia.
+    else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); const rest = v ? v.until - now : 0, kept = v ? rest * BONUS.peso[v.type - 1] / BONUS.peso[o.Level - 1] : 0, days = ms => (ms / 864e5).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); if (v && v.type !== o.Level) h.tell(p, `Os ${days(rest)} dias que restavam de VIP ${v.name} viraram ${days(kept)} de VIP ${TIERS[o.Level]}.`); a.vip = { type: o.Level, until: Math.round(now + kept + o.Duration * 864e5) }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); }
     else if (o.Type === 3) { const l = p.account.cards ??= []; if (l.includes(CARD[i])) return h.tell(p, 'A conta já tem esta carta.'); l.push(CARD[i]); h.tell(p, 'A classe nova já pode ser criada na tela de personagens.'); }
     else { const it = forge(o); if (items.put(p.char, it) < 0) return h.tell(p, 'Não há espaço no inventário.'); h.tell(p, `${items.defs.get(i).name} foi para o inventário.`); h.purse(p); }
     b.l.splice(at, 1); h.save(); refresh(p);

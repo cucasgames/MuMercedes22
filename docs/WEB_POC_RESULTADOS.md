@@ -975,5 +975,5 @@ Preços e prazo são do servidor; os bônus foram escolhidos pelo dono em 23/12/
 - Vale para a conta toda, a qualquer hora do dia. Os selos de experiência multiplicam por cima, como em `user.cpp:11363`.
 - **O sorteio de itens é nosso.** Em `ItemDropControl.cpp:1107` o total do sorteio cresce junto com o bônus, e +200% só levaria a chance da lista geral de 7,5% para 8%. Aqui cada 100% é mais um sorteio de item, sem zen a mais; em 40.000 mortes, o +200% deu três vezes mais itens.
 - Não vale para o zen, para os itens de missão nem para os mapas de batalha dos Gens, onde o servidor também não dá bônus de itens.
-- Como em `IGC_VipAdd`, comprar de novo soma o prazo, já no nível novo: 30 dias de Bronze mais 30 de Platinum viram 60 de Platinum. Nível menor que o atual é recusado.
+- Comprar de novo o mesmo nível soma o prazo. Subir de nível **converte o que resta em proporção** (Bronze 1, Silver 2, Gold 3, Platinum 4): quatro semanas de Bronze viram uma de Platinum. Foi pedido do dono; no servidor original (`IGC_VipAdd`) a troca é de um dia por um dia. Nível menor que o atual é recusado, como lá.
 - Selos e bichos com bônus de itens continuam na conta original, com o mesmo ganho pequeno.
