@@ -631,7 +631,11 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **`muunrenderinfo.bmd`** (612 bytes por registro): `+4` item (`8192 + índice`), `+272` escala, `+276/+280/+284` deslocamento x, y, z, `+568/+572/+576/+580/+584` ritmo das ações parado, brincando, andando, atacando e habilidade (quadros por passo de 1/25 s), `+596` alfa.
 - **Estados** `0x006E8461`: parado (1 chance em 500 por quadro de brincar), brincando, andando quando a distância passa do deslocamento e atacando até a animação acabar. Giro de 10 graus por passo. **Movimento** `0x006E9748`: mola com rigidez 1,4, atrito 20 e massa 25.
 - **Ícone** (`RenderItem3D`, `0x014C2726`): a escala é fixa em pixels; a casa só muda o ponto de apoio.
-- **Não lidos**: `CMuunRide` (MUUN montável) e `CMuunTransform` (transformação).
+- **`CMuunRide`** (vtable `0x01D5527C`; criação `0x006FF4A0`, passo `0x006FFA9C`): modelos em `Data/Skill`: `0x5CB` `wolfpetVehicle` (16,231), `0x5CC` `wolfpetVehicle_evol` (232), `0x5CD/E` `rippen_ride`/`rippenUp_ride` (326/327), `0x5CF/D0` `pon_ride`/`ponUp_ride` (328/329), `0x5D1/2` `griffs_ride`/`griffsUp_ride` (330/331). Tamanho 0,6 nos dois primeiros e 0,9 nos demais. Assento: osso `Bip01 Spine1`, z +30 (`0x01D54498`).
+- **Ritmos do `CMuunRide`** `0x00700234`: 0,3 por passo; ação 2 (andar) 0,8 no Tibetton e 0,4 nos demais. **Ação da pessoa para a da montaria** `0x00700348`: 38–46 → 0; 65–77 e 98–109 → 2 (a 3 nunca é usada); 342–348 → 4. Brilhos em `0x00700700` (figura `0x7EF7`), ainda não portados.
+- **Tipo do MUUN** (`+0xC` do registro): 4 montável, 5 herói. **Casa do herói** (2): `0x009674F0` só aceita o tipo 5 nela, e ele só nela; `SetOwningHeroMuun` em `0x009686C6`; clipe `mcHeroSlotFrame.slot_hero_pet`.
+- **Qual acompanha**: `OnChangedAppearType` (`0x00968DAF` → `0x00968806`): botão 0 → opção 0 (principal), 1 → opção 2 (herói), em `personagem+0x324C` (lida por `0x006DFC0C`), pacote `4E:23`. `0x006E81B2`: só o MUUN da casa escolhida é desenhado; os outros, apenas com o ataque ativo (`+0xB8`).
+- **`CMuunTransform`** (vtable `0x01D552B4`): só repassa à base; nenhum comportamento próprio encontrado.
 
 ### Missões e MU Helper (telas `.ozg` do cliente S22, leitura das ações Flash)
 

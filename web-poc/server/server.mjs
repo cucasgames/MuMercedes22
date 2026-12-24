@@ -29,6 +29,8 @@ import { KEEPER as VAULT_KEEPER, loadStorage } from './storage.mjs';
 import { loadUpkeep } from './upkeep.mjs';
 import { loadHelper } from './helper.mjs';
 import { GOBLIN, loadChaos } from './chaos.mjs'; import { CARD_MASTER } from './lottery.mjs'; import { M as PASSE, loadSeason, tally } from './season.mjs';
+// Pergaminhos Oblivion, protocol.cpp:15915: qual árvore zeram e qual parte dela (0: inteira).
+const OBLIVION = Object.fromEntries([[152, 3, 1], [156, 3, 1], [153, 3, 2], [157, 3, 2], [154, 3, 3], [158, 3, 3], [155, 3, 0], [159, 3, 0], [509, 4, 0]].map(([i, n, part]) => [13 * 512 + i, [n, part]]));
 import { HARMONY_NPCS, loadForge, SEED_NPCS } from './forge.mjs';
 import { loadFriends } from './friends.mjs';
 import { loadMarket } from './market.mjs';
@@ -75,7 +77,7 @@ const TRIES = 5, TRY_WINDOW = 60000, SESSION_MS = 12 * 3600e3, TICKET_MS = 30000
 
 export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.join(REPO, 'MuServer/Data'), clientData = process.env.MU_CLIENT ? path.resolve(process.env.MU_CLIENT) : path.join(REPO, 'MuClient/Data'), accountsFile = path.join(ROOT, 'dados/contas.json'), off = [] } = {}) {
   const rules = loadRules(REPO), accounts = new Accounts(accountsFile, rules), site = loadSite(path.dirname(accountsFile), env), switches = loadSwitches(site, off), live = switches.live;
-  const maps = loadMaps(dataDir, clientData, rules.classes.map(c => c.gate)), hud = loadStatus(dataDir), items = loadItems(dataDir, clientData), upkeep = loadUpkeep(dataDir, { items, wear: c => combat.tree.sum(c) ?? {} }), combat = loadCombat(dataDir, items, path.join(REPO, 'Database/08_Seed_DefaultData.sql')), drops = loadDrops(dataDir, items, combat.gear), skills = loadSkills(dataDir, items), sheet = loadSheet(clientData, combat), tree = combat.tree, steeds = combat.mounts, muuns = combat.muuns, eggs = fs.readdirSync(path.join(dataDir, 'ItemBags')).filter(f => f.startsWith('Item_(20,14'));
+  const maps = loadMaps(dataDir, clientData, rules.classes.map(c => c.gate)), hud = loadStatus(dataDir), items = loadItems(dataDir, clientData), upkeep = loadUpkeep(dataDir, { items, wear: c => combat.tree.sum(c) ?? {} }), combat = loadCombat(dataDir, items, path.join(REPO, 'Database/08_Seed_DefaultData.sql')), drops = loadDrops(dataDir, items, combat.gear), skills = loadSkills(dataDir, items), sheet = loadSheet(clientData, combat), tree = combat.tree, steeds = combat.mounts, muuns = combat.muuns, eggs = fs.readdirSync(path.join(dataDir, 'ItemBags')).filter(f => /^Item_\((20,14|13,(21|22|35)0|13,22[12])/.test(f));
   // Fora do Windows, maiúsculas e minúsculas são nomes diferentes, e os arquivos do cliente se citam de qualquer jeito: o índice acha o nome de verdade.
   const shelf = site.public || process.platform !== 'win32' ? new Map(fs.readdirSync(clientData, { recursive: true }).filter(f => SERVED.has(path.extname(f).toLowerCase())).map(f => [f.replaceAll('\\', '/').toLowerCase(), f])) : null;
   const mounts = [['/dist/', path.join(ROOT, 'dist')], ['/assets/', clientData], ['/baseline/', BASELINE], ['/', path.join(ROOT, 'web')]];
@@ -186,7 +188,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   const msg = (type, id, extra = []) => { const b = Buffer.alloc(5 + extra.length); b[0] = type; b.writeUInt32LE(id, 1); Buffer.from(extra).copy(b, 5); return b; };
   const near = (p, e) => p.zone === e.zone && Math.abs(p.x - e.x) <= p.zone.view && Math.abs(p.y - e.y) <= p.zone.view;
   const text = (type, id, t) => msg(type, id, Buffer.from(t, 'utf8'));
-  const looks = p => { const b = Buffer.alloc(35); items.look(p.char).forEach(([v, lv], i) => { b.writeUInt16LE(v, i * 2); b[16 + i] = lv; }); steeds.look(p.char).forEach((v, i) => i < 3 ? b.writeUInt16LE(v, 24 + i * 2) : b.writeUInt8(v, 30)); muuns.look(p.char).forEach((v, i) => b.writeUInt16LE(v, 31 + i * 2)); return msg(9, p.id, b); }; // casas 0 a 7, montaria, ajudante, espírito e cor do Fenrir
+  const looks = p => { const b = Buffer.alloc(38), muun = muuns.steed(p.char); items.look(p.char).forEach(([v, lv], i) => { b.writeUInt16LE(v, i * 2); b[16 + i] = lv; }); steeds.look(p.char).forEach((v, i) => i < 3 ? b.writeUInt16LE(!i && muun || v, 24 + i * 2) : b.writeUInt8(muun ? 0 : v, 30)); muuns.look(p.char).forEach((v, i) => b.writeUInt16LE(v, 31 + i * 2)); b[37] = p.face ?? 0; return msg(9, p.id, b); }; // casas 0 a 7, montaria, ajudante, espírito e cor do Fenrir
   // Mensagens com dados para a página: 11 mochila e zen, 12 loja aberta, 13 aviso.
   // Ficha: só vai para quem está com a janela aberta, e só quando muda.
   const send24 = (p, o) => p.ws.readyState === 1 && p.ws.send(text(24, p.id, JSON.stringify(o))); // eventos: relógio, placar, terreno, janela
@@ -200,7 +202,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   const artifacts = loadArtifacts(dataDir, { items, tell: (p, m) => tell(p, m), purse: p => purse(p), save: () => accounts.save(), send: send24, formula: (...a) => items.formula(...a), total });
   const purse = p => { p.ws.send(text(11, p.id, JSON.stringify({ items: stock(p.char), zen: p.char.zen, ruud: p.char.ruud ?? 0, ext: p.char.ext ?? 0, vext: p.account?.vault?.ext ?? 0 }))); card(p); pack(p); minis.sync(p); };
   // Inventário de MUUN: só vai quando muda. on: quais dos que estão em uso têm a opção valendo.
-  const packs = new WeakMap(), pack = p => { const c = p.char, l = c.muun ?? {}, on = muuns.active(c).map(e => e.i), s = JSON.stringify({ k: 'muun', l: Object.fromEntries(Object.entries(l).map(([k, it]) => [k, { ...items.view({ ...it, dur: Math.ceil(it.dur) }), tips: muuns.tips(it, c) }])), on }); if (packs.get(p) === s || !packs.has(p) && !c.muun) return; packs.set(p, s); if (p.ws.readyState === 1) p.ws.send(text(24, p.id, s)); };
+  const packs = new WeakMap(), pack = p => { const c = p.char, l = c.muun ?? {}, on = muuns.active(c).map(e => e.i), s = JSON.stringify({ k: 'muun', l: Object.fromEntries(Object.entries(l).map(([k, it]) => [k, { ...items.view({ ...it, dur: Math.ceil(it.dur) }), tips: muuns.tips(it, c), sell: muuns.price(it.id) || null, kind: muuns.kind(it.id) }])), on, ride: muuns.steed(c) ? c.mride : -1, face: p.face ?? 0 }); if (packs.get(p) === s || !packs.has(p) && !c.muun) return; packs.set(p, s); if (p.ws.readyState === 1) p.ws.send(text(24, p.id, s)); };
   const tell = (p, t) => p.ws.send(text(13, p.id, t));
   const show = p => { const b = looks(p); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); };
   const appear = e => e.loot ? text(17, e.id, JSON.stringify({ x: e.x, y: e.y, fresh: Date.now() - e.born < 1000, zen: e.zen, it: e.it && items.view(e.it) })) : msg(3, e.id, [e.x, e.y, e.type & 255, e.type >> 8, e.dir]);
@@ -289,7 +291,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     for (const id of p.seen) if (id !== p.id) p.ws.send(msg(loots.has(id) ? 18 : 4, id, loots.has(id) ? [0] : [])); p.seen.clear(); Object.assign(p, { travel: true, zone: goal, x: to.x, y: to.y, dir: to.dir, gate: maps.at(to.map, to.x, to.y)?.index ?? 0 }); Object.assign(p.char, { map: to.map, x: p.x, y: p.y }); accounts.save();
     p.ws.send(text(22, p.id, JSON.stringify({ where: { ...maps.about(to.map), ...p.zone.room && { room: p.zone.room } }, scene: scene(p.zone) })));
   }
-  function arrived(p) { p.travel = false; if (CASTLES.has(p.zone.n)) { const u = steeds.used(p.char), l = [u.ride, u.guard, u.soul].filter(Boolean); if (l.length) { for (const it of l) delete it.on; show(p); book(p); purse(p); tell(p, 'No Chaos Castle não se usam montarias.'); } } for (const o of players.values()) if (o !== p) sight(o, p); sight(p, p); survey(p); mining.arrive(p); events.arrive(p); raids.arrive(p); bosses.arrive(p); wolf.arrive(p); acheron.arrive(p); siege.arrive(p); if (p.bound) { const b = p.bound; p.bound = null; if (b.map === p.zone.n) march(p, b.x, b.y); } }
+  function arrived(p) { p.travel = false; if (CASTLES.has(p.zone.n)) { if (muuns.steed(p.char)) { muuns.ride(p.char, -1); show(p); pack(p); tell(p, 'No Chaos Castle não se usam montarias.'); } const u = steeds.used(p.char), l = [u.ride, u.guard, u.soul].filter(Boolean); if (l.length) { for (const it of l) delete it.on; show(p); book(p); purse(p); tell(p, 'No Chaos Castle não se usam montarias.'); } } for (const o of players.values()) if (o !== p) sight(o, p); sight(p, p); survey(p); mining.arrive(p); events.arrive(p); raids.arrive(p); bosses.arrive(p); wolf.arrive(p); acheron.arrive(p); siege.arrive(p); if (p.bound) { const b = p.bound; p.bound = null; if (b.map === p.zone.n) march(p, b.x, b.y); } }
   // Anda até a casa pedida. Devolve false se não há caminho.
   function march(p, x, y, most) { const route = findPath(p.zone.world, p.x, p.y, x, y, most); if (!route) return false; p.goal = p.prey = p.toDig = null; clearTimeout(p.cool); p.path = route; if (!p.timer) step(p); return true; } // o passo em curso termina no tempo dele
   // Portão sob os pés.
@@ -439,11 +441,12 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   }
   // Ovo ou caixa de MUUN: abre o saco de prêmios com o número do item.
   function hatch(p, from) {
-    const c = p.char, it = c.items[from], n = it.id & 511, file = eggs.find(f => f.startsWith(`Item_(20,${n},0)`)); if (!file) return tell(p, 'Este item ainda não pode ser usado na versão web.'); if (muuns.room(c) < 0) return tell(p, 'O inventário de MUUN está cheio.');
+    const c = p.char, it = c.items[from], n = it.id & 511, file = eggs.find(f => f.startsWith(`Item_(${it.id >> 9},${n},0)`)); if (!file) return tell(p, 'Este item ainda não pode ser usado na versão web.'); if (it.id >> 9 === 20 && muuns.room(c) < 0) return tell(p, 'O inventário de MUUN está cheio.');
     const all = drops.bag(file.slice(0, -4), c, p.zone.n), got = all.filter(o => o.it), zen = all.reduce((n, o) => n + (o.zen ?? 0), 0); if (!all.length) return tell(p, 'Não saiu nada: tente de novo.'); if (--it.dur <= 0) delete c.items[from]; if (zen) c.zen = Math.min(items.MAX_ZEN, (c.zen ?? 0) + zen); for (const o of got) if (items.put(c, o.it) < 0) toss(p.zone, p.x, p.y, o, c); accounts.save(); purse(p); tell(p, 'Você ganhou: ' + [...got.map(o => items.defs.get(o.it.id).name), ...zen ? [`${zen.toLocaleString('pt-BR')} de zen`] : []].join(', ') + '.');
   }
   function drink(p, from) {
     const it = (isBag(from) || from === HAND) && p.char.items[from]; if (!it) return; if (steeds.slot(it.id)) return mount(p, from); if (muuns.egg(it.id)) return hatch(p, from); if (skills.scroll(it.id)) { const why = skills.learn(p.char, it); if (why) return tell(p, why); delete p.char.items[from]; accounts.save(); tell(p, 'Você aprendeu uma nova magia.'); purse(p); return book(p); }
+    if (OBLIVION[it.id]) { const [n, part] = OBLIVION[it.id], why = Date.now() - (p.struck ?? 0) < 60000 ? 'Espere um minuto sem ser atacado por outra pessoa.' : prune(p.char, n, part, p); if (why) return tell(p, why); if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); purse(p); return tell(p, 'Os pontos voltaram: distribua de novo na árvore.'); }
     if (satchel.use(p, from)) return;
     if (it.id === PASS) { const why = invasions.pass(p); if (why) return tell(p, why); if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); return purse(p); }
     if (it.id === BOOK) { const why = evo.call(p); if (why) return tell(p, why); if (--it.dur <= 0) delete p.char.items[from]; accounts.save(); return purse(p); }
@@ -500,7 +503,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
 
   // ---- eventos: o que as salas podem pedir ao servidor. Mensagem 24: assunto em k.
   const hide = (z, m) => { m.gone = true; z.ground.hide(m); }, spot = n => { const g = maps.gates.get(n); return maps.land(g.enter ? maps.exit(n) : g); };
-  const host = { ladder: (...a) => ladder.add(...a), live, cups: path.join(path.dirname(accountsFile), 'torneios.json'), unparty: p => party.leave(p), mounted: p => { const u = steeds.used(p.char, true); return !!(u.ride || u.guard); }, warring: p => { const g = guilds.of(p); return !!(g && unions.warOf(g)?.on); }, mission: (p, kind, n) => missions.event(p, kind, n), maps, items, drops, players, nextId: () => nextId++, contribute: (p, n) => { const g = gens.add(p, n); if (g) tell(p, `Contribuição: +${g}.`); }, save: () => accounts.save(), send: send24, tell, toss, later, purse, exp: learn, slay: (p, t) => { if (p.dead) return; p.hp = 0; tell(p, t); perish(p, p); vital(p); },
+  const host = { ladder: (...a) => ladder.add(...a), live, cups: path.join(path.dirname(accountsFile), 'torneios.json'), unparty: p => party.leave(p), mounted: p => { const u = steeds.used(p.char, true); return !!(u.ride || u.guard || muuns.steed(p.char)); }, warring: p => { const g = guilds.of(p); return !!(g && unions.warOf(g)?.on); }, mission: (p, kind, n) => missions.event(p, kind, n), maps, items, drops, players, nextId: () => nextId++, contribute: (p, n) => { const g = gens.add(p, n); if (g) tell(p, `Contribuição: +${g}.`); }, save: () => accounts.save(), send: send24, tell, toss, later, purse, exp: learn, slay: (p, t) => { if (p.dead) return; p.hp = 0; tell(p, t); perish(p, p); vital(p); },
     open: (n, key, mask) => furnish(n, loadWorld(dataDir, maps.files.get(n), mask), key), shut: z => zones.delete(z.key), normal: () => [...zones.values()].filter(z => !z.event),
     born: (z, m) => { m.id = nextId++; m.zone = z; for (const p of z.ground.players()) { if (m.gold && !p.travel) p.ws.send(text(23, p.id, JSON.stringify(scene(z)))); sight(p, m); } }, gone: hide, vanish: (z, m) => { if (!m.dead) { m.dead = true; hide(z, m); z.mobs.leave(m); } },
     sweep: (z, only = () => true) => { for (const l of [...loots.values()]) if (l.zone === z && only(l)) clear(l); }, travel: (p, n, z) => travel(p, { ...spot(n), zone: z }), warp: (p, to) => travel(p, { ...to, zone: p.zone }),
@@ -561,7 +564,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Mover, usar, consertar e trocar MUUN. op: move, flip, life ou trade.
   function herd(p, d) {
     const c = p.char, n = v => Number.isInteger(v) ? v : -1; if (p.dead) return; if (p.trade || p.vault || p.stall) return tell(p, 'Termine a troca ou feche o baú e a loja primeiro.'); if (d.op === 'trade' && !zoneNpc(p, MONICA)) return tell(p, 'Fale com a Monica para trocar.');
-    const why = d.op === 'move' ? muuns.move(c, n(d.a), n(d.b)) : d.op === 'flip' ? muuns.flip(c, n(d.a)) : d.op === 'life' ? isBag(n(d.a)) ? muuns.mend(c, n(d.a), n(d.b)) : 'Use uma Jewel of Life da mochila.' : d.op === 'trade' ? muuns.trade(c, n(d.n)) : 'Pedido inválido.'; packs.delete(p); if (why) { tell(p, why); return pack(p); }
+    const why = d.op === 'move' ? muuns.move(c, n(d.a), n(d.b)) : d.op === 'flip' ? muuns.flip(c, n(d.a)) : d.op === 'life' ? isBag(n(d.a)) ? muuns.mend(c, n(d.a), n(d.b)) : 'Use uma Jewel of Life da mochila.' : d.op === 'trade' ? muuns.trade(c, n(d.n)) : d.op === 'face' ? d.a === 0 || d.a === 2 ? (p.face = d.a, '') : 'Pedido inválido.' : d.op === 'ride' ? muuns.ride(c, n(d.a), CASTLES.has(p.zone.n)) : d.op === 'sell' ? !p.shop || !close(p, p.shop) ? 'Fale com o vendedor primeiro.' : p.rebuying ? 'Feche a lista de recompra antes de vender.' : muuns.sell(c, n(d.a)) : 'Pedido inválido.'; packs.delete(p); if (why) { tell(p, why); return pack(p); }
     if (d.op === 'life') tally(p, PASSE.muun); accounts.save(); show(p); book(p); purse(p); vital(p); if (d.op === 'trade') tell(p, 'Troca feita: a pedra está no inventário de MUUN.');
   }
   const zoneNpc = (p, type) => p.zone.mobs.list.some(m => m.type - 256 === type && close(p, m));
@@ -590,6 +593,11 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   function grow(p, d) {
     const c = p.char, n = d.n === 4 ? 4 : 3, whole = v => Number.isInteger(v) ? v : -1; let e = null; if (d.book) send24(p, tree.pages(c)); if (d.k === 'learn') e = n === 3 ? tree.learn3(c, whole(d.id), skills.known(c)) : tree.learn4(c, whole(d.g), whole(d.l)); else if (d.k === 'side') e = tree.learnSide(c, whole(d.t), whole(d.s)); else if (d.k === 'stat') e = tree.learnStat(c, whole(d.t), whole(d.s), d.v); else if (d.k === 'spread') e = Array.isArray(d.v) ? tree.spread(c, d.v) : 'Distribuição inválida.'; if (e) tell(p, e);
     if (e === '') { accounts.save(); buffs.settle(p); const t = tops(p); p.hp = Math.min(p.hp, t.life); vital(p); book(p); purse(p); } send24(p, n === 3 && !['side', 'spread', 'stat'].includes(d.k) ? tree.card(c, skills.known(c)) : tree.card4(c));
+  }
+  // Zera uma árvore e devolve os pontos (tree.reset). Vale para os pergaminhos Oblivion e para o painel do administrador, que faz o papel do comando /mlsreset. No original a pessoa volta à escolha de personagem; aqui a tela se refaz no lugar (NOSSO).
+  function prune(c, n, part = 0, p = [...players.values()].find(o => o.char === c)) {
+    if (n === 3 && tree.used(c, 4).length) return 'Zere primeiro a árvore da 4ª classe.'; if (!tree.used(c, n, part).length) return 'Não há pontos gastos nesta árvore.'; tree.reset(c, n, part); const known = skills.known(c); if (c.spells) c.spells = c.spells.map(k => known.includes(k) ? k : 0);
+    if (p) { buffs.settle(p); const t = tops(p); p.hp = Math.min(p.hp, t.life); p.mp = Math.min(p.mp, t.mana); vital(p); book(p); purse(p); show(p); send24(p, tree.card(c, known)); if (evoOf(c) > 3) send24(p, tree.card4(c)); } accounts.save(); return '';
   }
   // Cartas da 5ª classe: ver, mover, subir de nível, trocar as que sobram e converter.
   const cards = tree.cards, dealt = p => send24(p, cards.list(p.char));
@@ -666,7 +674,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Quem entra de novo recolhe o próprio personagem que ficou treinando.
   const recall = a => { for (const p of players.values()) if (p.account === a && p.offline && p.ws.readyState !== 1) depart(p); };
 
-  let peak = 0; const lobby = { switches, switched: k => { if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
+  let peak = 0; const lobby = { prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
   const admin = adminPort === null ? null : openAdmin(lobby, adminPort);
   wss.on('connection', (ws, req) => {
     // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.

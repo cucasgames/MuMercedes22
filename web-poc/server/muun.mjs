@@ -1,11 +1,13 @@
 // MUUN: bichos que acompanham a pessoa e dão uma opção. Regras de MuunSystem.cpp e user.cpp (gObjMuunInvenMove, gObjCheckMuunEquipSlot); números de Data/MuunSystem/*.xml, iguais aos .bmd do cliente.
-// c.muun: casas 0 e 1 em uso, 2 é a do herói (o cliente a esconde) e 3 a 102 guardadas. No item: until, fim do prazo em ms; evo, MUUN que a pedra evolui; play, segundos em uso.
+// c.muun: casas 0 e 1 em uso, 2 é a do herói (o cliente só a mostra para quem tem um) e 3 a 102 guardadas. c.mride: casa do MUUN em que a pessoa está montada. No item: until, fim do prazo em ms; evo, MUUN que a pedra evolui; play, segundos em uso.
 import fs from 'node:fs';
 import path from 'node:path';
 import { total } from '../web/rules.js';
 const id = (g, i) => g * 512 + i, int = Math.trunc, DAY = 86400000;
 export const WORN = 3, SIZE = 103, MONICA = 682, LIFE = id(14, 16), CONVERTER = [id(16, 239), id(13, 239)], STONE = [id(16, 240), id(13, 240)], FULL = 120;
-const ARIES = id(16, 477), EGGS = new Set([142, 143, 144, 145, 146, 147].map(i => id(20, i))); // ovos e caixas de MUUN
+const ARIES = id(16, 477), EGGS = new Set([...[142, 143, 144, 145, 146, 147].map(i => id(20, i)), ...[210, 220, 221, 222, 350].map(i => id(13, i))]); // ovos e caixas de MUUN; os do grupo 13 são os antigos
+export const RIDE = 4, HERO = 5; // Type do MuunInfo.xml: os 8 que se montam (KindB 64) e os 19 heróis, que só entram na casa 2 (cliente, 0x009674F0)
+const PRICE = { muun: 500000, stone: 200000, [id(13, 239)]: 300000, [id(13, 240)]: 1000000 }; // CGMuunItemSellRequestRecv, protocol.cpp:24642; os do grupo 16 (conversor e Wizardry Stone) não se vendem
 const NONPVP = new Set([8, 9, 10, 11, 12, 13, 14, 20, 21]), BITS = [64, 32, 16, 8, 4, 2, 1];    // bits do dia da semana, a partir do domingo
 
 // Desenho de cada um, de Data/Local/muunrenderinfo.bmd (registros de 612 bytes): modelo, escala, deslocamento e ritmos das cinco ações.
@@ -19,9 +21,9 @@ export function loadMuuns(dataDir, { items, tree }) {
   const infos = new Map(rows('MuunInfo').map(a => [id(a.ItemCat, a.ItemIndex), a])), options = rows('MuunOption'), extras = rows('MuunAddOption'), swap = rows('MuunExchange'), before = new Map();
   if (infos.size < 380 || options.length < 70) throw new Error('MuunSystem fora do esperado'); const next = i => { const a = infos.get(i); return !a || a.EvolutionItemIndex < 0 ? -1 : id(a.EvolutionItemCat, a.EvolutionItemIndex); }; for (const i of infos.keys()) if (next(i) >= 0) before.set(next(i), i);
   const pick = (l, n, lv) => l.find(o => o.Index === n && lv >= o.PlayerMinLevel && (o.PlayerMaxLevel === 'MAX' || lv <= o.PlayerMaxLevel));
-  const is = i => infos.has(i), isStone = i => { const d = items.defs.get(i); return d?.ka === 12 && d.kb === 0; }, own = i => items.defs.get(i)?.ka === 12 || CONVERTER.includes(i) || STONE.includes(i), rank = i => infos.get(i)?.Rank ?? 0, dead = (it, now = Date.now()) => !!it.until && now >= it.until;
-  // Prazo ao entrar no inventário: 1 por datas, 2 em dias, 3 em segundos.
-  function term(it, now = Date.now()) { const a = infos.get(it.id); if (!a || it.until) return it; it.until = a.SetPeriod === 2 ? now + a.Duration * DAY : a.SetPeriod === 3 ? now + a.Duration * 1000 : Date.parse(String(a.OptionEndDate ?? '').replace(' ', 'T')) || 1; return it; }
+  const is = i => infos.has(i), isStone = i => { const d = items.defs.get(i); return d?.ka === 12 && d.kb === 0; }, own = i => items.defs.get(i)?.ka === 12 || CONVERTER.includes(i) || STONE.includes(i), rank = i => infos.get(i)?.Rank ?? 0, kind = i => infos.get(i)?.Type ?? 0, dead = (it, now = Date.now()) => !!it.until && now >= it.until;
+  // Prazo ao entrar no inventário: 1 por datas, 2 em dias, 3 em minutos (o servidor multiplica por 60: MuunSystem.cpp:4513).
+  function term(it, now = Date.now()) { const a = infos.get(it.id); if (!a || it.until) return it; it.until = a.SetPeriod === 2 ? now + a.Duration * DAY : a.SetPeriod === 3 ? now + a.Duration * 60000 : Date.parse(String(a.OptionEndDate ?? '').replace(' ', 'T')) || 1; return it; }
   const room = c => { for (let p = WORN; p < SIZE; p++) if (!c.muun?.[p]) return p; return -1; };
   function put(c, it) { const p = room(c); if (p < 0) return -1; (c.muun ??= {})[p] = term({ ...it, dur: it.dur || (CONVERTER.includes(it.id) ? 0 : 255) }); return p; }
 
@@ -52,8 +54,14 @@ export function loadMuuns(dataDir, { items, tree }) {
     for (let i = 0; i < WORN; i++) { const o = c.muun[i]; if (!o || i === skip) continue; if (o.id === it.id || next(o.id) === it.id || next(o.id) < 0 && before.get(o.id) === it.id) return 'Não se usam dois MUUNs iguais.'; if (rank(o.id) === 4 && rank(it.id) === 4 && !dead(o) && !dead(it) && o.id !== ARIES && it.id !== ARIES) return 'Só um MUUN de posto 4 no prazo pode ser usado por vez.'; } return '';
   }
   function move(c, a, b) {
-    const it = c.muun?.[a]; if (!it || a === b || !(b >= 0 && b < SIZE) || b === 2) return 'Movimento inválido.'; if (c.muun[b]) return use(c, a, b); if (b < WORN) { if (!is(it.id)) return 'Só MUUN entra nesta casa.'; const why = clash(c, it, a); if (why) return why; } delete c.muun[a]; c.muun[b] = it; if (a < WORN || b < WORN) state.delete(c); return '';
+    const it = c.muun?.[a]; if (!it || a === b || !(b >= 0 && b < SIZE)) return 'Movimento inválido.'; if (c.muun[b]) return use(c, a, b); if (b < WORN) { if (!is(it.id)) return 'Só MUUN entra nesta casa.'; if (kind(it.id) === HERO !== (b === 2)) return b === 2 ? 'Esta casa é só dos MUUNs de herói.' : 'Um MUUN de herói só entra na casa do herói.'; const why = clash(c, it, a); if (why) return why; } delete c.muun[a]; c.muun[b] = it; if (a < WORN || b < WORN) state.delete(c); if (a === c.mride) delete c.mride; return '';
   }
+  // Montar no MUUN de uma das duas casas, ou descer (-1): CGReqRideSelect. castle: nos mapas do Chaos Castle ninguém monta.
+  function ride(c, at, castle) { if (at === -1) { delete c.mride; return ''; } if (castle) return 'No Chaos Castle não se usam montarias.'; if (at !== 0 && at !== 1 || kind(c.muun?.[at]?.id) !== RIDE) return 'Neste MUUN não se monta.'; c.mride = at; return ''; }
+  const steed = c => c.mride !== undefined && kind(c.muun?.[c.mride]?.id) === RIDE ? c.muun[c.mride].id : 0;
+  // Vender ao NPC. Devolve o motivo da recusa.
+  const price = i => is(i) ? PRICE.muun : isStone(i) ? PRICE.stone : PRICE[i] ?? 0;
+  function sell(c, at) { const it = c.muun?.[at]; if (!it) return 'Não há item neste lugar.'; const n = items.defs.get(it.id)?.noSell ? 0 : price(it.id); if (!n) return 'Este item não pode ser vendido.'; if ((c.zen ?? 0) + n > items.MAX_ZEN) return 'Você não consegue carregar mais zen.'; delete c.muun[at]; c.zen = (c.zen ?? 0) + n; if (at < WORN) state.delete(c); if (at === c.mride) delete c.mride; return ''; }
   // Soltar um item em cima de outro: subir de nível, evoluir ou alimentar o conversor.
   function use(c, a, b) {
     const s = c.muun?.[a], t = c.muun?.[b]; if (!s || !t || a < WORN || b < WORN || a === b) return 'As misturas de MUUN só valem para os que estão guardados.';
@@ -67,7 +75,7 @@ export function loadMuuns(dataDir, { items, tree }) {
   // Jewel of Life da mochila enche a durabilidade.
   function mend(c, from, to) { const j = c.items[from], t = c.muun?.[to]; if (j?.id !== LIFE || !t || !is(t.id)) return 'Use uma Jewel of Life em cima de um MUUN.'; if (t.dur >= 255) return 'Este MUUN já está inteiro.'; t.dur = 255; if (--j.dur <= 0) delete c.items[from]; state.delete(c); return ''; }
   // Clique direito: põe na primeira casa livre ou guarda.
-  function flip(c, at) { const it = c.muun?.[at]; if (!it) return 'Não há item neste lugar.'; if (at < WORN) { const p = room(c); return p < 0 ? 'O inventário de MUUN está cheio.' : move(c, at, p); } if (!is(it.id)) return isStone(it.id) ? 'Arraste a pedra para cima do MUUN.' : 'Arraste um MUUN para cima do conversor.'; const p = [0, 1].find(i => !c.muun[i]); return p === undefined ? 'As duas casas estão ocupadas.' : move(c, at, p); }
+  function flip(c, at) { const it = c.muun?.[at]; if (!it) return 'Não há item neste lugar.'; if (at < WORN) { const p = room(c); return p < 0 ? 'O inventário de MUUN está cheio.' : move(c, at, p); } if (!is(it.id)) return isStone(it.id) ? 'Arraste a pedra para cima do MUUN.' : 'Arraste um MUUN para cima do conversor.'; const hero = kind(it.id) === HERO, p = (hero ? [2] : [0, 1]).find(i => !c.muun[i]); return p === undefined ? hero ? 'A casa do herói está ocupada.' : 'As duas casas estão ocupadas.' : move(c, at, p); }
 
   // ---- desgaste e ataque
   // Cada MUUN em uso perde o dobro do dano recebido, dividido duas vezes por 400. Devolve true quando o número inteiro mudou.
@@ -86,9 +94,9 @@ export function loadMuuns(dataDir, { items, tree }) {
   const PLAIN = { 8: 1, 9: 2, 10: 3, 11: 4, 12: 5, 13: 6, 14: 7, 20: 18, 21: 19, 53: 50 }, word = (e, v) => (SAY[PLAIN[e.type] ?? e.type] ?? (x => `${e.name} ${x}`))(v) + (PLAIN[e.type] ? ' (só contra monstros)' : '');
   const when = e => e.when === 2 ? `nível ${e.a}${e.b === 'MAX' ? ' ou mais' : ' a ' + e.b}` : e.when === 3 ? `das ${e.a}h às ${e.b}h` : e.when === 4 ? e.a === 127 ? 'todos os dias' : DAYS.filter((_, i) => e.a & BITS[i]).join(', ') : e.when === 7 ? `${e.a} minutos em uso` : e.when === 1 ? 'em um mapa' : 'sempre';
   function tips(it, c) {
-    if (CONVERTER.includes(it.id)) return [['a', `Energia ${int(it.dur)} de ${FULL}`], ['s', 'Arraste MUUNs ou pedras de evolução para cima.']]; if (isStone(it.id) && it.evo !== undefined) return [['a', `Evolui ${items.defs.get(it.evo)?.name ?? '?'}`]]; const a = infos.get(it.id); if (!a) return []; const e = c && effect(it, c), l = [['s', it.lv ? `Nível ${it.lv} de ${a.Rank + 1}` : 'Evoluído']];
-    if (e) { l.push(['a', word(e, e.base)], ['s', 'Vale: ' + when(e)]); if (!dead(it) && e.how !== 3) l.push(['a', `No prazo: ${word(e, e.best)}`]); if (!dead(it) && e.how === 3) l.push(['a', `No prazo: ataca ${e.add} vezes mais rápido`]); } l.push(it.until && !dead(it) ? ['s', `Prazo até ${new Date(it.until).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`] : ['s', it.until ? 'Prazo do bônus vencido' : `Prazo do bônus: ${a.SetPeriod === 3 ? a.Duration + ' segundos' : (a.Duration ?? '?') + ' dias'}`]); return l;
+    if (CONVERTER.includes(it.id)) return [['a', `Energia ${int(it.dur)} de ${FULL}`], ['s', 'Arraste MUUNs ou pedras de evolução para cima.']]; if (isStone(it.id) && it.evo !== undefined) return [['a', `Evolui ${items.defs.get(it.evo)?.name ?? '?'}`]]; const a = infos.get(it.id); if (!a) return []; const e = c && effect(it, c), l = [...a.Type === RIDE ? [['a', 'Dá para montar: use o botão de montaria.']] : a.Type === HERO ? [['a', 'Herói: usa a casa própria.']] : [], ['s', it.lv ? `Nível ${it.lv} de ${a.Rank + 1}` : 'Evoluído']];
+    if (e) { l.push(['a', word(e, e.base)], ['s', 'Vale: ' + when(e)]); if (!dead(it) && e.how !== 3) l.push(['a', `No prazo: ${word(e, e.best)}`]); if (!dead(it) && e.how === 3) l.push(['a', `No prazo: ataca ${e.add} vezes mais rápido`]); } l.push(it.until && !dead(it) ? ['s', `Prazo até ${new Date(it.until).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`] : ['s', it.until ? 'Prazo do bônus vencido' : `Prazo do bônus: ${a.SetPeriod === 3 ? a.Duration + ' minutos' : (a.Duration ?? '?') + ' dias'}`]); return l;
   }
-  const look = c => [0, 1].map(i => c.muun?.[i]?.id ?? 0xFFFF), egg = i => EGGS.has(i);
-  return { lift, is, isStone, own, rank, next, dead, term, room, put, effect, active, tick, sum, join, move, use, mend, flip, hurt, ready, blow, offers, trade, tips, look, egg, infos, options };
+  const look = c => [0, 1, 2].map(i => i === c.mride && steed(c) ? 0xFFFF : c.muun?.[i]?.id ?? 0xFFFF), egg = i => EGGS.has(i);
+  return { lift, kind, ride, steed, price, sell, is, isStone, own, rank, next, dead, term, room, put, effect, active, tick, sum, join, move, use, mend, flip, hurt, ready, blow, offers, trade, tips, look, egg, infos, options };
 }

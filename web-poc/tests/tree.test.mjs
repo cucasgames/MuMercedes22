@@ -1,4 +1,4 @@
-// Árvores de habilidade da 3ª, da 4ª e da 5ª classe no servidor, sem navegador. Uso: node tests/tree.test.mjs [aprender,contas,todas,circulo,cartas,quinta] — com VER=1 mostra a tabela.
+// Árvores de habilidade da 3ª, da 4ª e da 5ª classe no servidor, sem navegador. Uso: node tests/tree.test.mjs [aprender,contas,todas,circulo,cartas,quinta,zerar] — com VER=1 mostra a tabela.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
 import { start } from '../server/server.mjs';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-arvores-')), s = await start({ port: 0, accountsFile: path.join(tmp, 'contas.json') }), PASS = 'senha-do-teste', wait = ms => new Promise(r => setTimeout(r, ms)), only = process.argv[2]?.split(','), K = s.skills;
@@ -73,6 +73,15 @@ const parts = {
         const ok = help || spot || d.id === 219 ? h.got.some(l => l[0] === 19) : foes[0].hp < 4e9; if (!ok) errors.push(`${d.id} ${u.name} classe ${cls}: ${h.said().join('|') || 'sem efeito'}`); if (!Number.isFinite(foes[0].hp) || Object.values(p.sum).some(v => !Number.isFinite(v))) errors.push(`${d.id} ${u.name} classe ${cls}: número inválido ${JSON.stringify(p.sum)}`); if (process.env.VER) console.log(cls, d.id, u.name, 'dano', 4e9 - foes[0].hp, JSON.stringify(p.sum));
       }
     })); assert.deepEqual(errors, []); console.log('ok', count, 'magias melhoradas lançadas');
+  },
+  // Pergaminhos Oblivion: cada um zera a sua parte, e a recusa não gasta o pergaminho.
+  async zerar() {
+    const h = await hero('Zerada', 1), { p, c } = h, had = c.tree3 ?? 0, spent = part => T.used(c, 3, part).reduce((a, k) => a + c.m3[k], 0), use = async (n, ok) => { c.items[12] = { id: id(13, n), lv: 0, dur: 1 }; h.got.length = 0; h.ws.send(Buffer.from([12, 12])); await until(() => h.said().some(t => ok.test(t)), 'resposta de ' + n + ': ' + ok); return !c.items[12]; };
+    fill3(c); s.accounts.save(); const [a, b, d] = [spent(1), spent(2), spent(3)]; assert.ok(a && b && d);
+    c.m4 = { 'x:y': 1 }; assert.equal(await use(152, /4ª classe/), false); assert.ok(T.used(c, 4).length); const four4 = c.tree4 ?? 0; assert.equal(await use(509, /voltaram/), true); assert.equal(c.tree4, four4 + 1); assert.equal(await use(509, /Não há pontos/), false);
+    p.struck = Date.now(); assert.equal(await use(153, /um minuto/), false); p.struck = 0;
+    assert.equal(await use(152, /voltaram/), true); assert.deepEqual([spent(1), spent(2), spent(3), c.tree3 - had], [0, b, d, a]); assert.equal(await use(156, /Não há pontos/), false); assert.equal(await use(157, /voltaram/), true); assert.equal(spent(2), 0); assert.equal(await use(158, /voltaram/), true); assert.equal(c.tree3 - had, a + b + d);
+    fill3(c); assert.equal(await use(159, /voltaram/), true); assert.equal(T.used(c, 3).length, 0); assert.ok(h.json('tree').length); console.log('ok zerar', a, b, d);
   },
   // Círculo da 4ª classe, os dois graus do mal e a magia que o estoura.
   async circulo() {

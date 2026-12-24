@@ -47,6 +47,8 @@ try {
   await A('settings', { signup: false, closed: true, message: 'Volto às 20h' }); assert.equal((await enter()).o.error, 'Volto às 20h'); await A('settings', { signup: false, closed: false, message: '' }); assert.equal((await game('signup', { account: 'nova2', password: PASS })).status, 403); assert.equal((await raw(s.port, 'GET', '/api/site')).o.signup, false);
   // ---- contas: busca, criação e troca de senha
   assert.equal((await A('accounts', { q: 'hero' })).l[0].name, 'nova1'); await A('create', { account: 'feita', password: PASS }); await A('create', { account: 'feita', password: PASS }, 409); await A('password', { account: 'nova1', password: 'outra-senha1' }); assert.equal((await enter()).status, 401); assert.equal(JSON.stringify(await A('account', { account: 'nova1' })).includes('hash'), false);
+  // ---- zerar a árvore de um personagem, com ele fora do jogo
+  { const a = s.accounts.data.nova1, c = a.chars[0]; Object.assign(c, { m3: { 300: 5 }, tree3: 2 }); assert.deepEqual((await A('account', { account: 'nova1' })).l[0].trees, [3]); await A('tree', { account: 'nova1', name: c.name, n: 3 }); assert.equal(c.tree3, 7); assert.deepEqual(c.m3, {}); await A('tree', { account: 'nova1', name: c.name, n: 3 }, 409); }
   // ---- cópia de segurança: abre e tem tudo
   const { name } = await A('copy'), db = new DatabaseSync(path.join(tmp, 'copias', name, 'contas.db'), { readOnly: true }); assert.equal(db.prepare('SELECT count(*) n FROM contas').get().n, 3); db.close();
   const logs = JSON.stringify(await A('logs')); for (const p of [pass, PASS, 'outra-senha1']) assert.ok(!logs.includes(p)); assert.match(logs, /bloqueou nova1 2 dias teste/);

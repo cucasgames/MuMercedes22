@@ -45,11 +45,11 @@ struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys =
 // Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
 struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
 // Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0); 3: MUUN, que fica no lugar e segue quando a pessoa se afasta (0x006E8461 e 0x006E9748).
-struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; };
+struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; bool shy = false; }; // shy: MUUN que só aparece quando ataca (0x006E81B2)
 // Caminho como no cliente original, copiado do PathSystem do servidor (0x1406C22A0): a cada 40 ms anda para o próximo de quatro pontos de uma curva que passa pelas casas e vira no máximo metade do que falta.
 struct Way { std::vector<std::array<float, 2>> at; int seg = 1, sub = 0; float x = 0, y = 0, ox = 0, oy = 0, dx = 0, dy = 1, angle = 0, was = 0; double t = 0; bool more = false, done = false; float next[2] = {}; };
 struct Actor {
-    Mount mount; Pet pets[4]; Way way; bool run = false; float tint[3] = {-1, 0, 0}; float ex = 0, ey = 0; // tint: cor do corpo com um mal (0x0160464C), que toma o lugar da luz do lugar; -1, nenhuma
+    Mount mount; Pet pets[5]; Way way; bool run = false; float tint[3] = {-1, 0, 0}; float ex = 0, ey = 0; // tint: cor do corpo com um mal (0x0160464C), que toma o lugar da luz do lugar; -1, nenhuma
     // ex, ey: o que falta para o centro da casa quando um golpe interrompe o passo
     int old = -1, was = 0; float mix = 1; // ação e quadro anteriores: o primeiro intervalo da ação nova parte da pose antiga
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
@@ -180,7 +180,7 @@ void PoseMount(const Actor& a, float (*out)[3][4]) {
 }
 // Ação da montaria pela da pessoa (0x00DDC6BD): parada 0, andando 2, correndo 3, golpe 4, choque 5, morte 7. O assento é um osso dela.
 void Ride(Actor& a, float dt, int state) {
-    Mount& r = a.mount; const Model& m = skeletons[kinds[r.kind].skeleton].model; static float bones[MAX_BONES][3][4]; if (state >= (int)m.actions.size() || m.actions[state].keys < 2) state = 0; if (state != r.action) { r.action = state; r.anim = 0; } r.anim += dt * r.rate[state];
+    Mount& r = a.mount; const Model& m = skeletons[kinds[r.kind].skeleton].model; static float bones[MAX_BONES][3][4]; if (state == 3 && r.rate[3] <= 0) state = 2; /* MUUN de montar não tem corrida própria */ if (state >= (int)m.actions.size() || m.actions[state].keys < 2) state = 0; if (state != r.action) { r.action = state; r.anim = 0; } r.anim += dt * r.rate[state];
     if (r.seat < 0) { r.at[0] = a.x; r.at[1] = a.y; r.at[2] = world::terrain.HeightAt(a.x, a.y) + r.z; return; } PoseMount(a, bones); for (int i = 0; i < 3; i++) r.at[i] = bones[r.seat][i][3]; r.at[2] += r.z;
 }
 float LootGround(const Loot& l) { return world::terrain.HeightAt(l.x, l.y) + (l.group < 6 ? 70 : 30); }
@@ -459,9 +459,10 @@ API void poc_ride(uint32_t id, int kind, const char* seat, float z, const float*
 }
 API void poc_pet(uint32_t id, int slot, int kind, int way, float keys, float plus, float speed, float high) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = way; p.keys = keys; p.plus = plus; p.speed = speed; p.high = high; it->second.pets[slot] = p; }
 API void poc_peck(uint32_t id, uint32_t to, int wide) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[1].kind < 0) return; Pet& p = it->second.pets[1]; p.prey = to; p.from = emscripten_get_now(); p.wide = wide; }
-// MUUN: casa 2 ou 3. v: deslocamento x, y, z e quadros por passo parado, brincando, andando, atacando e na habilidade.
-API void poc_muun(uint32_t id, int slot, int kind, const float* v) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = 3; std::memcpy(p.off, v, 12); std::memcpy(p.rate, v + 3, 20); it->second.pets[slot] = p; }
+// MUUN: casas 2 a 4 (a 4 é a do herói). v: deslocamento x, y, z e quadros por passo parado, brincando, andando, atacando e na habilidade.
+API void poc_muun(uint32_t id, int slot, int kind, const float* v) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = 3; p.shy = it->second.pets[slot].shy; std::memcpy(p.off, v, 12); std::memcpy(p.rate, v + 3, 20); it->second.pets[slot] = p; }
 API void poc_muhit(uint32_t id, int slot, uint32_t to) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind < 0) return; Pet& p = it->second.pets[slot]; p.prey = to; p.act = 3; p.anim = 0; }
+API void poc_muun_shy(uint32_t id, int slot, int shy) { if (auto it = actors.find(id); it != actors.end()) it->second.pets[slot].shy = shy; }
 API int poc_muun_act(uint32_t id, int slot) { auto it = actors.find(id); return it == actors.end() || it->second.pets[slot].kind < 0 ? -1 : it->second.pets[slot].act; }
 API int poc_mounted(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.mount.kind; }
 // Diz qual tipo desenha cada personagem ou monstro. poc_need devolve um tipo à vista que ainda não foi carregado.
@@ -595,7 +596,7 @@ API void poc_frame(float dt, int w, int h) {
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
-        for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); } }
+        for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && (!p.shy || p.act == 3) && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); } }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });

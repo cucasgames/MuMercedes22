@@ -736,7 +736,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 
 **Escolhido por nós.** O conversor do código do servidor é o `13,239`, mas as lojas vendem o `16,239` e a Monica pede a pedra `16,240`: aceitamos os dois e devolvemos a pedra do mesmo grupo. Ao atacar, o bicho vira para o alvo. Juntar dois itens pede confirmação. Textos em português.
 
-**Falta.** Montar nos 19 MUUNs montáveis, os 8 que transformam a pessoa, a casa do herói, os ovos antigos `13,210`, `13,220` a `13,222` e `13,350`, vender ou jogar fora um MUUN, a validade da pedra `16,510`, o brilho próprio de cada um e a tela dos modos do corvo. Nada foi comparado com o cliente original em funcionamento.
+**Feito depois (seção 63).** Montar, casa do herói, escolher qual acompanha, ovos antigos e vender. **Falta.** O brilho próprio de cada um (`muunmeshinfo.bmd`), os brilhos dos montáveis e a tela dos modos do corvo.
 
 **Mouse nas telas.** Um desenho sem função deixou de impedir o clique no botão que está atrás dele, na mesma janela, como no Flash. Uma janela continua cobrindo a de trás.
 
@@ -1529,3 +1529,30 @@ Janelas `UICommandWindow`, `UIAddStats` e `UIRankingPanelV2` da `IGC.dll`, com a
 - NOSSO: a moldura do painel é mais curta que a original, por ter menos botões; o tempo da coroa e o do interruptor aparecem os dois em segundos (o original mistura unidades); larguras de algumas colunas.
 
 Testes: `node tests/ladder.test.mjs` (regras) e `node tests/panel.mjs` (página, fotos `painel-comandos`, `painel-pontos` e `painel-ranking`).
+
+## 63. MUUN de montar, casa do herói e árvore zerada
+
+**Correção.** A seção 27.1 trocava os tipos: os montáveis são **8** (`16,231`, `232` e `326` a `331`, Type 4) e os de herói são **19** (Type 5).
+
+### MUUN
+
+| Assunto | Como ficou |
+| :--- | :--- |
+| Montar | O botão de montaria passa pela ordem do cliente: Guardião, montaria comum, MUUN principal, MUUN secundário e a pé. Modelos, tamanho, assento e ritmo lidos da classe `CMuunRide`. Não dá velocidade extra e não funciona no Chaos Castle |
+| Qual acompanha | Só um MUUN segue a pessoa: o Principal ou o Herói, escolhido no alto da janela. Os outros aparecem só quando atacam. Antes apareciam os dois |
+| Casa do herói | Só aparece para quem tem um MUUN de herói, e só ele entra nela |
+| Vender | Pegar o MUUN e soltar na loja: MUUN 500.000, pedra de evolução 200.000 (`protocol.cpp:24642`). O conversor e as Wizardry Stones do grupo 16 não se vendem |
+| Ovos antigos | `13,210`, `13,220` a `13,222` e `13,350` abrem com os prêmios de `Data/ItemBags` |
+| Prazo | O tipo 3 conta em minutos, não em segundos (`MuunSystem.cpp`). A pedra `16,510` não tem prazo no servidor |
+
+- Largar um MUUN no chão não existe no original.
+- NOSSO: a pergunta antes de vender. ESTIMADO: o MUUN montado deixa de acompanhar a pé.
+- Os heróis só saem do `LevelUpCompensation.xml`, que está desligado.
+
+### Árvore zerada
+
+- Os nove pergaminhos Oblivion funcionam: `13,152` a `13,159` zeram uma parte ou toda a árvore de mestre; `13,509`, a da 4ª classe. Regras de `protocol.cpp:15915` e `ResetMasterSkill`: não vale com menos de um minuto do ataque de outra pessoa, e a 4ª classe precisa ser zerada antes da 3ª. Recusado, o pergaminho fica.
+- **Nenhum arquivo do servidor entrega esses pergaminhos.** O outro caminho do original é o comando de GM `/mlsreset`; no lugar dele há um botão por personagem no painel do administrador.
+- NOSSO: a árvore se refaz na hora, sem voltar à escolha de personagem.
+
+Testes: `node tests/muun.test.mjs`, `node tests/tree.test.mjs zerar`, `node tests/admin.test.mjs` e `node tests/muun.mjs` (fotos `muun-montado-0`, `muun-montado-1`, `muun-heroi` e `muun-vender`).

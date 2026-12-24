@@ -13,4 +13,4 @@ export function screen({ S, file, id, z, align = 9, ready }) {
   }; return w;
 }
 // Pergunta de sim ou não na caixa original do cliente.
-export const question = (popup, title, msg, done) => call(get(popup, 'addPopup'), popup, lift({ type: 'YesNo', datas: { title, msg }, callbackFunName: 'answer', callbackMovie: { answer: d => done(get(d, 'result') === 'Yes') } }));
+export const question = (popup, title, msg, done) => call(get(popup, 'addPopup'), popup, lift({ type: 'YesNo', datas: { title, msg: msg.replace(/ *<br> */gi, '\n') }, callbackFunName: 'answer', callbackMovie: { answer: d => done(get(d, 'result') === 'Yes') } }));
