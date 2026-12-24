@@ -106,10 +106,13 @@ const HAND = ['onPress', 'onRelease', 'onReleaseOutside', 'onRollOver', 'onRollO
 
 export class Stage {
   constructor({ canvas, fetchMovie, fetchImage, fetchPicture, external = () => {}, scale = 1, fps = 24 }) {
-    Object.assign(this, { canvas, fetchMovie, fetchImage, fetchPicture, external, scale, fps, w: 1024, h: 768, dirty: true, live: new Set(), fresh: [], queue: [], timers: new Map(), nt: 0, clock: 0, last: 0, over: null, pressed: null, mouse: [-1, -1], keys: new Set(), key: 0, ascii: 0, focus: null, movies: new Map(), drag: null, listeners: { Key: new Set(), Mouse: new Set(), Stage: new Set(), Selection: new Set() }, tint: new Map(), draws: 0, hidden: null, typing: null });
+    Object.assign(this, { canvas, fetchMovie, fetchImage, fetchPicture, external, scale, fps, w: 1024, h: 768, dirty: true, live: new Set(), fresh: [], queue: [], timers: new Map(), nt: 0, clock: 0, last: 0, over: null, pressed: null, mouse: [-1, -1], keys: new Set(), key: 0, ascii: 0, focus: null, movies: new Map(), drag: null, listeners: { Key: new Set(), Mouse: new Set(), Stage: new Set(), Selection: new Set() }, tint: new Map(), draws: 0, hidden: null, typing: null, fit: 1, pan: [0, 0] }); // fit: pixels da página por unidade; pan: quanto a lupa do celular está deslocada
     vm.goto = (o, how, f) => this.go(o[CLIP], how, f); library(this);
     const root = this.root = new Clip(this, { type: 'sprite', frames: [[]], labels: new Map() }, null, null, 0, '_level0'); root.o = Object.create(CP); root.o[CLIP] = root; root.frame = 0; vm.root = root.o; this.live.add(root);
   }
+  // Fração da tela do jogo em unidades do palco.
+  px(f) { return f * this.w + (this.zoom > 1 ? (f * innerWidth + this.pan[0]) / this.fit - f * this.w : 0); }
+  py(f) { return f * this.h + (this.zoom > 1 ? (f * innerHeight + this.pan[1]) / this.fit - f * this.h : 0); }
   resize(w, h) { this.w = Math.round(w); this.h = Math.round(h); this.dirty = true; this.tell('Stage', 'onResize'); this.flush(); }
 
   // O nome vem como "frame\\main.swf"; o arquivo é o .ozg de mesmo nome. Os atlas dele são pedidos junto.

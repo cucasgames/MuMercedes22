@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mu Mercedes</title>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><title>Mu Mercedes</title>
 <style>
  html,body{margin:0;height:100%;background:#17191f;color:#e8e6df;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
  canvas{width:100%;height:100%;display:block;touch-action:none}
@@ -39,6 +39,7 @@ import { boot, CAST, CLASSES } from './client.js';
 import { typeOf } from './rules.js';
 import { hud } from './hud.js';
 import { post, screens } from './screens.js';
+import { touch } from './touch.js';
 const $ = i => document.getElementById(i), c = $('tela'), q = new URLSearchParams(location.search);
 // Tela de carregamento do cliente (0x00F9D720): seis pedaços de 1280x735 e a faixa com a barra. As imagens chegam enquanto a barra já anda.
 let shown = 0, title = 'MU Online';
@@ -56,15 +57,20 @@ const music = new Audio('/assets/Music/login_theme.mp3'); music.preload = 'none'
 const sound = () => { $('som').hidden = !scene; $('som').textContent = quiet ? 'Som desligado' : 'Som ligado'; if (quiet || !scene) music.pause(); else music.play().catch(() => {}); };
 $('som').onclick = () => { quiet = !quiet; localStorage.setItem('som', quiet ? 0 : 1); sound(); }; addEventListener('pointerdown', e => { if (scene && e.target !== $('som')) sound(); });
 
+// Celular e tablet: começa com 1,5 ponto por pixel e sem suavizar as bordas; se o jogo engasga, a imagem 3D perde nitidez até ficar leve. NOSSO.
+const finger = matchMedia('(pointer:coarse)').matches, light = window.leveza = { q: 1, cap: 1, slow: 0, fast: 0, on: finger, tune(fps) {
+  if (!light.on || document.hidden) return; light.slow = fps < 27 ? light.slow + 1 : 0; light.fast = fps > 50 ? light.fast + 1 : 0;
+  if (light.slow >= 4 && light.q > .5) { if (light.up) light.cap = light.q - .125; light.q -= .125; light.slow = 0; light.up = false; } else if (light.fast >= 20 && light.q < light.cap) { light.q += .125; light.fast = 0; light.up = true; }
+} };
 function draw(m, cli, extra) {
   let last = performance.now(), frames = 0, mark = last, worst = 0, cpu = 0;
   const MB = b => (b / 1048576).toFixed(1) + ' MB', s = i => m._poc_stat(i);
   (function loop(now = performance.now()) {
     const dt = now - last; last = now; worst = Math.max(worst, dt); frames++;
-    const r = Math.min(2, devicePixelRatio), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const r = Math.min(finger ? 1.5 : 2, devicePixelRatio) * light.q, w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const t = performance.now(); m._poc_frame(Math.min(.1, Math.max(0, dt / 1000)), w, h); extra(now); cpu += performance.now() - t;
     if (now - mark > 500) {
-      const fps = frames * 1000 / (now - mark); window.medida = { fps, worst, cpu: cpu / frames };
+      const fps = frames * 1000 / (now - mark); window.medida = { fps, worst, cpu: cpu / frames }; if (m._poc_stat(7) && $('espera').hidden) light.tune(fps);
       if (!$('hud').hidden) $('dados').textContent = `FPS ${fps.toFixed(0)}  pior quadro ${worst.toFixed(1)} ms\nCPU ${(cpu / frames).toFixed(2)} ms  poses ${s(0).toFixed(2)} ms\nPersonagens ${s(3)}  objetos ${m._world_visible()}  triângulos ${s(2)}  chamadas ${s(1)}\nMemória WASM ${MB(s(4))} (em uso ${MB(s(5))})\nGPU estimada ${MB(s(6))}\nRede ${s(7) ? 'ligada' : 'desligada'}  ida e volta ${s(8).toFixed(1)} ms\nPosição ${s(9).toFixed(1)}, ${s(10).toFixed(1)}  jogadores ${s(11)}` + (cli.info.missing.length ? `\nTexturas ausentes: ${cli.info.missing}` : '');
       mark = now; frames = 0; worst = 0; cpu = 0;
     }
@@ -76,10 +82,15 @@ try {
   const cli = window.cli = await boot(c, visit ? CAST : [], visit || 95, paint), m = cli.m; let ui, playing = false, drag = null, held = false;
   // HUD por cima do jogo. As telas do cliente são de 1024x768: em janela menor o conjunto encolhe por igual.
   const long = n => !!n?.char?.multiline && n.h > 40; // campo de várias linhas
-  let H = null, over = false, pointer = null; const J = $('jogo'), field = $('escrita'), at = e => [e.clientX / H.S.fit, e.clientY / H.S.fit], active = () => playing && H?.on;
+  let H = null, over = false, pointer = null; const J = $('jogo'), field = $('escrita'), at = e => lens.at(e.clientX, e.clientY), active = () => playing && H?.on;
+  // Lupa das janelas, para telas pequenas: dois dedos aumentam e arrastam. As janelas são redesenhadas no tamanho novo, com letras nítidas.
+  let shift = 0; const lens = { zoom: 1, x: 0, y: 0, still: true, at: (x, y) => [(x + lens.x) / H.S.fit, (y + shift + lens.y) / H.S.fit],
+    put() { const w = innerWidth, h = innerHeight, z = lens.zoom; lens.x = Math.max(0, Math.min(w * (z - 1), lens.x)); lens.y = Math.max(0, Math.min(h * (z - 1), lens.y)); H.S.zoom = z; H.S.pan = [lens.x, lens.y]; Object.assign(J.style, z > 1 ? { width: w * z + 'px', height: h * z + 'px', transform: `translate(${-lens.x}px,${-lens.y}px)` } : { width: '', height: '', transform: '' }); H.S.fit = Math.min(1, w / 1024, h / 600) * z; if (!field.hidden) H.S.typing(H.S.focus); },
+    pinch(k, x0, y0, x, y) { lens.still = false; const old = lens.zoom; lens.zoom = Math.max(1, Math.min(2.5, old * k)); const f = lens.zoom / old; lens.x = (lens.x + x0) * f - x; lens.y = (lens.y + y0) * f - y; lens.put(); },
+    settle() { if (lens.zoom < 1.08) lens.zoom = 1; lens.still = true; lens.put(); place(); }, set(z) { lens.zoom = z; lens.settle(); } };
   const place = () => {
-    const w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio), S = H.S, k = Math.min(1, w / 1024, h / 600); if (S.fit === k && S.w === Math.round(w / k) && S.h === Math.round(h / k) && S.scale === r * k) return;
-    S.fit = k; S.scale = r * k; J.width = Math.round(w * r); J.height = Math.round(h * r); S.resize(w / k, h / k); if (!field.hidden) S.typing(S.focus);
+    const w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio), S = H.S, z = lens.zoom, k = Math.min(1, w / 1024, h / 600), sharp = z > 1 ? Math.min(r, 1.5) * z : r; if (!lens.still) return; if (S.fit === k * z && S.w === Math.round(w / k) && S.h === Math.round(h / k) && S.scale === sharp * k) return;
+    lens.put(); S.scale = sharp * k; J.width = Math.round(w * sharp); J.height = Math.round(h * sharp); S.resize(w / k, h / k); if (!field.hidden) S.typing(S.focus);
   };
   draw(m, cli, now => { if (!active()) return; place(); H.frame(now, pointer && !over ? [pointer[0] / innerWidth, pointer[1] / innerHeight] : null); });
   const openHud = () => (window.telas ??= (async () => {
@@ -87,12 +98,14 @@ try {
     // Digitar usa um campo de verdade sobre o campo desenhado: acentos e teclado do celular funcionam.
     S.typing = n => {
       field.hidden = !n; S.hidden = n; S.dirty = true; if (!n) return field.blur(); const b = n.bounds(n.world(), null), k = S.fit;
-      Object.assign(field.style, { left: b[0] * k + 'px', top: b[1] * k + 'px', width: (b[2] - b[0]) * k + 'px', height: (b[3] - b[1]) * k + 'px', fontSize: n.fmt.size * (b[3] - b[1]) / n.h * k + 'px', color: '#fff', lineHeight: long(n) ? '1.2' : (b[3] - b[1]) * k + 'px', whiteSpace: long(n) ? 'pre-wrap' : 'nowrap', overflowY: long(n) ? 'auto' : 'hidden' });
-      field.maxLength = n.o.maxChars > 0 ? n.o.maxChars : 60; field.value = n.plain; field.focus();
+      Object.assign(field.style, { left: b[0] * k - lens.x + 'px', top: b[1] * k - lens.y - shift + 'px', width: (b[2] - b[0]) * k + 'px', height: (b[3] - b[1]) * k + 'px', fontSize: n.fmt.size * (b[3] - b[1]) / n.h * k + 'px', color: '#fff', lineHeight: long(n) ? '1.2' : (b[3] - b[1]) * k + 'px', whiteSpace: long(n) ? 'pre-wrap' : 'nowrap', overflowY: long(n) ? 'auto' : 'hidden' });
+      field.maxLength = n.o.maxChars > 0 ? n.o.maxChars : 60; if (document.activeElement !== field) field.value = n.plain; field.focus({ preventScroll: true });
     };
     field.oninput = () => { if (!long(S.focus) && field.value.includes('\n')) field.value = field.value.replace(/\n/g, ' '); S.type(field.value); };
     return H;
   })().catch(e => { window.telas = null; throw e; }));
+  // Teclado do celular: ele cobre a parte de baixo; o HUD sobe o bastante para o campo aparecer.
+  visualViewport?.addEventListener('resize', () => { if (!H || !finger) return; shift = 0; if (!field.hidden && H.S.focus) { const b = H.S.focus.bounds(H.S.focus.world(), null), low = b[3] * H.S.fit - lens.y; shift = Math.max(0, Math.round(low - visualViewport.height + 12)); if (innerHeight - visualViewport.height < 80) shift = 0; H.S.typing(H.S.focus); } J.style.top = -shift + 'px'; });
   const key = (e, down) => {
     if (!active() || e.isComposing || (e.target !== field && e.target.closest?.('input,select,button'))) return; if (e.target === field && long(H.S.focus) && ['Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; if (e.target === field && !['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     if (e.key === 'Alt') { e.preventDefault(); if (down && !e.repeat) H.drops.toggle(); return; } // mostra ou esconde os nomes dos itens no chão
@@ -105,7 +118,9 @@ try {
   $('colisao').onchange = () => m._world_show_wall($('colisao').checked ? 1 : 0);
   const free = () => playing || visit;
   c.oncontextmenu = e => e.preventDefault();
-  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.held && H.bag.outside(m._poc_tile(e.clientX / c.clientWidth, e.clientY / c.clientHeight))) return; if (e.button === 2 && e.shiftKey && active() && H.halls.use()) return; if (e.button === 2 && active()) { spell = [e.clientX, e.clientY]; cast(); casting = setInterval(cast, 120); c.setPointerCapture(e.pointerId); } else if (e.button) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); e.preventDefault(); } else { const fx = e.clientX / c.clientWidth, fy = e.clientY / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0, thing = active() && !(type >= 256) ? m._poc_loot_pick(fx, fy) : 0; if (thing) H.pick(thing); else if (H?.npc(type)) H.talk(id); else if (type >= 256) m._poc_attack(id); else if (id && active() && H.crowd.choose(id)); else if (id && active() && H.crowd.hostile(id, e.ctrlKey)) m._poc_attack(id); else if (active() && H.mines.click(m._poc_tile(fx, fy))); else { m._poc_click(fx * 2 - 1, 1 - fy * 2); if (active()) { walking = [e.clientX, e.clientY]; clearInterval(marching); marching = setInterval(march, 240); c.setPointerCapture(e.pointerId); } } } }; // NPC: conversa; monstro: ataca; item: pega; chão: anda
+  // Botão esquerdo, ou toque, no mundo. NPC: conversa; monstro: ataca; item: pega; chão: anda. Devolve true quando anda.
+  const world = (x, y, ctrl) => { const fx = x / c.clientWidth, fy = y / c.clientHeight, id = active() ? m._poc_pick(fx, fy) : 0, type = id ? m._poc_type_of(id) : 0, thing = active() && !(type >= 256) ? m._poc_loot_pick(fx, fy) : 0; if (thing) H.pick(thing); else if (H?.npc(type)) H.talk(id); else if (type >= 256) m._poc_attack(id); else if (id && active() && H.crowd.choose(id)); else if (id && active() && H.crowd.hostile(id, ctrl)) m._poc_attack(id); else if (active() && H.mines.click(m._poc_tile(fx, fy))); else { m._poc_click(fx * 2 - 1, 1 - fy * 2); return true; } return false; };
+  c.onpointerdown = e => { if (!free()) return; if (active() && H.S.down(...at(e), e.button === 2 ? 1 : 0)) { e.preventDefault(); held = true; c.setPointerCapture(e.pointerId); return; } if (active() && H.bag.held && H.bag.outside(m._poc_tile(e.clientX / c.clientWidth, e.clientY / c.clientHeight))) return; if (e.button === 2 && e.shiftKey && active() && H.halls.use()) return; if (e.button === 2 && active()) { spell = [e.clientX, e.clientY]; cast(); casting = setInterval(cast, 120); c.setPointerCapture(e.pointerId); } else if (e.button) { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); e.preventDefault(); } else if (world(e.clientX, e.clientY, e.ctrlKey) && active()) { walking = [e.clientX, e.clientY]; clearInterval(marching); marching = setInterval(march, 240); c.setPointerCapture(e.pointerId); } };
   // Botão esquerdo segurado no chão: continua andando na direção do ponteiro. O ritmo, seis passos de 40 ms, é ESTIMADO.
   let walking = null, marching = 0; const rest = () => { walking = null; clearInterval(marching); }, march = () => { if (!walking || !active()) return rest(); if (!H.S.over) m._poc_click(walking[0] / c.clientWidth * 2 - 1, 1 - walking[1] / c.clientHeight * 2); };
   for (const t of ['pointercancel', 'lostpointercapture']) c.addEventListener(t, rest); addEventListener('blur', rest);
@@ -114,6 +129,9 @@ try {
   c.onpointermove = e => { if (walking) walking = [e.clientX, e.clientY]; if (spell) spell = [e.clientX, e.clientY]; pointer = [e.clientX, e.clientY]; if (active() && !drag) { over = H.S.move(...at(e)); c.style.cursor = H.S.over ? 'pointer' : ''; if (held) return; } if (drag) { m._poc_camera((drag[0] - e.clientX) * .008, (e.clientY - drag[1]) * .006, 1); drag = [e.clientX, e.clientY]; } };
   c.onpointerup = e => { if (held && H) H.S.up(...at(e), e.button === 2 ? 1 : 0); held = false; drag = spell = null; clearInterval(casting); if (e.button === 0) rest(); }; c.onpointerleave = () => { pointer = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey && active() && H.halls.turn(Math.sign(e.deltaY || e.deltaX))) return; if (active() && H.S.wheel(...at(e), -Math.sign(e.deltaY) * 3)) return; if (free()) m._poc_camera(0, 0, Math.exp(e.deltaY * .001)); }, { passive: false });
+  let fingered = finger; addEventListener('pointerdown', e => { if (e.pointerType === 'touch') fingered = true; }, true);
+  if (!visit) window.toque = touch({ cli, canvas: c, lens, hud: () => H, active: () => active() && fingered, walk: (x, y) => m._poc_click(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2),
+    tap(what, x, y) { if (what === 'end') return rest(); if (what === 'move') { if (walking) walking = [x, y]; return; } if (world(x, y, false)) { walking = [x, y]; clearInterval(marching); marching = setInterval(march, 240); } } });
   setInterval(() => m._poc_ping(), 1000);
 
   // Os figurantes da medição usam as 16 classes, que o jogo só baixa quando aparecem.

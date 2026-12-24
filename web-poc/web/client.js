@@ -40,6 +40,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
 
   const m = await criarCliente();
   const tInit = performance.now();
+  m._poc_smooth(matchMedia('(pointer:coarse)').matches ? 0 : 1);
   if (!m.ccall('poc_init', 'number', ['string'], ['#' + canvas.id])) throw new Error('WebGL2 indisponível');
   const withBytes = (buf, f) => { const u = new Uint8Array(buf), p = m._malloc(u.length); m.HEAPU8.set(u, p); try { return f(p, u.length); } finally { m._free(p); } };
 

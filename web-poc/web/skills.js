@@ -83,10 +83,12 @@ export function skills({ cli, S, page, system }) {
       const c = Object.assign(document.createElement('canvas'), { width: W, height: H, title: '' }), g = c.getContext('2d'), draw = on => { g.globalAlpha = 1; g.drawImage(art[on ? 2 : 1], 0, 0, W, H, 0, 0, W, H); g.globalAlpha = k.ok ? 1 : .35; g.drawImage(art[0], k.icon % 25 * 20, Math.floor(k.icon / 25) * 28, 20, 28, 6, 5, 20, 28); };
       draw(k.id === chosen); c.onpointerenter = () => { hover = k.id; draw(true); const r = c.getBoundingClientRect(); say(k, r.left, r.top); }; c.onpointerleave = () => { hover = 0; draw(k.id === chosen); say(null); }; c.onclick = () => { choose(k.id); close(); }; return c;
     }));
-    const b = node.bounds(node.world(), null), f = S.fit; box.hidden = false; Object.assign(box.style, { width: Math.min(8, list.length) * W + 'px', transform: `scale(${f})`, left: Math.max(4, (b[0] + b[2]) / 2 * f - Math.min(8, list.length) * W * f / 2) + 'px', bottom: innerHeight - b[1] * f + 6 + 'px' });
+    const b = node.bounds(node.world(), null), f = S.fit; box.hidden = false; Object.assign(box.style, { width: Math.min(8, list.length) * W + 'px', transform: `scale(${f})`, left: Math.max(4, (b[0] + b[2]) / 2 * f - S.pan[0] - Math.min(8, list.length) * W * f / 2) + 'px', bottom: innerHeight + S.pan[1] - b[1] * f + 6 + 'px' });
   }
 
   return {
+    // Ícone solto de uma magia, para os botões do celular.
+    async ready() { art ??= await Promise.all(['newui_skill00', 'newui_skillbox', 'newui_skillbox2'].map(picture)); }, icon(n) { const k = byId(n), c = Object.assign(document.createElement('canvas'), { width: 40, height: 56 }), g = c.getContext('2d'); g.globalAlpha = k.ok ? 1 : .35; g.drawImage(art[0], k.icon % 25 * 20, Math.floor(k.icon / 25) * 28, 20, 28, 0, 0, 40, 56); return c; },
     get list() { return list; }, get chosen() { return byId(chosen); }, get spells() { return spells; }, choose, register, toggle, refresh, get open() { return !box.hidden; },
     // Resposta de "enter" e mensagem 20. Magias novas entram nas casas vazias: escolha nossa, para a barra não começar vazia.
     show(l, s) {
@@ -107,7 +109,7 @@ export function skills({ cli, S, page, system }) {
     press(code) { const i = DIGITS.indexOf(code); if (i < 0 || !hover) return false; register(i, hover); return true; },
     external(key, cmd, arg) {
       if (key !== 'main') return false; if (cmd === 'onOpenSkillWindow') { toggle(); return true; } if (cmd === 'onSelectSkill') { const n = get(arg, 'skill'); if (!hover && byId(n)) { choose(n); close(); } return true; }
-      if (cmd === 'onSkillTooltip') { say(byId(get(arg, 'skill')), get(arg, 'x') * S.fit, get(arg, 'y') * S.fit); return true; } if (cmd === 'offSkillTooltip') { say(null); return true; } return cmd === 'onLoadSkillSlot';
+      if (cmd === 'onSkillTooltip') { say(byId(get(arg, 'skill')), get(arg, 'x') * S.fit - S.pan[0], get(arg, 'y') * S.fit - S.pan[1]); return true; } if (cmd === 'offSkillTooltip') { say(null); return true; } return cmd === 'onLoadSkillSlot';
     },
   };
 }

@@ -407,9 +407,11 @@ GLuint Texture(int w, int h, const void* px, bool mip) {
 }
 } // namespace
 
+static bool smooth = true; // serrilhado suavizado; o celular desliga antes de começar
+API void poc_smooth(int on) { smooth = on; }
 API int poc_init(const char* canvas) {
     EmscriptenWebGLContextAttributes at; emscripten_webgl_init_context_attributes(&at);
-    at.majorVersion = 2; at.antialias = true; at.alpha = false; at.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
+    at.majorVersion = 2; at.antialias = smooth; at.alpha = false; at.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
     auto ctx = emscripten_webgl_create_context(canvas, &at); if (ctx <= 0) return 0;
     emscripten_webgl_make_context_current(ctx);
     progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init() || !cloth::Init()) return 0;

@@ -31,7 +31,7 @@ export function loot({ cli, S, send, cls }) {
       let p = m._poc_loots() >> 3; const n = m.HEAPF64[p++];
       for (let i = 0; i < n; i++, p += 3) {
         const [key, fx, fy] = m.HEAPF64.subarray(p, p + 3), t = list.get(key); if (!t?.mc || get(t.mc, '_initData') !== undefined) continue;
-        const x = Math.round(fx * S.w), y = Math.round(fy * S.h), on = fx > -.5 && (names || key === over); if (on !== t.on) set(t.mc, '_visible', t.on = on);
+        const x = Math.round(S.px(fx)), y = Math.round(S.py(fy)), on = fx > -.5 && (names || key === over); if (on !== t.on) set(t.mc, '_visible', t.on = on);
         if (on && x !== t.px) set(t.mc, '_x', t.px = x); if (on && y !== t.py) set(t.mc, '_y', t.py = y);
       }
     },
