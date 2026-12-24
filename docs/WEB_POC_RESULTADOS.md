@@ -807,7 +807,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 - Doppelganger: a contagem de golpes que empurram não foi confirmada, e o Ice Walker fora do caminho não conta como passagem.
 - Illusion Temple: troca de aparência, moeda e ranking do evento, e o ajuste de pontos da Elfa de energia.
 - Contribuição de Gens nos dois eventos: etapa 9.
-- Ligados no servidor, mas ainda não portados: Crywolf, Acheron Guardian, Arca Battle, Labirinto, chefe em grupo, God of Darkness, Ferea, Nixies, Evolution Monster, Tormented Square, Chaos Castle Survival e os minijogos.
+- Ligados no servidor, mas ainda não portados: Crywolf, Acheron Guardian, Arca Battle, Labirinto, chefe em grupo, God of Darkness, Ferea, Nixies, Evolution Monster, Tormented Square, Chaos Castle Survival e os minijogos. (Situação da época: todos foram portados depois, menos os minijogos.)
 
 Nada foi comparado com o cliente original em funcionamento.
 
@@ -1108,7 +1108,7 @@ O teste do cerco falhava só em alguns dias da semana, conforme quanto precisava
 
 ## 41. Tormented Square (Batalha)
 
-Arquivos: `server/tormented.mjs` e `web/tormented.js`. Telas: `OrdealSquareBattleEnter`, `OrdealSquareBattleCnt`, `OrdealSquareScore` e `OrdealSquareResult`. Fonte: `DevilSquareNormal.cpp`. Números: `Events/Tormented Square Battle/TormentedSquare_Battle.xml`, `TormentedSquare_Battle_Monsters.xml` e `BattleCore.xml`. Este é o Tormented Square de quatro praças por faixa de nível (mapas 103 a 106). O torneio de duplas por dia do mês (`DevilSquareFinal.cpp`, mapa 102) é a próxima parte.
+Arquivos: `server/tormented.mjs` e `web/tormented.js`. Telas: `OrdealSquareBattleEnter`, `OrdealSquareBattleCnt`, `OrdealSquareScore` e `OrdealSquareResult`. Fonte: `DevilSquareNormal.cpp`. Números: `Events/Tormented Square Battle/TormentedSquare_Battle.xml`, `TormentedSquare_Battle_Monsters.xml` e `BattleCore.xml`. Este é o Tormented Square de quatro praças por faixa de nível (mapas 103 a 106). O torneio de duplas por dia do mês (`DevilSquareFinal.cpp`, mapa 102) está na seção 54.
 
 - **Entrada:** por Levine (NPC 695), no Mercado de Loren. No servidor, Levine abre a janela 0x34; no cliente, a janela 0x34 é `OrdealSquareBattleEnter` (`0x0104D74A`). Há quatro praças: 220–400, 401–500, 501–650 e de 651 até o nível máximo.
   - A entrada abre `StartIn` (5) minutos antes de cada horário (6:14 e 22:30) e fecha 5 segundos antes.
@@ -1366,3 +1366,32 @@ Fontes: `MuHelperPlus.cpp`, `HuntAreas` do `MuHelper.xml` e a tela `AutomaticMac
 Testes das seções 48 a 53: `tests/hunt.test.mjs` e `node tests/hunt.mjs` (aceita o nome da parte; fotos `registro-*`, `pontos-de-caca`, `banco-*`, `recompra` e `helper-plus`).
 
 **Corrigido no motor:** `attachMovie` não diferencia mais maiúsculas nos nomes das peças, como o Flash. Sem isso as linhas da recompra não apareciam.
+
+## 54. Torneio do Tormented Square
+
+Arquivos: `server/cups.mjs`, `server/tourney.mjs` e `web/cups.js`. Fontes: `DevilSquareFinal.cpp`, `protocol.cpp`, `Events/Tormented Square` e `BattleCore.xml`. Quem atende é Mait (643), no Mercado de Loren.
+
+- Duplas, no mapa 102. Eliminatória nos dias 17 a 20, semifinal em 21 e 22, final em 23. Horários: 17:30, 19:00, 20:30, 22:00 e 23:30; a final é só às 22:00.
+- Quem lidera o grupo pede a entrada e as duas pessoas confirmam em 30 segundos. São precisas duas duplas.
+- 15 rodadas de 2 minutos. No fim de cada uma, cada pessoa ainda na praça rende 3.000 × o número da rodada.
+- Passam 4 duplas da eliminatória e 2 da semifinal. Quem passou não troca de dupla.
+- Caixas 14,258, 14,259 e 14,260 por fase e a Badge of Hardships (13,277) para a dupla campeã. O que ficou na mochila vai ao baú de Gremory.
+
+## 55. Chaos Castle: Survival
+
+Arquivo: `server/survival.mjs`. Fontes: `ChaosCastleFinal.cpp`, `protocol.cpp` e `Events/ChaosCastle_Survival`. O chão que cai e a explosão dos monstros são os mesmos do Chaos Castle comum (`floor`, em `server/events.mjs`).
+
+- Todos contra todos, no mapa 97, a partir do nível 280 e sem ingresso. Eliminatória nos dias 16 a 18 e semifinal em 19 e 20, de hora em hora; final no dia 21, às 8:00.
+- Até 70 pessoas; o castelo é completado com monstros até 100. A batalha dura 10 minutos.
+- Um ponto por monstro e dois por pessoa vencida. Quem vence soma mais 3. A pontuação acumula na fase.
+- Passam os 20 primeiros da eliminatória e os 10 primeiros da semifinal.
+- Seis monstros levam a caixa da fase (14,254, 14,256 e 14,257). A vitória dá outra caixa; na final, a Conqueror's Badge (13,276).
+- Não se entra com montaria, anel de transformação, duelo, guerra de guildas ou fora da lei. Quem está em grupo sai dele.
+
+**NOSSO, nas seções 54 e 55:** as procedures do banco que guardam as listas vieram vazias. As listas ficam em `torneios.json`, ao lado das contas, e as vagas seguem os textos do cliente. Também são nossos o relógio de espera e o resumo dos 24 horários.
+
+**Falta:** o Hall da Fama do cliente é uma página de internet e só mostra um aviso. O campeonato do Illusion Temple (`Events/IllusionTemple_League`), segundo botão de Mait, não foi portado.
+
+**Ainda não conferido:** partida com muitas pessoas de verdade. Os testes usam até quatro.
+
+Testes: `node tests/cups.test.mjs` e `node tests/cups.mjs [torneio|survival]` (fotos `torneio*` e `survival-*`). Atalhos: `/evento torneio 1`, `2` ou `3` e `/evento survival 1`, `2` ou `3` (a fase).

@@ -820,6 +820,15 @@ Observado nos arquivos GFx do cliente, ao executá-los na versão web:
 - Estados dos prêmios: 0 recebido, 1 pode receber, 2 desligado, 3 falta nível. Cabem 6 missões por página. O botão do Passe Especial começa escondido.
 - A tecla que abre a tela não foi localizada.
 
+### Torneios de Mait (`EventInfo`, `OrdealSquareEnterMenu`, `StrongestMatch*`): `unpacked_main.exe`, base Part 1-1
+
+- `0x01498D11`: o clique no NPC 643 (`0x283`, Mait) abre `EventInfo` (gerente `+0x188`) com `0x008BF86D(5)` e depois `SetSelectMatch(3)` (`0x008BFA73`).
+- Estados (`MATCH_INFO_STATE_*`): -1 nenhum, 0 fora, 1 pedir prêmio, 2 líder, 3 membro, 4 lista de prêmios, 5 escolher torneio. Os estados 2 e 3 ligam o relógio de 30 segundos (`0x008BF8DA`).
+- Criação das telas: `EventInfo` em `0x00813753` (alinhamento 0), `StrongestMatchMenu` em `0x0081182B`, `StrongestMatchRank` em `0x008118AD` e `StrongestMatchResult` em `0x00811932` (alinhamento 9). `OrdealSquareEnterMenu` fica em `+0x1B0` (nome usado em `0x00811E62`).
+- Pacotes do menu: `AF:03` (Survival) e `DB:00` (Tormented Square). No Survival, `AF:05` entra e `AF:07` pede a classificação (tipo 1 eliminatória, 2 semifinal).
+- Textos do pedido de entrada em dupla: `0x008C08AE` a `0x008C0E46` (4399 a 4405 e 4413). Recusas de `AF:05`: a partir de `0x01036225` (4041 a 4045, 4056 e 4065 a 4069).
+- Contagens do Survival (`0x92`, tipos `0x16` a `0x19`): `0x0071DBC0` (textos 824, 4052, 826 e 827).
+
 ### `MUDefines` nas telas GFx
 
 A classe `Common.Global.MUDefines` vem copiada em 37 arquivos `.ozg`, com 311 a 424 constantes, e cada cópia só se registra se a classe ainda não existe. Alguns valores também mudam entre versões (`MACRO_MAIN_ARRAY_MAX` 34 ou 36; `SKILL_TREE_4TH_LINK_STATE_NONE` 5 ou 7; `MYQUEST_INFO_TYPE_JOB_CHANGE` 1 ou 2). Quem reunir as telas num único `_global` precisa tratar a ordem de carga.

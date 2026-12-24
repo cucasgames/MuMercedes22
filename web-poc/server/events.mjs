@@ -8,7 +8,7 @@ import { EV } from './missions.mjs';
 import { DG, loadDouble, LUGARD } from './double.mjs';
 import { IT as TEMPLE, loadTemple } from './temple.mjs';
 import { PASS as EXTRA, TOGETHER, loadTogether } from './together.mjs';
-import { loadTormented } from './tormented.mjs';
+import { loadTormented } from './tormented.mjs'; import { loadCups } from './cups.mjs';
 import { M, tally } from './season.mjs';
 const int = Math.trunc, rand = n => Math.floor(Math.random() * n), id = (g, i) => g * 512 + i, SEC = 1000, MIN = 60 * SEC;
 const attrs = t => { const o = Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2].trim()])); for (const k in o) if (/^-?\d+(\.\d+)?$/.test(o[k])) o[k] = +o[k]; return o; };
@@ -136,9 +136,20 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   }
 
   // ---- Chaos Castle
+  // O chão do castelo, igual no Chaos Castle e no Survival: buracos, beiradas que caem conforme restam menos de pé e a explosão dos monstros.
+  function floor(r) {
+    let ring = 0; const all = [CC_ALL], foes = () => r.z.mobs.list.filter(m => m.foe && !m.dead), pit = e => r.z.world.attr(e.x, e.y) & 8; r.area(CC_PITS, 8, true); r.area(all, 1, true);
+    const shrink = to => { while (ring < to) { const l = CC_RINGS[ring++], [a, b, c, d] = CC_SAFE[ring], pull = e => { if (!l.some(q => inside(e.x, e.y, q))) return; let x = Math.min(c, Math.max(a, e.x)), y = Math.min(d, Math.max(b, e.y)); if (r.z.world.attr(x, y) & 8) [x, y] = r.z.mobs.free(a, b, c - a, d - b) ?? [x, y]; h.shove(e, x, y); }; for (const e of r.living()) pull(e.p); foes().forEach(pull); r.area(l, 8, true); h.sweep(r.z, o => !inside(o.x, o.y, [a, b, c, d])); r.tell('O chão do castelo está desabando!'); } };
+    // Metade dos monstros explode ao morrer e lança quem está perto; quem cai em um buraco morre.
+    const blast = m => { for (const { p } of r.living()) { const dx = p.x - m.x, dy = p.y - m.y, d = int(Math.hypot(dx, dy)); if (Math.abs(dx) > 3 || Math.abs(dy) > 3 || d > 3) continue; const [lo, hi] = BLOW[d]; let x = p.x, y = p.y, fell = false;
+      for (let i = 0; i < 5; i++) { const sign = v => v ? Math.sign(v) : rand(2) ? 1 : -1; let far = [lo + rand(hi - lo + 1), lo + rand(hi - lo + 1)]; far[rand(2)] = Math.max(0, lo - rand(2)); const X = p.x + sign(dx) * far[0], Y = p.y + sign(dy) * far[1], a = r.z.world.attr(X, Y); if (a & 6) continue; x = X; y = Y; fell = !!(a & 8); break; }
+      h.hurt(p, BLOW_DMG[d], m); if (p.dead) continue; if (x !== p.x || y !== p.y) h.shove(p, x, y); if (fell) h.later(400, () => { if (players.has(p.id) && !p.dead && p.zone === r.z) h.slay(p, 'Você foi lançado para fora do castelo.'); }); } };
+    const fall = () => { for (const e of r.living()) if (pit(e.p)) h.slay(e.p, 'Você caiu do castelo.'); for (const m of foes()) if (pit(m)) h.vanish(r.z, m); };
+    return { all, foes, pit, shrink, blast, fall };
+  }
   function chaosCastle(lv, start) {
-    const list = mobs(chaos.get(lv).body), r = room(CC, lv, one(chaos.get(lv).body, 'Monster').MapNumber, start, list.map(m => m.n)), N = lv + 1; let ring = 0, second = 0, warned = false; const carry = new Map();
-    const foes = () => r.z.mobs.list.filter(m => m.foe && !m.dead), pit = e => r.z.world.attr(e.x, e.y) & 8; r.area(CC_PITS, 8, true); r.area([CC_ALL], 1, true);
+    const list = mobs(chaos.get(lv).body), r = room(CC, lv, one(chaos.get(lv).body, 'Monster').MapNumber, start, list.map(m => m.n)), N = lv + 1; let second = 0, warned = false; const carry = new Map();
+    const { foes, shrink, blast, fall } = floor(r);
     const crowd = () => { for (const q of list.slice(0, 100 - r.people.size)) { const w = r.z.world.attr(q.x, q.y) & 8 ? r.z.mobs.free(25, 77, 17, 29) : [q.x, q.y]; if (w) r.add(q.n, ...w, q.dir === 0 ? -1 : q.dir, q.dist, { once: true }); } const l = foes().sort(() => Math.random() - .5); CC_JEWELS[lv].forEach((n, i) => { for (let k = 0; k < n; k++) carry.set(l.pop(), id(14, 13 + i)); }); };
     const goal = () => r.send({ k: 'goal', text: 'Restam no castelo', now: r.living().length + (r.phase === 'play' ? foes().length : 0), of: null }); r.goal = goal;
     const finish = win => {
@@ -146,20 +157,14 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
       for (const e of r.living()) grade(e, e === win);
     };
     const grade = (e, won) => { h.mission(e.p, EV.ccWin); /* conta também para quem perde, como em ChaosCastle.cpp:1734 */ const exp = e.kills * CC_EXP[lv][1] + e.beaten * CC_EXP[lv][0]; pay(e.p, exp, 0); const got = won ? prize(e.p, `Event_ChaosCastle(${N})_Reward`) : []; result(r, e.p, 'Chaos Castle ' + N, [won ? 'Vitória! Os espíritos dos guardas foram libertos.' : 'Você não completou a missão. Tente de novo.', `Monstros vencidos: ${e.kills}`, `Pessoas vencidas: ${e.beaten}`, `Experiência: ${exp.toLocaleString('pt-BR')}`, ...got.map(g => 'Prêmio: ' + g)]); };
-    // O chão das beiradas cai conforme restam menos de pé: quem está em cima é puxado para dentro.
-    const shrink = to => { while (ring < to) { const l = CC_RINGS[ring++], [a, b, c, d] = CC_SAFE[ring], pull = e => { if (!l.some(q => inside(e.x, e.y, q))) return; let x = Math.min(c, Math.max(a, e.x)), y = Math.min(d, Math.max(b, e.y)); if (r.z.world.attr(x, y) & 8) [x, y] = r.z.mobs.free(a, b, c - a, d - b) ?? [x, y]; h.shove(e, x, y); }; for (const e of r.living()) pull(e.p); foes().forEach(pull); r.area(l, 8, true); h.sweep(r.z, o => !inside(o.x, o.y, [a, b, c, d])); r.tell('O chão do castelo está desabando!'); } };
     r.tick = now => {
       if (r.phase === 'wait') { if (now < start) return; r.phase = 'count'; r.end = start + MIN; r.tell(`Chaos Castle ${N}: a batalha começa em 60 segundos.`); return r.timer('A batalha começa em', r.end - now); }
       if (r.phase === 'count') { if (now < r.end) return; r.phase = 'play'; r.end = now + CT.Duration * MIN; r.area([CC_ALL], 1, false); for (const e of r.living()) { count(e.p, CC); tally(e.p, M.chaos); } crowd(); r.tell(`O Chaos Castle ${N} começou!`); r.timer('Tempo restante', r.end - now); return goal(); }
       if (r.phase === 'end') { if (now < r.end) return; evict(r, OUT.end[CC]); return close(r); }
-      if (now >= second && now - second < SEC) return; second = now; for (const e of r.living()) if (pit(e.p)) h.slay(e.p, 'Você caiu do castelo.'); for (const m of foes()) if (pit(m)) h.vanish(r.z, m);
+      if (now >= second && now - second < SEC) return; second = now; fall();
       const l = r.living(), left = foes().length, n = l.length + left; if (!l.length) return finish(null); if (l.length === 1 && !left) return finish(l[0]); if (now >= r.end) return finish(left ? null : l.reduce((a, b) => b.beaten + b.kills * 2 > a.beaten + a.kills * 2 ? b : a));
       shrink(n > 40 ? 0 : n > 30 ? 1 : n > 20 ? 2 : 3); goal(); if (!warned && r.end - now <= 30 * SEC) { warned = true; r.send({ k: 'count', title: 'Fim em', n: int((r.end - now) / 1000) }); }
     };
-    // Metade dos monstros explode ao morrer e lança quem está perto; quem cai em um buraco morre.
-    const blast = m => { for (const { p } of r.living()) { const dx = p.x - m.x, dy = p.y - m.y, d = int(Math.hypot(dx, dy)); if (Math.abs(dx) > 3 || Math.abs(dy) > 3 || d > 3) continue; const [lo, hi] = BLOW[d]; let x = p.x, y = p.y, fell = false;
-      for (let i = 0; i < 5; i++) { const sign = v => v ? Math.sign(v) : rand(2) ? 1 : -1; let far = [lo + rand(hi - lo + 1), lo + rand(hi - lo + 1)]; far[rand(2)] = Math.max(0, lo - rand(2)); const X = p.x + sign(dx) * far[0], Y = p.y + sign(dy) * far[1], a = r.z.world.attr(X, Y); if (a & 6) continue; x = X; y = Y; fell = !!(a & 8); break; }
-      h.hurt(p, BLOW_DMG[d], m); if (p.dead) continue; if (x !== p.x || y !== p.y) h.shove(p, x, y); if (fell) h.later(400, () => { if (players.has(p.id) && !p.dead && p.zone === r.z) h.slay(p, 'Você foi lançado para fora do castelo.'); }); } };
     r.slain = (p, m, hurt) => { if (rand(2)) blast(m); const top = r.people.get(hurt.reduce((a, b) => b[1] > a[1] ? b : a)[0]); if (top) { top.kills++; h.mission(top.p, EV.ccMonster); } const n = carry.get(m); if (n) h.toss(r.z, m.x, m.y, { it: { id: n, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } }, top?.p.char); goal(); };
     r.beat = p => { const e = r.people.get(p.id); if (e && r.phase === 'play') { e.beaten++; h.mission(p, EV.ccUser); } };
     r.noDrop = true; r.died = p => { const e = r.people.get(p.id); if (e && r.phase === 'play') grade(e, false); }; return r;
@@ -192,7 +197,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const worth = (ev, what) => worths.get(ev)?.[what] ?? 0, scorer = p => evoOf(p.char) >= 3 && levelOfChar(p.char) >= 400, gain = (p, ev, what) => { if (scorer(p)) p.points = (p.points ?? 0) + worth(ev, what); };
   const grant = (p, o) => { const it = { lv: 0, skill: 0, luck: 0, opt: 0, ...o }; if (items.put(p.char, it) < 0) h.toss(p.zone, p.x, p.y, { it }, p.char); h.purse(p); return items.defs.get(it.id).name; };
   const reward = (p, ev, lv, col) => { if (!scorer(p)) return []; gain(p, ev, 'Winning'); const n = p.points, b = boxes.find(b => n >= b.Min && (b.Max === 'MAX' || n <= b.Max)), many = b ? counts.find(c => c.Level === lv)?.[col] ?? 0 : 0; p.points = 0; return Array.from({ length: Math.max(0, many) }, () => grant(p, { id: id(b.ItemCat, b.ItemIndex), dur: 1 })); };
-  const kit = { dataDir, read, tags, attrs, part, room, close, put, evict, result, prize, ticket, spend, count, rooms, next, forced, levelOf, gain, reward, worth, grant, used: (p, ev) => (tally(p.char)[ev] ?? 0) >= LIMIT[ev] }, double = loadDouble(h, kit), temple = loadTemple(h, kit); conf[DG] = double.conf; conf[TEMPLE] = temple.conf; const together = loadTogether(h, kit); conf[TOGETHER] = together.conf; const tormented = loadTormented(h, kit);
+  const kit = { dataDir, read, tags, attrs, part, room, floor, close, put, evict, result, prize, ticket, spend, count, rooms, next, forced, levelOf, gain, reward, worth, grant, used: (p, ev) => (tally(p.char)[ev] ?? 0) >= LIMIT[ev] }, double = loadDouble(h, kit), temple = loadTemple(h, kit); conf[DG] = double.conf; conf[TEMPLE] = temple.conf; const together = loadTogether(h, kit); conf[TOGETHER] = together.conf; const tormented = loadTormented(h, kit), cups = loadCups(h, kit);
 
   // ---- entrada. Devolve o motivo da recusa ou ''.
   const names = ev => NAMES[ev];
@@ -224,6 +229,6 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const goldKinds = n => plan.filter(q => q.map === n && !q.dead).map(q => q.n);
 
   let last = 0;
-  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); tormented.tick(now); }
-  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, tormented, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88) || (n >= 103 && n <= 106), home: n => n >= 45 && n <= 49 || n >= 103 && n <= 106 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
+  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); tormented.tick(now); cups.tick(now); }
+  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, tormented, cups, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88) || (n >= 102 && n <= 106) || n === 97, home: n => n >= 45 && n <= 49 || n >= 102 && n <= 106 || n === 97 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
 }

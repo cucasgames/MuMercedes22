@@ -1,5 +1,5 @@
 // Tormented Square (Batalha): as telas originais OrdealSquareBattleEnter (Levine), OrdealSquareBattleCnt (aceitar a entrada),
-// OrdealSquareScore (placar das rodadas) e OrdealSquareResult (resultado). Textos 4394 a 4481 do cliente, em português.
+// OrdealSquareScore (placar das rodadas) e OrdealSquareResult (resultado). O torneio (cup) usa o mesmo placar e o mesmo resultado. Textos 4394 a 4481 do cliente, em português.
 import { get, set } from './avm1.js'; import { screen } from './screen.js';
 const number = n => Math.round(n).toLocaleString('pt-BR'), two = n => String(n).padStart(2, '0'), clock = s => `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 const TITLE = 'Tormented Square (Batalha)', SHORT = 'Tormented Square', ACCEPT_SECONDS = 20; // ESTIMADO: o cliente passa a contagem a SetTimer em código protegido
@@ -32,11 +32,13 @@ export function tormentedUi({ cli, S, system }) {
       score.send('SetMatchInfo', d.round || 1, clock(d.left), d.state === 1 || d.state === 2 || d.state === 4 ? 1 : 0); // a tela só escreve o tempo com o estado 1 (ESTIMADO: enquanto o relógio corre)
     }).catch(fail('do placar'));
   }
+  const AFTER = ['', 'Do 1º ao 4º lugar vão à semifinal.', '1º e 2º lugar vão à final.', 'O emblema foi para o baú.']; // textos 4469 a 4471
   function done(d) {
     result.open().then(() => {
+      result.send('InitText', `${d.cup ? 'Torneio' : TITLE}: resultado`, 'OK', 'Colocação', 'Equipe', 'Pontos');
       result.send('ClearScrollListData'); for (const t of d.l) result.send('SetResultInfo', t.rank, t.name, number(t.points));
       const mine = d.l.findIndex(t => t.team === d.my), me = d.l[mine];
-      result.send('SetResultExplain', me ? `Sua equipe ficou em ${me.rank}º lugar com ${number(me.points)} pontos.\nOs prêmios vão para o baú de Gremory.` : 'A batalha terminou.'); if (mine >= 0) result.send('SetHeroRankPosition', mine);
+      result.send('SetResultExplain', me ? `Sua equipe ficou em ${me.rank}º lugar com ${number(me.points)} pontos.\n${d.cup ? AFTER[d.stage] : 'Os prêmios vão para o baú de Gremory.'}` : 'A batalha terminou.'); if (mine >= 0) result.send('SetHeroRankPosition', mine);
     }).catch(fail('do resultado'));
   }
   const off = w => w.on && w.show(false);
@@ -52,7 +54,7 @@ export function tormentedUi({ cli, S, system }) {
       if (d.k === 'tsqnames') { names = new Map(); score.open().then(() => { for (const t of d.l) { names.set(t.team, t.name); score.send('SetPartyNameInfo', t.team, t.name); } }).catch(fail('do placar')); return true; }
       if (d.k === 'tsq') { board(d); return true; }
       if (d.k === 'tsqgoblin') { system('O Goblin do Caos apareceu!'); return true; }
-      if (d.k === 'tsqstate') { if (d.state === 4) system('Fim da rodada.'); if (d.state === 5) system('O Tormented Square (Batalha) terminou!'); if (d.state === 0 && playing) leave(); return true; }
+      if (d.k === 'tsqstate') { if (d.state === 4) system('Fim da rodada.'); if (d.state === 5) system(d.cup ? 'O torneio do Tormented Square terminou!' : 'O Tormented Square (Batalha) terminou!'); if (d.state === 0 && playing) leave(); return true; }
       if (d.k === 'tsqresult') { done(d); return true; }
       if (d.k === 'over' && playing) { leave(); return false; }
       return false;

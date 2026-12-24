@@ -28,6 +28,7 @@ Requer Node e Git Bash. O Emscripten fica em `.toolchain/`, fora do Git (testado
     node tests/chaos.mjs     # Goblin do Chaos na página (no jogo, /teste chaos dá os materiais)
     node tests/quests.mjs    # evoluções na página; "corpos" fotografa as 16 classes (no jogo: /teste nivel N, /teste missao, /teste evoluir)
     node tests/daily.mjs     # conserto, bau, troca, amigos, loja e opcoes; escolha uma parte pelo nome
+    node tests/cups.mjs torneio # torneios de Mait na página: torneio ou survival (no jogo: /evento torneio 1, /evento survival 1)
     node tests/worlds.mjs 0 3 # entra e fotografa um terço dos mapas (0, 1 e 2)
     node tools/objetos.cjs   # relê do main.exe as regras dos objetos de cada mapa
     node tests/hud.mjs       # HUD, minimapa e conversa entre dois jogadores
