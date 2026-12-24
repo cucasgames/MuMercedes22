@@ -127,7 +127,7 @@ export function loadBosses(dataDir, h) {
   // ---- ganchos
   let last = 0; const told = new Map();
   function tick(now) {
-    if (now - last < 250) return; last = now; if (F.state !== 'wait' || inMap(FEREA).length) ferea(now); if (N.boss || inMap(NIXIES).length) nix(now); if (D.state !== 'open' || inMap(DARK).length) dark(now);
+    if (now >= last && now - last < 250) return; last = now; if (F.state !== 'wait' || inMap(FEREA).length) ferea(now); if (N.boss || inMap(NIXIES).length) nix(now); if (D.state !== 'open' || inMap(DARK).length) dark(now);
     for (const p of inMap(NIXIES)) { const at = Math.abs(p.x - N_DOOR[0]) <= 1 && Math.abs(p.y - N_DOOR[1]) <= 1; if (at && !told.get(p) && !p.asked && !p.dead) { told.set(p, true); askN(p); } else if (!at) told.delete(p); } for (const p of told.keys()) if (!players.has(p.id) || p.zone.n !== NIXIES) told.delete(p);
   }
   function slain(p, m) {

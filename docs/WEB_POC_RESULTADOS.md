@@ -1099,3 +1099,9 @@ Arquivos: `server/labyrinth.mjs` e `web/labyrinth.js` (telas `winLabyrinthReboot
 - a janela do portal se fecha sozinha ao carregar e só aparece com `openWindow`. Os quadros internos ficam prontos um quadro depois, por isso os textos são preenchidos depois do `onLoad`.
 
 Testes: `node tests/labyrinth.test.mjs` (também em `npm test`) e `node tests/labyrinth.mjs` (`results/labirinto-*.png`). Atalho: `/evento labirinto` cumpre a missão da sala atual.
+
+### Correção: relógios que travavam quando a hora voltava
+
+Os relógios do cerco, dos chefes, dos eventos, das invasões, do Kanturu/Selupan, do Double Goer e dos monstros de evolução guardavam a última batida e ignoravam qualquer outra até passar o intervalo. Se a hora voltasse (acerto do relógio do sistema, ou um teste que adianta o tempo para chegar a uma etapa), a conta dava negativo e o relógio ficava parado até a hora real alcançar a guardada. No cerco, o interruptor da coroa nunca era solto. Agora uma hora anterior à última batida também conta, e o relógio se acerta sozinho.
+
+O teste do cerco falhava só em alguns dias da semana, conforme quanto precisava adiantar. O do Kanturu falhava por outro motivo, só do teste: dois segundos depois de cada abate o servidor repõe a vida e a limita ao máximo (`gObjMonsterDieLifePlus`, `user.cpp`). A vida de teste caía para 160 e as crias da Selupan matavam a personagem antes de ela entrar no Kanturu. Agora o teste repõe a vida o tempo todo.

@@ -12,6 +12,8 @@ async function hero(name, cls, level) {
 const h = await hero('Cavaleiro', 1, 400), P = h.p, go = async (map, x, y) => { s.travel(P, { map, x, y, dir: 0 }); await until(() => P.zone.n === map && !P.travel, 'viajar ' + map); P.hp = 1e9; };
 const slay = m => { m.hp = 1; m.shield = 0; m.attack = { ...m.attack, block: 0, defense: 0, absorb: 0 }; for (let i = 0; i < 80 && !m.dead; i++) s.wound(P, m, { kind: 0, dmg: 5, cost: 0 }, 0); assert.ok(m.dead, 'não morreu: ' + m.type); }, told = t => h.json().some(j => t.test(j.text ?? ''));
 const only = (process.argv[2] ?? 'magias,ninho,kanturu,outros').split(',');
+// Dois segundos depois de cada abate, o servidor repõe a vida e a limita ao máximo (gObjMonsterDieLifePlus, user.cpp). Com ovos, crias e chefes caindo, a vida de teste voltava a 160 e as crias da Selupan matavam a personagem; por isso ela é reposta o tempo todo.
+const tough = setInterval(() => { const p = [...s.players.values()][0]; if (p && !p.dead && p.hp < 1e8) p.hp = 1e9; }, 10);
 if (only.includes('magias')) {
   await go(57, 200, 150); const q = P.zone.mobs.free(190, 140, 20, 20); s.hop(P, ...q); const m = P.zone.mobs.spawn(458, q[0] + 1, q[1], 1, 0, { still: true, once: true }); Object.assign(m, { id: 6e5, zone: P.zone, next: Infinity }); s.hop(m, m.x, m.y); await wait(50); h.got.length = 0;
   for (const u of [33, 34, 35, 36, 40]) { P.hp = 1e9; s.spells.cast(m, P, u); } await wait(60); const l = h.got.filter(d => d[0] === 25); assert.equal(l.length, 5); assert.equal(l[0].length, 13); assert.equal(l[0][9], 4); assert.ok(h.got.some(d => d[0] === 14 && d.readUInt32LE(1) === m.id), 'golpe junto da magia');
@@ -35,4 +37,4 @@ if (only.includes('outros')) {
   await go(56, 135, 105); R.swamp(); assert.equal(R.medusa.mobs.length, 8); assert.equal(R.medusa.mobs[0].max, 15000000); assert.equal(R.medusa.mobs[0].attack.defense, 550); slay(R.medusa.mobs[0]); await until(() => told(/venceu a Medusa/), 'aviso'); R.medusa.until = 1; await until(() => !R.medusa.mobs.length, 'some'); { const d = new Date(R.medusa.at); assert.deepEqual([d.getHours(), d.getMinutes()], [11, 8]); }
   await go(30, 95, 60); R.loren(Date.now(), 1); await until(() => R.deep.mobs.length > 300, 'onda 1'); R.deep.begin -= 21 * 6e4; await until(() => !R.deep.left.length, 'ondas 2 e 3'); const b = R.deep.mobs.find(m => m.type === 256 + 303); slay(b); await until(() => told(/repeliu/), 'aviso'); R.deep.end = 1; await until(() => !R.deep.on, 'fim'); assert.equal(R.deep.mobs.length, 0); console.log('Medusa e Loren Deep ok');
 }
-h.ws.close(); await s.close?.(); process.exit(0);
+clearInterval(tough); h.ws.close(); await s.close?.(); process.exit(0);

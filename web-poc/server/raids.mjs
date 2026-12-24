@@ -72,7 +72,7 @@ export function loadRaids(dataDir, h) { // h: o mesmo dos eventos, com spells(),
   function shake() { const m = K.maya; if (!m) return; for (const p of alive(TOWER)) { h.spells().cast(m, p, 26); const r = [9, 10, 11].map(i => p.char.items[i]).find(o => o?.id === MOON && o.dur > 0); if (!r && !p.dead) h.kill(p, m); } }
   let second = 0;
   function kanturu(now) {
-    const n = name(); if (!K.until) go('wait', now); if (now - second < SEC && !fighting()) return; const beat = now - second >= SEC; if (beat) second = now;
+    const n = name(); if (!K.until) go('wait', now); if (now >= second && now - second < SEC && !fighting()) return; const beat = now < second || now - second >= SEC; if (beat) second = now;
     if (fighting()) {
       if (beat) panel(now); if (!alive(TOWER).length && !inMap(TOWER).some(p => p.travel) || now >= K.until) return fail(now);
       if (n.startsWith('horde')) { if (beat && K.maya && rand(10000) <= ICE) for (const p of alive(TOWER)) h.spells().cast(K.maya, p, 25); if (!some(K.mobs)) { K.mobs = []; go({ horde1: 'hand1', horde2: 'hand2', horde3: 'hands' }[n], now); } return; }
@@ -121,7 +121,7 @@ export function loadRaids(dataDir, h) { // h: o mesmo dos eventos, com spells(),
   // A página troca a música nas batalhas do ninho da Selupan e de Kanturu.
   const mood = () => { for (const p of players.values()) { const n = p.zone.event ? 0 : p.zone.n, s = n === NEST && ['fight', 'closed'].includes(nest.state) ? 'luta' : n === TOWER && fighting() ? name().startsWith('nightmare') ? 'pesadelo' : 'luta' : ''; if ((p.mood ?? '') !== s) h.send(p, { k: 'mood', s: p.mood = s }); } };
   function tick(now) {
-    if (now - last < 250) return; last = now; mood(); if (nest.state !== 'idle' || inMap(NEST).length) brood(now); kanturu(now);
+    if (now >= last && now - last < 250) return; last = now; mood(); if (nest.state !== 'idle' || inMap(NEST).length) brood(now); kanturu(now);
     if (now >= medusa.at) { medusa.at = clock(hours, now); swamp(now); } if (medusa.until && now >= medusa.until) { medusa.until = 0; if (some(medusa.mobs)) all('A Medusa e suas ajudantes se foram.'); clean(h.zone(SWAMP), medusa.mobs); }
     if (deep.at - now < 5 * MIN && !deep.warned) { deep.warned = true; all('O ataque a Loren Deep começa em 5 minutos.'); } if (now >= deep.at) { deep.at = clock(start, now); deep.warned = false; loren(now); } if (deep.on) siege(now);
   }

@@ -90,7 +90,7 @@ export function loadInvasions(dataDir, h) { // h: o mesmo que os eventos recebem
 
   const clocks = new Map([[DRAGON, dragon], [KING, king], [WIZARD, wizard]].map(([t, f]) => [t, { at: next(t), f }])); let last = 0;
   function tick(now) {
-    if (now - last < 250) return; last = now; for (const [t, c] of clocks) if (now >= c.at) { c.at = next(t, now); c.f(); }
+    if (now >= last && now - last < 250) return; last = now; for (const [t, c] of clocks) if (now >= c.at) { c.at = next(t, now); c.f(); }
     if (red && now >= red) { red = 0; drop(DRAGON); } if (wizardEnd && now >= wizardEnd) { wizardEnd = 0; bands = []; drop(WIZARD); all('O Mago Branco recuou!'); }
     if (now - step >= SEC) { step = now; roam(); } serve(now);
   }

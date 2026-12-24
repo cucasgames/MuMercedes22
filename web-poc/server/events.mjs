@@ -150,7 +150,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
       if (r.phase === 'wait') { if (now < start) return; r.phase = 'count'; r.end = start + MIN; r.tell(`Chaos Castle ${N}: a batalha começa em 60 segundos.`); return r.timer('A batalha começa em', r.end - now); }
       if (r.phase === 'count') { if (now < r.end) return; r.phase = 'play'; r.end = now + CT.Duration * MIN; r.area([CC_ALL], 1, false); for (const e of r.living()) count(e.p, CC); crowd(); r.tell(`O Chaos Castle ${N} começou!`); r.timer('Tempo restante', r.end - now); return goal(); }
       if (r.phase === 'end') { if (now < r.end) return; evict(r, OUT.end[CC]); return close(r); }
-      if (now - second < SEC) return; second = now; for (const e of r.living()) if (pit(e.p)) h.slay(e.p, 'Você caiu do castelo.'); for (const m of foes()) if (pit(m)) h.vanish(r.z, m);
+      if (now >= second && now - second < SEC) return; second = now; for (const e of r.living()) if (pit(e.p)) h.slay(e.p, 'Você caiu do castelo.'); for (const m of foes()) if (pit(m)) h.vanish(r.z, m);
       const l = r.living(), left = foes().length, n = l.length + left; if (!l.length) return finish(null); if (l.length === 1 && !left) return finish(l[0]); if (now >= r.end) return finish(left ? null : l.reduce((a, b) => b.beaten + b.kills * 2 > a.beaten + a.kills * 2 ? b : a));
       shrink(n > 40 ? 0 : n > 30 ? 1 : n > 20 ? 2 : 3); goal(); if (!warned && r.end - now <= 30 * SEC) { warned = true; r.send({ k: 'count', title: 'Fim em', n: int((r.end - now) / 1000) }); }
     };
@@ -222,6 +222,6 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const goldKinds = n => plan.filter(q => q.map === n && !q.dead).map(q => q.n);
 
   let last = 0;
-  function tick(now) { if (now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); }
+  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); }
   return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88), home: n => n >= 45 && n <= 49 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
 }

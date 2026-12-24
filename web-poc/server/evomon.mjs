@@ -38,7 +38,7 @@ export function loadEvo(dataDir, h) {
   }
   let last = 0;
   function tick(now) {
-    if (now - last < 250) return; last = now; for (const [n, w] of owed) { const p = players.get(n); if (!p) { owed.delete(n); continue; } if (p.travel) continue; if (!w.until && now >= w.at) { w.until = now + T.RewardWaitTime * SEC; h.send(p, { k: 'cards', ms: T.RewardWaitTime * SEC }); } else if (w.until && now >= w.until + 1500) choose(p, 0); }
+    if (now >= last && now - last < 250) return; last = now; for (const [n, w] of owed) { const p = players.get(n); if (!p) { owed.delete(n); continue; } if (p.travel) continue; if (!w.until && now >= w.at) { w.until = now + T.RewardWaitTime * SEC; h.send(p, { k: 'cards', ms: T.RewardWaitTime * SEC }); } else if (w.until && now >= w.until + 1500) choose(p, 0); }
     for (const [n, m] of own) { const e = m.evo, p = players.get(n); if (h.zones.get(m.zone.key) !== m.zone) { own.delete(n); continue; } if (m.dead) { if (e.at && (!p || p.zone !== m.zone)) lose(m, now); continue; } if (p && now < e.until) continue; if (p) h.tell(p, 'O Evolution Monster se foi.'); if (e.field) { h.vanish(m.zone, m); const z = m.zone, [x, y] = e.home, nova = z.mobs.spawn(EVO, x, y, -1, m.dist); own.delete(n); Object.assign(nova, { zone: z }); h.born(z, nova); } else { own.delete(n); h.vanish(m.zone, m); } }
   }
   // Pergaminho 14,244: chama um de nível 1, que já nasce com dono.
