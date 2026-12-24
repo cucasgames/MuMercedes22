@@ -22,7 +22,7 @@ export function loadMaps(dataDir, clientData, startGates) {
   const gens = read('GensSystem.xml'), on = tag => new Set([...gens.matchAll(new RegExp(`<${tag} [^>]*>`, 'g'))].map(m => attrs(m[0])).filter(a => a.Enable === '1').map(a => +(a.Number ?? a.Index))), battle = on('Map'), battleWarp = on('Warp');
   const warps = new Map(tags('Warps/MoveReq.xml', /<Warp [^>]*>/g).map(a => [+a.Index, { index: +a.Index, name: a.ServerName, min: +a.MinLevel, max: +a.MaxLevel, zen: +a.ReqMoney, vip: +a.ReqVipLevel, gate: +a.GateNumber, hard: +a.DifficultyOrder, abc: +a.AlphabetOrder, battle: battleWarp.has(+a.Index) }]));
   // Terreno que só existe no servidor, sem cenário no cliente: não há o que mostrar, então ninguém entra.
-  const bare = [...files.keys()].filter(n => !fs.existsSync(path.join(clientData, `World${worldOf(n)}/EncTerrain${worldOf(n)}.map`))); for (const n of bare) files.delete(n);
+  const bare = [...files.keys()].filter(n => n !== 115 && !fs.existsSync(path.join(clientData, `World${worldOf(n)}/EncTerrain${worldOf(n)}.map`))); for (const n of bare) files.delete(n); // 115: as salas do Labirinto são pedaços de outros mapas (0x00BB03F8)
   // Casa sorteada dentro de uma área, evitando parede, buraco e casa ocupada.
   const free = (w, x0, y0, wide, high, bits) => { for (let i = 0; i < 200; i++) { const x = x0 + rand(Math.max(1, wide)), y = y0 + rand(Math.max(1, high)); if (!(w.attr(x, y) & bits)) return { x, y }; } return null; };
   const worlds = new Map(), world = n => { if (!worlds.has(n)) { if (!files.has(n)) throw new Error('Mapa sem terreno: ' + n); worlds.set(n, loadWorld(dataDir, files.get(n))); } return worlds.get(n); };

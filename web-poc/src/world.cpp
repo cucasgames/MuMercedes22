@@ -204,6 +204,15 @@ API int world_map(const uint8_t* d, int n) { return terrain.LoadMap(d, n, error)
 API int world_wall(const uint8_t* d, int n) { return terrain.LoadWall(d, n, error); }
 API int world_objects(const uint8_t* d, int n) { return terrain.LoadObjects(d, n, error); }
 API int world_height(const uint8_t* d, int n) { return terrain.LoadHeight(d, n, error); }
+// Sala do Labirinto das Dimensões (mapa 115): um pedaço de outro mapa, copiado para o canto (0x00BB08B4, 0x00BB0EB0, 0x00BB1530).
+// A casa (i, j) recebe (sx + i, sy + j) enquanto i < w e j < h; o resto fica vazio. Objetos: dentro da caixa, menos o canto mínimo (0x00BB1C20, 0x00BB1CAB).
+API void world_clip(int sx, int sy, int w, int h, float x1, float y1) {
+    auto cut = [&](auto& v) { auto o = v; std::fill(v.begin(), v.end(), 0); for (int j = 0; j < h && j < MAP; j++) for (int i = 0; i < w && i < MAP; i++) v[j * MAP + i] = o[std::clamp(sy + j, 0, MAP - 1) * MAP + std::clamp(sx + i, 0, MAP - 1)]; };
+    cut(terrain.layer1); cut(terrain.layer2); cut(terrain.alpha); if (!terrain.height.empty()) cut(terrain.height);
+    const float x0 = (sx + .5f) * 100, y0 = (sy + .5f) * 100; std::vector<MapObject> kept;
+    for (auto o : terrain.objects) if (o.pos[0] >= x0 && o.pos[0] <= x1 && o.pos[1] >= y0 && o.pos[1] <= y1) { o.pos[0] -= x0; o.pos[1] -= y0; kept.push_back(o); }
+    terrain.objects.swap(kept);
+}
 API int world_light(const uint8_t* d, int n) { return terrain.BakeLight(d, n, error); }
 API float world_height_at(float x, float y) { return terrain.HeightAt(x * 100, y * 100); }
 // Liga ou desliga um atributo em uma área, com o mapa já aberto: pontes, portões e buracos dos eventos.

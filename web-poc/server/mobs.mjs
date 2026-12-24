@@ -11,7 +11,7 @@ const GUARDS = new Set([247, 249]);
 // gObjPathMonsterSpeed (PathSystem.cpp).
 const SLOW = [[817, 820], [855, 858], [884, 887], [901, 904], [933, 936], [951, 954]], speedOf = (n, a) => SLOW.some(([x, y]) => n >= x && n <= y) ? 8 : n > 988 && +a.MoveSpeed > 0 ? Math.max(1, Math.trunc(4000 / a.MoveSpeed)) : 10;
 // Quem é NPC: a lista de gObjSetMonster (user.cpp). O resto é monstro. Armadilha é quem age por gObjMonsterTrapAct.
-const NPCS = new Set([367, 371, 379, 385, 415, 416, 417, 464, 465, 478, 479, 492, 522, 540, 603, 604, 643, 651, 695, 748, 873, 874, 891]); for (const [a, b] of [[204, 259], [368, 370], [375, 377], [380, 384], [406, 408], [450, 453], [467, 475], [541, 547], [566, 568], [577, 584], [658, 668], [682, 688], [719, 725], [764, 766], [939, 941]]) for (let n = a; n <= b; n++) NPCS.add(n);
+const NPCS = new Set([367, 371, 379, 385, 415, 416, 417, 464, 465, 478, 479, 492, 522, 540, 603, 604, 643, 651, 695, 748, 758, 873, 874, 891]); for (const [a, b] of [[204, 259], [368, 370], [375, 377], [380, 384], [406, 408], [450, 453], [467, 475], [541, 547], [566, 568], [577, 584], [658, 668], [682, 688], [719, 725], [764, 766], [939, 941]]) for (let n = a; n <= b; n++) NPCS.add(n); // 758: o Portal das Dimensões abre a janela do Labirinto (0x0149A115)
 export const isNpc = n => NPCS.has(n), isTrap = n => (n >= 100 && n <= 110) || n === 523;
 
 export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) { // ease: a parte da vida com que os monstros nascem; away: NPCs que mudam de mapa, postos por fora

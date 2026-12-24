@@ -722,3 +722,14 @@ Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.
 
 - `0x00B07DB3`: pasta do cenário; para os mapas da lista da classe da Arca (92 e 96) devolve o número do mapa menos 1, então 92 usa `World92`/`Object92` (Acheron) e 96 usa `World96`/`Object96` (Debenter). Chamado dentro de `0x01641294`.
 - `0x00B07D9F`: guarda o mapa de base no campo `+0x1C` da classe (vtable `0x01D7D8BC`). `0x00B089D1`, `0x00B08A7D`, `0x00B08AD4`, `0x00B08C96` e `0x00B0AB06` (posições `+0x2C` a `+0x3C`) cuidam só dos obeliscos (modelos `0x88E` a `0x892` e `0x59B`) e repassam os outros objetos à classe do mapa de base.
+
+### Labirinto das Dimensões (mapa 115) — `unpacked_main.exe`, base Part 1-1
+
+- `0x00BB03F8`: carrega a sala. O mapa 115 não tem `EncTerrain116.map` próprio: o terreno de cada área vem de outro mapa (o número da sala no pacote).
+- `0x00BB08B4`, `0x00BB0EB0`, `0x00BB1530`, `0x00BB17CD`: recortes de camadas, alfa, altura e atributos a partir do canto da sala.
+- `0x00BB10E7`: recorte dos objetos com as constantes 14 (`0x01D55CC0`), 7 (`0x01D53E78`), 0,5 (`0x01D53ECC`) e 100 (`0x01D53E7C`): margem de 14 casas em x e 7 em y, centro da casa (+0,5) e 100 unidades por casa. `0x00BB1C20` testa se o objeto está dentro da caixa e `0x00BB1CAB` subtrai o canto mínimo. Reproduzido em `web-poc/src/world.cpp` (`world_clip`).
+- Paredes (`EncTerrain116.att`) e luz (`TerrainLight`) são sempre as de `World116`.
+- `0x0149A115`: no clique em NPC, o tipo `0x2F6` (758, Portal das Dimensões) abre `winLabyrinthReboot` (via `0x00FD4D17`).
+- Vtables: `CGMLabyrinthOfDimension` `0x01D81E9C`, entrada `0x01D81CC8`, informação `0x01D93A30`. Tratador do pacote 77:01 perto de `0x0102FAF6`.
+- Criação dos monstros (`0x00BAEB0F`, emulada por `web-poc/tools/monstros.cjs`): 754 → `Monster304`, 755 → `Monster305`, 756 → `Monster306` (escala 1,1), 757 Duende → `Monster273` (escala 0,75).
+- Constantes da interface (GFx): estado da missão NONE 0 / IN_PROGRESS 1 / FAILED 2 / COMPLETE 3; portões N 0, S 1, O 2, L 3; fundo ENTRANCE 1 / NORMAL 3; ícone GOAL 3; liga com 5 linhas; 41 andares.

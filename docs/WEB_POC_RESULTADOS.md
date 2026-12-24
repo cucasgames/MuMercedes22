@@ -1071,3 +1071,31 @@ Arquivos: `server/acheron.mjs` e `web/arca.js` (telas `ArkaBattleNotice`, `ArkaB
 **Defeito corrigido:** duas telas na mesma camada se apagavam (soquetes e Illusion Temple contra as do Crywolf). Agora cada tela recebe uma camada só dela.
 
 Testes: `node tests/arca.test.mjs` e `node tests/arca.mjs` (`results/arca-*.png`, `results/acheron-horda.png`). Atalhos: `/evento acheron`, `/evento arca`, `/evento arca seguinte`.
+
+## 40. Labirinto das Dimensões
+
+Arquivos: `server/labyrinth.mjs` e `web/labyrinth.js` (telas `winLabyrinthReboot`, `LabyrinthInfo`, `LabyrinthMinimap` e `LabyrinthZoneName`). O recorte das salas fica em `src/world.cpp` (`world_clip`) e `web/client.js`. Fontes: `Labyrinth.cpp`, `Labyrinth.h`, `Events/LabyrinthOfDimension/LabyrinthOfDimension.xml` e `unpacked_main.exe` (veja `wiki/Main_EXE.md`).
+
+- **Entrada:** pelo Portal das Dimensões (NPC 758), no mapa 114 (Labyrinth Entrance). Exige nível + nível mestre a partir de 400, a 3ª evolução e a Carta de Elena (14,430). Cada entrada gasta um uso da carta. A janela mostra a liga da semana, os cinco primeiros, os seus pontos, o tempo que falta e a escolha entre os 41 andares.
+- **Salas:** cada andar sorteia um dos 30 percursos (10×10 áreas). Cada área é um pedaço de outro mapa, sorteado entre as 38 salas do arquivo. Como no cliente, o terreno é recortado da fonte com 14 casas de margem nos lados e 7 em cima e embaixo, os objetos são recortados pela mesma caixa, e as paredes e a luz são as do `World116`.
+- **Áreas:** entrada, normal, armadilha e principal. Na armadilha, os portões só abrem depois da missão. A principal tem cinco das seis missões do andar. Missões: abates, abates dentro do tempo (60 s), dano acumulado, tempo de Ajudante, caça sem poção de vida, caça sem poção de mana e experiência. Falhar a missão leva de volta à entrada.
+- **Monstros:** 754 a 756, rebalanceados pela força de quem entra (`ReBalanceMonster`, `CheckLabyrinthUserAbility`). O Duende do Labirinto (757) aparece com chance de 20% se a saída for achada em até `MaxZoneOpen` áreas. Os modelos vêm do próprio cliente: `Monster304` a `Monster306` e `Monster273` (`0x00BAEB0F`).
+- **Fim do andar:** pontos do andar, bônus da primeira vez (1.000), bônus de rapidez proporcional ao tempo e bônus do duende, como em `Labyrinth.cpp`. A caixa do andar (14,403 a 14,405, conforme as chances de `FloorClear`) vai para o baú de Gremory. A liga de cada mês fica em `labirinto.json`.
+- **Na tela:** nome da área, missões com o andamento, relógio nas missões com tempo, anéis azuis nos portões abertos, mapa pequeno no Tab (só as áreas visitadas e a saída, como no cliente) e quadro de resultado.
+
+**NOSSO / ESTIMADO:**
+- a posição dos portões dentro da sala e o tamanho dos anéis;
+- o nome da área fica três segundos na tela;
+- o quadro do ícone de classe na liga e o texto do título da liga;
+- a altura do painel da missão da sala (acima da barra de baixo);
+- a experiência ganha é a de sempre: o `ExpLevel` do arquivo não é aplicado;
+- não há limite diário, porque o tipo 9 de `EventMapPoint` não está no XML; também não foi feita a contagem de VIP desse limite;
+- como no fonte, o tempo das missões da área principal nunca causa falha;
+- sair do Labirinto por teleporte encerra a tentativa;
+- os itens desenhados nos quadros de entrada e prêmio da janela do portal ainda não aparecem.
+
+**Defeitos corrigidos:**
+- um comentário no meio de uma linha de `server/mobs.mjs` desligava parte da lista de NPCs; as lojas tinham parado de responder;
+- a janela do portal se fecha sozinha ao carregar e só aparece com `openWindow`. Os quadros internos ficam prontos um quadro depois, por isso os textos são preenchidos depois do `onLoad`.
+
+Testes: `node tests/labyrinth.test.mjs` (também em `npm test`) e `node tests/labyrinth.mjs` (`results/labirinto-*.png`). Atalho: `/evento labirinto` cumpre a missão da sala atual.

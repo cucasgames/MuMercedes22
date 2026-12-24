@@ -142,10 +142,10 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   const cli = { world: 0, onprogress };
   // Etapas de uma carga: cada arquivo pronto empurra a barra dentro da faixa da etapa dele.
   const report = f => cli.onprogress?.(f), stage = (from, to, list) => { let n = 0; report(from); return Promise.all(list.map(p => p.finally(() => report(from + (to - from) * ++n / list.length)))); };
-  const loadWorld = world => (turn = turn.catch(() => {}).then(() => (cli.world = 0, openWorld(world))).then(() => { cli.world = world; }));
+  const loadWorld = (world, room = null) => (turn = turn.catch(() => {}).then(() => (cli.world = 0, cli.room = null, openWorld(world, room))).then(() => { cli.world = world; cli.room = room && JSON.stringify(room); }));
   // Mapa do jogo: além do cenário, traz antes de entrar todos os NPCs e monstros dele e as classes pedidas.
-  const enterWorld = async (world, classes, kinds = []) => {
-    const show = cli.onprogress; if (cli.world !== world) { cli.onprogress = f => show?.(f * .6); try { await loadWorld(world); } finally { cli.onprogress = show; } }
+  const enterWorld = async (world, classes, kinds = [], room = null) => {
+    const show = cli.onprogress; if (cli.world !== world || cli.room !== (room && JSON.stringify(room))) { cli.onprogress = f => show?.(f * .6); try { await loadWorld(world, room); } finally { cli.onprogress = show; } }
     digits ??= Promise.all(['Font_Damage', 'FontSC', 'font_miss'].map(n => texture('/assets/Interface/' + n + '.tga'))).then(t => m._fx_digits(...t)).catch(() => { digits = null; missing.push('Font_Damage'); });
     const f = faunaOf(world - 1), fauna = Promise.all((f?.cast ?? []).map(([, k]) => { const n = k.skeleton; if (!zoo.has(n)) zoo.set(n, loadCast([k]).then(([id]) => id)); return zoo.get(n); })).then(ids => { ids.forEach((id, i) => m._poc_boid(f.cast[i][0], id)); if (f && world !== 1) m._fx_fauna(...f.set); }).catch(() => { zoo.clear(); missing.push('bichos'); });
     await stage(.6, 1, [fauna, digits, ...classes.map(type), ...kinds.map(n => type(256 + n).then(id => { const on = MOBS[n]?.maps; if (on) m._poc_type(256 + n, on.includes(world - 1) ? id : -1); }).catch(() => {}))]);
@@ -159,13 +159,15 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   function siegeScene(on) { siege = on; if (!castle) return; for (const [t, from, to] of castle.models) for (let k = from; k < to; k++) setRule((on ? castle.war : castle.peace)[t] ?? {}, from, k); for (const u of castle.uses) m._world_mesh_use(...u); }
   // Imagem com transparência (OZT: 4 bytes repetidos e um TGA), esticada para 256 x 256, que é o tamanho de um piso.
   const flat = buf => { const d = new Uint8Array(buf), v = new DataView(buf), w = v.getUint16(16, true), h = v.getUint16(18, true), b = d[20] >> 3, top = d[21] & 32, at = 22 + d[4], o = new Uint8Array(262144); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const r = y * h >> 8, s = at + ((top ? r : h - 1 - r) * w + (x * w >> 8)) * b, q = (y * 256 + x) * 4; o[q] = d[s + 2]; o[q + 1] = d[s + 1]; o[q + 2] = d[s]; o[q + 3] = b === 4 ? d[s + 3] : 255; } return { bytes: o, w }; };
-  async function openWorld(world) {
-    m._fx_stop(); if (own) { m._world_reset(); own.forEach(t => m._poc_texture_free(t)); } own = []; const map = world - 1, folder = worldOf(map), rule = { ...await ruleOf(map) }; m._world_open(map); castle = map === 30 ? { peace: rule, war: await ruleOf('cerco'), models: [], uses: [] } : null; if ((map >= 11 && map <= 17) || map === 52) delete rule[9], delete rule[10]; // tábuas da ponte: o main.exe as esconde até a ponte baixar (0x0160FC91)
+  // room: sala do Labirinto (mapa 115), um recorte de outro mapa; o chão, os objetos e as regras vêm de lá, as paredes e a luz de World116 (0x00BB03F8).
+  async function openWorld(world, room = null) {
+    m._fx_stop(); if (own) { m._world_reset(); own.forEach(t => m._poc_texture_free(t)); } own = []; const map = room ? room.map : world - 1, folder = worldOf(map), rule = { ...await ruleOf(map) }; m._world_open(room ? 115 : map); castle = !room && map === 30 ? { peace: rule, war: await ruleOf('cerco'), models: [], uses: [] } : null; if ((map >= 11 && map <= 17) || map === 52) delete rule[9], delete rule[10]; // tábuas da ponte: o main.exe as esconde até a ponte baixar (0x0160FC91)
    
     const W = `/assets/World${folder}/`, enc = W + 'EncTerrain' + folder, dir = t => `/assets/Object${modelsOf(map, t)}/`;
     const need = async (url, f) => { if (!withBytes((await load(url)).bytes, f)) throw new Error(url + ': ' + m.UTF8ToString(m._world_error())); };
-    await stage(0, .1, [need(enc + '.map', (p, n) => m._world_map(p, n)), need(enc + '.att', (p, n) => m._world_wall(p, n)), need(enc + '.obj', (p, n) => m._world_objects(p, n)), need(W + 'TerrainHeight.OZB', (p, n) => m._world_height(p, n))]);
-    try { await need(W + lightOf(map), (p, n) => m._world_light(p, n)); } catch { missing.push(W + lightOf(map)); withBytes(new Uint8Array(58 + 3 * 65536).fill(255), (p, n) => m._world_light(p, n)); }
+    const L = room ? '/assets/World116/' : W; await stage(0, .1, [need(enc + '.map', (p, n) => m._world_map(p, n)), need(room ? L + 'EncTerrain116.att' : enc + '.att', (p, n) => m._world_wall(p, n)), need(enc + '.obj', (p, n) => m._world_objects(p, n)), need(W + 'TerrainHeight.OZB', (p, n) => m._world_height(p, n))]);
+    if (room) m._world_clip(room.sx - 14, room.sy - 7, room.ex - room.sx + 29, room.ey - room.sy + 15, (room.ex + 14.5) * 100, (room.ey + 7.5) * 100);
+    try { await need(L + lightOf(map), (p, n) => m._world_light(p, n)); } catch { missing.push(L + lightOf(map)); withBytes(new Uint8Array(58 + 3 * 65536).fill(255), (p, n) => m._world_light(p, n)); }
     const hidden = r => r && r['*'] === 0 && Object.keys(r).every(k => k === '*' || k === 'speed' || r[k] === 0), names = []; for (let t = m._world_next_type(-1); t >= 0; t = m._world_next_type(t)) { const n = m.UTF8ToString(m._world_model_name(folder, t)); if (n && !(hidden(rule[t]) && (!castle || hidden(castle.war[t])))) names.push([t, n]); } // o que o cliente nunca desenha não é baixado
     const bmds = await stage(.1, .4, names.map(([t, n]) => load(dir(t) + n + '.bmd').catch(() => (missing.push(dir(t) + n + '.bmd'), null))));
     names.forEach(([t, n], i) => {
@@ -183,7 +185,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
       catch { missing.push(mdir + n); }
     }));
     if (castle && siege) siegeScene(true);
-    if (world === 1) {
+    if (world === 1 && !room) {
       const t = await Promise.all([['/assets/Effect/Fire01.OZJ', 0], ['/assets/Effect/smoke01.OZJ', 0], [W + 'leaf01.OZT', 1]].map(async ([u, tga]) => { const r = await load(u, !tga), t = withBytes(r.bytes, (p, k) => tga ? m._poc_texture_ozt(p, k) : m._poc_texture_rgba(p, r.w, r.h)); if (t < 0) throw new Error(u); own.push(t); return t; }));
       m._fx_start(...t);
     }

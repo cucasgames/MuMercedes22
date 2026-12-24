@@ -129,7 +129,7 @@ try {
           ui.hide(); scene = false; sound(); J.hidden = false; H.S.fit = 0; place(); H.show(data); playing = true;
         });
         // Troca de mapa: carrega o cenário e os moradores com a tela de espera e avisa o servidor quando pode aparecer.
-        cli.ontravel = async ({ where, scene }) => { playing = false; H.trip.hide(); try { await loading(where.name, () => cli.enterWorld(where.world, [cls], scene.kinds)); if (!m._poc_stat(7)) return; H.scenery(where, scene); cli.withBytes(new Uint8Array([18]), (p, n) => m._poc_send(p, n)); playing = true; } catch (e) { console.error(e); fail('O mapa não carregou. Recarregue a página.'); } };
+        cli.ontravel = async ({ where, scene }) => { playing = false; H.trip.hide(); try { await loading(where.name, () => cli.enterWorld(where.world, [cls], scene.kinds, where.room)); if (!m._poc_stat(7)) return; H.scenery(where, scene); cli.withBytes(new Uint8Array([18]), (p, n) => m._poc_send(p, n)); playing = true; } catch (e) { console.error(e); fail('O mapa não carregou. Recarregue a página.'); } };
         const watch = setInterval(async () => { if (m._poc_stat(7)) return; clearInterval(watch); playing = false; H.hide(); J.hidden = field.hidden = true; c.style.cursor = ''; scene = true; try { await ui.login('A conexão com o servidor caiu.'); sound(); } catch { fail('O servidor não responde. Recarregue a página.'); } }, 500);
       } catch (e) { console.error(e); await ui.select(await post('characters'), name); const box = document.querySelector('#ui .aviso'); if (box) box.textContent = e.message; }
     };
