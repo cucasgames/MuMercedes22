@@ -29,6 +29,8 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
   }
 
   // ---- nome sobre a cabeça: cor da situação de PK e nome da guilda
+  // As capas do Battle Soccer: refeitas a cada quadro, porque quem muda de mapa volta sem elas.
+  function capes(off) { cli.m._poc_side(cli.m._poc_stat(15), off ?? match.my); for (const [id, k] of marks) if (id !== cli.m._poc_stat(15)) cli.m._poc_side(id, off ?? (k.guild ? side(k.guild) : -1)); }
   function dress(id) { const t = tag(id), k = marks.get(id); if (!t?.mc || !k) return; const n = plain(names.get(id) ?? ''); call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: `<font color='${PK[Math.min(6, k.pk)]}'>${n}</font>`, storeName: n })); call(get(t.mc, 'setStore'), t.mc, lift({ isOpen: !!k.shop, store: 'Loja', title: k.shop ?? '' })); call(get(t.mc, 'setGuildName'), t.mc, lift({ GuildName: k.guild ? `<font color='${TEAM[side(k.guild)] ?? GUILD}' size='12'>&lt; ${plain(k.guild)} &gt;</font>` : '' })); const top = get(t.mc, '_info'); call(get(top, 'setGensFrame'), top, k.gens ?? 29); call(get(top, 'setStrifeGens'), top, map()?.map === BATTLE && !!k.side && k.side !== marks.get(me())?.side); call(get(top, 'setCastleMark'), top, k.cs ?? 0); }
   // ---- grupo
   function party(d) {
@@ -49,17 +51,17 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
   const pin = html => { pinned = html || ''; const put = () => { hud('hudNotice', 'clearEventMapText'); if (html) hud('hudNotice', 'addEventMapText', html); }; put(); if (html) put(); }, board = t => pin(t && `<font size='16' color='${GREEN}'>${plain(t)}</font><br>`);
   function duel(d) { if (d.state === 'over') { foe = 0; return board(''); } foe = d.foe; board(`Duelo  ${d.names[0]} ${d.score[0]} x ${d.score[1]} ${d.names[1]}`); if (d.state === 'count') play('iDuelWindow'); if (d.state === 'fight') play('iDuelStart'); }
 
-  // ---- Battle Soccer: o placar, com as cores e a ordem de CNewUIBattleSoccerScore (0x00C4F4BD): quem joga vê a própria guilda primeiro. O cliente marca o time com uma capa; aqui a cor vai no nome da guilda, NOSSO.
+  // ---- Battle Soccer: o placar, com as cores e a ordem de CNewUIBattleSoccerScore (0x00C4F4BD): quem joga vê a própria guilda primeiro. O cliente marca o time com uma capa de pano; a cor no nome da guilda é NOSSO.
   const TEAM = ['#FF3C00', '#0096FF'], side = name => match ? match.names.indexOf(name) : -1;
   function soccer(d) {
     const old = match; match = d.names ? d : null; if (match && old) d.score.forEach((n, i) => { if (n > old.score[i]) system(`Ponto da guilda ${d.names[i]}.`); }); // texto 534
     pin(match && (d.my === 1 ? [1, 0] : [0, 1]).map(i => `<font size='16' color='${TEAM[i]}'>${d.score[i]}   ${plain(d.names[i])}</font><br>`).join(''));
-    for (const [id, k] of marks) if (k.guild) dress(id);
+    if (match) cli.banner(); else capes(-1); for (const [id, k] of marks) if (k.guild) dress(id);
   }
 
   const light = c => '#' + c.slice(1).match(/../g).map(v => Math.round(parseInt(v, 16) * .4 + 153).toString(16)).join(''); // NOSSO: a cor do arquivo, clareada para se ler no fundo escuro da conversa
   function packet(d) {
-    if (d.k === 'aura') { for (const [id, l] of d.l) loadEffects(cli).then(() => cli.m.ajudas?.(id, l)); return true; } if (d.k === 'rise') { loadEffects(cli).then(() => cli.m.subiu?.(d.id, d.high)); return true; }
+    if (d.k === 'aura') { for (const [id, l] of d.l) loadEffects(cli).then(() => cli.m.ajudas?.(id, l)); return true; } if (d.k === 'feat') { loadEffects(cli).then(() => cli.m.golpe?.(d.id, d.n, d.s)); return true; } if (d.k === 'rise') { loadEffects(cli).then(() => cli.m.subiu?.(d.id, d.high)); return true; }
     if (d.k === 'mark') { marks.set(d.id, d); dress(d.id); return true; } if (d.k === 'party') { party(d); return true; } if (d.k === 'partyhp') { state(d.l); return true; } if (d.k === 'duel') { duel(d); return true; }
     if (d.k === 'ask') { if (d.title === 'Duelo') { send('duel', 'SetDuelInfo', 'Duelo', 0, d.text); show('duel'); play('iDuelWindow'); } else question(d.title, d.text, ok => ask({ k: 'answer', ok })); return true; } if (d.k === 'asked') { withdraw(); return true; }
     if (d.k === 'say') { if (d.kind === 'whisper' && prefs.all.isWhisperSound) play('iWhisper'); hud('chat', 'AddChatInfo', { type: KINDS[d.kind] ?? CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }
@@ -99,6 +101,6 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
       if (name === 'onClickbtnUnionDisbandGuild') { const n = a[1]; if (n) question('Aliança', n === clan?.name ? 'Sair da aliança?' : `Retirar ${n} da aliança?`, ok => ok && ask(n === clan?.name ? { k: 'unionout' } : { k: 'unionfire', name: n })); return true; } if (name === 'onClickbtnUnionDisbandUnion') { question('Aliança', 'Sair da aliança?', ok => ok && ask({ k: 'unionout' })); return true; }
       if (name === 'CloseWindow') for (const k of ['rank', 'create', 'guild', 'command']) if (open[k] && S.inside(win[k], win[k].world(), ...S.mouse)) { show(k, false); if (k === 'command') chosen = null; return true; } return false;
     },
-    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war || match) board(''); war = match = null; always = false; }, tick() { if (Object.values(open).some(Boolean)) fit(); if (pinned && area()?.on === false) pin(pinned); }, get area() { return area(); }, // a janela de eventos limpa a mesma área ao trocar de mapa
+    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war || match) board(''); war = match = null; always = false; }, tick() { if (match) capes(); if (Object.values(open).some(Boolean)) fit(); if (pinned && area()?.on === false) pin(pinned); }, get area() { return area(); }, // a janela de eventos limpa a mesma área ao trocar de mapa
   };
 }

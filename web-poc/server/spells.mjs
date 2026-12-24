@@ -44,7 +44,7 @@ export function loadSpells(dataDir, clientMoves, h) { // h: players, buffs, claw
   function warp(m) { if (m.hold > Date.now()) return; const d = 3 + roll(4), x = m.x + (roll(2) ? d : -d), y = m.y + (roll(2) ? d : -d); if (x < 0 || y < 0 || x > 255 || y > 255 || m.zone.world.attr(x, y) & 15) return; h.warp(m, x, y); m.prey = null; }
   // Lança a magia de número n. Em Raklion e no ninho há um golpe comum além dos elementos.
   function cast(m, p, n) {
-    const u = units.get(n), z = m.zone.n; if (!u) return; if (u.self) p = m; if (n === 46) { p = m.zone.mobs.list.filter(o => o.foe && !o.dead && o !== m && far(m, o) <= 6).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (!p) return; } h.show(m, p, clientMoves[m.type - 256]?.[n]); const extra = () => p === m ? 0 : z === RAKLION || z === HATCHERY && (m.type - 256 !== SELUPAN || [34, 35, 36, 37, 40].includes(n)) ? h.claw(m, p, true) : 0;
+    const u = units.get(n), z = m.zone.n; if (!u) return; if (u.self) p = m; if (n === 46) { p = m.zone.mobs.list.filter(o => o.foe && !o.dead && o !== m && far(m, o) <= 6).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (!p) return; } h.show(m, p, clientMoves[m.type - 256]?.[n], n); const extra = () => p === m ? 0 : z === RAKLION || z === HATCHERY && (m.type - 256 !== SELUPAN || [34, 35, 36, 37, 40].includes(n)) ? h.claw(m, p, true) : 0;
     if (u.scope === NONE) { extra(); for (const e of u.parts) if (alive(m, p)) apply(m, p, e); return; }
     const a = int(turn(m, p) / 10), open = Math.tan(u.angle * .5 * Math.PI / 180) * u.reach, face = Math.atan2(p.y - m.y, p.x - m.x);
     for (const o of seen(m)) {

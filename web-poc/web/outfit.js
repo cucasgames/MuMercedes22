@@ -38,11 +38,17 @@ export function onBack(item, kb, second) {
   if (!second || g === 6 || item === id(4, 20) || kb === 8) return M; return times(M, kb === 11 || kb === 75 ? angle(45, 0, 0) : angle(145, 0, 275, 0, 10, -30));
 }
 
-// Capas: presas ao osso 19 e viradas (0x01180673 e 0x01092369); as demais asas ficam no osso 47. As capas de pano (12.49, 12.135, 12.426, 12.428 e 13.30) são simuladas pelo cliente, ainda não aqui: não aparecem.
-const CAPE = new Set([id(12, 40), id(12, 50), ...range(12, 154, 161), ...range(12, 172, 193), id(12, 198), id(12, 262), id(12, 269), id(12, 270), id(12, 278), id(12, 279), id(12, 284), id(12, 418), id(12, 420), id(12, 421), id(12, 429), id(12, 434), id(12, 436), id(12, 437), id(12, 442), id(12, 444), id(12, 445), ...range(21, 0, 5)]), CLOTH = new Set([id(12, 49), id(12, 135), id(12, 426), id(12, 428), id(13, 30)]);
-// As do Illusion Knight e a 12.154 têm giro e deslocamento próprios (0x01091CBA e 0x01091EE8). A 12.50 e a 12.436 são pano no cliente (0x01138963): aqui o modelo parado vai virado para as costas, uma aproximação.
+// Capas: presas ao osso 19 e viradas (0x01180673 e 0x01092369); as demais asas ficam no osso 47. As de pano (12.49, 12.50, 12.135, 12.426, 12.428, 12.436 e 13.30) são simuladas em src/cloth.cpp.
+const CAPE = new Set([id(12, 40), ...range(12, 154, 161), ...range(12, 172, 193), id(12, 198), id(12, 262), id(12, 269), id(12, 270), id(12, 278), id(12, 279), id(12, 284), id(12, 418), id(12, 420), id(12, 421), id(12, 429), id(12, 434), id(12, 437), id(12, 442), id(12, 444), id(12, 445), ...range(21, 0, 5)]);
+// Capas de pano, como o cliente as cria (0x0113664C): imagem e osso, colunas, linhas, tipo, x, y, z, largura, altura, esferas (x, y, z, raio, osso) que empurram o pano para fora do corpo.
+const TORSO = r => [4, -10, -10, -10, r, 17, 10, -10, -10, r, 17, -10, -10, 20, r + 2, 17, 10, -10, 20, r + 2, 17], back = (file, w, h) => [file, 19, 10, 10, 0x1405, 0, 15, 5, w, h, ...TORSO(35)], ribbon = (side, type, r) => [ITEM + 'monk_manto01.tga', 19, 2, 5, type, side * 25, 15, 2, 12, 180, 2, 0, -15, -20, 35, 2, 0, 0, 0, r, 17];
+const FIELD = back(ITEM + 'nccape.tga', 180, 170), MONK = [back(ITEM + 'monke_manto.tga', 180, 170), ribbon(1, 0x9000, 45), ribbon(-1, 0x11000, 50)], LORD = [['/assets/Player/darklordrobe.tga', 19, 10, 10, 0x1005, 0, 8, 10, 180, 180, ...TORSO(25)]];
+export const CLOTH = new Map([[id(12, 49), [FIELD]], [id(12, 428), [FIELD]], [id(12, 135), [back(ITEM + 'nccape.tga', 150, 130)]], [id(12, 50), MONK], [id(12, 436), MONK], [id(13, 30), LORD], [id(12, 426), LORD]]);
+// Capa do Battle Soccer, a mesma para os dois times; a cor é posta em src/main.cpp (0x01145D5F).
+export const BANNER = ['/assets/Player/robe01.jpg', '/assets/Player/robe02.jpg', [19, 10, 10, 0x405, 0, 10, 0, 75, 120, 0]];
+// As do Illusion Knight e a 12.154 têm giro e deslocamento próprios (0x01091CBA e 0x01091EE8).
 const KNIGHT = [[-12, -5], [-12, -5], [-37, -15], [-37, -15], [-30, -25], [-30, -25], [-145, 0], [-145, 0]];
-const cape = n => n >= id(12, 172) && n <= id(12, 179) ? angle(0, -90, -180, ...KNIGHT[n - id(12, 172)]) : n === id(12, 154) ? angle(0, 90, 0, -30, -12, 0) : n === id(12, 50) || n === id(12, 436) ? times(angle(0, 90, 0, 10, -15, 0), angle(0, 0, 180)) : angle(0, 90, 0, -47, -7, 0);
+const cape = n => n >= id(12, 172) && n <= id(12, 179) ? angle(0, -90, -180, ...KNIGHT[n - id(12, 172)]) : n === id(12, 154) ? angle(0, 90, 0, -30, -12, 0) : angle(0, 90, 0, -47, -7, 0);
 
 // Parado e andando de cada classe sem arma na mão.
 const STAND = { 2: 2, 5: 3, 7: 5, 8: 6, 9: 6, 10: 1, 11: 1, 12: 2, 14: 6, 15: 8 }, WALK51 = new Set([2, 5, 7, 8, 9, 12, 14]);
@@ -100,7 +106,7 @@ export function outfit(type, body, ids, items, lv = []) {
   for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
   // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
   const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
-  if (BODY.has(ids[2])) return { ...body, hide: undefined, cls: type, parts: [BODY.get(ids[2])], lv: [null], attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
-  return { ...body, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
+  const capes = CLOTH.get(ids[7]); if (BODY.has(ids[2])) return { ...body, capes, hide: undefined, cls: type, parts: [BODY.get(ids[2])], lv: [null], attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
+  return { ...body, capes, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

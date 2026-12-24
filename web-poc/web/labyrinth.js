@@ -8,7 +8,7 @@ const MISSION = ['', 'Alcance o número de monstros derrotados', 'Derrote os mon
 const HELP = "<FONT color='#FFFFFF'>Passe pelos portões de uma área para outra e encontre a saída do labirinto.</FONT><BR><FONT color='#FFFFFF'>Você conclui o labirinto ao cumprir as missões da área principal.</FONT><BR><FONT color='#FFFF00'>O mapa pequeno (tecla Tab) ajuda a achar o caminho.</FONT><BR>";
 const STATE = { 0: 0, 1: 1, 3: 3 }; // NONE, IN_PROGRESS e COMPLETE de MUDefines têm os mesmos números do servidor
 
-export function labyrinthUi({ cli, S, system }) {
+export function labyrinthUi({ cli, S, system, bag }) {
   const ask = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify(o)), (p, n) => cli.m._poc_send(p, n));
   let state = null, mapOn = false, nameTimer = 0; const fail = what => e => { console.error(e); system(`A tela ${what} do Labirinto não abriu.`); };
   const info = screen({ S, file: 'LabyrinthInfo', id: null, z: 936.6, align: 0, ready(w) { w.send('InitText', { HelpText: HELP, MissionCompleteText: 'Concluída!!', strExit: 'Saída do labirinto', ResultButtonText: 'OK', ClearLabyrinth: 'Labirinto concluído!' }); w.send('InitInfo'); } });
@@ -34,6 +34,8 @@ export function labyrinthUi({ cli, S, system }) {
 
   // Janela do Portal das Dimensões: escolher o andar e entrar (EventCall onLabyrinthEnter).
   const door = S.blank(S.root, 'janela-winLabyrinthReboot', 977.6); let frame = null, loading = null, doorOn = false, asked = null;
+  // Os dois quadros de item, como o cliente os preenche (0x009D6240): a Carta de Elena na entrada e a caixa 14,403 no prêmio.
+  let drawn = []; const pictures = d => { for (const e of drawn.splice(0)) e.node.drop(); for (const [it, box, slot] of [[d.need, 'mcEnterItem', 'enterItemSlot0'], [d.gift, 'mcRewardItem', 'rewardItemSlot0']]) { const o = get(get(frame.o, box), slot), c = it && [...S.live].find(n => n.o === o); if (!c) continue; o._visible = true; const icon = get(o, 'RenderTargetIcon'); drawn.push(bag.make(c, 'item', 50, { ...it, stack: 0 }, [0, 0, Number(icon?._width) || 40, Number(icon?._height) || 40])); } };
   const call2 = (f, ...a) => frame && call(get(frame.o, f), frame.o, ...a.map(lift));
   const load = () => loading ??= (async () => { door.o._visible = false; await S.load('winLabyrinthReboot', door, null); frame = [...S.live].find(c => { let n = c; while (n && n !== door) n = n.parent; return n && c !== door && get(c.o, 'InitFixedData'); }); if (!frame) throw new Error('winLabyrinthReboot não respondeu'); set(frame.o, '_keyName', 'winLabyrinthReboot');
     for (let i = 0; i < 200 && !get(frame.o, 'arrLeagueInfo'); i++) await new Promise(r => setTimeout(r, 16)); // o onLoad da janela guarda os quadros internos (mcEnterItem, arrLeagueInfo) um quadro depois
@@ -46,7 +48,7 @@ export function labyrinthUi({ cli, S, system }) {
       call2('SetClearFloor', d.cleared.map(f => f - 1));
       const top = Array.from({ length: 5 }, (_, i) => d.top[i] ? { characterName: d.top[i].name, leaguePoint: number(d.top[i].points), characterClass: d.top[i].cls + 1, rank: d.top[i].rank } : { characterName: '', leaguePoint: '', characterClass: 1, rank: 0 }); // ESTIMADO: o quadro do ícone da classe
       call2('OpeningProcess', { leagueTitle: `Liga da semana ${d.week || 1}`, arrLeagueInfo: top, leagueTopGrade: `Seus pontos: ${number(d.points)}`, leagueRemainTime: Math.floor(d.left / 1000), maxFloor: d.max, curFloor: Math.max(1, d.floor - 1) });
-      doorOn = true; door.o._visible = true; call2('openWindow'); S.move(...S.mouse); if (!d.letter) system('Para entrar é preciso ter a Carta de Elena.'); // KeyWindow: o onFileLoad fecha a janela; openWindow a mostra
+      doorOn = true; door.o._visible = true; call2('openWindow'); pictures(d); S.move(...S.mouse); if (!d.letter) system('Para entrar é preciso ter a Carta de Elena.'); // KeyWindow: o onFileLoad fecha a janela; openWindow a mostra
     }).catch(fail('de entrada'));
   }
 

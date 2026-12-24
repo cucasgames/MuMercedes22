@@ -16,7 +16,7 @@ for f in tea 3way cast casts rc5 rc6 mars marss idea gost cryptlib misc cpu fips
   [ -f $o ] || $EMCC -std=c++14 -O2 -flto $CDEF -c $CPP/$f.cpp -o $o
 done
 $EMCC -std=c++17 -O3 -msimd128 -flto $CDEF -c src/decrypt.cpp -o dist/obj/decrypt.o; OBJS="$OBJS dist/obj/decrypt.o"
-$EMCC $FLAGS src/main.cpp src/world.cpp src/fx.cpp src/magic.cpp src/terrain.cpp src/bmd.cpp $OBJS -o dist/cliente.js \
+$EMCC $FLAGS src/main.cpp src/world.cpp src/fx.cpp src/cloth.cpp src/magic.cpp src/terrain.cpp src/bmd.cpp $OBJS -o dist/cliente.js \
   -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=criarCliente -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFILESYSTEM=0 -lwebsocket.js \
   -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF32,HEAPF64

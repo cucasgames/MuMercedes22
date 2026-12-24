@@ -40,6 +40,11 @@ export const loadEffects = cli => (effects ??= (async () => {
   // Ajudas e males no corpo (web/magias/a<número>) e o efeito de subir de nível, em quem estiver na tela.
   const body = await fetch('/magias/ajudas.json').then(r => r.json()).catch(() => ({ draw: [], tint: [] })), BODY = 4e5, wear = new Map(), rise = [5e5, 5e5 + 1];
   m.ajudas = async (id, l) => { wear.set(id, l); m._poc_tint(id, ...(body.tint.find(t => l.includes(t[0])) ?? [0, -1, 0, 0]).slice(1)); l = l.filter(n => body.draw.includes(n)); wear.set(id, l); await Promise.all(l.map(n => film(BODY + n, 'magias/a' + n))); if (wear.get(id) !== l) return; m._magic_halo(id, 0); for (const n of l) m._magic_halo(id, BODY + n); if (!l.length) wear.delete(id); };
+  // O desenho das magias dos monstros: web/magias/m<monstro>-<magia> (tools/magias/chefes.cjs). Vem quando o monstro aparece; quem chegou tarde não vê o primeiro.
+  const FOES = 1e6, feats = await fetch('/magias/chefes.json').then(r => r.json()).catch(() => ({})), feat = (n, s) => film(FOES + n * 1000 + s, `magias/m${n}-${s}`);
+  m.chefe = n => { for (const s of feats[n] ?? []) feat(n, s); };
+  m.golpe = async (id, n, s) => { if (!feats[n]?.includes(s)) return; const t = performance.now(); if (await feat(n, s) !== -1 && performance.now() - t < 1000) m._magic_follow(id, FOES + n * 1000 + s); };
+  m.pedra = async (t, x, y, tx, ty) => { const f = 'pedra-' + t, n = number(f); if (await film(n, 'minas/' + f) !== -1) m._magic_throw(n, x, y, tx, ty); };
   m.subiu = async (id, high) => { const k = high ? 1 : 0; if (await film(rise[k], 'magias/nivel' + (k ? 2 : '')) !== -1) m._magic_follow(id, rise[k]); }; film(rise[0], 'magias/nivel');
   m.toque = (f, x, y) => ring(f, x, y, 0, 0);
   m.magia = n => { need(n); };

@@ -2,6 +2,7 @@
 #include "bmd.h"
 #include "decrypt.h"
 #include "fx.h"
+#include "cloth.h"
 #include "gl_util.h"
 #include "magic.h"
 #include "mu_math.h"
@@ -41,7 +42,7 @@ struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; }
 // Golpes de um tipo: ação de cada um (o golpe n usa blows[n % quantos], ou um sorteio), quadros por segundo e quanto a velocidade de ataque soma; choque e morte.
 struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpeed = 0; int shock = -1, die = -1; float shockKeys = 0, dieKeys = 0; };
 struct Move { int act = -1; float keys = 0; }; // ação de andar e quadros por segundo dela
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; Move moves[4][3]; int aura = 0; float box[2][3] = {}; std::vector<Spot> spots; Fight fight; }; // moves: parado, andando e correndo na área segura, fora dela, na água e no céu (SetPlayerWalk, 0x011713BA); aura: nível do conjunto completo; walkKeys 0: pelo passo do pé
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; Move moves[4][3]; int aura = 0; float box[2][3] = {}; std::vector<Spot> spots; Fight fight; std::vector<cloth::Sheet> capes; }; // moves: parado, andando e correndo na área segura, fora dela, na água e no céu (SetPlayerWalk, 0x011713BA); aura: nível do conjunto completo; walkKeys 0: pelo passo do pé
 // Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
 struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; fx::Trail2 shine; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
 // Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0); 3: MUUN, que fica no lugar e segue quando a pessoa se afasta (0x006E8461 e 0x006E9748).
@@ -56,7 +57,7 @@ struct Actor {
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
     bool scene = false, town = true; // town: na área segura, com as armas guardadas
-    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; bool blade = false; // blade: a arma deixa rastro
+    enum { FREE, SWING, SHOCK, DEAD }; int state = FREE, blows = 0, queued = -1; float rate = 0, turn = 0; bool asked = false; bool blade = false; int side = -1; // blade: a arma deixa rastro; side: time no Battle Soccer, que veste a capa dele
     // state:  ação que toca uma vez; queued: golpe que chegou antes de o anterior acabar, com a velocidade de ataque
     float top = 0; // ponto mais alto do corpo acima do chão, para o nome
 };
@@ -411,7 +412,7 @@ API int poc_init(const char* canvas) {
     at.majorVersion = 2; at.antialias = true; at.alpha = false; at.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
     auto ctx = emscripten_webgl_create_context(canvas, &at); if (ctx <= 0) return 0;
     emscripten_webgl_make_context_current(ctx);
-    progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init()) return 0;
+    progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init() || !cloth::Init()) return 0;
     uPV = glGetUniformLocation(progModel, "pv"); uMine = glGetUniformLocation(progModel, "mine"); uMist = glGetUniformLocation(progModel, "mist"); glUseProgram(progModel); glUniform1f(uMist, -1); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
     uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint"); uLit = glGetUniformLocation(progModel, "lit"); uCell = glGetUniformLocation(progModel, "cell");
     return 1;
@@ -448,6 +449,14 @@ API void poc_tint(uint32_t id, float r, float g, float b) { if (auto it = actors
 API float poc_seen(uint32_t id, int i) { auto it = actors.find(id); if (it == actors.end()) return -1; const Actor& a = it->second; const float v[] = {a.x, a.y, a.angle, (float)a.action, a.dur > 0 ? 1.f : 0.f, a.run ? 1.f : 0.f}; return v[std::clamp(i, 0, 5)]; }
 // Aura do conjunto completo (nível) e pontos de luz presos aos ossos.
 API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
+// Capa de pano. v: osso, colunas, linhas, tipo, x, y, z, largura, altura, quantas esferas e, de cada uma, x, y, z, raio e osso. Números: 0x0113664C.
+cloth::Sheet SheetOf(int front, int back, const float* v) { cloth::Sheet s{(int)v[0], (int)v[1], (int)v[2], (int)v[3], {v[4], v[5], v[6]}, v[7], v[8], {1, 1, 1}, textures[front], textures[back], {}}; for (int i = 0; i < (int)v[9]; i++) { const float* b = v + 10 + i * 5; s.balls.push_back({{b[0], b[1], b[2]}, b[3], (int)b[4]}); } return s; }
+API void poc_kind_cape(int kind, int front, int back, const float* v) { if (v[0] < kinds[kind].bones) kinds[kind].capes.push_back(SheetOf(front, back, v)); }
+std::vector<cloth::Sheet> banners; // as duas capas do Battle Soccer: vermelha (1; 0,2; 0) e azul (0; 0,2; 1), 0x01145D5F
+API void poc_banner(int front, int back, const float* v) { banners.assign(2, SheetOf(front, back, v)); const float c[2][3] = {{1, .2f, 0}, {0, .2f, 1}}; for (int i = 0; i < 2; i++) std::memcpy(banners[i].rgb, c[i], 12); }
+API void poc_side(uint32_t id, int side) { if (auto it = actors.find(id); it != actors.end()) it->second.side = side; }
+API int poc_capes() { return cloth::Count(); }
+API float poc_cape_drop(uint32_t id) { return cloth::Drop(id); }
 API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) { if (bone < kinds[kind].bones) kinds[kind].spots.push_back({bone, type, {x, y, z}}); }
 // Solta as malhas de um tipo que ninguém mais usa.
 API void poc_kind_drop(int kind) {
@@ -612,7 +621,7 @@ API void poc_frame(float dt, int w, int h) {
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); if (a.tint[0] >= 0) std::memcpy(&boneData[(size_t)n * stride - 4], a.tint, 12); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (const auto& own = kinds[k].capes; a.side >= 0 && a.side < (int)banners.size() && kinds[k].bones > 19) cloth::Pose(id, {banners[a.side]}, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); else if (!own.empty()) cloth::Pose(id, own, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
         for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); if (a.mount.shine.on) { const float root[3] = {scratch[0][0][3], scratch[0][1][3], scratch[0][2][3]}; a.mount.shine.Draw(root, dt); } } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && (!p.shy || p.act == 3) && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); p.motes.Draw(p.pos, p.angle, kinds[k].box); } }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
@@ -630,7 +639,7 @@ API void poc_frame(float dt, int w, int h) {
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, boneTex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, stride / 4, n + (bust.kind >= 0), GL_RGBA, GL_FLOAT, boneData.data()); glActiveTexture(GL_TEXTURE0);
     if (n) DrawParts([&](int k) { return std::pair{first[k], first[k + 1] - first[k]}; });
-    magic::Draw(PV, sx, sy); fx::Draw(wv, sx, sy); glUseProgram(progModel);
+    cloth::Draw(PV, eye, wv.fade); magic::Draw(PV, sx, sy); fx::Draw(wv, sx, sy); glUseProgram(progModel);
     if (bust.kind >= 0) {
         // Janela própria por cima da cena, com campo de visão de 10 graus olhando para +Y: 0x0089F727 no main.exe.
         const float *r = bust.rect, *c = bust.cam, t = 1 / std::tan(5 * .01745329f), zn = 20, zf = 2000, A = (zf + zn) / (zn - zf), B = 2 * zf * zn / (zn - zf);

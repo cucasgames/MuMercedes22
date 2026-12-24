@@ -918,3 +918,25 @@ Listas de JewelBingo.ozg, sem elemento inicial de sobra: `SetTile` [resultado, 2
 | `0x008A2D78`, `0x008A2AA8` | Janela de comandos: Seguir é a ação 9 |
 
 Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido de `0x0115F7EF` por `web-poc/tools/monstros.cjs`.
+
+## Capas de pano, magias dos monstros e efeitos do Castle Siege (`unpacked_main.exe`, leitura estática e emulação; portado em `web-poc/`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x00D722D6` | `CPhysicsCloth`: criação (vtable `0x01D89E70`) |
+| `0x00D72F7A`, `0x00D732F1` | Prende os pontos do pano ao osso |
+| `0x00D737FC`, `0x00D7383D` | Move2(0,005; 5) e um passo; chamado de `0x01141937` |
+| `0x00D73BD9`, `0x00D73EE9` | Molas; limite de estiramento |
+| `0x00D71E88` | Bola que afasta o pano |
+| `0x00D741CB` a `0x00D7471A` | Desenho |
+| `0x00D76417`, `0x02279054` | Vento |
+| `0x01182597` | AttackEffect dos monstros, chamado por `0x0118A926` enquanto `char+0x29` > 0 |
+| `0x00C3D474`, `0x00C3B7EE` | Repassam às classes de mapa (vtable de 31 entradas) |
+| vtable `+0x4C`, `+0x54`, `+0x58`, `+0x5C` | MoveMonsterVisual, RenderMonsterVisual, AttackEffectMonster, SetCurrentAction |
+| `0x01D7FD88`, `0x01D82350`, `0x01D84060`, `0x01D8561C` | Classes dos mapas de Ferea, Nix, Lord Silvester e Selupan |
+| `0x01083DBC` | PlayAnimation: grava PriorAction (`obj+0x2C`) quando o quadro inteiro muda |
+| `0x0102E876` | Pacote `0x69`, magia de monstro |
+| `0x01619DEC` | Carrega as imagens dos monstros |
+| `0x00B1F582` | Portão (modelo `0x7F2`) e estátua (`0x7F3`) quebram; chamado de `0x011916C5` |
+| `0x00C5C03F` | Dispara a pedra da máquina: efeito `0x48E` (tipo 1) ou `0x48F` (tipo 2), do chão + 500 até a altura 100; som `0x1EC` |
+| `0x00C5C23D` | A mesma pedra, vinda de um ponto fixo |

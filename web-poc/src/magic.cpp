@@ -191,6 +191,11 @@ API void magic_spot(int spot, int clip, float x, float y, float yaw) {
 API void magic_burst(int clip, float x, float y, float yaw) {
     auto i = clips.find(clip); if (i == clips.end() || i->second.takes.empty() || plays.size() > 60) return; Play p; p.clip = &i->second; p.take = &i->second.takes[0]; const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; std::memcpy(p.origin, at, 12); p.yaw = yaw; p.dist = 1; plays.push_back(p);
 }
+// Uma gravação que vai de um lugar a outro: a pedra das máquinas do cerco.
+API void magic_throw(int clip, float x, float y, float tx, float ty) {
+    auto i = clips.find(clip); if (i == clips.end() || i->second.takes.empty() || plays.size() > 60) return; Play p; p.clip = &i->second; p.take = &i->second.takes[0]; const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; std::memcpy(p.origin, at, 12);
+    p.yaw = std::atan2(tx - x, y - ty) * 57.29578f; p.dist = std::hypot(tx - x, ty - y); plays.push_back(p);
+}
 // Ajuda ou mal preso a um personagem: number 0 tira todos os dele. follow toca uma vez, acompanhando-o.
 API void magic_halo(uint32_t id, int number) {
     if (!number) return Leave(id); auto i = clips.find(number); if (i == clips.end() || i->second.takes.empty() || halos.size() > 400) return;

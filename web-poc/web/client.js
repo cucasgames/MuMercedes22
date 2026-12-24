@@ -5,7 +5,7 @@ import { faunaOf, LORENCIA, MOBS } from './mobs.js';
 import { mark, typeOf } from './rules.js';
 import { PETS, reins, rideOf } from './steeds.js';
 import { flowOf, grassOf, lightOf, modelsOf, tilesOf, worldOf } from './pastas.js';
-import { bare, glow, outfit, place, skin, swings } from './outfit.js';
+import { BANNER, bare, glow, outfit, place, skin, swings } from './outfit.js';
 
 const PLAYER = '/assets/Player/', ITEM = '/assets/Item/', // as texturas dos itens vêm de Item/texture (0x01637F3F); as que não estão lá, do lado do modelo
   PARTS = ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'];
@@ -79,6 +79,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
       try { const t = await texture(key).catch(e => { if (!key.startsWith('/assets/Skill/')) throw e; return texture(key.replace('/assets/Skill/', ITEM)); }); // as da Uniria ficam na pasta dos itens
         if (CARD.test(base)) { grays.set(t, await texture(base.replace('_5th_icon', '_non_5th_icon') + '.jpg')); for (const i of meshes) { m._poc_mesh_cell(i); sheets.set(ids[0], t); } } for (const i of meshes) m._poc_mesh_use(i, t, crystal.has(i) || rules.has(i) && !rules.get(i).some(r => !r[1]) ? 3 : bright.has(i) || BRIGHT.test(base.split('/').pop()) ? 2 : tga ? 1 : 0); } catch { if (!missing.includes(key)) missing.push(key); }
     }));
+    await Promise.all(cast.flatMap((k, i) => (k.capes ?? []).map(async ([file, ...v]) => { const t = await texture(file).catch(() => { if (!missing.includes(file)) missing.push(file); return -1; }); if (t >= 0) withBytes(new Float32Array(v).buffer, p => m._poc_kind_cape(ids[i], t, t, p)); })));
     // Camadas do próprio item, na ordem do cliente. Só a segunda vez da malha normal é que muda o desenho.
     await Promise.all([...rules].flatMap(([mesh, list]) => list.filter(r => r[1]).map(async ([, wave, a, b, c, file]) => { let t = -1; if (file) { const key = '/assets/' + file.replace(/^(Data\/)?/, '').replace(/^Item\/texture\//i, 'Item/').toLowerCase().replace(/^([a-z]+)\//, (_, d) => (FOLDER[d] ?? d) + '/'); try { t = await texture(key); } catch { if (!missing.includes(key)) missing.push(key); return; } } m._poc_mesh_coat(mesh, wave, a, b, c, t); })));
     // MUUN: malhas de brilho na ordem do cliente. Sem o corpo inteiro, só aparece o que está na lista.
@@ -93,7 +94,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   // Um tipo (classe ou 256 + número do monstro) é carregado uma vez, quando aparece ou quando o mapa pede antes.
   const types = new Map();
   const type = t => {
-    if (!types.has(t)) { const k = t < 256 ? body(t) : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
+    if (!types.has(t)) { const k = t < 256 ? body(t) : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), t > 255 && m.chefe?.(t - 256), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
     return types.get(t);
   };
   setInterval(() => { const t = m._poc_need(); if (t >= 0) type(t).catch(() => {}); }, 100);
@@ -206,8 +207,10 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     const f = `/assets/Logo/NewFace${String(cls + 1).padStart(2, '0')}.bmd`; busts[cls] ??= loadCast([{ skeleton: f, idle: 0, walk: 1, parts: [f] }]).catch(e => { busts[cls] = null; throw e; });
     const [id] = await busts[cls], [az, ax, dx, dz, scale] = BUST[cls]; if (turn === wanted) m._poc_bust(id, ...rect(), 5 - dx, -500, 46 - dz, ax, 0, az, scale);
   };
+  // Capa dos times do Battle Soccer, buscada na primeira partida.
+  let flags = null; const banner = () => flags ??= Promise.all([texture(BANNER[0]), texture(BANNER[1])]).then(([a, b]) => withBytes(new Float32Array(BANNER[2]).buffer, p => m._poc_banner(a, b, p)), () => { flags = null; missing.push(BANNER[0]); });
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, siegeScene, warm, type, bust, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, siegeScene, warm, type, bust, banner, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }

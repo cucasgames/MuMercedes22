@@ -251,7 +251,7 @@ Fotos em `web-poc/results/`: `brilho-niveis.png`, `brilho-conjuntos.png`, `capas
 
 **Estimado:** laranja como cor padrão dos conjuntos que não estão na tabela; terceira camada dos cristais do +15 somada em branco.
 
-**Não feito:** capas de pano que balançam (12.49, 12.135, 12.426, 12.428 e 13.30 não aparecem; a do Rage Fighter, 12.50, fica parada); raios nas armas +15; partículas nos pés das botas 11.29 a 11.33 e 11.43; onda própria de alguns conjuntos (284 a 299, 314, 349 e 403). Não comparado com o cliente original em execução.
+**Não feito:** as capas de pano ficaram para depois e estão na seção 67; raios nas armas +15; partículas nos pés das botas 11.29 a 11.33 e 11.43; onda própria de alguns conjuntos (284 a 299, 314, 349 e 403). Não comparado com o cliente original em execução.
 
 ## 14. Lojas de Lorencia
 
@@ -695,7 +695,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Limites**
 
 - a cor das camadas que pulsam é a média de oito instantes, sem animação; o deslize da textura e as malhas escurecidas ficaram fora;
-- itens que usam o mesmo modelo herdam a regra de desenho; três imagens (itens 6624, 6787 e 6789) não foram encontradas;
+- itens que usam o mesmo modelo herdam a regra de desenho; os itens 6787 e 6789 (Maple Charm) não têm modelo no próprio cliente: o `ItemList.xml` diz `Empty`. O 6624 desenha certo (seção 67);
 - o imposto do castelo não é cobrado (etapa 9); o Guardião e o cavalo somam junto das montarias (etapa 6);
 - nada foi comparado com o cliente original em funcionamento.
 
@@ -858,7 +858,7 @@ Nada foi comparado com o cliente original em funcionamento.
 **Escolhido por nós.**
 - O ciclo começa à meia-noite do dia em que o arquivo do castelo é criado, porque o servidor não traz uma data.
 - As conversas do castelo usam a tela de conversa com NPC. No cliente elas são janelas antigas, sem arquivo de tela.
-- O tempo de voo da pedra (2 segundos) e o de recarga da máquina (5 segundos) são **estimados**.
+- A pedra cai em 2,76 segundos, o tempo do desenho do cliente (seção 67). O de recarga da máquina (5 segundos) é **estimado**.
 - As alianças só ficam congeladas durante o cerco.
 - `/castelo dona|inscricao|marcas|cerco|fim [segundos]` existe só para teste.
 
@@ -1092,7 +1092,7 @@ Arquivos: `server/labyrinth.mjs` e `web/labyrinth.js` (telas `winLabyrinthReboot
 - não há limite diário, porque o tipo 9 de `EventMapPoint` não está no XML; também não foi feita a contagem de VIP desse limite;
 - como no fonte, o tempo das missões da área principal nunca causa falha;
 - sair do Labirinto por teleporte encerra a tentativa;
-- os itens desenhados nos quadros de entrada e prêmio da janela do portal ainda não aparecem.
+- os quadros de entrada e prêmio da janela do portal mostram os itens desde a seção 67.
 
 **Defeitos corrigidos:**
 - um comentário no meio de uma linha de `server/mobs.mjs` desligava parte da lista de NPCs; as lojas tinham parado de responder;
@@ -1251,7 +1251,7 @@ Fontes: `Marry.cpp`, `GMMng.cpp` e `MarriageSystem.xml`. O cliente não tem tela
 - O `/teleport` é recusado nos mapas de evento, para quem está fora da lei e abaixo do nível do mapa.
 - Diferença: no original, a conferência do zen de quem aceita não faz nada; aqui ela vale. Apagar um personagem casado também libera o par (**NOSSO**).
 
-Teste: `tests/marriage.test.mjs`. Não há foto da cerimônia na página.
+Teste: `tests/marriage.test.mjs`. Na página, `tests/marriage.mjs` e a foto `casamento.png`.
 
 ## 46. Cartas do caos
 
@@ -1444,7 +1444,7 @@ Ligado no servidor (`Events/BattleSoccer.ini`). É uma guerra de guildas do tipo
 - **Campo:** quem joga renasce nele e não viaja. Quem não é de uma guilda em guerra vai para Lorencia. Se quem lidera sai do jogo, a outra guilda vence.
 - **Placar:** aparece para todos no servidor, com as cores do cliente. Quem joga vê a própria guilda em cima.
 
-**Falta:** no cliente cada time usa uma capa de pano vermelha ou azul. A página ainda não simula capas de pano; por enquanto a cor vai no nome da guilda, sobre a cabeça (NOSSO). O placar não usa a moldura antiga.
+**Falta:** no cliente cada time usa uma capa de pano vermelha ou azul. A página também, desde a seção 67. A cor no nome da guilda, sobre a cabeça, é NOSSA. O placar não usa a moldura antiga.
 
 NOSSO: a bola leva 0,3 segundo rolando; quem renasce cai sempre numa casa livre do campo; quem está em duelo não é levado para a partida; o aviso final mostra os pontos.
 
@@ -1667,3 +1667,25 @@ Limites conhecidos:
 - As moedas da sorte têm chance 0 no `EventItemMonsterBag.xml`, e nenhum arquivo entrega os anéis +1 e +2. As regras existem, mas hoje ninguém recebe esses itens.
 
 Testes: `node tests/souls.test.mjs`, `node tests/rare.test.mjs`, `node tests/festive.test.mjs`, `node tests/element.test.mjs`, `node tests/people.test.mjs`, `node tests/mounts.test.mjs`, `node tests/tormented.test.mjs`; na página, `node tests/souls.mjs`, `node tests/festive.mjs` e `node tests/mounts.mjs corvo`.
+
+## 67. Parte visual: capas de pano, magias dos chefes, Cerco, Labirinto e casamento
+
+**Capas de pano.** A simulação do cliente (`CPhysicsCloth`) foi portada para o C++ em `src/cloth.cpp`: grade de pontos presa nas costas, molas, limite de estiramento, vento e bolas que afastam o pano do corpo. Vestem assim as capas 12.49, 12.50, 12.135, 12.426, 12.428, 12.436 e 13.30. No Battle Soccer cada time usa a capa vermelha ou azul. Fotos: `capas.png` e `futebol-campo.png`.
+
+**Magias dos chefes.** `tools/magias/chefes.cjs` executa no emulador as rotinas de mapa do próprio cliente e grava o que elas desenham: 112 magias de 47 monstros, em `web/magias/m<monstro>-<magia>.bin.gz` (32 MB no total, baixados só quando o monstro aparece). Foto: `magias-chefes.png`.
+
+- Outros 30 monstros com magias foram executados e não desenharam nada nessas rotinas; ficam só com o movimento. O Evolution Monster (681) usa outra classe, em que nenhum desenho foi encontrado.
+- Cada magia foi gravada uma vez, com o alvo a 4 casas. As partes sorteadas saem sempre iguais, e o desenho não se ajusta à distância.
+- Se a gravação demora mais de 1 segundo para baixar, a primeira magia não é desenhada.
+
+**Castle Siege.** A pedra das máquinas voa do lançador ao alvo e estoura no chão; o portão e a estátua quebram em pedaços. Tudo gravado do cliente por `tools/magias/cerco.cjs`. O dano agora cai no mesmo instante da pedra: 69 passos de 1/25 de segundo. Fotos: `cerco-maquina.png` e `cerco-portao-caido.png`. ESTIMADO: o lançador faz o movimento 1 do modelo no disparo, a 6,25 quadros por segundo.
+
+**Labirinto.** A janela do portal mostra os itens de entrada (Carta de Elena, 14,430) e de prêmio (14,403), como em `0x009D6240`. Foto: `labirinto-portal.png`.
+
+**Casamento.** Prova na página com duas pessoas: pedido, aceite, aviso e fogos na igreja de Devias. Foto: `casamento.png`.
+
+**Imagens dadas como ausentes.** O item 6624 (Wings of Power) desenha com todos os brilhos. Os 6787 e 6789 não têm modelo no cliente.
+
+Nada foi comparado com o cliente original em execução.
+
+Testes: `node tests/colors.mjs`, `node tests/feats.mjs 1/2` e `2/2`, `node tests/siege.mjs`, `node tests/soccer.mjs`, `node tests/labyrinth.mjs` e `node tests/marriage.mjs`.

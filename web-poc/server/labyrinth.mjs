@@ -123,7 +123,7 @@ export function loadLabyrinth(dataDir, file, h) {
   function talk(p, n) {
     if (n.type - 256 !== PORTAL) return false; const why = refuse(p); if (why) { h.tell(p, why); return true; }
     const b = book(p.char), top = board().slice(0, 10).map(([name, v], i) => ({ name, points: v.points, cls: v.cls, rank: i + 1 }));
-    h.send(p, { k: 'labwin', floor: Math.min(MAX_FLOOR, (b.best ?? 0) + 1), max: MAX_FLOOR, cleared: b.flags, week: dayOf().week, top, points: b.points, left: left(), letter: !!letter(p.char) }); return true;
+    h.send(p, { k: 'labwin', floor: Math.min(MAX_FLOOR, (b.best ?? 0) + 1), max: MAX_FLOOR, cleared: b.flags, week: dayOf().week, top, points: b.points, left: left(), letter: !!letter(p.char), need: h.items.view({ id: ENTRY, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }), gift: h.items.view({ id: BOXES[0], lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }) }); return true;
   }
   const letter = c => Object.entries(c.items ?? {}).find(([k, it]) => isBag(+k) && it.id === ENTRY && it.dur >= 1);
   // CGReqEnterLabyrinth: gasta um uso da Carta de Elena, sorteia um dos 30 percursos e começa na entrada.
