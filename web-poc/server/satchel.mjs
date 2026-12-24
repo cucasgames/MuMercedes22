@@ -58,10 +58,11 @@ export function loadSatchel(dataDir, { items, tell, purse, save, roll = n => Mat
 
   // Desmontar (GetDecompositionType e Decompose): o tipo diz a chance de cada prêmio; o clique é a desmontagem manual (ReqMoneyManual).
   const kind = it => { const d = def(it.id); return it.exc ? EXC : it.set ? SET : isErrtel(d) ? ERRTEL : d.ka === 25 && d.kb === 43 ? PENT : d.kb === 79 ? MOUNT : d.ka === 28 ? ARTIFACT : expired(it) ? EXPIRED : 0; };
+  // O que não se desmonta: o ponteiro do mouse muda em cima dele (0x014B1634).
+  const whole = it => { const t = kind(it); return !!(period(it) && !expired(it)) || NEVER.has(it.id) || NEVER_KIND.has(def(it.id).ka) || !t || !rates.get(t) || !rewards.get(t); };
   function apart(p, at) {
-    const c = p.char, it = c.items[at]; if (busy(p)) return done(p, 'Feche as outras janelas antes.'); if (!isBag(at) || !it) return done(p, 'Não há item neste lugar.'); const d = def(it.id), no = 'Este item não pode ser desmontado.';
-    if (period(it) && !expired(it) || NEVER.has(it.id) || NEVER_KIND.has(d.ka)) return done(p, no);
-    const t = kind(it), r = rates.get(t), prize = rewards.get(t); if (!t || !r || !prize) return done(p, no); if (c.zen < r.manual) return done(p, `São precisos ${r.manual.toLocaleString('pt-BR')} de zen para desmontar.`);
+    const c = p.char, it = c.items[at]; if (busy(p)) return done(p, 'Feche as outras janelas antes.'); if (!isBag(at) || !it) return done(p, 'Não há item neste lugar.'); const no = 'Este item não pode ser desmontado.'; if (whole(it)) return done(p, no);
+    const t = kind(it), r = rates.get(t), prize = rewards.get(t); if (c.zen < r.manual) return done(p, `São precisos ${r.manual.toLocaleString('pt-BR')} de zen para desmontar.`);
     const n = roll(10000) + 1; let sum = 0, k = 0; for (; k < 3; k++) { if (r.rate[k] > 0) sum += r.rate[k]; if (n <= sum) break; } const got = prize[k]; if (k > 2 || !got || got.item === -1) return done(p, no);
     delete c.items[at]; const placed = []; for (let i = 0; i < got.n; i++) { const q = items.put(c, fresh(got.item, 0, 1)); if (q < 0) break; placed.push(q); } if (placed.length < got.n) { for (const q of placed) delete c.items[q]; c.items[at] = it; return done(p, 'Não há espaço no inventário para o que sai da desmontagem.'); }
     c.zen -= r.manual; tally(p, M.dismantle); return done(p, `Desmontado: ${got.n} × ${def(got.item).name}.`);
@@ -70,5 +71,5 @@ export function loadSatchel(dataDir, { items, tell, purse, save, roll = n => Mat
   function message(p, d) {
     if (d.k === 'split') return split(p, d.at, d.n); if (d.k === 'bundle') return bundle(p); if (d.k === 'apart') return apart(p, d.at); return false;
   }
-  return { use, split, bundle, apart, message, kind, rates, rewards, BUNDLE };
+  return { use, split, bundle, apart, whole, message, kind, rates, rewards, BUNDLE };
 }

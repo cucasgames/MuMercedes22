@@ -30,7 +30,11 @@ const code = await withChrome(async open => {
     await p.ev(`H.bag.external('onClickbtnBundle');1`); await until(() => Object.values(c.items).filter(o => o.id === id(14, 13)).length === 1, 'juntar'); assert.equal(Object.values(c.items).find(o => o.id === id(14, 13)).dur, 30);
 
     // ---- desmontar: pergunta e resposta
-    await p.ev(`H.bag.external('onClickbtnDisassemble');1`); await p.ev(`H.bag.external('requestItemSlotClick', 18);1`); await wait(1500); await p.shot('mochila-desmontar.png');
+    await p.ev(`H.bag.external('onClickbtnDisassemble');1`); const aim = () => p.ev(`(b=>b.classList.contains('modo')?b.style.getPropertyValue('--ponteiro'):'')(document.body)`), seen = k => p.until(`/^url\\(/.test(getComputedStyle(document.documentElement).getPropertyValue('--ponteiro-${k}').trim())`, 8000);
+    await seen(2); await seen('nao'); assert.match(await aim(), /ponteiro-2/); assert.match(await p.ev('getComputedStyle(document.querySelector("canvas")).cursor'), /blob:/);
+    const [bx, by] = await xy('H.bag.rect(30)'); await p.mouse('mouseMoved', bx, by); await wait(300); assert.match(await aim(), /ponteiro-2/, 'este se desmonta');
+    const solid = +Object.keys(c.items).find(k => +k >= 12 && +k < 76 && s.satchel.whole(c.items[k])), [sx, sy] = await xy(`H.bag.rect(${solid})`); await p.mouse('mouseMoved', sx, sy); await wait(300); assert.match(await aim(), /ponteiro-nao/, 'este não se desmonta');
+    await p.ev(`H.bag.external('requestItemSlotClick', 18);1`); await wait(1500); await p.shot('mochila-desmontar.png');
     await tap(665, 315); await wait(300); await say({ k: 'apart', at: 30 }); await until(() => !c.items[30] && Object.values(c.items).some(o => o.id === id(20, 94)), 'desmontar'); await p.ev(`H.bag.external('onClickbtnDisassemble');1`); await p.ev('H.bag.toggle(false);1'); await wait(300);
 
     // ---- baú: a segunda página

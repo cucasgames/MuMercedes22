@@ -940,3 +940,19 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | `0x00B1F582` | Portão (modelo `0x7F2`) e estátua (`0x7F3`) quebram; chamado de `0x011916C5` |
 | `0x00C5C03F` | Dispara a pedra da máquina: efeito `0x48E` (tipo 1) ou `0x48F` (tipo 2), do chão + 500 até a altura 100; som `0x1EC` |
 | `0x00C5C23D` | A mesma pedra, vinda de um ponto fixo |
+
+### Luz dos modelos (Observado: disassembly e emulação de `unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01085439`, `0x010854D7` | `BMD::Transform`: duas intensidades por normal. A primeira, com (1.3, 0, 2) e os valores recebidos (0,4; 0,8; mínimo 0,2), vai ao buffer pedido; a segunda, com (1.3, -0.5, 1.8), sempre a `0x07489848` |
+| `0x0209A028` | escolhe a direção (1.3, 0, 2); vale 1 e só é lido |
+| objeto `+0x3B`, modelo `+0xCB` | tipo: 1 jogador, 2 monstro, 4 NPC, 8 armadilha, 128 outros; copiado em `0x01579329` |
+| `0x0115D829`, `0x0119BC33` | personagem nasce com tipo 1; tipo de cada número de monstro |
+| `0x0108897D`–`0x01088B33` | `RenderMesh`: tipos 1 e 4 usam BodyLight x segunda intensidade + 0,2 |
+| `0x01088B38` | `RenderMesh`: os outros usam BodyLight x primeira intensidade |
+| modelo `+0x50` | LightEnable; 0 usa BodyLight sem direção |
+| `0x0108D34A`, `0x014D95BA` | `RenderLinkObject` e cristais do +15 desligam LightEnable |
+| peça `+0x24` | objeto próprio da asa ou arma (tipo 0); a cor vem de `personagem + 0x1C0` |
+| `0x016305EA`–`0x0163074A` | carga dos ponteiros: conserto `0x7543`, desmontar `0x754C`, não se desmonta `0x754D`, dividir `0x754E` |
+| `0x014B1634`, `0x008F1731` | escolha do ponteiro ao desmontar; 0 = o item se desmonta |

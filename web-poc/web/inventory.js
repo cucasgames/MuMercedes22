@@ -16,8 +16,9 @@ const EQUIP = { 12: 236, 13: 237, 14: 238 }, toPlace = i => EQUIP[i] ?? i, toSlo
 const VACANT = 1, FITS = 2, HELD = 3, UNDER = 4, BLOCKED = 5; // quadros de cada casa
 const WHY = { classe: 'Sua classe não pode usar este item.', requisito: 'Você ainda não atende aos requisitos deste item.', 'duas mãos': 'Uma arma de duas mãos precisa das duas mãos livres.', 'só um': 'Só é possível usar um destes por vez.' };
 
-// CursorRepair.OZT vira o ponteiro da página, uma vez.
-let hammered = false; async function hammer({ load }) { if (hammered) return; hammered = true; try { const t = tga(new Uint8Array((await load('/assets/Interface/CursorRepair.OZT')).bytes, 4)), c = new OffscreenCanvas(t.w, t.h); c.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); document.documentElement.style.setProperty('--martelo', `url(${URL.createObjectURL(await c.convertToBlob())}) 4 4, pointer`); } catch (e) { console.warn('ponteiro do conserto', e); } }
+// Ponteiros originais dos modos da tela, carregados uma vez: conserto, desmontar, não se desmonta e dividir (imagens 0x7543 e 0x754C a 0x754E, em 0x016305EA).
+const POINTER = { [REPAIR]: 'CursorRepair', [TAKE_APART]: 'CursorDisassemble', nao: 'CursorNoDisassemble', [DIVIDE]: 'CursorDivide' }, pointers = new Set();
+async function pointer({ load }, k) { if (pointers.has(k)) return; pointers.add(k); try { const t = tga(new Uint8Array((await load(`/assets/Interface/${POINTER[k]}.OZT`)).bytes, 4)), c = new OffscreenCanvas(t.w, t.h); c.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); document.documentElement.style.setProperty('--ponteiro-' + k, `url(${URL.createObjectURL(await c.convertToBlob())}) 4 4, pointer`); } catch (e) { pointers.delete(k); console.warn('ponteiro', k, e); } }
 
 // ---- dica do item. Cores: tabela em 0x007FF19A; a do nome, em 0x00CA46CC.
 const WHITE = '#FFFFFF', BLUE = '#7FB2FF', RED = '#FF3319', GOLD = '#FFCC19', GREEN = '#19FF7F', plain = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), line = (t, color = WHITE, bold = false) => { const s = `<font color='${color}'>${plain(t)}</font>`; return (bold ? `<b>${s}</b>` : s) + '<br>'; };
@@ -101,7 +102,7 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   // ---- pegar e soltar
   const hint = p => { const it = p === null ? null : bag[p]; if (!it || held) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = nodeOf(p).world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes, mending ? fee(it, !smith()) : !store()?.open || !isBag(p) ? '' : it.sell === null ? 'Este item não pode ser vendido aqui' : `Preço de venda: ${it.sell.toLocaleString('en-US')} zen`)); };
   const under = p => isBag(p) ? (h => h < 0 ? null : h)(holder(p)) : bag[p] ? p : null;
-  let lit = null; const light = p => { if (p === lit) return; const e = icons.get(lit); if (e && e.kind >= 0 && e.turn !== null) paint(e); lit = p; hint(p); };
+  let lit = null; const light = p => { if (p === lit) return; const e = icons.get(lit); if (e && e.kind >= 0 && e.turn !== null) paint(e); lit = p; if (mode === TAKE_APART) aim(p !== null && bag[p]?.whole ? 'nao' : mode); hint(p); };
   function lift_(p) { const it = bag[p], r = isBag(p) ? area(p, it) : [0, 0, it.w * CELL, it.h * CELL]; light(null); held = { from: p, it, icon: make(carry, 'item', 1, it, [0, 0, r[2], r[3]]) }; held.w = r[2]; held.h = r[3]; moved = false; from = [...S.mouse]; follow(); sync(); }
   function follow() { const k = home.world()[0], n = held.icon.node; n.sx = n.sy = k; n.x = S.mouse[0] - held.w * k / 2; n.y = S.mouse[1] - held.h * k / 2; n.fit(); }
   function release() { if (!held) return false; held.icon.node.drop(); held = null; sync(); return true; }
@@ -118,10 +119,11 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   let mending = false; const smith = () => !!store()?.smith, tellFix = at => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify({ k: 'fix', ...(at !== undefined && { at }) })), (p, n) => cli.m._poc_send(p, n));
   // Modos dos botões Consertar, Desmontar e Dividir: um por vez, e o mesmo botão desliga.
   let mode = 0; const MODE_TEXT = { [REPAIR]: 'Conserto: clique no item. Clique de novo no botão para parar.', [TAKE_APART]: 'Desmontar: clique no item. Clique de novo no botão para parar.', [DIVIDE]: 'Dividir: clique na pilha. Clique de novo no botão para parar.' };
-  function setMode(n) { if (n === mode) return false; mode = n; mending = n === REPAIR; if (n) release(); document.body.classList.toggle('conserto', mending); if (mending) hammer(cli); send(frame.o, 'SetRepairMode', n); if (n) system(MODE_TEXT[n]); return true; }
+  const aim = k => { document.body.classList.toggle('modo', !!k); if (k) document.body.style.setProperty('--ponteiro', `var(--ponteiro-${k},crosshair)`); };
+  function setMode(n) { if (n === mode) return false; mode = n; mending = n === REPAIR; if (n) release(); aim(n); if (n) pointer(cli, n); if (n === TAKE_APART) pointer(cli, 'nao'); send(frame.o, 'SetRepairMode', n); if (n) system(MODE_TEXT[n]); return true; }
   const mend = (on = !mending) => setMode(on ? REPAIR : 0), ask = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify(o)), (p, n) => cli.m._poc_send(p, n));
   // Desmontar (CGReqDecomposition): o servidor diz se o item pode e o que dá.
-  const apart = at => { const it = bag[at]; if (it) question(popup(), 'Desmontar', `Desmontar ${it.name}? O item some e dá os materiais da desmontagem.`, yes => { if (yes) ask({ k: 'apart', at }); }); };
+  const apart = at => { const it = bag[at]; if (it) question(popup(), 'Desmontar', `Desmontar ${it.name}?\nO item some e dá materiais.`, yes => { if (yes) ask({ k: 'apart', at }); }); };
   // Dividir (CGOverlapItemSplitRequest): DivideWindow escolhe de 1 até a quantidade menos 1.
   const divider = screen({ S, file: 'DivideWindow', id: null, z: 1003, align: 9, ready: w => w.send('SetText', { Description: 'Escolha quantos itens vão para a nova pilha.', DivideButtonLabel: 'Dividir', CancelButtonLabel: 'Cancelar' }) });
   let parting = null, partBox = null, partIcon = null;

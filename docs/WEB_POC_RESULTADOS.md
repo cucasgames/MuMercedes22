@@ -1718,3 +1718,25 @@ Limites conhecidos:
 Teste: `node tests/phone.mjs`.
 
 **Rede da casa.** `MU_LAN=<endereço deste computador> node server/server.mjs` abre o jogo, na porta 8090, para os aparelhos da mesma rede: os três primeiros números do endereço precisam ser iguais. Conexões de fora são cortadas e o painel do administrador continua só neste computador. Sem `MU_LAN` nada muda. Como nesse modo não há HTTPS, a senha viaja sem criptografia dentro da rede, e os comandos `/teste` ficam liberados para quem entrar: não serve para publicar. Sem HTTPS o navegador também não oferece o Cache Storage; `web/decoder.js` usa então o cache comum. Testes: `node tests/lan.test.mjs` e `MU_LAN=<endereço> node tests/phone.mjs`.
+
+## 69. Luz das asas, ponteiros da mochila e item retirado da loja
+
+Quatro reclamações do dono jogando.
+
+**Asa escura de costas.** Wings of Heaven +9 aparecia preta por trás. Todos os modelos usavam a mesma luz; no `main.exe` são três casos:
+
+| O que é desenhado | Conta | Onde |
+|---|---|---|
+| Asa, arma, escudo e cristais do +15 (presos a um osso) | só a cor do lugar, sem luz por direção | `RenderLinkObject`, `0x0108D34A` desliga LightEnable; cristais em `0x014D95BA` |
+| Corpo de jogador e de NPC (tipo 1 ou 4) | cor x (0,4 + 0,8 x N·(1,3; -0,5; 1,8), mínimo 0,2) + 0,2 | `0x010854D7` e `0x0108897D` |
+| Monstros e o resto | cor x (0,4 + 0,8 x N·(1,3; 0; 2), mínimo 0,2) | `0x01085439` e `0x01088B38` |
+
+Quais números são NPC saiu da própria rotina do cliente (`0x0119BC33`), executada para cada número de 0 a 1099. Montarias, ajudantes e MUUNs seguem com a luz dos monstros: o tipo deles não foi conferido. Foto: `asa-luz.png`.
+
+**Ponteiros.** Consertar, Desmontar e Dividir trocam o ponteiro do mouse pelos desenhos do cliente: `CursorRepair`, `CursorDisassemble` e `CursorDivide`. Em cima de um item que não se desmonta aparece `CursorNoDisassemble` (`0x014B1634`). Quem diz se o item se desmonta é o servidor, com as mesmas regras da desmontagem. Em tela de toque não há ponteiro; vale o botão aceso e o aviso no chat.
+
+**Item retirado da loja pessoal.** Vai para o Baú de Gremory por 7 dias, como no servidor original. O aviso agora diz a tecla (K) e o prazo.
+
+**Preço das magias.** Conferido, sem mudança: é o `Money` do `ItemList.xml`, que o `zzzitem.cpp` usa como preço de compra.
+
+Teste: `node tests/satchel.mjs`.
