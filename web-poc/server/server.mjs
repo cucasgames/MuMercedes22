@@ -44,7 +44,7 @@ import { loadBuffs } from './buffs.mjs';
 import { loadMastery } from './mastery.mjs';
 import { loadPenalty } from './penalty.mjs';
 import { loadTrainer, TRAINER } from './trainer.mjs';
-import { ADNIEL, loadElement, loadSoul, SPOT } from './element.mjs';
+import { ADNIEL, loadElement, loadSoul } from './element.mjs';
 import { loadArts } from './arts.mjs';
 import { CASTLES, loadRavens } from './mounts.mjs';
 import { MONICA, muunLooks } from './muun.mjs';
@@ -203,9 +203,10 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Situação de PK e guilda de quem aparece: cor do nome e emblema.
   const badge = e => { const g = guilds.of(e); return { k: 'mark', id: e.id, pk: pvp.pk(e).level, ...(market.title(e) && { shop: market.title(e) }), ...siege.mark(e), ...(g && { guild: g.name, mark: g.mark, rank: g.members[e.name], ...(unions.warOf(g)?.on && { war: 1 }), ...(g.rival && { rival: g.rival }) }), ...(gens.side(e.char) && { gens: gens.frame(e.char), side: gens.side(e.char) }) }; }, mark = e => { const b = badge(e); for (const o of players.values()) if (o.seen.has(e.id)) send24(o, b); };
   // Mostra ou esconde e para p, conforme a distância. Quem anda (moved) sempre compara com todos.
-  const sight = (p, e) => { const n = !p.travel && !e.travel && (p === e || near(p, e) && !e.gone && !(e.dead && !p.seen.has(e.id)) && !siege.hidden(p, e)); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); send24(p, badge(e)); } if (!e.loot) glows(p, e); } else { p.seen.delete(e.id); p.ws.send(msg(e.loot ? 18 : 4, e.id, e.loot ? [0] : [])); } };
-  function walk(e, x, y, ms) {
-    const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8]), from = [...players.values()].filter(p => p.seen.has(e.id));
+  const sight = (p, e) => { const n = !p.travel && !e.travel && (p === e || near(p, e) && !e.gone && !(e.dead && !p.seen.has(e.id)) && !siege.hidden(p, e)); if (n === p.seen.has(e.id)) return; if (n) { p.seen.add(e.id); p.ws.send(appear(e)); if (e.ws) { p.ws.send(text(8, e.id, e.name)); p.ws.send(looks(e)); send24(p, badge(e)); } if (!e.loot) { glows(p, e); if (e.auras?.length) wears(p, e); } } else { p.seen.delete(e.id); p.ws.send(msg(e.loot ? 18 : 4, e.id, e.loot ? [0] : [])); } };
+  // next: a casa seguinte, para a página fazer a curva; run: já embalou.
+  function walk(e, x, y, ms, next, run) {
+    const b = msg(2, e.id, [e.x, e.y, x, y, ms & 255, ms >> 8, (next ? 1 : 0) | (run ? 2 : 0), ...(next ?? [x, y])]), from = [...players.values()].filter(p => p.seen.has(e.id));
     for (const p of from) p.ws.send(b); e.dir = dirOf(x - e.x, y - e.y); e.x = x; e.y = y;
     for (const p of players.values()) if (p !== e && p.zone === e.zone) sight(p, e); if (e.ws) survey(e);
   }
@@ -234,12 +235,14 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   const frayed = p => { purse(p); accounts.save(); }, scrape = (p, m, spell) => { if (upkeep.weapon(p.char, { defense: m.attack?.defense ?? combat.stats(m.char).defense, magic: m.attack?.magic ?? combat.stats(m.char).defense }, spell)) frayed(p); };
   const energy = p => ({ mana: tree.top(p.char).mana + (p.sum.pool ?? 0), ag: Math.trunc(hud.status(p.char).ag * (100 + (p.sum.gauge ?? 0)) / 100) }), tops = p => ({ ...hud.tops(p.char), mana: energy(p).mana, life: buffs.top(p) }), full = p => { const t = tops(p); return { hp: t.life, mp: t.mana, sd: t.sd, ag: energy(p).ag }; };
   // Ajudas e males: buffs.mjs. Dano contínuo em gente passa pelo SD (90%), como no original.
-  const halt = p => { clearTimeout(p.timer); clearTimeout(p.cool); Object.assign(p, { timer: null, cool: null, path: [], goal: null, prey: null, spell: null }); };
+  const halt = p => { p.ran = 0; clearTimeout(p.timer); clearTimeout(p.cool); Object.assign(p, { timer: null, cool: null, path: [], goal: null, prey: null, spell: null }); };
   function bleed(e, n, { by, dot }) { const p = players.get(by?.id) === by ? by : null; if (!e.ws) return p ? wound(p, e, { kind: 32, dmg: n, cost: 0 }, 0, Date.now(), null, !!dot) : void (e.hp = Math.max(1, e.hp - n)); const sd = Math.min(Math.trunc(e.sd), Math.trunc(n * .9)); e.sd -= sd; e.hp = Math.max(0, e.hp - n + sd); strike(p ?? e, e, { kind: 32, dmg: n }, percent(e.hp, buffs.top(e)), 0); vital(e); if (e.hp <= 0) perish(e, p ?? e); }
-  const buffs = loadBuffs(dataDir, { tree, send: (p, o) => send24(p, o), stats: combat.stats, growth: p => combat.growth[p.char.cls], players, stop: halt, bleed, share: (p, n, by) => { p.hp = Math.max(0, p.hp - n); vital(p); if (p.hp <= 0) perish(p, by); } });
+  const buffs = loadBuffs(dataDir, { wear: e => { for (const o of players.values()) if (o.seen.has(e.id)) wears(o, e); }, tree, send: (p, o) => send24(p, o), stats: combat.stats, growth: p => combat.growth[p.char.cls], players, stop: halt, bleed, share: (p, n, by) => { p.hp = Math.max(0, p.hp - n); vital(p); if (p.hp <= 0) perish(p, by); } });
   const high = loadPenalty(dataDir), cores = combat.tree.cores;
   const element = loadElement(dataDir, { items, combat }), soul = loadSoul(element, { felt: (t, a, n) => hunting.taken(t, a.type - 256, n, true), shielded: (t, a) => offline.shielded(t, a), buffs, able: p => buffs.able(p), tops: p => tops(p), vital: p => vital(p), strike, percent, wound: (...a) => wound(...a), perish: (...a) => perish(...a), wings: p => combat.loft(buffs.able(p)) }); skills.lent = c => [...soul.lent(c), ...steeds.lent(c), ...siege.lent(c)];
   // Quem apareceu na tela com elemento: os avisos do mesmo instante vão juntos.
+  // Ajudas e males visíveis no corpo de alguém; junta os avisos do mesmo instante.
+  const wears = (p, e) => { if (!p.wear) { p.wear = new Map(); setImmediate(() => { const l = [...p.wear]; p.wear = null; if (players.has(p.id)) for (let i = 0; i < l.length; i += 200) send24(p, { k: 'aura', l: l.slice(i, i + 200) }); }); } p.wear.set(e.id, e.auras ?? []); };
   const glows = (p, e) => { const el = e.ws ? element.worn(e.char)?.el ?? 0 : e.el; if (!el && !e.ws) return; if (!p.glow) { p.glow = []; setImmediate(() => { const l = p.glow; p.glow = null; if (players.has(p.id)) for (let i = 0; i < l.length; i += 200) send24(p, { k: 'el', l: l.slice(i, i + 200) }); }); } p.glow.push([e.id, el]); };
   const able = buffs.able; // números de combate com o que está ativo
   // Escudo erguido (magia 18): o script corta o dano pela metade.
@@ -389,7 +392,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   function learn(p, exp, base = exp) {
     { const c = p.char, next = combat.isMaster(c) ? combat.masterNext(c.ml ?? 0) - (c.mexp ?? 0) : hud.exp(c.level) - c.exp; hunting.gained(p, next > 0 ? Math.min(exp, next) : exp, Math.min(base, exp)); } // quem sobe de nível anota só o que faltava para o próximo
     const rose = steeds.feed(p.char, exp); for (const [it, n] of rose) tell(p, n > 0 ? `${items.defs.get(it.id).name} subiu para o nível ${steeds.lvl(it)}.` : `${items.defs.get(it.id).name} não sobe de nível: você não cumpre os requisitos do próximo.`); if (rose.length) purse(p);
-    if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) { Object.assign(p, full(p)); tally(p, PASSE.level); } vital(p, { gain: exp, up }); accounts.save();
+    if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) { Object.assign(p, full(p)); tally(p, PASSE.level); for (const o of players.values()) if (o.seen.has(p.id)) send24(o, { k: 'rise', id: p.id, high: evoOf(p.char) >= 3 }); } vital(p, { gain: exp, up }); accounts.save();
   }
   // ---- itens no chão. Mensagens: 17 aparece, 18 some (o último byte diz se foi para a mochila de quem recebe).
   function toss(z, x, y, { it, zen }, owner = null) {
@@ -405,9 +408,11 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     clear(l, p); accounts.save(); purse(p);
   }
   // Larga um item da mochila ou do corpo. Devolve o motivo da recusa ou ''.
+  // Trocou o que veste: aparência, magias, vida máxima e os números da ficha, como gObjCalCharacter depois de cada troca.
+  const redress = p => { show(p); book(p); for (const o of players.values()) if (o.seen.has(p.id)) glows(o, p); buffs.settle(p); const t = tops(p); p.hp = Math.min(p.hp, t.life ?? buffs.top(p)); p.mp = Math.min(p.mp, t.mana); p.sd = Math.min(p.sd, t.sd); vital(p); };
   function lose(p, from, x, y) {
     const it = p.char.items[from]; if (!it) return 'Não há item neste lugar.'; if (p.shop) return 'Feche a loja para largar itens.'; if (it.id === LOST) { const no = invasions.open(p, it.lv, x, y); if (!no) delete p.char.items[from]; return no; } const box = boxes.floor(it); if (box) { const got = drops.bag(box, p.char, p.zone.n); if (--it.dur <= 0) delete p.char.items[from]; for (const o of got) if (o.ruud) tell(p, `Você ganhou ${boxes.gain(p, o.ruud)}.`); else toss(p.zone, p.x, p.y, o, p.char); return ''; } const why = it.until ? 'Item com prazo não pode ser largado.' : drops.bound(it); if (why) return why; const put = siege.place(p, it, x, y); if (put !== undefined) { if (!put) delete p.char.items[from]; return put; }
-    if (!close(p, { x, y, zone: p.zone }, THROW) || p.zone.world.attr(x, y) & 12) ({ x, y } = p); if (!toss(p.zone, x, y, { it }, drops.open(it.id) ? null : p.char)) return 'Não é possível largar itens aqui.'; delete p.char.items[from]; if (from < 8) show(p); if (from < 2) book(p); return '';
+    if (!close(p, { x, y, zone: p.zone }, THROW) || p.zone.world.attr(x, y) & 12) ({ x, y } = p); if (!toss(p.zone, x, y, { it }, drops.open(it.id) ? null : p.char)) return 'Não é possível largar itens aqui.'; delete p.char.items[from]; if (!isBag(from)) redress(p); return '';
   }
   // Montar, descer ou trocar: CGInventoryEquipment.
   function mount(p, from) {
@@ -477,10 +482,10 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
 
   function step(p) {
     p.timer = null; if (p.dead) return; if (buffs.held(p)) { p.timer = setTimeout(step, 200, p); return; } if (buffs.on(p, 241) || buffs.on(p, 65)) { p.path = []; return; } // preso: não anda
-    const next = p.path.shift(); if (!next) return p.toDig ? mining.land(p) : undefined;
-    const [x, y] = next, ms = stepMs(x - p.x, y - p.y, steeds.pace(p.char, p.zone.n, !!(p.zone.world.attr(p.x, p.y) & 1), p.buffs, buffs.lame(p)));
-    walk(p, x, y, ms); if (portal(p)) return; mining.step(p); storage.step(p); ruud.step(p); if (p.trade?.with && !p.dead) storage.step(p.trade.with); if (p.shop && !close(p, p.shop)) p.shop = null, p.ws.send(text(12, p.id, 'null')); if (p.quest && !close(p, p.quest.body)) quests.shut(p); if (p.box && !close(p, p.box)) { p.box = null; send24(p, { k: 'goblinbye' }); } if (p.goal && close(p, p.goal, p.goal.loot ? 1 : 2)) p.path = []; if (p.goal && !p.path.length) { const n = p.goal; p.goal = null; arrive(p, n); } if (!p.path.length) missions.arrived(p); if (p.giver && !close(p, p.giver.body)) { p.giver = null; send24(p, { k: 'mqbye' }); }
-    p.timer = setTimeout(p => { p.timer = null; if (p.prey) hunt(p); else step(p); }, ms, p);
+    const next = p.path.shift(); if (!next) p.ran = 0; if (!next) return p.toDig ? mining.land(p) : undefined;
+    const [x, y] = next, safe = !!(p.zone.world.attr(p.x, p.y) & 1), ran = p.ran ?? 0, ms = stepMs(x - p.x, y - p.y, steeds.pace(p.char, p.zone.n, safe, p.buffs, buffs.lame(p), ran)), run = steeds.runs(p.char, p.zone.n, safe, p.buffs); p.ran = run ? Math.min(40, ran + ms / 40) : ran;
+    walk(p, x, y, ms, p.path[0], run && ran >= 40); if (portal(p)) return; mining.step(p); storage.step(p); ruud.step(p); if (p.trade?.with && !p.dead) storage.step(p.trade.with); if (p.shop && !close(p, p.shop)) p.shop = null, p.ws.send(text(12, p.id, 'null')); if (p.quest && !close(p, p.quest.body)) quests.shut(p); if (p.box && !close(p, p.box)) { p.box = null; send24(p, { k: 'goblinbye' }); } if (p.goal && close(p, p.goal, p.goal.loot ? 1 : 2)) p.path = []; if (p.goal && !p.path.length) { const n = p.goal; p.goal = null; arrive(p, n); } if (!p.path.length) missions.arrived(p); if (p.giver && !close(p, p.giver.body)) { p.giver = null; send24(p, { k: 'mqbye' }); }
+    p.timer = setTimeout(p => { p.timer = null; if (!p.path.length) p.ran = 0; if (p.prey) hunt(p); else step(p); }, ms, p);
   }
 
   // ---- eventos: o que as salas podem pedir ao servidor. Mensagem 24: assunto em k.
@@ -682,7 +687,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
       if (binary && d[0] === 4 && d.length === 3) { // muda um item de casa: quem decide é o servidor
         const [, from, to] = d, gem = mining.mend(p, from, to) ?? slip(p, from, to) ?? forge.rub(p, from, to) ?? chaos.polish(p, from, to); if (gem !== null) { if (gem) tell(p, gem); else { accounts.save(); if (to < 8) show(p); } return purse(p); } // joia em cima do item, ou pilha com pilha
         const why = items.move(char, from, to); ws.send(msg(10, p.id, [why ? 1 : 0, from, to])); if (!why) accounts.save();
-        if (!why && (from === SPOT || to === SPOT)) { show(p); book(p); for (const o of players.values()) if (o.seen.has(p.id)) glows(o, p); vital(p); } if (!why && (from < 8 || to < 8)) { show(p); if (Math.min(from, to) < 2) book(p); } return;
+        if (!why && !(isBag(from) && isBag(to))) redress(p); return;
       }
       if (binary && d[0] === 5 && d.length === 5) { const n = p.zone.mobs.list.find(m => m.id === d.readUInt32LE(1)); if (n && isNpc(n.type - 256) && near(p, n)) approach(p, n); return; }
       if (binary && ((d[0] === 6 && d.length === 3) || (d[0] === 7 && d.length === 2))) { // compra: aba e casa; venda: casa da mochila

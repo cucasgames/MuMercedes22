@@ -8,6 +8,7 @@
 #include "world.h"
 #include <GLES3/gl3.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -39,13 +40,18 @@ struct Spot { int bone, type; float at[3]; }; // ponto de luz preso a um osso, v
 struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; };
 // Golpes de um tipo: ação de cada um (o golpe n usa blows[n % quantos], ou um sorteio), quadros por segundo e quanto a velocidade de ataque soma; choque e morte.
 struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpeed = 0; int shock = -1, die = -1; float shockKeys = 0, dieKeys = 0; };
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; int armedIdle = -1, armedWalk = -1; float armedUnits = 40; int aura = 0; std::vector<Spot> spots; Fight fight; }; // aura: nível do conjunto completo // walkKeys 0: pelo passo do pé
+struct Move { int act = -1; float keys = 0; }; // ação de andar e quadros por segundo dela
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; Move moves[4][3]; int aura = 0; std::vector<Spot> spots; Fight fight; }; // moves: parado, andando e correndo na área segura, fora dela, na água e no céu (SetPlayerWalk, 0x011713BA); aura: nível do conjunto completo; walkKeys 0: pelo passo do pé
 // Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
 struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
 // Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0); 3: MUUN, que fica no lugar e segue quando a pessoa se afasta (0x006E8461 e 0x006E9748).
 struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; };
+// Caminho como no cliente original, copiado do PathSystem do servidor (0x1406C22A0): a cada 40 ms anda para o próximo de quatro pontos de uma curva que passa pelas casas e vira no máximo metade do que falta.
+struct Way { std::vector<std::array<float, 2>> at; int seg = 1, sub = 0; float x = 0, y = 0, ox = 0, oy = 0, dx = 0, dy = 1, angle = 0, was = 0; double t = 0; bool more = false, done = false; float next[2] = {}; };
 struct Actor {
-    Mount mount; Pet pets[4];
+    Mount mount; Pet pets[4]; Way way; bool run = false; float tint[3] = {-1, 0, 0}; float ex = 0, ey = 0; // tint: cor do corpo com um mal (0x0160464C), que toma o lugar da luz do lugar; -1, nenhuma
+    // ex, ey: o que falta para o centro da casa quando um golpe interrompe o passo
+    int old = -1, was = 0; float mix = 1; // ação e quadro anteriores: o primeiro intervalo da ação nova parte da pose antiga
     int kind = 0, type = 0; float x = 0, y = 0, fx = 0, fy = 0, tx = 0, ty = 0, angle = 0, speed = 0;
     double start = 0, dur = 0, still = 0; float anim = 0; int action = 0;
     float lift = -1e9f, size = 0; // animais: altura e tamanho próprios
@@ -160,6 +166,7 @@ void PoseActor(const Actor& a, float (*out)[3][4]) {
     Body b; b.angle[2] = a.angle; b.origin[0] = a.x; b.origin[1] = a.y; b.origin[2] = world::terrain.HeightAt(a.x, a.y) + kind.z; b.scale = kind.scale; if (a.mount.on()) std::memcpy(b.origin, a.mount.at, 12); if (a.size > 0) { b.origin[2] = a.lift; b.scale = a.size; }
     // O último quadro repete o primeiro no ciclo de andar: percorre keys-1 intervalos.
     int span = std::max(1, model.actions[a.action].keys - 1);
+    if (a.mix < 1 && a.old >= 0) { model.Animate(a.action, a.old, a.mix, (float)a.was, b, out); if (!kind.extra.empty()) PoseExtras(kind, a.town, out); return; }
     float f = a.state ? std::min(a.anim, (float)span) : std::fmod(a.anim, (float)span); int k = (int)f;
     // Animate mistura prior -> inteiro(frame) pela fração, então o destino é k+1.
     model.Animate(a.action, a.action, (float)std::min(k + 1, model.actions[a.action].keys - 1) + (f - k), (float)k, b, out);
@@ -238,35 +245,62 @@ template <class R> void DrawParts(R range, bool icon = false) {
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
+// Troca de ação guardando a pose de agora, como SetAction no original. Begin toca a ação desde o começo, mesmo que seja a mesma.
+void Keep(Actor& a) { if (a.action < 0 || a.kind < 0) return; const auto& acts = ModelOf(a).actions; if (a.action >= (int)acts.size()) return; const int span = std::max(1, acts[a.action].keys - 1); a.old = a.action; a.was = std::min(span, (int)((a.state ? std::min(a.anim, (float)span) : std::fmod(a.anim, (float)span)) + .5f)); a.mix = 0; }
+void Begin(Actor& a, int act) { Keep(a); a.action = act; a.anim = 0; }
 // Voz do monstro: 0 ao andar ou parar, uma vez em cada 16 (0x011713BA e 0x011711F9); 2 no golpe e no choque; 4 na morte. A página escolhe entre os dois sons.
 void Voice(const Actor& a, int slot) { if (a.type >= 256 && a.type < 65535 && (slot || !(std::rand() % 16))) magic::Voice(a.type - 256, slot, a.x, a.y); }
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
 void Swing(Actor& a, int speed) {
     a.mount.off = 3;
     const Fight& f = kinds[a.kind].fight; if (f.blows.empty() || a.state == Actor::DEAD) return; const int n = f.draw ? std::rand() : a.blows; a.blows++; a.queued = -1; a.asked = a.blade = false;
-    Voice(a, 2); a.state = Actor::SWING; a.action = f.blows[n % f.blows.size()]; a.anim = 0; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
+    Voice(a, 2); Begin(a, f.blows[n % f.blows.size()]); a.state = Actor::SWING; a.rate = f.keys + f.perSpeed * speed; a.angle = a.turn; if (f.perSpeed == .1f && speed >= 288) a.rate = f.keys + 1.148f * 25;
 }
 void Send(int type, uint32_t id);
+constexpr double TICK = 40, SLACK = 60; // passo do cliente original; SLACK é nosso: folga para o próximo aviso do servidor chegar antes de o passo acabar
+float Turn(float from, float to) { float w = std::fmod(to - from, 360.f); return w > 180 ? w - 360 : w < -180 ? w + 360 : w; }
+void Tread(Actor& a) { // um passo de 40 ms
+    Way& w = a.way; const int last = (int)w.at.size() - 1; const double left = a.start + a.dur + SLACK - w.t;
+    if (w.seg >= last && (!w.more || w.sub > 1 || left < -200)) { if (!w.more || left < -200) w.done = true; return; } // o aviso não veio: espera um pouco e para
+    static const float curve[3][4] = {{-.0703125f, .8671875f, .2265625f, -.0234375f}, {-.0625f, .5625f, .5625f, -.0625f}, {-.0234375f, .2265625f, .8671875f, -.0703125f}};
+    auto point = [&](int i, int c) { return i > last && w.more ? w.next[c] : w.at[std::clamp(i, 0, last)][c]; };
+    float to[2]; for (int c = 0; c < 2; c++) { to[c] = point(w.seg + 1, c); if (w.sub < 3) { to[c] = 0; for (int i = 0; i < 4; i++) to[c] += curve[w.sub][i] * point(w.seg - 1 + i, c); } }
+    const float ax = to[0] - w.x, ay = to[1] - w.y, d = std::hypot(ax, ay); float go = a.speed * .04f;
+    if (w.seg < last) { // acerta a velocidade para chegar junto com o servidor, que manda no tempo de cada casa (nosso)
+        float rest = d + std::hypot(point(w.seg + 1, 0) - to[0], point(w.seg + 1, 1) - to[1]); for (int i = w.seg + 1; i < last; i++) rest += std::hypot(w.at[i + 1][0] - w.at[i][0], w.at[i + 1][1] - w.at[i][1]);
+        go = std::clamp(left > TICK ? rest / (float)left * 40 : rest, go * .6f, go * 1.6f);
+    }
+    const bool end = w.seg == last - 1 && w.sub == 3 && !w.more;
+    if (end && d <= go) { w.x = to[0]; w.y = to[1]; const float fx = point(last, 0) - point(last - 1, 0), fy = point(last, 1) - point(last - 1, 1); if (fx || fy) w.angle = std::atan2(fy, fx) * 57.2957795f + 90; w.seg = last; w.sub = 0; w.done = true; return; }
+    if (!end && d <= std::max(30.f, go) && ++w.sub > 3) { w.sub = 0; w.seg++; if (w.seg > 2) { w.at.erase(w.at.begin()); w.seg--; } }
+    if (d > .0001f) { const float nx = ax / d, ny = ay / d; if (w.dx * nx + w.dy * ny <= .70710677f) { w.dx = nx; w.dy = ny; } else { const float bx = w.dx + nx, by = w.dy + ny, l = std::hypot(bx, by); w.dx = bx / l; w.dy = by / l; } w.angle = std::atan2(w.dy, w.dx) * 57.2957795f + 90; }
+    w.x += w.dx * go; w.y += w.dy * go;
+}
+int medium = 0; // mapa: 2 debaixo d'água, 3 no céu
 int options = 3; // janela de opções: 1 ataque automático, 2 nome das pessoas, 4 nome dos monstros
 void Advance(uint32_t id, Actor& a, double now, float dt) {
     const Kind& kind = kinds[a.kind];
+    if (a.ex || a.ey) { const float k = 1 - std::exp(-dt * 18), x = a.ex * k, y = a.ey * k; a.x -= x; a.y -= y; a.ex -= x; a.ey -= y; if (std::hypot(a.ex, a.ey) < .5f) { a.x -= a.ex; a.y -= a.ey; a.ex = a.ey = 0; } }
     if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
         if (a.state == Actor::SWING && a.action == 416) a.town = false; // minerando, a picareta sai das costas (ESTIMADO)
-        const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
+        const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.still = 0; const float pace = a.rate * (a.state == Actor::DEAD ? 1 : (end + 1) / end); if (a.mix < 1) a.mix += dt * pace; else a.anim += dt * pace; // a mistura com a pose antiga cabe no tempo do golpe
         // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
         if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; if (options & 1) Send(9, prey); else prey = 0; }
         if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
-        if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; a.blade = false; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
+        if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; a.blade = false; if (a.queued >= 0) return Swing(a, a.queued); Keep(a); a.action = -1;
     } a.town = (a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1);
-    const bool armed = !a.town && kind.armedIdle >= 0; const auto rest = rests.find(id); const int idle = rest != rests.end() && rest->second >= 0 ? rest->second : armed ? kind.armedIdle : kind.idle, walk = armed ? kind.armedWalk : kind.walk; int act = idle;
+    const Move* set = kind.moves[!a.town && medium == 2 ? 2 : medium == 3 ? 3 : !a.town]; const bool own = set[0].act >= 0; const auto rest = rests.find(id); const int idle = rest != rests.end() && rest->second >= 0 ? rest->second : own ? set[0].act : kind.idle, walk = own ? set[a.run ? 2 : 1].act : kind.walk; int act = idle;
     if (a.dur > 0) {
-        double k = std::min(1.0, (now - a.start) / a.dur);
-        a.x = a.fx + (a.tx - a.fx) * (float)k; a.y = a.fy + (a.ty - a.fy) * (float)k; act = walk;
-        if (now > a.start + a.dur + 80) { a.dur = 0; act = idle; Voice(a, 0); } // folga para o próximo passo chegar
+        Way& w = a.way; act = walk; w.t = std::max(w.t, now - 2000);
+        while (w.t + TICK <= now) { w.t += TICK; w.ox = w.x; w.oy = w.y; w.was = w.angle; if (w.done) { a.dur = 0; act = idle; Voice(a, 0); break; } Tread(a); }
+        const float k = a.dur > 0 ? (float)((now - w.t) / TICK) : 1; a.x = w.ox + (w.x - w.ox) * k; a.y = w.oy + (w.y - w.oy) * k; a.angle = w.was + Turn(w.was, w.angle) * k;
     }
     if (a.mount.on()) act = a.mount.hands[act != walk || !(a.dur > 0) ? 0 : a.speed > 16 * 25 ? 2 : 1]; // correndo: acima da velocidade 15
-    if (act != a.action) { a.action = act; a.anim = 0; }
-    if (a.mount.on()) a.anim += dt * (act == a.mount.hands[0] ? kind.idleKeys : 7.5f); else a.anim += dt * (act != walk || walk == idle ? kind.idleKeys : kind.walkKeys > 0 ? kind.walkKeys : a.speed / (armed ? kind.armedUnits : kind.unitsPerKey));
+    if (act != a.action) { if (a.action >= 0) Keep(a); a.action = act; a.anim = 0; }
+    const bool moving = a.dur > 0; float keys = kind.idleKeys;
+    if (a.mount.on()) keys = act == a.mount.hands[0] ? kind.idleKeys : 7.5f; else if (own && rest == rests.end()) keys = set[moving ? a.run ? 2 : 1 : 0].keys * (moving ? std::clamp(a.speed / (a.run ? 375.f : 300.f), .3f, 1.f) : 1); // devagar, as pernas também (0x01172054)
+    else if (moving && walk != idle) keys = kind.walkKeys > 0 ? kind.walkKeys : a.speed / kind.unitsPerKey;
+    if (a.mix < 1) a.mix += dt * std::max(keys, 4.f); else a.anim += dt * keys;
     a.still = a.dur > 0 ? 0 : a.still + dt;
 }
 
@@ -298,7 +332,7 @@ float Center(uint8_t t) { return (t + .5f) * TILE; }
 EM_JS(void, ToPage, (const uint8_t* d, int n), { if (Module['onpacket']) Module['onpacket'](HEAPU8.slice(d, d + n)); });
 
 // Golpe: quem bate, quem recebe, tipo de dano (16: errou), dano, vida que sobra em % e velocidade de ataque.
-void Halt(Actor& a) { if (a.dur > 0) { a.x = a.tx; a.y = a.ty; a.dur = 0; } } // termina o passo em curso
+void Halt(Actor& a) { if (a.dur > 0) { a.ex = a.x - a.tx; a.ey = a.y - a.ty; a.dur = 0; if (std::hypot(a.ex, a.ey) > 250) { a.x = a.tx; a.y = a.ty; a.ex = a.ey = 0; } } } // termina o passo em curso
 void Blow(const uint8_t* d) {
     const uint32_t from = rd<uint32_t>(d + 1), to = rd<uint32_t>(d + 5); const int kind = d[9], dmg = (int)rd<uint32_t>(d + 10), speed = rd<uint16_t>(d + 15); auto a = actors.find(from), t = actors.find(to);
     if (a != actors.end() && a->second.kind >= 0 && !(kind & (32 | 64))) { // 32: dano de magia; 64: elemental. Os dois sem golpe
@@ -307,7 +341,7 @@ void Blow(const uint8_t* d) {
     }
     if (t != actors.end() && t->second.kind >= 0) {
         Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
-        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Voice(o, 2); o.state = Actor::SHOCK; o.action = o.mount.on() ? o.mount.hands[0] : f.shock; o.anim = 0; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
+        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Voice(o, 2); Begin(o, o.mount.on() ? o.mount.hands[0] : f.shock); o.state = Actor::SHOCK; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);
 }
@@ -316,43 +350,45 @@ void Spell(const uint8_t* d) {
     auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end() || it->second.kind < 0) return; Actor& a = it->second; const int n = rd<uint16_t>(d + 5), speed = rd<uint16_t>(d + 13); if (a.state == Actor::DEAD) return;
     const uint32_t to = rd<uint32_t>(d + 7); auto t = actors.find(to); const float x = t != actors.end() ? t->second.x : Center(d[11]), y = t != actors.end() ? t->second.y : Center(d[12]), dx = x - a.x, dy = y - a.y;
     Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n); const Model& model = ModelOf(a);
-    if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.mount.off = 3; a.state = Actor::SWING; a.action = m.action; a.anim = 0; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
+    if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.mount.off = 3; Begin(a, m.action); a.state = Actor::SWING; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
     a.blade = m.blade; const float mark[3] = {Center(d[11]), Center(d[12]), world::terrain.HeightAt(Center(d[11]), Center(d[12]))}; magic::Cast(n, it->first, to, mark, a.state == Actor::SWING ? a.rate : 0);
 }
 bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
     if (e->isText || e->numBytes < 1) return true;
     const uint8_t* d = e->data; uint32_t n = e->numBytes;
     if (d[0] == 1 && n == 5) myId = rd<uint32_t>(d + 1);
-    else if (d[0] == 2 && n == 11) { // passo: id, origem, destino, duração
+    else if (d[0] == 2 && n == 14) { // passo: id, origem, destino, duração, 1 se há outro depois e 2 se corre, e a casa seguinte
         auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end()) return true;
-        Actor& a = it->second; a.fx = a.x; a.fy = a.y; a.tx = Center(d[7]); a.ty = Center(d[8]);
-        a.start = emscripten_get_now(); a.dur = rd<uint16_t>(d + 9);
-        a.speed = std::hypot(a.tx - a.fx, a.ty - a.fy) / (float)std::max(1.0, a.dur / 1000);
-        float dx = (float)d[7] - d[5], dy = (float)d[8] - d[6];
-        if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; if (a.state != Actor::DEAD) { a.state = Actor::FREE; a.queued = -1; Voice(a, 0); }
+        Actor& a = it->second; Way& w = a.way; const float from[2] = {Center(d[5]), Center(d[6])}; a.tx = Center(d[7]); a.ty = Center(d[8]); const double now = emscripten_get_now();
+        if (!(a.dur > 0) || w.at.empty() || w.at.back()[0] != from[0] || w.at.back()[1] != from[1]) { // começa um caminho
+            const float r = (a.angle - 90) * .01745329f; const bool go = a.dur > 0; const double t = go ? w.t : now; w = Way{}; w.at = {{from[0], from[1]}, {from[0], from[1]}}; w.x = w.ox = a.x; w.y = w.oy = a.y; w.angle = w.was = a.angle; w.dx = std::cos(r); w.dy = std::sin(r); w.t = t; }
+        w.at.push_back({a.tx, a.ty}); w.done = false; w.more = d[11] & 1; w.next[0] = Center(d[12]); w.next[1] = Center(d[13]); a.run = d[11] & 2; a.ex = a.ey = 0;
+        a.start = now; a.dur = std::max<int>(1, rd<uint16_t>(d + 9));
+        a.speed = std::hypot(a.tx - from[0], a.ty - from[1]) * 1000 / (float)a.dur;
+        if (a.state != Actor::DEAD) { if (a.state) { Keep(a); a.action = -1; } a.state = Actor::FREE; a.queued = -1; Voice(a, 0); }
         if (it->first == myId) statSteps++;
     } else if (d[0] == 3 && n == 10) { // aparece: id, casa, tipo (0 a 15 classes; 256 + número do MonsterList) e direção
         Actor a; a.type = rd<uint16_t>(d + 7); a.kind = -1; a.angle = (d[9] - 1) * 45.f; a.anim = (float)(rd<uint32_t>(d + 1) * 37 % 100) * .1f; a.x = a.tx = Center(d[5]); a.y = a.ty = Center(d[6]); actors[rd<uint32_t>(d + 1)] = a; }
-    else if (d[0] == 4 && n == 5) actors.erase(rd<uint32_t>(d + 1));
+    else if (d[0] == 4 && n == 5) { actors.erase(rd<uint32_t>(d + 1)); magic::Leave(rd<uint32_t>(d + 1)); }
     else if (d[0] == 5 && n == 9) statRtt = emscripten_get_now() - rd<double>(d + 1);
     else if (d[0] == 6) { statRejects++; prey = 0; }
     else if (d[0] == 14 && n == 17) Blow(d);
     else if (d[0] == 25 && n == 13) { // magia de monstro: quem, alvo, ação e quadros por segundo x 100
         auto it = actors.find(rd<uint32_t>(d + 1)), t = actors.find(rd<uint32_t>(d + 5)); if (it != actors.end() && it->second.kind >= 0 && it->second.state != Actor::DEAD) {
             Actor& a = it->second; Halt(a); if (t != actors.end() && t != it) { const float dx = t->second.x - a.x, dy = t->second.y - a.y; if (dx || dy) a.turn = a.angle = std::atan2(dy, dx) * 57.2957795f + 90; }
-            const Model& model = ModelOf(a); if (d[9] < model.actions.size() && model.actions[d[9]].keys > 1) { Voice(a, 2); a.state = Actor::SWING; a.action = d[9]; a.anim = 0; a.rate = rd<uint16_t>(d + 10) * .01f; a.queued = -1; a.asked = a.blade = false; } else Swing(a, 0); } }
+            const Model& model = ModelOf(a); if (d[9] < model.actions.size() && model.actions[d[9]].keys > 1) { Voice(a, 2); Begin(a, d[9]); a.state = Actor::SWING; a.rate = rd<uint16_t>(d + 10) * .01f; a.queued = -1; a.asked = a.blade = false; } else Swing(a, 0); } }
     else if (d[0] == 19 && n == 15) { Spell(d); ToPage(d, (int)n); }
     else if (d[0] == 15 && n == 9) { // morte: SetPlayerDie, 0x01174E2F
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if ((a.type >= 256 + 131 && a.type <= 256 + 134) || a.type == 256 + 277 || a.type == 256 + 283) { // castelo: 0x00B1EF31 e 0x00B1EFEF
                 a.type = 65535; typeKind[a.type] = -1; a.kind = -1; } // portões e estátuas somem na hora (0x0075D085 e 0x0075D2A2)
-            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { Voice(a, 4); a.state = Actor::DEAD; a.action = kinds[a.kind].fight.die; a.anim = 0; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
+            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { Voice(a, 4); Begin(a, kinds[a.kind].fight.die); a.state = Actor::DEAD; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
     else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || (d[0] >= 20 && d[0] <= 24)) ToPage(d, (int)n);
     return true;
 }
 void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
-bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); rests.clear(); loots.clear(); magic::Clear(); myId = prey = 0; return true; }
+bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); rests.clear(); loots.clear(); magic::Clear(); magic::Leave(0); myId = prey = 0; return true; }
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -383,7 +419,7 @@ API int poc_skeleton(const uint8_t* data, int size) {
 }
 API int poc_kind(int skeleton, int idle, int walk, float scale, float idleKeys, float walkKeys, float z) {
     int n = (int)skeletons[skeleton].model.actions.size(); if (idle >= n || walk >= n) return -1;
-    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size(), {}, -1, -1, 40, 0, {}, {}};
+    Kind k{skeleton, idle, walk, MeasureStride(skeletons[skeleton].model, walk) * scale, scale, idleKeys > 0 ? idleKeys : IDLE_KEYS, walkKeys, z, (int)skeletons[skeleton].model.bones.size()};
     kinds.push_back(k); return (int)kinds.size() - 1;
 }
 // Prende uma arma ou asa a um osso do tipo. place: osso e matriz 3x4 em uso e, depois, guardada. Devolve o primeiro osso dela, para poc_part, ou -1.
@@ -398,7 +434,12 @@ API void poc_kind_fight(int kind, int draw, float keys, float perSpeed, int shoc
     const int have = (int)skeletons[kinds[kind].skeleton].model.actions.size(); Fight f; f.draw = draw; f.keys = keys; f.perSpeed = perSpeed; f.shockKeys = shockKeys; f.dieKeys = dieKeys; if (shock < have) f.shock = shock; if (die < have) f.die = die;
     for (int i = 0; i < n; i++) if (blows[i] < have) f.blows.push_back(blows[i]); kinds[kind].fight = f;
 }
-API void poc_kind_armed(int kind, int idle, int walk) { Kind& k = kinds[kind]; const Model& m = skeletons[k.skeleton].model; if (std::max(idle, walk) >= (int)m.actions.size()) return; k.armedIdle = idle; k.armedWalk = walk; k.armedUnits = MeasureStride(m, walk) * k.scale; }
+// Ações de andar: doze pares de ação e quadros por segundo, na ordem de moves.
+API void poc_kind_moves(int kind, const float* v) { Kind& k = kinds[kind]; const int n = (int)skeletons[k.skeleton].model.actions.size(); for (int i = 0; i < 12; i++) if (v[i * 2] >= n) return; for (int i = 0; i < 12; i++) k.moves[i / 3][i % 3] = {(int)v[i * 2], v[i * 2 + 1]}; }
+API void poc_medium(int n) { medium = n; }
+API void poc_tint(uint32_t id, float r, float g, float b) { if (auto it = actors.find(id); it != actors.end()) { it->second.tint[0] = r; it->second.tint[1] = g; it->second.tint[2] = b; } }
+// Para os testes: 0 e 1 lugar, 2 direção, 3 ação, 4 se anda, 5 se corre.
+API float poc_seen(uint32_t id, int i) { auto it = actors.find(id); if (it == actors.end()) return -1; const Actor& a = it->second; const float v[] = {a.x, a.y, a.angle, (float)a.action, a.dur > 0 ? 1.f : 0.f, a.run ? 1.f : 0.f}; return v[std::clamp(i, 0, 5)]; }
 // Aura do conjunto completo (nível) e pontos de luz presos aos ossos.
 API void poc_kind_aura(int kind, int level) { kinds[kind].aura = level; }
 API void poc_kind_spot(int kind, int bone, int type, float x, float y, float z) { if (bone < kinds[kind].bones) kinds[kind].spots.push_back({bone, type, {x, y, z}}); }
@@ -550,7 +591,7 @@ API void poc_frame(float dt, int w, int h) {
     // As instâncias de cada tipo ficam em linhas seguidas da textura de ossos.
     std::vector<int> first(kinds.size() + 1);
     auto store = [&](int kind, float x, float y) { float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(x, y, l); for (int i = 0; i < 3; i++) l[i] += .3f; l[3] = 0; };
-    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
+    auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); if (a.tint[0] >= 0) std::memcpy(&boneData[(size_t)n * stride - 4], a.tint, 12); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
@@ -625,7 +666,7 @@ API void poc_attack(uint32_t id) { if (!online) return; prey = id; Send(9, id); 
 // Gesto que toca uma vez, virado para uma casa: ação do Player.bmd e quadros por segundo. Devolve 1 se começou.
 API int poc_gesture(uint32_t id, int action, float rate, int tx, int ty) {
     auto it = actors.find(id); if (it == actors.end() || it->second.kind < 0 || it->second.state == Actor::DEAD) return 0; Actor& a = it->second; const Model& model = ModelOf(a); if (action < 0 || action >= (int)model.actions.size() || model.actions[action].keys < 2) return 0;
-    Halt(a); const float dx = Center((uint8_t)tx) - a.x, dy = Center((uint8_t)ty) - a.y; if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; a.mount.off = 3; a.state = Actor::SWING; a.action = action; a.anim = 0; a.rate = rate; a.queued = -1; a.asked = a.blade = false; return 1;
+    Halt(a); const float dx = Center((uint8_t)tx) - a.x, dy = Center((uint8_t)ty) - a.y; if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; a.mount.off = 3; Begin(a, action); a.state = Actor::SWING; a.rate = rate; a.queued = -1; a.asked = a.blade = false; return 1;
 }
 // Quadro do gesto em curso, ou -1 se já é outra ação.
 API float poc_gesture_at(uint32_t id, int action) { auto it = actors.find(id); return it == actors.end() || it->second.state != Actor::SWING || it->second.action != action ? -1 : it->second.anim; }

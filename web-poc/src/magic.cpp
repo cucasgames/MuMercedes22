@@ -20,7 +20,8 @@ struct Clip { int skill = 0; bool target = false, world = false; std::vector<Tak
 // Convenção de TextureScript no fim do nome da imagem: _R luz, _H escondida, _S deslize, _N sem luz.
 struct Skin { Image image; bool ready = false, bright = false, hidden = false, plain = false; };
 struct Effigy { mu::Model model; std::vector<Skin> skins; };
-struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; bool scene = false, air = false; float grow = 1, spread = 1; };
+struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; bool scene = false, air = false; float grow = 1, spread = 1; uint32_t with = 0; }; // with: acompanha este personagem
+struct Halo { uint32_t id; int number; Play play; }; std::vector<Halo> halos; // ajudas e males ativos, em laço sobre quem os tem
 struct Edge { float a[3], b[3], age; };
 struct Vert { float p[3], uv[2]; uint8_t rgba[4]; };
 struct Batch { GLuint tex; int mix; std::vector<Vert> v; };
@@ -131,8 +132,10 @@ void Step(float dt, Find find) {
     place = find; for (auto i = blades.begin(); i != blades.end();) { auto& l = i->second; for (auto& e : l) e.age += dt; std::erase_if(l, [](auto& e) { return e.age > .22f; }); i = l.empty() ? blades.erase(i) : std::next(i); }
     std::erase_if(marks, [&](Mark& m) { return (m.t += dt) >= m.life; });
     dt = std::min(dt, .2f); std::erase_if(plays, [&](Play& p) {
+        if (p.with) if (const Where w = place(p.with); w.ok) { std::memcpy(p.origin, w.pos, 12); p.yaw = w.angle; }
         p.t += dt * 25 * (p.t < p.take->hit ? p.rate : 1); const int end = (int)p.take->at.size(); while (p.step < (int)p.t && p.step + 1 < end) { p.step++; Enter(p); } return p.t >= end; });
 }
+void Leave(uint32_t id) { std::erase_if(halos, [&](Halo& h) { return !id || h.id == id; }); }
 constexpr float SCENE_REACH = 2800; // além disso o objeto já está fora da tela. ESTIMADO
 void Scenery(float dt, const float* hero) {
     sceneClock += dt * 25; std::vector<std::pair<float, Prop*>> near;
@@ -140,6 +143,8 @@ void Scenery(float dt, const float* hero) {
         if (d < SCENE_REACH * SCENE_REACH) near.push_back({d, &q}); }
     std::sort(near.begin(), near.end(), [](auto& a, auto& b) { return a.first < b.first; }); std::vector<std::array<float, 6>> lights;
     for (auto& [d, q] : near) { if (!q->play.clip) { auto c = clips.find(q->clip); if (c == clips.end()) continue; q->play.clip = &c->second; q->play.take = &c->second.takes[0]; } const int n = (int)q->play.take->at.size(); if (!n) continue; q->play.t = (float)std::fmod(sceneClock + q->phase, n); q->play.step = std::min((int)q->play.t, n - 1); if (lights.size() < 64) Glow(q->play, lights); }
+    for (auto& h : halos) { Play& p = h.play; p.step = -1; const Where w = place ? place(h.id) : Where{}; if (!w.ok || std::hypot(w.pos[0] - hero[0], w.pos[1] - hero[1]) > SCENE_REACH) continue; const int n = (int)p.take->at.size(); if (!n) continue;
+        std::memcpy(p.origin, w.pos, 12); p.yaw = w.angle; p.t = std::fmod(p.t + dt * 25, (float)n); p.step = (int)p.t; Glow(p, lights); }
     fx::SceneLights(std::move(lights));
     sky.step = -1; if (auto c = clips.find(skyClip); skyClip && c != clips.end()) { sky.clip = &c->second; sky.take = &c->second.takes[0]; sky.air = true; sky.dist = 1; skyAt[0] = hero[0]; skyAt[1] = hero[1]; const int n = (int)sky.take->at.size(); if (n) { sky.t = (float)std::fmod(sceneClock, n); sky.step = std::min((int)sky.t, n - 1); } }
 }
@@ -150,6 +155,7 @@ void Draw(const float* pv, const float* right, const float* up) {
     }
     if (sky.step >= 0) DrawStep(sky, right, up);
     for (auto& p : plays) if (p.step >= 0) DrawStep(p, right, up);
+    for (auto& h : halos) if (h.play.step >= 0) DrawStep(h.play, right, up);
     for (auto& m : marks) DrawMark(m);
     // Rastro da arma: uma tira entre os dois pontos da lâmina. ESTIMADO: é nosso, não vem da gravação.
     if (blur) for (auto& [id, l] : blades) for (size_t j = 0; j + 1 < l.size(); j++) { const float f = 1 - l[j].age / .22f, g = 1 - l[j + 1].age / .22f; const Edge &a = l[j], &b = l[j + 1]; Vert c[4]; const float* at[] = {a.b, b.b, b.a, a.a};
@@ -184,6 +190,16 @@ API void magic_spot(int spot, int clip, float x, float y, float yaw) {
 }
 API void magic_burst(int clip, float x, float y, float yaw) {
     auto i = clips.find(clip); if (i == clips.end() || i->second.takes.empty() || plays.size() > 60) return; Play p; p.clip = &i->second; p.take = &i->second.takes[0]; const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; std::memcpy(p.origin, at, 12); p.yaw = yaw; p.dist = 1; plays.push_back(p);
+}
+// Ajuda ou mal preso a um personagem: number 0 tira todos os dele. follow toca uma vez, acompanhando-o.
+API void magic_halo(uint32_t id, int number) {
+    if (!number) return Leave(id); auto i = clips.find(number); if (i == clips.end() || i->second.takes.empty() || halos.size() > 400) return;
+    Halo h{id, number, {}}; h.play.clip = &i->second; h.play.take = &i->second.takes[0]; h.play.dist = 1; h.play.scene = true; h.play.yaw = 0; halos.push_back(h);
+}
+API int magic_halos(uint32_t id) { int n = 0; for (auto& h : halos) n += h.id == id; return n; }
+API void magic_follow(uint32_t id, int number) {
+    auto i = clips.find(number); const Where w = place ? place(id) : Where{}; if (!w.ok || i == clips.end() || i->second.takes.empty() || plays.size() > 60) return;
+    Play p; p.clip = &i->second; p.take = &i->second.takes[0]; std::memcpy(p.origin, w.pos, 12); p.yaw = w.angle; p.dist = 1; p.with = id; plays.push_back(p);
 }
 API int magic_props() { int n = 0; for (auto& q : props) n += q.play.step >= 0; return n; }
 API void magic_mark(float x, float y, float r, float ms, int kind) { if (marks.size() < 64) marks.push_back({x, y, r, std::max(ms, 100.f) / 1000, 0, std::clamp(kind, 0, 2)}); }

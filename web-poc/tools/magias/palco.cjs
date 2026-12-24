@@ -90,6 +90,6 @@ class Palco {
     const e = this.e, c = C[0], o = O(c); this.pose(0, act, Math.min(key, last)); e.wf(o + 0xd0, key); e.w8(o + 0x2a, act & 255); e.w8(o + 0x2b, act >> 8); if (!this.begun) { this.begun = true; e.w8(c + 0x48, 1); e.w8(c + 0x29, 1); }
     if (key > last + 1) { e.w8(o + 0x2a, 1); e.w8(o + 0x2b, 0); } else { this.call(0x118a926, [c, o]); this.call(0x1195037, [c, o]); this.call(0xb1d9b9, [c, o]); } this.call(0x12fc1a8, [], 0xa984b88); this.call(0x13801b0); this.call(0x1387c8b, [], 0xa864234);
   }
-  draw() { this.call(0x130762c, [0, 0], 0xa984b88); this.call(0x1380200, [0, 0]); this.call(0x1387c9d, [0, 0], 0xa864234); this.call(0x1490f8c, [], 0xa8947c8); this.call(0x1490e13, [0], 0xa8947c8); }
+  draw() { this.call(0x12fd476, [], 0xa984b88); this.call(0x130762c, [0, 0], 0xa984b88); this.call(0x1380200, [0, 0]); this.call(0x1387c9d, [0, 0], 0xa864234); this.call(0x1490f8c, [], 0xa8947c8); this.call(0x1490e13, [0], 0xa8947c8); }
 }
 module.exports = { Palco, HERO, C, O, PLAYER, models, images, sounds, sizes, sizeOf, infoOf, paceOf, pop, DATA };

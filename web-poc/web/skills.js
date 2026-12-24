@@ -37,6 +37,10 @@ export const loadEffects = cli => (effects ??= (async () => {
   const MINE = 3e5, plots = new Map(), number = f => { let n = plots.get(f); if (!n) plots.set(f, n = MINE + plots.size); return n; };
   m.mina = async (spot, f, x, y, yaw, still = () => true) => { if (!f) return m._magic_spot(spot, 0, 0, 0, 0); const n = number(f); if (await film(n, 'minas/' + f) !== -1 && still()) m._magic_spot(spot, n, x * 100 + 50, y * 100 + 50, yaw); };
   m.estouro = async (f, x, y, yaw = 0) => { const n = number(f); if (await film(n, 'minas/' + f) !== -1) m._magic_burst(n, x, y, yaw); };
+  // Ajudas e males no corpo (web/magias/a<número>) e o efeito de subir de nível, em quem estiver na tela.
+  const body = await fetch('/magias/ajudas.json').then(r => r.json()).catch(() => ({ draw: [], tint: [] })), BODY = 4e5, wear = new Map(), rise = [5e5, 5e5 + 1];
+  m.ajudas = async (id, l) => { wear.set(id, l); m._poc_tint(id, ...(body.tint.find(t => l.includes(t[0])) ?? [0, -1, 0, 0]).slice(1)); l = l.filter(n => body.draw.includes(n)); wear.set(id, l); await Promise.all(l.map(n => film(BODY + n, 'magias/a' + n))); if (wear.get(id) !== l) return; m._magic_halo(id, 0); for (const n of l) m._magic_halo(id, BODY + n); if (!l.length) wear.delete(id); };
+  m.subiu = async (id, high) => { const k = high ? 1 : 0; if (await film(rise[k], 'magias/nivel' + (k ? 2 : '')) !== -1) m._magic_follow(id, rise[k]); }; film(rise[0], 'magias/nivel');
   m.toque = (f, x, y) => ring(f, x, y, 0, 0);
   m.magia = n => { need(n); };
   m.som = async (n, i, ...at) => { const f = (await clips.get(n))?.sounds?.[i]; if (f) ring(f, ...at); };

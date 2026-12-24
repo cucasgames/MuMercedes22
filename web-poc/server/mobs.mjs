@@ -81,7 +81,7 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
       if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
       if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; } if (m.buffs?.[241]) { m.path = []; m.next = now + 500; continue; } // preso pela Radiance: bate, mas não anda
       const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed) * (m.slow > now ? 3 : 1); // devagar: um terço da velocidade
-      step(m, x, y, ms);
+      step(m, x, y, ms, m.path[0]);
       m.next = now + ms + (m.path.length || m.prey ? 0 : m.guard ? 3000 : 500);
     }
   }

@@ -2,6 +2,7 @@
 // Quem decide tudo é o servidor. No jogo original escolhe-se a ação na janela de comandos (tecla D) e depois clica-se na pessoa; aqui também.
 import { prefs } from './prefs.js';
 import { call, get, lift, path } from './avm1.js';
+import { loadEffects } from './skills.js';
 import { field } from './field.js';
 const IDS = { party: 'g_mcPartyFrame', command: 'g_mcCommandWindow', duel: 'g_mcDuel', create: 'g_mcGuildCreate', guild: 'g_mcGuildInfo', rank: 'g_mcGuildPosition' }, FILES = { party: 'PartyFrame', command: 'CommandWindow', duel: 'Duel', create: 'GuildCreateFrame', guild: 'GuildInfoFrame', rank: 'GuildPosition' };
 const NONE = 9; // alinhamento da janela: 9 no main.exe para estas telas; a posição vem do próprio filme
@@ -48,6 +49,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   function duel(d) { if (d.state === 'over') { foe = 0; return board(''); } foe = d.foe; board(`Duelo  ${d.names[0]} ${d.score[0]} x ${d.score[1]} ${d.names[1]}`); if (d.state === 'count') play('iDuelWindow'); if (d.state === 'fight') play('iDuelStart'); }
 
   function packet(d) {
+    if (d.k === 'aura') { for (const [id, l] of d.l) loadEffects(cli).then(() => cli.m.ajudas?.(id, l)); return true; } if (d.k === 'rise') { loadEffects(cli).then(() => cli.m.subiu?.(d.id, d.high)); return true; }
     if (d.k === 'mark') { marks.set(d.id, d); dress(d.id); return true; } if (d.k === 'party') { party(d); return true; } if (d.k === 'partyhp') { state(d.l); return true; } if (d.k === 'duel') { duel(d); return true; }
     if (d.k === 'ask') { if (d.title === 'Duelo') { send('duel', 'SetDuelInfo', 'Duelo', 0, d.text); show('duel'); play('iDuelWindow'); } else question(d.title, d.text, ok => ask({ k: 'answer', ok })); return true; } if (d.k === 'asked') { withdraw(); return true; }
     if (d.k === 'say') { if (d.kind === 'whisper' && prefs.all.isWhisperSound) play('iWhisper'); hud('chat', 'AddChatInfo', { type: KINDS[d.kind] ?? CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }

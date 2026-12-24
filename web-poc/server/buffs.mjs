@@ -11,10 +11,12 @@ export function loadBuffs(dataDir, h) {
   const CUT = setting('SoulBarrierManaRate_Level0'), SHIELD = { rate: setting('CircleShieldRate'), ag: setting('CircleShieldDecreaseAG') }, MIRROR = number(calc, 'MaxDamageReflectRate'), CRIT = number(calc, 'MaxCriticalDamageRate'), EXC = number(calc, 'MaxExcellentDamageRate'), SPEED = ['DW', 'DK', 'ELF', 'MG', 'DL', 'SU', 'RF', 'GL', 'RW', 'SLA', 'GC', 'LW', 'LM', 'IK', 'AC', 'CR'].map(k => number(calc, k + 'MaxAttackSpeed'));
   const roll = n => Math.floor(Math.random() * n); let api = {}; const on = (e, n) => !!e.buffs?.[n];
 
+  const seen = JSON.parse(fs.readFileSync(new URL('../web/magias/ajudas.json', import.meta.url))), drawn = [...new Set([...seen.draw, ...seen.tint.map(t => t[0])])];
   // A lista que a tela mostra. Prazo -1: sem fim.
   const show = p => h.send(p, { k: 'buffs', l: Object.entries(p.buffs).map(([n, b]) => [+n, b.bad ? 1 : 0, b.until === FOREVER ? -1 : Math.max(0, Math.ceil((b.until - Date.now()) / 1000)), names.get(+n)?.name ?? '', names.get(+n)?.text ?? '']) });
   function settle(e) {
     const sum = {}; let hold = 0, slow = 0; for (const b of Object.values(e.buffs)) { for (const k in b.adds) sum[k] = (sum[k] ?? 0) + b.adds[k]; if (b.hold) hold = Math.max(hold, b.until); if (b.slow) slow = Math.max(slow, b.until); } Object.assign(e, { sum, hold, slow });
+    const worn = drawn.filter(n => e.buffs[n]), key = worn.join(); if (key !== (e.auras ?? []).join()) { e.auras = worn; h.wear?.(e); } // o que se vê no corpo dele
     if (!e.ws) return; const was = e.more ?? 0; e.more = int((sum.life ?? 0) + ((sum.all ?? 0) + (sum.vit ?? 0)) * h.growth(e).perVit); if (e.more !== was) e.hp = Math.min(e.hp, top(e)); show(e);
   }
   // Põe uma ajuda. Não troca uma mais forte por uma mais fraca (gObjCheckPowerfulEffect). secs negativo: sem prazo.

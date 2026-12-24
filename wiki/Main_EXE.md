@@ -829,6 +829,36 @@ Observado nos arquivos GFx do cliente, ao executá-los na versão web:
 - Textos do pedido de entrada em dupla: `0x008C08AE` a `0x008C0E46` (4399 a 4405 e 4413). Recusas de `AF:05`: a partir de `0x01036225` (4041 a 4045, 4056 e 4065 a 4069).
 - Contagens do Survival (`0x92`, tipos `0x16` a `0x19`): `0x0071DBC0` (textos 824, 4052, 826 e 827).
 
+### Movimento, ajudas no corpo e subida de nível
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x011713BA` / `0x011731FB` | SetPlayerWalk / SetPlayerStop: ação conforme arma, asa, mapa e contador de corrida (corre a partir de 40) |
+| `0x01641C39` | Tabela de velocidade das ações do Player; SetPlayerWalk regrava as de 50 a 60 e de 79 a 90, com valores próprios para a classe 6 |
+| `0x014A86B9` | Mapa debaixo d'água: 7, 24 a 29, 36, 128 a 130 |
+| `0x00B92B59` | Mapa em que todos voam: 132 |
+| `0x0117F026` | 1 arco, 2 besta |
+| `0x00FDFABC` / `0x00FDB952` | Cria / apaga os efeitos de uma ajuda (número, objeto) |
+| `0x01063585` / `0x0106331E` / `0x01063449` | Tem / põe / tira a ajuda (this = objeto + 0x358) |
+| `0x01141C87` | RenderCharacter; o que cada ajuda desenha por quadro está entre `0x01150000` e `0x01154100` |
+| `0x0160464C` | Cor do corpo com veneno (0,3 1 0,5), gelo e atordoado (0,3 0,5 1) e outros; escreve em corpo + 0x54 |
+| `0x012FD476` | RenderEffectShadows: círculos no chão |
+| `0x00FF9BA0` / `0x01018960` | Efeito de subir de nível (dos outros / próprio) |
+| `0x0117EFFE` | 1 da terceira classe em diante (`0x0117E59E` dá a evolução pelos 16 bits altos) |
+
+Subir de nível: até a segunda classe, 15 fitas `0x7F78` sub 0 e o círculo `0x7F84`; da terceira em diante, uma fita sub 0x2D e 19 sub 0x2E, sem círculo. Som `0x98` nos dois. Campo do objeto `+0x3B`: tipo (1 = jogador).
+Evidência: leitura estática e execução das rotinas no emulador (`web-poc/tools/emu.cjs`, `tools/magias/ajudas.cjs`).
+
 ### `MUDefines` nas telas GFx
 
 A classe `Common.Global.MUDefines` vem copiada em 37 arquivos `.ozg`, com 311 a 424 constantes, e cada cópia só se registra se a classe ainda não existe. Alguns valores também mudam entre versões (`MACRO_MAIN_ARRAY_MAX` 34 ou 36; `SKILL_TREE_4TH_LINK_STATE_NONE` 5 ou 7; `MYQUEST_INFO_TYPE_JOB_CHANGE` 1 ou 2). Quem reunir as telas num único `_global` precisa tratar a ordem de carga.
+
+### NPC 257 (Shadow Phantom Soldier)
+
+Leitura estática e execução emulada de `MuClient/unpacked_main.exe`.
+
+| VA | O que faz |
+| --- | --- |
+| `0x0117D571` | Monta a elfa: asa `0x22F0` (12,3) em `+0x21AC`; peças `0x1905`, `0x1B05`, `0x1D05`, `0x1F05`, `0x2105` (conjunto 24) com nível 13; escala 1; classe 18 convertida por `0x01181E95`; altura +70. Chamada só em `0x01164A42` |
+| `0x01173397` | SetPlayerStop: `+0x14E == 257` entra sempre no ramo de voo (elfa: ação 25) |
+| `0x01188BE6` | Único outro teste direto do número 257 em `+0x14E` (texto/som 0x723) |

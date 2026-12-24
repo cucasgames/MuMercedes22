@@ -100,9 +100,11 @@ export function loadMounts(dataDir, { items, formula, tree, roll = n => Math.flo
 
   // ---- velocidade de andar: gObjPathPlayerSpeed
   const RUNNERS = new Set([3, 4, 6, 7]), GLOVES = n => n === 7 || n >= 24 && n <= 29 || n === 36 || n >= 128 && n <= 130, RUSH = [208, 307, 322, 323, 374, 375, 403, 404, 418, 419, 434, 435, 444, 445, 459, 460], HEAVY = [56, 184, 186, 209, 210, 240];
-  function pace(c, map, safe, buffs = {}, slow = false) {
-    const u = used(c), on = u.ride?.id, wing = c.items?.[7], run = RUSH.some(n => buffs[n]) || (!safe || map === 132) && (RUNNERS.has(c.cls) || (c.items?.[GLOVES(map) && !safe ? 5 : 6]?.lv ?? -1) >= 5); let v;
-    if (CASTLES.has(map)) v = 15; else if (u.guard) v = run ? 17 : 15; else if (on === FENRIR) v = run ? u.ride.fen ? 19 : 17 : 15; else if (isHorse(on)) v = safe && !run ? 15 : 17; else if (on === UNIRIA || on === DINORANT) v = 15; else if (wing && !safe) v = [5, 36, 423, 431].some(i => wing.id === id(12, i)) ? 16 : 15; else v = run ? 15 : 12;
+  const runs = (c, map, safe, buffs = {}) => RUSH.some(n => buffs[n]) || (!safe || map === 132) && (RUNNERS.has(c.cls) || (c.items?.[GLOVES(map) && !safe ? 5 : 6]?.lv ?? -1) >= 5);
+  // ticks: há quantos passos de 40 ms a pessoa corre; ela só embala depois de 40 (0x1406C2550).
+  function pace(c, map, safe, buffs = {}, slow = false, ticks = 40) {
+    const u = used(c), on = u.ride?.id, wing = c.items?.[7], run = runs(c, map, safe, buffs), fast = top => !run || ticks < 10 ? 15 : ticks < 20 ? 16 : top; let v;
+    if (CASTLES.has(map)) v = 15; else if (u.guard) v = fast(17); else if (on === FENRIR) v = fast(u.ride.fen ? 19 : 17); else if (isHorse(on)) v = safe ? fast(17) : 17; else if (on === UNIRIA || on === DINORANT) v = 15; else if (wing && !safe) v = [5, 36, 423, 431].some(i => wing.id === id(12, i)) ? 16 : 15; else v = run && ticks >= 40 ? 15 : 12;
     if (buffs[395]) v += formula('Character', 39, 0); return v * (HEAVY.some(n => buffs[n]) ? .5 : buffs[86] ? .33 : slow ? .5 : 1);
   }
   // Magias que o bicho em uso empresta: gObjInventoryEquipment.
@@ -145,7 +147,7 @@ export function loadMounts(dataDir, { items, formula, tree, roll = n => Math.flo
   { const old = items.tips; items.tips = (it, c) => { const l = tips(it, c); return l.length ? [...old(it, c), ...l] : old(it, c); }; items.demand = demand; items.petPrice = value; }
   // O que os outros veem: montaria (o Guardião na frente do cavalo), ajudante e espírito; e a cor do Fenrir.
   const look = c => { const u = used(c), m = u.guard ?? u.ride; return [m?.id ?? 0xFFFF, c.items?.[HELPER]?.id ?? 0xFFFF, u.soul?.id ?? 0xFFFF, m?.fen ?? 0]; };
-  return { slot, used, sum, refuse, stay, flies, hurt, pace, lent, quake, toll, spirit, peck, tire, feed, grow, shrink, need, topOf, lvl, gifts, endow, guardOf, tips, value, look, isPet, isHorse, divine, HEAL, SPEED, NEAR, NUMBER, plain, elite, setting: S };
+  return { slot, used, sum, refuse, stay, flies, hurt, pace, runs, lent, quake, toll, spirit, peck, tire, feed, grow, shrink, need, topOf, lvl, gifts, endow, guardOf, tips, value, look, isPet, isHorse, divine, HEAL, SPEED, NEAR, NUMBER, plain, elite, setting: S };
 }
 
 // O corvo em ação. h: { players, buffs, foes(p), rival(p, t), stats(t), hit(p, t, dano, tipo), show(p, t, tipo), frayed }.

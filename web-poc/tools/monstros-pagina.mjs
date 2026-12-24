@@ -26,8 +26,8 @@ for (const [key, r] of Object.entries(raw).sort(([a], [b]) => /^286@30$/.test(b)
   }
   if (r.sounds?.some(Boolean)) k.cries = r.sounds.map(s => s && real(s)); if (r.z) k.z = r.z; if (attach.length) k.attach = attach; if (r.blend >= 0 || r.blend === -2) k.glow = r.blend; if (r.kind >= 0 || r.kind === -2) k.hide = r.kind; if (r.alpha < 1) k.ghost = 1; out[n] = k;
 }
-// Dois casos que a execução não resolve: o corpo do 257 é montado fora da criação, e o 891 tem ritmo próprio. Fichas lidas à mão na etapa de Lorencia.
-out[257] = { scale: 1, skeleton: 'Player/player.bmd', idle: 32, walk: 32, parts: ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'].map(p => real(`Player/${p}Male25.bmd`)), z: 70, attach: [{ file: real('Item/Wing04.bmd'), bone: 47, z: 15, keys: .25 * T }] }; out[891].idleKeys = .175 * T;
+// Dois casos que a execução não resolve: a elfa 257 é montada por 0x0117D571 (classe elfa, conjunto 24 inteiro +13, que lhe dá a aura, asa 12.3 e 70 acima do chão) e SetPlayerStop a deixa sempre na pose de voo (0x01173397); e o 891 tem ritmo próprio. Fichas lidas à mão na etapa de Lorencia.
+out[257] = { scale: 1, skeleton: 'Player/player.bmd', cls: 2, idle: 25, walk: 25, idleKeys: .3 * T, aura: 13, lv: [7, 8, 9, 10, 11].map(g => [g * 512 + 24, 13]), parts: ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'].map(p => real(`Player/${p}Male25.bmd`)), z: 70, attach: [{ file: real('Item/Wing04.bmd'), bone: 47, z: 15, keys: .25 * T, id: 12 * 512 + 3, lv: 0 }] }; out[891].idleKeys = .175 * T;
 out[106].maps = [39]; // a armadilha é um objeto do mapa: o cliente só traz o modelo dela no 39, e no 38 ninguém a vê
 out[603] = { scale: 1, skeleton: 'Monster/ObeliskSmall.bmd', idle: 0, walk: 0, parts: ['Monster/ObeliskSmall.bmd'] }; // o pilar pequeno das auras da Arca: o cliente o desenha como efeito (0x00B0898A)
 delete out[283].hide; // a estátua do castelo só some fora do cerco (0x00B1DAE2): o servidor avisa

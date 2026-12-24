@@ -1395,3 +1395,23 @@ Arquivo: `server/survival.mjs`. Fontes: `ChaosCastleFinal.cpp`, `protocol.cpp` e
 **Ainda não conferido:** partida com muitas pessoas de verdade. Os testes usam até quatro.
 
 Testes: `node tests/cups.test.mjs` e `node tests/cups.mjs [torneio|survival]` (fotos `torneio*` e `survival-*`). Atalhos: `/evento torneio 1`, `2` ou `3` e `/evento survival 1`, `2` ou `3` (a fase).
+
+## 56. Movimento, efeitos no corpo, botão apertado e números da ficha
+
+**Movimento.** A página ligava uma casa à outra em linha reta e virava de uma vez. Agora faz o que o cliente faz, conforme a reconstrução em `PathSystem.cpp`: passos de 40 ms, curva de quatro pontos entre casas e virada pela metade do que falta (acima de 45° vira de uma vez). A mensagem de passo leva a casa seguinte e se a pessoa corre. Ao trocar de ação, a pose antiga se mistura à nova. O servidor só dá a velocidade de corrida depois de 40 passos de 40 ms.
+As ações de parado, andando, correndo, nadando e voando com cada arma vêm de SetPlayerWalk e SetPlayerStop, com a velocidade de cada uma lida do programa. São NOSSOS: a folga de 60 ms para o aviso seguinte chegar, o acerto de velocidade para chegar junto com o servidor, o deslize até o centro da casa quando um golpe interrompe o passo, e embalar por casa em vez de por passo de 40 ms.
+
+**Efeitos no corpo.** `tools/magias/ajudas.cjs` executa o programa original e grava o desenho de cada ajuda ou mal: 87 números têm desenho e 22 mudam a cor do corpo. Todos que veem a pessoa ou o monstro recebem o aviso. Subir de nível tem dois efeitos, um até a segunda classe e outro da terceira em diante, com o som original. As magias foram regravadas com os círculos no chão, que faltavam.
+APROXIMAÇÕES: a gravação foi feita com a pessoa parada; ao correr, o efeito segue o lugar e a direção dela, não cada osso. Não entraram quatro efeitos que o nosso servidor não dá (227, 228, 315 e 377).
+
+**Botão apertado.** Segurar o botão esquerdo no chão repete o pedido de andar para onde está o ponteiro, a cada 240 ms (ritmo ESTIMADO), até soltar.
+
+**Números da ficha.** Vestir ou tirar um item pela mochila só trocava a aparência. Agora o servidor recalcula tudo e manda vida, mana, SD, AG e a ficha; vida, mana e SD não passam do novo máximo.
+
+Teste: `node tests/moving.mjs` (quadro a quadro: sem saltos nem paradas no caminho; ações de andar e correr; botão apertado; ficha; efeitos em si e num monstro; os dois de nível).
+
+**A elfa das entradas da cidade (NPC 257, Shadow Phantom Soldier).** Estava com a pose de espera do lutador e sem brilho. No cliente, `0x0117D571` a monta com a classe elfa, o conjunto 24 inteiro em +13 (daí o brilho e a aura dourada), a asa 12,3 e 70 acima do chão; SetPlayerStop (`0x01173397`) a deixa sempre voando (ação 25). Ela não carrega buff: o de ataque e defesa (buff 3, `NpcShadowPhantom`) vai para quem fala com ela, até o nível 220 e antes da 3ª classe, e aparece como duas luzes girando em volta da pessoa.
+
+Teste: `node tests/elfa.mjs` (fotos `elfa.png` e `elfa-buff.png`). `refine.test.mjs` abria o arquivo de contas real por um nome de opção errado; agora usa uma pasta temporária, como os outros.
+
+**Janela C, peça por peça.** `node tests/sheet.mjs` abre a janela, tira e veste cada peça do conjunto mais fraco (couro) e compara os textos desenhados: todas mudam os números e voltam ao que eram. Uma varredura das 570 combinações de peça de armadura e classe (nível 1800, atributos altos) mudou a defesa em todas. Peça sem durabilidade ou sem o requisito cumprido vale zero, como em `ObjCalCharacter.cpp` (`m_IsValidItem`). O conjunto de teste do personagem novo traz escudo, asa, anjo, pingente e anéis que um nível 4 ainda não pode usar: eles aparecem no corpo, mas não somam nada até o requisito ser cumprido.

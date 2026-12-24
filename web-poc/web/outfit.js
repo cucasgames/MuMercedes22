@@ -57,6 +57,18 @@ export function armed(cls, right, left) {
   if (g === 5) return n >= id(5, 14) && n <= id(5, 20) ? [17, 58] : two ? [14, 55] : [11, 52]; return bare(cls);
 }
 
+// Quadros por passo de 1/25 s de cada ação: tabela de 0x01641C39, com o que SetPlayerWalk muda ao andar (0x0117151D). O Rage Fighter tem os dele.
+const PACE = { 1: .28, 2: .28, 3: .24, 5: .28, 6: .28, 8: .28, 11: .26, 12: .24, 13: .24, 14: .28, 15: .26, 16: .22, 17: .3, 18: .2, 19: .28, 20: .28, 21: .28, 22: .3, 23: .3, 24: .225, 25: .3, 26: .3, 27: .3, 28: .24, 29: .15, 32: .26, 33: .25, 34: .25, 35: .25, 36: .25, 37: .2, 56: .4, 59: .43, 61: .35, 62: .3, 63: .4, 64: .4, 65: .43, 66: .43, 67: .4, 68: .43, 69: .43, 70: .43, 86: .76, 87: .36, 91: .3, 92: .3, 93: .3, 94: .3, 95: .3, 96: .3, 97: .3, 98: .35, 99: .35, 100: .35, 101: .35, 102: .35 };
+const pace = (cls, a) => T * (cls === 6 && a >= 50 && a <= 60 ? .32 : cls === 6 && a >= 79 && a <= 90 ? .28 : PACE[a] ?? (a < 61 ? .33 : .34));
+// Parado, andando e correndo em cada lugar: área segura, fora dela, na água e no céu. SetPlayerWalk (0x011713BA) e SetPlayerStop (0x011731FB).
+export function moves(cls, right, left, wings) {
+  const [R, L] = [right?.[1], left?.[1]], g = n => right ? right[0] >> 9 === n : false, guns = cls === 10 && R === 84 && L === 84, hand = armed(cls, right, left), calm = [...bare(cls), cls === 11 ? 99 : 79];
+  const fly = R === 9 || L === 9 ? [21, 90] : guns ? [22, 91] : L === 89 ? [23, 92] : R === 90 ? [24, 93] : L === 114 ? right ? [26, 94] : [27, 95] : [[2, 5, 8, 14].includes(cls) ? 25 : 19, 89], sky = [...fly, fly[1]];
+  const run = !right && !left ? calm[2] : right && right[0] >> 9 < 3 ? left && left[0] >> 9 < 3 ? cls === 6 ? 79 : 81 : !right[2] ? 80 : [21, 23, 25, 31].includes(right[0]) ? 96 : 82 : cls === 11 ? 98 : cls === 12 && R === 90 ? 100 : L === 114 ? right ? 101 : 102 : right && right[0] >= id(5, 14) && right[0] <= id(5, 20) ? 86 : g(5) ? right[2] ? 83 : 80
+    : cls === 7 && g(3) ? 87 : cls === 10 && (R === 84 || L === 84) ? 97 : g(3) ? 83 : R === 8 || L === 8 ? 84 : R === 9 || L === 9 ? 85 : 79;
+  const field = wings ? sky : [...hand, run]; return [calm, field, wings ? sky : [hand[0], 61, 88], sky].map(s => s.map(a => [a, pace(cls, a)]));
+}
+
 // Golpes com o que está nas mãos: SetPlayerAttack, 0x01173FB1. Velocidade: 0x0116E98B (quadros por passo de 1/25 s; o segundo número soma por ponto de velocidade de ataque).
 const FAST = [.6, .004], HIT = [.25, .004], SHOT = [.3, .002], ANGEL = new Set([21, 23, 25, 31]); // 0.21, 0.23, 0.25 e 0.31
 export function swings(cls, right, left) {
@@ -86,6 +98,6 @@ export function outfit(type, body, ids, items, lv = []) {
   for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
   // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
   const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
-  return { ...body, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, armed: armed(cls, at(0), at(1)), fight: swings(cls, at(0), at(1)) };
+  return { ...body, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };
