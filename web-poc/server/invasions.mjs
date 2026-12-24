@@ -94,5 +94,5 @@ export function loadInvasions(dataDir, h) { // h: o mesmo que os eventos recebem
     if (red && now >= red) { red = 0; drop(DRAGON); } if (wizardEnd && now >= wizardEnd) { wizardEnd = 0; bands = []; drop(WIZARD); all('O Mago Branco recuou!'); }
     if (now - step >= SEC) { step = now; roam(); } serve(now);
   }
-  return { tick, fill, kinds, next, dragon, king, wizard, rally, open, pass, gather, slain, lost, floorOf, gates, bands: () => bands, plan: () => plan, end: t => { if (t === DRAGON) red = 1; else wizardEnd = 1; } };
+  return { when: () => ({ dragao: clocks.get(DRAGON).at, rei: clocks.get(KING).at, mago: clocks.get(WIZARD).at }), tick, fill, kinds, next, dragon, king, wizard, rally, open, pass, gather, slain, lost, floorOf, gates, bands: () => bands, plan: () => plan, end: t => { if (t === DRAGON) red = 1; else wizardEnd = 1; } };
 }

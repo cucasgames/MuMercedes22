@@ -733,6 +733,16 @@ API double* poc_labels(uint32_t target) {
     return out.data();
 }
 
+// Onde fica o selo de cada pessoa: 210 acima do chão e, na tela, mais 25, ou 55 com montaria (RankBar.cpp).
+API double* poc_heads() {
+    static std::vector<double> out; out.assign(1, 0);
+    for (auto& [id, a] : actors) {
+        if (id == SCENE || a.type >= 256) continue; float p[2]; if (!Project(a.x, a.y, world::terrain.HeightAt(a.x, a.y) + 210, p) || p[0] < -.1f || p[0] > 1.1f || p[1] < -.1f || p[1] > 1.3f) continue;
+        out.insert(out.end(), {(double)id, (double)p[0], (double)p[1], a.mount.on() ? 55. : 25.}); out[0]++;
+    }
+    return out.data();
+}
+
 // x e y entre -1 e 1. Manda ao servidor só o pedido; quem decide é ele.
 API void poc_click(float x, float y) {
     prey = 0; float d[3]; for (int i = 0; i < 3; i++) d[i] = invPV[8 + i] + invPV[i] * x + invPV[4 + i] * y;

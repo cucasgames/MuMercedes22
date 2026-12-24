@@ -1472,7 +1472,7 @@ Testes: `node tests/scramble.test.mjs` (regras) e `node tests/scramble.mjs` (pá
 
 ## 60. Chaves dos eventos no painel
 
-A aba **Eventos** da administração liga e desliga 24 eventos, um a um. A mudança vale na hora e fica em `dados/ajustes.json`. Código: `server/switches.mjs`.
+A aba **Eventos** da administração liga e desliga 24 eventos (28 chaves com os comandos da seção 61), um a um. A mudança vale na hora e fica em `dados/ajustes.json`. Código: `server/switches.mjs`.
 
 - **Desligado:** o evento não começa pelo horário e ninguém entra. O que já começou vai até o fim. A pessoa lê que o evento está desligado.
 - **Antecipar / Chamar agora:** funciona mesmo com a chave desligada e vale só para aquela vez. Existe para Blood Castle, Devil Square, Chaos Castle, Doppelganger, Illusion Temple, Invasão Dourada, Dragão Vermelho, Rei Esqueleto, Mago Branco e Scramble Words.
@@ -1485,3 +1485,29 @@ Corrigido junto: um cerco sem atacantes recomeçava sem parar durante a hora da 
 Os testes ligam tudo; só o servidor de verdade usa a lista de desligados. Testes: `node tests/switches.test.mjs` (horários adiantados), `node tests/admin.test.mjs` e `node tests/admin.mjs`.
 
 **Adiado:** Jewel Upgrade, Extended Option e Consume Item. As regras originais foram lidas, mas nenhum saco de itens do servidor entrega as joias, e as regras do Jewel Upgrade parecem de exemplo: qualquer item de +10 a +15 vira o item 13,9.
+
+## 61. Selo de VIP e comandos especiais
+
+**Selo sobre a cabeça.** Regras de `CustomRankSystem.cpp` e `Plugins/CustomRank.xml`; desenho de `CustomRank.cpp` e `RankBar.cpp` da `IGC.dll`. Código: `web/rank.js` e `poc_heads` em `src/main.cpp`.
+
+- Vem primeiro a guilda dona do castelo (`LuoLan`) e depois o VIP da conta (`Rank1` a `Rank4`). O selo do senhor do Ice Wind Valley fica de fora: o evento está desligado no servidor.
+- São 12 quadros de 180 × 60, trocados a cada 100 ms. Todos ao redor veem o selo. Ele some no Chaos Castle e no mapa 97.
+- Altura: 210 acima do chão, mais 25 na tela, ou 55 com montaria.
+- ESTIMADO: a escala da tela larga e a altura única para todos os elmos (no original, alguns elmos sobem o selo para 45 ou 75).
+- Não feito: os comandos do original que escondem os selos.
+
+**Comandos.** Regras de `LimitedUseCommand.cpp` e `Plugins/LimitedUseCommand.xml`. Código: `server/commands.mjs`. A linha inteira da conversa tem de ser o comando.
+
+| Comando | O que faz | Preço | De início |
+| :--- | :--- | :--- | :--- |
+| `/eventinfo` | Diz quanto falta para cada evento ligado | grátis | ligado |
+| `/xmasgift` | Item 14,221 por 7 dias e meio e o selo 13,93 por 1 hora. Só VIP, do nível 1 ao 999, até 100 vezes | 100 WCoin | desligado |
+| `/buyzen` | 1.000.000 de zen | 100 WCoin | desligado |
+| `/buyruud` | 1.000.000 de Ruud | 100 Goblin Points | desligado |
+
+- Cada um tem a sua chave na aba **Eventos**.
+- NOSSO: as recusas que no original são mudas (sem VIP, nível, saldo) dizem o motivo; a compra que passaria do limite de zen é recusada sem cobrar.
+- Corrigido em relação ao original: Dragão Vermelho e Mago Branco mostram o próprio horário; lá, os três repetiam o da Invasão Dourada.
+- Não feito: os fogos que o original solta quando o comando dá certo.
+
+Testes: `node tests/commands.test.mjs` (regras e selo) e `node tests/rank.mjs` (página, foto `selo-vip`).

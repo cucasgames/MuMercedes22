@@ -88,7 +88,7 @@ export function loadCash(dataDir, h) {
     const b = vault(p.account), at = b.l.findIndex(e => e.n === n), o = infos.get(b.l[at]?.o); if (!o) return h.tell(p, 'Este item não está mais no baú.'); if (p.trade || p.dead) return h.tell(p, 'Agora não.'); const i = id(o.Cat, o.Index);
     if (o.Type === 1) { const why = light(p, i, o.Duration * 60); if (why) return h.tell(p, why); }
     // Como no servidor (CashShop.cpp:1067 e IGC_VipAdd), nível menor que o atual não vale e o prazo novo soma ao que resta. NOSSO, pedido pelo dono: o que resta de um nível mais barato é convertido pelo peso; no servidor, viraria dia por dia.
-    else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); const rest = v ? v.until - now : 0, kept = v ? rest * BONUS.peso[v.type - 1] / BONUS.peso[o.Level - 1] : 0, days = ms => (ms / 864e5).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); if (v && v.type !== o.Level) h.tell(p, `Os ${days(rest)} dias que restavam de VIP ${v.name} viraram ${days(kept)} de VIP ${TIERS[o.Level]}.`); a.vip = { type: o.Level, until: Math.round(now + kept + o.Duration * 864e5) }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); }
+    else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); const rest = v ? v.until - now : 0, kept = v ? rest * BONUS.peso[v.type - 1] / BONUS.peso[o.Level - 1] : 0, days = ms => (ms / 864e5).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); if (v && v.type !== o.Level) h.tell(p, `Os ${days(rest)} dias que restavam de VIP ${v.name} viraram ${days(kept)} de VIP ${TIERS[o.Level]}.`); a.vip = { type: o.Level, until: Math.round(now + kept + o.Duration * 864e5) }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); h.crest?.(p); }
     else if (o.Type === 5 || o.Type === 6) { const no = h.season.grant(p, i, o.Durability); if (no) return h.tell(p, no); }
     else if (o.Type === 3) { const l = p.account.cards ??= []; if (l.includes(CARD[i])) return h.tell(p, 'A conta já tem esta carta.'); l.push(CARD[i]); h.tell(p, 'A classe nova já pode ser criada na tela de personagens.'); }
     else { const it = forge(o); if (items.put(p.char, it) < 0) return h.tell(p, 'Não há espaço no inventário.'); h.tell(p, `${items.defs.get(i).name} foi para o inventário.`); h.purse(p); }
@@ -130,7 +130,7 @@ export function loadCash(dataDir, h) {
   }
   // Avisa o VIP em vigor ao entrar e ao usar, e o fim do prazo.
   function greet(p) { const v = vipOf(p.account); if (v) h.tell(p, `VIP ${v.name} até ${new Date(v.until).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}: +${v.xp}% de experiência e +${v.drop}% de itens.`); }
-  function lapse(p, now) { const v = p.account.vip; if (v && v.until <= now) { delete p.account.vip; h.save(); h.tell(p, `Seu VIP ${TIERS[v.type]} acabou.`); } }
+  function lapse(p, now) { const v = p.account.vip; if (v && v.until <= now) { delete p.account.vip; h.save(); h.crest?.(p); h.tell(p, `Seu VIP ${TIERS[v.type]} acabou.`); } }
   let next = 0; const tick = now => { if (now < next) return; next = now + 1000; credit(); for (const p of h.players.values()) if (!p.travel) { expire(p, now); lapse(p, now); } };
 
   // ---- usar da mochila. Devolve undefined quando o item não é daqui, '' quando usou e o motivo quando não.

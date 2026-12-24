@@ -138,7 +138,8 @@ export function loadBosses(dataDir, h) {
   // Quem está de um lado da parede não alcança quem está do outro.
   const bars = (p, m) => { const z = p.zone.event ? null : zoneOf(p.zone.n); return !!z && p.ws && inside(p, z) !== inside(m, z); }, block = (p, x, y) => { const z = p.zone.event ? null : zoneOf(p.zone.n); return !!z && inside(p, z) !== inside({ x, y }, z); };
   const cast = { [FEREA]: [730, 731, 732, GENERAL, LORD, ORB, 736, 737, 738], [NIXIES]: [743, 744, 745, NIX, STONE], [DARK]: [SWAMP, 791, 792, WATER, GOD] };
-  return { tick, slain, answer, bars, block, F, N, D, areas, door: N_DOOR, kinds: n => cast[n] ?? [], sealed: m => m === N.boss,
+  const when = now => ({ ferea: F.state === 'wait' && F.next > now ? F.next : 0, nix: !(N.boss && !N.boss.dead) && N.next > now ? N.next : 0, trevas: D.state === 'end' && D.next > now ? D.next : 0 }); // para /eventinfo
+  return { when, tick, slain, answer, bars, block, F, N, D, areas, door: N_DOOR, kinds: n => cast[n] ?? [], sealed: m => m === N.boss,
     // Portões 588 e 589: a pergunta antes de entrar.
     gate: (p, g) => { if (g.index !== 588 && g.index !== 589) return false; if (D.state === 'end') h.tell(p, 'O God of Darkness não está aqui agora.'); else h.ask(p, p, 'dark', 'God of Darkness', 'Entrar na sala do God of Darkness?', 30 * SEC); return true; },
     arrive: p => { if (p.zone.n === FEREA && !p.zone.event) h.send(p, { k: 'areas', l: areas(!!F.shut) }); },
