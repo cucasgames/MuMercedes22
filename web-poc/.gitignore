@@ -6,3 +6,4 @@ dados/
 results/*.tmp.png
 results/*.tmp.json
 tests/*.tmp.mjs
+results/*.tmp.*
