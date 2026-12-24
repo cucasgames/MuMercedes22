@@ -1153,3 +1153,79 @@ Arquivos: `server/tormented.mjs` e `web/tormented.js`. Telas: `OrdealSquareBattl
 Testes: `node tests/tormented.test.mjs` (também em `npm test`) e `node tests/tormented.mjs` (`results/tormented-*.png`).
 
 Observação: `tests/helper.test.mjs` falha às vezes no passo do Soul Barrier, também sem esta mudança (1 em 6 execuções na versão anterior). Rodado sozinho, passa na maioria das vezes. A causa ainda não foi achada.
+
+## 42. Expansões, dividir, juntar e desmontar
+
+Arquivos: `server/satchel.mjs`, `web/rules.js` (`rowsOf`, `bagEnd`, `band`), `web/inventory.js` (telas `ExtensionBagFrame` e `DivideWindow`) e `web/storage.js` (segunda cópia de `StorageInven`). Fontes: `protocol.cpp` (uso de 14,162 e 14,163; `CGOverlapItemSplitRequest`; `CGBundleItemInventory` e `GetBundleItem`), `user.cpp` (`gObjOnlyInventoryRectCheck` e `CheckOutOfInventory`) e `ItemDecomposition.cpp`. Números: `Items/ItemDecomposition.xml`.
+
+- **Expansão do inventário (14,162, Magic Backpack):**
+  - Cada uso soma 4 linhas, até 2 usos (`m_InventoryExpansion`). As casas continuam as da mochila, linha a linha: 76 a 107 e 108 a 139.
+  - Um item não passa da mochila para a expansão, nem de uma expansão para a outra (faixas 0–7, 8–11 e 12–15).
+  - O botão "Expandir" abre a janela original do inventário expandido, à esquerda do inventário, com as expansões compradas. As outras casas pegam, soltam, mostram a dica e recebem o que entra na mochila, como as da mochila.
+- **Expansão do baú (14,163, Vault Expansion Certificate):** um uso abre a segunda página, nas casas 120 a 239. Um item não fica entre as duas páginas. O botão "Ampliar" do baú abre a segunda página: outra cópia da tela do baú, sem os campos de zen (`SetExtend`).
+- **Dividir:**
+  - O botão "Dividir" liga o modo de dividir (`SetRepairMode` 3). Um clique numa pilha abre a janela original de dividir, que vai de 1 até a quantidade menos 1.
+  - A pilha nova vai para a primeira área livre. A pilha velha fica com ao menos 1.
+  - Itens com prazo não se dividem.
+- **Juntar:**
+  - Cada pilha recebe as outras iguais que não estão cheias: mesmo item, nível e elemento.
+  - Quando o total passa do limite, os itens da lista de `GetBundleItem` viram o pacote. Por exemplo, 50 Pós Elementais (14,290) viram uma Cápsula Elemental (14,293), e o Fragmento de Mithril vira Mithril guardando o elemento.
+  - Com o total exato no limite, fica uma pilha cheia.
+  - O botão espera 700 ms entre cliques (`SetBtnBundleIntervalDisable`).
+- **Desmontar:**
+  - O botão "Desmontar" liga o modo (`SetRepairMode` 2). Um clique num item pergunta antes. A desmontagem custa 300 de zen (`ReqMoneyManual`).
+  - Pelo arquivo, desmontam itens de conjunto, errtels, montarias guardiãs, artefatos e itens com prazo vencido. Excelentes e pentagramas estão comentados no XML, então ficam de fora.
+  - A montaria guardiã dá um dos três prêmios com 70%, 28% e 2%.
+  - Nunca desmontam itens com prazo ainda valendo, os 12,222, 232, 242 e 252, nem os de `ItemKindA` 2, 4, 5, 6, 11, 12, 13, 16 e 17.
+
+**NOSSO / ESTIMADO:**
+- os textos das recusas e dos avisos são nossos, em português;
+- a posição das janelas do inventário expandido, da segunda página do baú e de dividir;
+- a janela do inventário expandido só abre pelo botão (o atalho K do cliente ainda não);
+- não há conferência da lista de itens da loja de cash (`IsCashItem`) nem dos itens da sorte ao dividir, juntar e desmontar. O `AllowSplitCashShopItems` do Common.ini também não foi lido;
+- só a desmontagem manual existe (300 de zen). A automática (`ReqMoneyAuto`) ainda não;
+- se os prêmios da desmontagem não couberem, nada acontece (no original eles seriam criados mesmo assim).
+
+Testes: `node tests/satchel.test.mjs` (também em `npm test`) e `node tests/satchel.mjs` (`results/mochila-*.png` e `results/bau-expandido.png`).
+
+Observação: em `tests/daily.mjs`, rodar `conserto` e depois `bau` falha porque a pergunta de "Consertar tudo" fica aberta. Isso já acontecia antes desta mudança; rodados separados, os dois passam.
+
+## 43. Artefatos (Spider Artifact)
+
+Arquivos: `server/artifacts.mjs`, `web/artifacts.js` (tela original `ArtifactFrame`), as receitas em `server/chaos.mjs` e `web/chaos.js`, e um campo novo em `server/element.mjs`. Fontes: `ArtifactSystem.cpp` / `.h`, `ChaosBox.cpp` (`ArtifactItemMix`) e `DSProtocol.cpp` (artefato novo sorteia as opções). Dados: `Items/Artifacts/ArtifactSystem.xml`, `ArtifactOption.xml`, `Maps/Spider_Slot.mab`, `Maps/Spider_Artifact.mapack`, `FormulaData.xml` (`ArtifactOption`) e `ChaosBox.ini` (`[Artifact]`).
+
+- **Tabuleiro:**
+  - Os dois mapas são lidos como o servidor lê: XOR com a chave de 3 bytes, linhas de baixo para cima e conferência de cada bloco (chaves 59338 e 46845). As conferências batem.
+  - São 22 casas no desenho da aranha, e os sete tipos (20,96 a 20,102) cobrem de 1 a 7 casas.
+  - A casa do servidor (`pos`: linha `pos % 10`, coluna `pos / 10`) é o mesmo índice `y * 10 + x` da tela do cliente, de 10 × 11 casas com as linhas ímpares deslocadas.
+  - O tabuleiro cheio exige os tipos 1, 2, 3, 4, 5 e 7, cada um numa só posição. Pela busca em todas as combinações, nenhuma outra soma de 22 casas encaixa.
+- **Peças:**
+  - O artefato sai da mochila para a casa escolhida (`CGReqPlace`). O formato se ancora na casa mais à direita e anda na grade hexagonal (`PlaceShape`).
+  - Recusas: casa fora do tabuleiro, casa ocupada, tipo repetido ou nível total abaixo de 800.
+  - Mover (`CGReqMove`) e devolver à mochila (`CGReqMoveToInventory`) mantêm o nível e as opções.
+- **Opções:**
+  - Um artefato novo sorteia o conjunto do seu tipo no `OptionSelect` e o valor pelo `Rate` do conjunto (de 1 em 1.000.000).
+  - No tabuleiro, cada opção soma o valor; com nível, passa pela fórmula `ArtifactOption` do conjunto, nesta ordem de argumentos: valor, nível, valor, nível.
+  - Tabuleiro cheio: soma a opção 28, todos os atributos +100 (e comando no Dark Lord).
+  - As 28 opções caem nas somas que o combate e a ficha já usam: defesa, defesa bem-sucedida, redução de dano, os cinco atributos, vida, mana, AG, SD, dano excelente e crítico, velocidade, dano de habilidade, ataque e defesa elementais, ataques mínimo e máximo, maldição.
+  - Para as taxas de acerto e de defesa elementais, ganharam os campos `elementRate` e `elementBlock` em `element.mjs`.
+- **Goblin do Chaos:**
+  - **Criar:** na caixa comum, 1 Spider Artifact Fragment e 50 Jewels of Creation, 70%, 10.000.000 de zen mais o imposto. Os valores vêm do `ChaosBox.ini`, e o artefato é sorteado pelo `Rate` do `ArtifactItem`.
+  - **Subir o nível:** pasta "Artefatos". Gasta Artifact Enchantment Stone (20,94) conforme o nível, de 1 a 29, com a taxa e o zen do `EnhancementMix`. Na falha cai um nível; o máximo é +15.
+  - **Subir o grau:** precisa de outro artefato igual, com as mesmas opções, e das pedras do `GradeUpgradeMix`. No sucesso, as opções sobem para o grau seguinte; o segundo artefato e as pedras são gastos mesmo na falha.
+- **Tela:**
+  - O botão Artefato do inventário abre a tela original ao lado do inventário. Só as 22 casas aparecem (`SetSlotData`), com o efeito de tabuleiro cheio (`SetFullsetEffect`), o texto das opções (`SetOptionText`) e, ao abrir a lista, os artefatos da mochila por tipo (`SetOptionListData`).
+  - Com o artefato na mão, as casas do formato acendem: cabe (`ENABLED`) ou não cabe (`DISABLED`).
+  - Clicar numa peça a escolhe para mudar de lugar. O botão direito a devolve à mochila.
+
+**NOSSO / ESTIMADO:**
+- O desenho de cada peça no tabuleiro (o modelo do item no meio das casas que ela cobre) e a cor das casas cobertas (`ENABLED`) são nossos. O cliente desenha isso no `main.exe`, que ainda não foi lido nesse ponto.
+- O botão direito chega à página como um clique comum. A página guarda qual botão foi solto (como o inventário faz) e trata como `OnClickRSlotBoard`.
+- O nível e o grau sobem na tela do Goblin (pasta "Artefatos"), na página de asa da tela `MUMix`. O cliente tem páginas próprias (`MUArtifactEnchantPage` e `MUArtifactRankUpgradePage`), ainda não abertas.
+- As pedras são gastas pela quantidade. O original toma pilhas inteiras na ordem da mochila e devolve a sobra numa pilha nova de 20,94; no fim, o total gasto é o mesmo.
+- Ainda não estão feitos:
+  - a restrição de itens (`ItemRestriction.ini`, `RI`);
+  - o pedido de conferência do tabuleiro cheio (83:05);
+  - os artefatos criados por lojas e sacolas com o sorteio `-2` (`MakeScriptOption`): por enquanto, só o Goblin cria artefatos com opções.
+
+Testes: `node tests/artifacts.test.mjs` (também no `npm test`) e `node tests/artifacts.mjs` (`results/artefato-vazio.png`, `artefato-cheio.png` e `artefato-lista.png`).

@@ -24,6 +24,10 @@ const TREE = ['Goblin do Chaos', null, [
     ['Carta de habilidade', 'magia', page('Carta de habilidade', 'Sorteia uma carta de habilidade da sua classe.', PIECE)],
     ['Cristal de melhoria', 'cristal', page('Cristal de melhoria', 'Cria o cristal que sobe o nível das cartas.', PIECE)],
   ]],
+  ['Artefatos', null, [
+    ['Subir o nível', 'artNivel', page('Subir o nível do artefato', 'Sobe um nível, até +15. Gasta Artifact Enchantment Stone conforme o nível.', 'Artefato fora do tabuleiro', 'Artifact Enchantment Stone') + '<BR>' + head('Atenção') + soft('Se falhar, o artefato perde um nível.')],
+    ['Subir o grau', 'artGrau', page('Subir o grau do artefato', 'As opções do artefato sobem para o grau seguinte.', 'Artefato fora do tabuleiro', 'Outro artefato igual, com as mesmas opções, e Artifact Enchantment Stone') + '<BR>' + head('Atenção') + soft('O segundo artefato e as pedras são gastos mesmo se falhar.')],
+  ]],
   ['Núcleo de asa', null, [
     ['Criar núcleo', 'nucleo', page('Criar núcleo', 'Cria um núcleo para a asa da 5ª classe. As opções extras são sorteadas.', 'Pure Wing Core')],
     ['Subir o nível', 'nucleoNivel', page('Subir o nível do núcleo', 'Sobe um nível, até +15.', 'Núcleo de asa fora da asa') + '<BR>' + head('Atenção') + soft('Se falhar, o núcleo perde um nível. Do +8 em diante, volta a +0.')],
@@ -106,7 +110,7 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
     packet(d) {
       if (d.k === 'goblin') { load().then(() => { close(false); show('menu'); }).catch(e => { console.error(e); system('A tela do Goblin não abriu.'); }); return true; } if (d.k === 'goblinbye') { close(); return true; }
       if (d.k === 'quote') { if (!open.mix || d.at !== main) return true; quote = d; if (d.why) { system(d.why); return clear(), true; } else { turn(); charm = d.charm; amulet = d.guard; dose = d.count ?? (d.choices ? [d.pick] : null); } draw(); return true; } if (d.k === 'boxed') { if (open.box) { boxed = d; note(); } return true; }
-      if (d.k === 'mixed') { play(d.good ? 'eMix' : 'eBreak'); system(d.text); busy = false; if (open.mix) { const o = bag.bag[d.at], keep = o && (mix === 'nivel' ? o.lv >= 9 && o.lv < 15 : mix === 'nucleoNivel' || mix === 'brinco' || mix?.startsWith('fase') ? o.lv < 15 : false) ? d.at : -1; clear(); if (keep >= 0) { main = keep; lend(); consult(); } } else fill(); return true; } return false;
+      if (d.k === 'mixed') { play(d.good ? 'eMix' : 'eBreak'); system(d.text); busy = false; if (open.mix) { const o = bag.bag[d.at], keep = o && (mix === 'nivel' ? o.lv >= 9 && o.lv < 15 : mix === 'nucleoNivel' || mix === 'artNivel' || mix === 'brinco' || mix?.startsWith('fase') ? o.lv < 15 : mix === 'artGrau') ? d.at : -1; clear(); if (keep >= 0) { main = keep; lend(); consult(); } } else fill(); return true; } return false;
     },
     // A mochila mudou: confere os materiais de novo.
     changed() { if (open.mix && busy) { busy = false; draw(); } else if (open.box && held.some(h => bag.bag[h.from]?.id !== h.it.id)) fill(); },

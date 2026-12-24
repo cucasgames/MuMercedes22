@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openLang } from '../tools/lang.mjs';
 import { loadPrices } from './prices.mjs';
-import { BAG, BAG_END, fitsClass, isBag, lacks, mark, refusal } from '../web/rules.js';
+import { BAG, bagEnd, fitsClass, isBag, lacks, mark, refusal } from '../web/rules.js';
 const CLASSES = ['DarkWizard', 'DarkKnight', 'FairyElf', 'MagicGladiator', 'DarkLord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
 const PLACE = { WeaponRight: 0, WeaponLeft: 1, Helm: 2, Armor: 3, Pants: 4, Gloves: 5, Boots: 6, Wings: 7, Helper: 8, Pendant: 9, RingRight: 10, RingLeft: 11 };
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])), id = (g, i) => g * 512 + i;
@@ -94,7 +94,7 @@ export function loadItems(dataDir, clientData) {
     for (const it of [bare.find(i => i.id >> 9 < 6 && usable(i)), bare.find(i => i.id >> 9 === 6 && usable(i)), ...potions.filter((i, k) => potions.findIndex(o => o.id === i.id) === k)]) if (it) put(char, it);
   }
   // Primeira área livre da mochila, da esquerda para a direita e de cima para baixo.
-  function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < BAG_END; p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
+  function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < bagEnd(char); p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
   // Devolve '' e muda de lugar, ou o motivo da recusa.
   function move(char, from, to) { const why = refusal(seen(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);

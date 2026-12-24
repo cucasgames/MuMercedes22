@@ -1,6 +1,6 @@
 // Baú e troca. Baú: CGWarehouseMoneyInOut (protocol.cpp:10869), GetWarehouseUsedHowMuch (GameMain.cpp:555) e as recusas de user.cpp:16050.
 // Troca: CGTradeRequestSend em diante (protocol.cpp:7787) e gObjTradeOkButton (user.cpp:17695).
-import { BAG, BAG_END, clash, isBag, total } from '../web/rules.js';
+import { BAG, clash, isBag, refusal, total } from '../web/rules.js';
 import { SMITHS } from './upkeep.mjs';
 export const KEEPER = 240, VAULT = 120, TRADE = 32, MAX_VAULT_ZEN = 1000000000, MAX_TRADE_ZEN = 1000000000, REACH = 2, TRADE_LEVEL = 6; // a segunda página do baú (casas 120 a 239) pede a expansão
 const COLS = 8, id = (g, i) => g * 512 + i, whole = n => Number.isInteger(n), sealed = it => it.id === id(14, 11) && it.lv === 13 || it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5 || it.id === id(13, 39);
@@ -13,8 +13,10 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
 
   // ---- baú: um por conta
   const chest = p => p.account.vault ??= { items: {}, zen: 0 };
+  // Com a expansão (14,163), uma segunda página de 120 casas; um item não fica entre as duas.
+  const PAGE_ROWS = VAULT / COLS, room = v => VAULT * (1 + Math.min(1, v.ext ?? 0)), crosses = (at, it) => { const y = Math.floor(at / COLS); return Math.floor(y / PAGE_ROWS) !== Math.floor((y + size(it).h - 1) / PAGE_ROWS); };
   function fee(p) { const L = p.char.level, v = Math.max(1, Math.trunc(L * L * .1 * .4) + (chest(p).pin ? L * 2 : 0)); return v >= 1000 ? Math.trunc(v / 100) * 100 : v >= 100 ? Math.trunc(v / 10) * 10 : v; }
-  const refresh = p => { const v = chest(p); send(p, { k: 'vault', items: view(v.items), zen: v.zen, fee: fee(p), pin: !!v.pin, shut: !!v.pin && !p.unlocked }); };
+  const refresh = p => { const v = chest(p); send(p, { k: 'vault', items: view(v.items), ext: v.ext ?? 0, zen: v.zen, fee: fee(p), pin: !!v.pin, shut: !!v.pin && !p.unlocked }); };
   function open(p, n) { p.vault = n; p.unlocked = false; refresh(p); }
   function shut(p, say = true) { if (!p.vault) return; p.vault = null; p.unlocked = false; save(); if (say) send(p, { k: 'vaultbye' }); }
   const shorts = p => `São precisos ${fee(p).toLocaleString('pt-BR')} de zen para tirar algo do baú.`;
@@ -23,11 +25,11 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
   const barred = it => it.on || !items.defs.get(it.id).keep && !(it.id === id(14, 21) && it.lv === 3) || sealed(it) || it.id === id(13, 42) || it.id === id(14, 163) || it.id === id(13, 70) && it.dur === 1 || (it.id === id(13, 20) || it.id === id(13, 107)) && it.lv <= 1;
   function vault(p, d) {
     if (d.k === 'vbye') return shut(p, false); if (!p.vault || !near(p, p.vault)) return shut(p); const v = chest(p), c = p.char, done = why => { if (why) tell(p, why); else save(); refresh(p); purse(p); };
-    if (d.k === 'vin') { const it = c.items[d.from]; if (!it || !isBag(d.from) && d.from > 11) return done('Não há item neste lugar.'); if (barred(it)) return done('Este item não pode ser guardado no baú.'); if (!whole(d.at) || d.at >= VAULT || !free(v.items, d.at, it, VAULT / COLS)) return done('Não há espaço neste lugar.'); v.items[d.at] = it; delete c.items[d.from]; if (d.from < 12) dress(p, d.from); return done(); }
-    if (d.k === 'vmove') { const it = v.items[d.at]; if (!it || !whole(d.to) || d.to >= VAULT || !free(v.items, d.to, it, VAULT / COLS, d.at)) return done('Não há espaço neste lugar.'); delete v.items[d.at]; v.items[d.to] = it; return done(); }
+    if (d.k === 'vin') { const it = c.items[d.from]; if (!it || !isBag(d.from) && d.from > 11) return done('Não há item neste lugar.'); if (barred(it)) return done('Este item não pode ser guardado no baú.'); if (!whole(d.at) || d.at >= room(v) || crosses(d.at, it) || !free(v.items, d.at, it, room(v) / COLS)) return done('Não há espaço neste lugar.'); v.items[d.at] = it; delete c.items[d.from]; if (d.from < 12) dress(p, d.from); return done(); }
+    if (d.k === 'vmove') { const it = v.items[d.at]; if (!it || !whole(d.to) || d.to >= room(v) || crosses(d.to, it) || !free(v.items, d.to, it, room(v) / COLS, d.at)) return done('Não há espaço neste lugar.'); delete v.items[d.at]; v.items[d.to] = it; return done(); }
     if (d.k === 'vout') {
       const it = v.items[d.at], paid = pay(p); if (!it) return done('Não há item neste lugar.'); if (v.pin && !p.unlocked) return done('O baú está travado: digite a senha dele.'); if (!paid) return done(shorts(p));
-      if (d.to === undefined) { if (items.put(c, it) < 0) return done('Não há espaço no inventário.'); } else { if (!isBag(d.to) || !free(Object.fromEntries(Object.entries(c.items).filter(([k]) => isBag(+k)).map(([k, o]) => [k - BAG, o])), d.to - BAG, it, (BAG_END - BAG) / COLS)) return done('Não há espaço neste lugar.'); c.items[d.to] = it; }
+      if (d.to === undefined) { if (items.put(c, it) < 0) return done('Não há espaço no inventário.'); } else { const b = Object.fromEntries(Object.entries(c.items).map(([k, o]) => [k, size(o)])); b[-1] = size(it); if (!isBag(d.to) || refusal(b, -1, d.to, c)) return done('Não há espaço neste lugar.'); c.items[d.to] = it; }
       delete v.items[d.at]; [c.zen, v.zen] = paid; return done();
     }
     if (d.k === 'vzen') {

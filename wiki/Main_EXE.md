@@ -755,3 +755,37 @@ Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.
   - `OrdealSquareScore`: quatro quadros, com a própria equipe no quadro 2 (`HeroParty_Slot_Index`); `SetPartyNameInfo(equipe, nome)`, `SetPartyRank/SetPartyRank2(quadro, equipe, lugar, pontos)` (equipe −1 limpa o quadro); `SetMatchInfo(rodada, tempo, estado)` só escreve o tempo com estado 1;
   - `OrdealSquareResult`: `InitText`, `SetResultInfo(lugar, equipe, pontos)`, `SetResultExplain`, `SetHeroRankPosition`;
   - o fechar chama `CloseWindow`.
+
+### Inventário expandido, dividir, juntar, desmontar e segunda página do baú (`unpacked_main.exe`, base Part 1-1)
+
+Leitura estática: as strings vieram das telas GFx `InventoryFrame`, `ExtensionBagFrame`, `DivideWindow` e `StorageInven`, e cada endereço abaixo é o ponto do código que usa a string.
+
+| String (VA da string) | Uso em código | Observação |
+| :--- | :--- | :--- |
+| `SetRepairMode` (`0x01D66340`) | `0x008F0943` | Modo do inventário: 1 consertar, 2 desmontar (`ItemDecomposition`), 3 dividir (`CGOverlapItemSplitRequest`) |
+| `SetBtnBundleIntervalDisable` (`0x01D66458`) | `0x008F2E66` | Botão Juntar (`CGBundleItemInventory`), com intervalo entre cliques |
+| `SetExtensionBagNumber` (`0x01D6393C`) | `0x008C64EB` | `ExtensionBagFrame`: 4 bolsas de 32 casas. O servidor S22 libera 2 (`m_InventoryExpansion`, item 14,162) |
+| `OnClickDivide` (`0x01D623C0`) | `0x008A909C` | `DivideWindow`: `SetText`, `SetItemInfo(max)`, `OnClickDivide(n)`, `OnClickCancel` |
+| `SetExtend` (`0x01D70CB0`) | `0x009A2CDA` | Segunda cópia de `StorageInven` para as casas 120 a 239 do baú (item 14,163) |
+
+Mapeamento web: `web-poc/web/inventory.js`, `web-poc/web/storage.js` e `web-poc/server/satchel.mjs` (docs, seção 42).
+
+### Artefatos (`ArtifactFrame`, base Part 1-1)
+
+- `UpdateBG` (`0x01D5F398`), usado em `0x00877FC8`:
+  - percorre as casas do tabuleiro (objeto em `this+0x98`);
+  - manda uma lista de `{Index, State}`; o `Index` é `y*10+x` (`imul $0xa`);
+  - antes disso, se a linha da casa e a linha da peça forem as duas ímpares, o x anda +1 (o deslocamento da grade hexagonal).
+- `SetSlotData`: `0x01D5F320`, usado em `0x0087730F`.
+- `OnClickSlotBoard`: `0x01D5F464`, usado em `0x00879D73`.
+- Tela `ArtifactFrame` (GFx), lida em AS2:
+  - pede `SetSlotInfo(index, x, y, w, h)` para cada uma das 105 casas;
+  - x, y são o centro da casa, em relação a `mcArtifactFrame`;
+  - as linhas ímpares não têm a casa x = 9.
+- Chamadas que a tela faz para fora: `OnClickSlotBoard`, `OnClickRSlotBoard` (via `onReleaseAux` com `buttonIdx` 1), `OnOverSlotBoard`, `OnOutSlotBoard`, `OnClickExpand` e `OnExpandContractNode(form, type)`.
+- O que a tela recebe:
+  - `SetSlotData([{Index}])`, só as casas válidas;
+  - `UpdateBG([{Index, State}])`, com os estados NONE 0, ENABLED 1, DISABLED 2 e FULLSET 3;
+  - `SetFullsetEffect(bool)`, `SetOptionText(html)`, `SetOptionListData(árvore)`, `SetCurrentPage(i, n)` e `InitText({Title, OptionListTitle})`.
+- O índice da tela é o mesmo `pos` do servidor (`pos % 10` linha, `pos / 10` coluna). Os 22 índices válidos (`Spider_Slot.mab`) são 22, 27, 32 a 36, 44, 45, 52 a 56, 64, 65, 72, 73, 75, 76, 82 e 87.
+- Classes que existem no `main.exe` e não foram abertas: `MUArtifactEnchantPage`, `MUArtifactRankUpgradePage`, `MUArtifactRankUpgradePopup`, `ArtifactPackManager` e `ArtifactManager`.

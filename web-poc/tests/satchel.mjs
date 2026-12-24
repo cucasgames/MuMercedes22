@@ -1,0 +1,44 @@
+// Botões da mochila na página: inventário expandido, dividir, juntar, desmontar e a segunda página do baú. Uso: node tests/satchel.mjs
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { randomBytes } from 'node:crypto'; import assert from 'node:assert/strict';
+import { start } from '../server/server.mjs'; import { wait, withChrome } from './chrome.mjs';
+const PASS = randomBytes(6).toString('hex'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-bolsa-tela-')), s = await start({ port: 0, accountsFile: path.join(dir, 'contas.json') }), id = (g, i) => g * 512 + i;
+const it = (g, i, dur = 1, more = {}) => ({ id: id(g, i), lv: 0, skill: 0, luck: 0, opt: 0, dur, ...more });
+const code = await withChrome(async open => {
+  const p = await open(`http://localhost:${s.port}/`); let failed = 0;
+  try {
+    await s.accounts.add('bolsa1', PASS); s.accounts.create(s.accounts.data.bolsa1, 'Mochileira', 1); const a = s.accounts.data.bolsa1, c = a.chars[0]; Object.assign(c, { cls: 1, level: 350, map: 0, x: 130, y: 130, zen: 5e6 }); await p.front(); await p.until('window.pronto', 60000);
+    await p.ev(`fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'bolsa1',password:'${PASS}',server:0})}).then(()=>{delete window.pronto;location.reload();return 1})`); await wait(500); await p.until('window.pronto', 60000);
+    await p.ev(`[...document.querySelectorAll('#ui button')].find(b=>b.textContent==='Entrar').click();1`); await p.until('cli.m._poc_stat(9) > 0 && document.getElementById("espera").hidden', 40000); await p.ev('telas.then(h => { window.H = h; window.V = h.vaults; return 1; })'); const P = [...s.players.values()][0];
+    const until = async (f, what, ms = 8000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('tempo esgotado: ' + what); await wait(50); } };
+    const tap = async (x, y, button = 'left') => { for (const [type, extra] of [['mouseMoved', {}], ['mousePressed', { button, clickCount: 1 }], ['mouseReleased', { button, clickCount: 1 }]]) { await p.mouse(type, x, y, extra); await wait(110); } };
+    const press = async (box, name) => { const at = await p.ev(`(async()=>{const {path}=await import('/avm1.js');const o=path(${JSON.stringify(name)},${box}.o);const n=[...H.S.live].find(n=>n.o===o);const m=n.world();return [ (m[4]+m[0]*(o._width/ (o._xscale/100))/2)*H.S.fit,(m[5]+m[3]*(o._height/(o._yscale/100))/2)*H.S.fit ]})()`); await tap(...at); };
+    const fill = o => { for (const k in c.items) if (+k >= 12) delete c.items[k]; Object.assign(c.items, o); s.purse(P); }, say = o => p.ev(`cli.withBytes(new TextEncoder().encode('\\x15' + ${JSON.stringify(JSON.stringify(o))}), (a, n) => cli.m._poc_send(a, n));1`);
+
+    // ---- duas expansões e a janela delas
+    fill({ 12: it(14, 162), 13: it(14, 162), 14: it(14, 163), 20: it(14, 290, 50), 21: it(14, 13, 10), 22: it(14, 13, 15), 30: it(20, 96) }); s.satchel.use(P, 12); s.satchel.use(P, 13); assert.equal(c.ext, 2);
+    c.items[76] = it(14, 14, 20); c.items[108] = it(7, 1, 1, { lv: 9 }); c.items[100] = it(14, 13, 5); s.purse(P);
+    await p.ev('H.bag.toggle(true);1'); await wait(800); await p.ev('H.bag.extend(true);1'); await p.until('H.bag.extOpen', 15000); await wait(1800); await p.shot('mochila-expandida.png');
+    // Pegar do inventário principal e soltar na expansão.
+    const xy = e => p.ev(e); await tap(...await xy('H.bag.rect(21)')); await wait(200); await tap(...await xy('H.bag.rect(84)')); await until(() => c.items[84]?.id === id(14, 13), 'mover para a expansão');
+
+    // ---- dividir: a janela pede a quantidade
+    await p.ev(`H.bag.external('onClickbtnDivide');1`); assert.equal(await p.ev('H.bag.mode'), 3);
+    await p.ev(`H.bag.external('requestItemSlotClick', 8);1`); await p.until('document.querySelector("canvas")', 3000); await wait(1800); await p.shot('mochila-dividir.png');
+    await p.ev(`H.bag.external('OnClickDivide', 20);1`); await until(() => c.items[20]?.dur === 30, 'dividir'); assert.ok(Object.values(c.items).some(o => o.id === id(14, 290) && o.dur === 20)); await p.ev(`H.bag.mode && H.bag.external('onClickbtnDivide');1`);
+
+    // ---- juntar
+    await p.ev(`H.bag.external('onClickbtnBundle');1`); await until(() => Object.values(c.items).filter(o => o.id === id(14, 13)).length === 1, 'juntar'); assert.equal(Object.values(c.items).find(o => o.id === id(14, 13)).dur, 30);
+
+    // ---- desmontar: pergunta e resposta
+    await p.ev(`H.bag.external('onClickbtnDisassemble');1`); await p.ev(`H.bag.external('requestItemSlotClick', 18);1`); await wait(1500); await p.shot('mochila-desmontar.png');
+    await tap(665, 315); await wait(300); await say({ k: 'apart', at: 30 }); await until(() => !c.items[30] && Object.values(c.items).some(o => o.id === id(20, 94)), 'desmontar'); await p.ev(`H.bag.external('onClickbtnDisassemble');1`); await p.ev('H.bag.toggle(false);1'); await wait(300);
+
+    // ---- baú: a segunda página
+    s.satchel.use(P, 14); assert.equal(a.vault.ext, 1); a.vault.items = { 0: it(7, 1, 1, { lv: 11 }), 125: it(8, 1, 1, { lv: 13 }), 200: it(14, 13, 7) };
+    const n = s.mobs.list.find(m => m.type === 256 + 240); s.travel(P, { map: 0, x: n.x, y: n.y - 1, dir: 1 }); await until(() => !P.travel, 'viagem'); await wait(300); await p.ev(`H.talk(${n.id});1`); await p.until('V.chest.on && V.safe', 15000); await wait(1000);
+    await press('V.chest.frame', 'mcStorageInven.mcCharge.btnExtend'); await p.until('V.more.on', 15000); await wait(1800); await p.shot('bau-expandido.png');
+    const pile = +Object.entries(c.items).find(([k, o]) => o.id === id(14, 290))[0]; await tap(...await xy(`H.bag.rect(${pile})`)); await wait(200); await tap(...await xy('V.more.rect(0, 40)')); await until(() => a.vault.items[160]?.id === id(14, 290), 'guardar na segunda página');
+  } catch (e) { failed = 1; console.error(e); await p.shot('mochila-erro.tmp.png').catch(() => {}); }
+  const bad = await p.ev('H.vm.errors.map(String).slice(0,3)').catch(() => []); if (bad?.length) { failed = 1; console.log(bad); } if (p.errors?.length) { failed = 1; console.log(p.errors.slice(0, 5)); } console.log(failed ? 'mochila na página: FALHOU' : 'mochila na página ok'); return failed;
+});
+await s.close(); fs.rmSync(dir, { recursive: true, force: true }); process.exit(code);

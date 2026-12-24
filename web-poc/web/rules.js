@@ -1,9 +1,13 @@
 // Regras de lugar dos itens, usadas pelos dois lados: o servidor decide com elas e a página pinta as casas.
 // Origem: gObjIsItemPut e gObjInventoryMoveItem (user.cpp) e CItem::IsClass (zzzitem.cpp).
-export const BAG = 12, COLS = 8, ROWS = 8, BAG_END = BAG + COLS * ROWS, BODY = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 236, 237, 238]);
+export const BAG = 12, COLS = 8, ROWS = 8, BAG_END = BAG + COLS * ROWS, EXT_ROWS = 4, MAX_EXT = 2, BODY = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 236, 237, 238]);
 // Nível e marcas do item num só byte, como a mensagem 9: 16 é excelente e 32 é de conjunto (ancião).
 export const mark = it => it ? (it.lv ?? 0) | (it.exc ? 16 : 0) | (it.set ? 32 : 0) : 0;
-export const isBag = p => p >= BAG && p < BAG_END;
+// Expansões do inventário (14,162): cada uma soma 4 linhas, até 2 (m_InventoryExpansion). As casas seguem as da mochila, linha a linha.
+export const rowsOf = who => ROWS + EXT_ROWS * Math.max(0, Math.min(MAX_EXT, who?.ext ?? 0)), bagEnd = who => BAG + COLS * rowsOf(who), EXT_END = BAG + COLS * (ROWS + EXT_ROWS * MAX_EXT);
+export const isBag = p => p >= BAG && p < EXT_END;
+// Faixa de linhas de uma casa: 0 a 7 na mochila, 8 a 11 e 12 a 15 nas expansões. Um item não passa de uma para outra (CheckOutOfInventory).
+export const band = y => y < ROWS ? [0, ROWS] : (b => [b, b + EXT_ROWS])(ROWS + Math.floor((y - ROWS) / EXT_ROWS) * EXT_ROWS);
 const AMMO = new Set([10, 11, 75]), id = (g, i) => g * 512 + i; // ITEM_KIND_B: flecha, virote e aljava
 // Marca da classe no ItemList: 0 não usa; de 2 a 5 pede a evolução desse número (GetSubquestInfo e CItem::IsClass).
 // Evolução: 1 a 5. MG, Dark Lord, Rage Fighter e Grow Lancer já começam na 2ª.
@@ -33,7 +37,7 @@ export const clash = (x, y, w, h, a, b, c, d) => x < a + c && a < x + w && y < b
 export function refusal(bag, from, to, who) {
   const it = bag[from]; if (!it) return 'vazio'; if (from === to) return 'mesma casa';
   if (isBag(to)) {
-    const x = (to - BAG) % COLS, y = Math.floor((to - BAG) / COLS); if (x + it.w > COLS || y + it.h > ROWS) return 'fora da mochila';
+    const x = (to - BAG) % COLS, y = Math.floor((to - BAG) / COLS); if (x + it.w > COLS || y + it.h > band(y)[1] || y + it.h > rowsOf(who)) return 'fora da mochila';
     for (const [k, o] of Object.entries(bag)) { const p = +k; if (p === from || !isBag(p)) continue; const a = (p - BAG) % COLS, b = Math.floor((p - BAG) / COLS); if (x < a + o.w && a < x + it.w && y < b + o.h && b < y + it.h) return 'ocupado'; }
     return '';
   }

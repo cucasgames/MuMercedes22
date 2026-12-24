@@ -1,7 +1,7 @@
 // Loja pessoal e baú de Gremory: GameServer/PersonalStore.cpp, DataServer/PersonalStoreDS.cpp e GremoryCase.xml.
 // Cada personagem tem até 20 ofertas de até 5 itens. O que é posto à venda sai da mochila; o que se compra, recebe ou retira vai ao baú de Gremory.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
-import { BAG, BAG_END } from '../web/rules.js';
+import { isBag } from '../web/rules.js';
 export const OFFERS = 20, PER_OFFER = 5, TITLE = 44, CASE_STORE = 150, CASE = 50; // MAX_PSTORE_*: 20, 5 e 45 com o zero final; Gremory: 50 por aba e 150 da loja
 const id = (g, i) => g * 512 + i, BLESS = id(14, 13), SOUL = id(14, 14), BOUGHT = 0, PAID = 1, BACK = 2, MAX_JEWELS = 9999, KIND = { store: CASE_STORE, char: CASE };
 
@@ -11,8 +11,8 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
   const maps = new Set([...read('Map/MapAttribute.xml').matchAll(/<Map [^>]*Number="(\d+)"[^>]*AllowPShopOpen="1"/g)].map(m => +m[1])), clean = read('GremoryCase.xml').replace(/<!--[\s\S]*?-->/g, ''), times = s => new Map([...s.matchAll(/<Use Type="(\d+)" Time="(\d+)"/g)].map(m => [+m[1], +m[2]]));
   const life = times(/<PersonalShop>([\s\S]*?)<\/PersonalShop>/.exec(clean)[1]), prizes = times(/<General>([\s\S]*?)<\/General>/.exec(clean)[1]);
   const tax = (v, k) => v > 0 ? v - Math.min(cap[k], Math.floor(v * rate[k] + .5)) : 0, lit = n => { let c = 0; for (let v = n & 63; v; v >>= 1) c += v & 1; return c; };
-  const shop = c => c.stall ??= { title: '', offers: {} }, stackOf = i => Math.max(1, items.defs.get(i).stack || 1), count = (c, i) => { let n = 0; for (const [k, it] of Object.entries(c.items)) if (+k >= BAG && +k < BAG_END && it.id === i) n += stackOf(i) > 1 ? it.dur : 1; return n; };
-  function spend(c, i, n) { for (const [k, it] of Object.entries(c.items)) { if (n <= 0) return; if (+k < BAG || +k >= BAG_END || it.id !== i) continue; const q = stackOf(i) > 1 ? it.dur : 1, took = Math.min(q, n); n -= took; if (took === q) delete c.items[k]; else it.dur -= took; } }
+  const shop = c => c.stall ??= { title: '', offers: {} }, stackOf = i => Math.max(1, items.defs.get(i).stack || 1), count = (c, i) => { let n = 0; for (const [k, it] of Object.entries(c.items)) if (isBag(+k) && it.id === i) n += stackOf(i) > 1 ? it.dur : 1; return n; };
+  function spend(c, i, n) { for (const [k, it] of Object.entries(c.items)) { if (n <= 0) return; if (!isBag(+k) || it.id !== i) continue; const q = stackOf(i) > 1 ? it.dur : 1, took = Math.min(q, n); n -= took; if (took === q) delete c.items[k]; else it.dur -= took; } }
 
   // ---- baú de Gremory: por personagem, com prazo. kind: store (loja) ou char (prêmios)
   const hold = c => { const now = Date.now(); if (c.case?.l.some(e => e.until <= now)) c.case.l = c.case.l.filter(e => e.until > now); return c.case ??= { next: 1, l: [] }; }, room = (c, kind) => KIND[kind] - hold(c).l.filter(e => e.kind === kind).length;
@@ -31,7 +31,7 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
   const barred = it => it.until ? 'Item com prazo não pode ser posto à venda.' : it.on ? 'Desça da montaria antes.' : !items.defs.get(it.id).stall ? 'Este item não pode ser posto à venda.' : lit(it.exc ?? 0) >= 6 ? 'Item excelente com todas as opções não pode ser posto à venda.' : it.until ? 'Item com prazo não pode ser posto à venda.' : '';
   function add(p, d) {
     const S = shop(p.char), i = d.i, cost = price(d), l = [...new Set(Array.isArray(d.l) ? d.l : [])]; if (p.stall) return tell(p, 'Feche a loja antes de mudar as ofertas.'); if (!Number.isInteger(i) || i < 0 || i >= OFFERS || S.offers[i]) return own(p); if (!cost) return tell(p, 'Escolha um preço válido.');
-    if (!l.length || l.length > PER_OFFER || l.some(k => !Number.isInteger(k) || k < BAG || k >= BAG_END || !p.char.items[k])) return tell(p, 'Escolha de 1 a 5 itens da mochila.'); for (const k of l) { const why = barred(p.char.items[k]); if (why) return tell(p, why); }
+    if (!l.length || l.length > PER_OFFER || l.some(k => !Number.isInteger(k) || !isBag(k) || !p.char.items[k])) return tell(p, 'Escolha de 1 a 5 itens da mochila.'); for (const k of l) { const why = barred(p.char.items[k]); if (why) return tell(p, why); }
     S.offers[i] = { items: l.map(k => p.char.items[k]), ...cost }; for (const k of l) delete p.char.items[k]; save(); purse(p); own(p);
   }
   function edit(p, d) { const o = shop(p.char).offers[d.i], cost = price(d); if (p.stall) return tell(p, 'Feche a loja antes de mudar as ofertas.'); if (!o) return own(p); if (!cost) return tell(p, 'Escolha um preço válido.'); Object.assign(o, cost); save(); own(p); }
