@@ -22,7 +22,7 @@ const code = await withChrome(async open => {
     const parts = {
       async conserto() {
         fill({ 12: one(0, 1, { dur: 5 }), 13: one(11, 0, { dur: 2 }), 28: one(14, 13, { dur: 5 }) }); await put(251); await p.until('H.store.open && H.store.data.fix', 15000); await wait(900); await p.ev('H.bag.mend(true);1'); let at = await xy('H.bag.rect(12)'); await p.mouse('mouseMoved', at[0], at[1]); await wait(700); await p.shot('dia-conserto.png'); const cost = s.upkeep.cost(c.items[12]), zen = c.zen; await tap(...at); await until(() => c.items[12].dur > 5, 'conserto'); assert.equal(c.zen, zen - cost); await p.ev('H.bag.mend(false);1');
-        await p.ev(`H.store.external('onClickbtnRepairAll','g_mcNpcShop');1`); await wait(700); await p.shot('dia-conserto-tudo.tmp.png'); await p.ev('H.store.close();H.bag.toggle(false);1'); await wait(300);
+        await p.ev(`H.store.external('onClickbtnRepairAll','g_mcNpcShop');1`); await wait(700); await p.shot('dia-conserto-tudo.tmp.png'); await tap(665, 316); /* Não: a pergunta cobre a tela até ser respondida */ await p.ev('H.store.close();H.bag.toggle(false);1'); await wait(300);
       },
       async bau() {
         fill({ 12: one(0, 1), 13: one(14, 13, { dur: 5 }), 14: one(11, 0, { lv: 9 }) }); a.vault = { items: { 0: one(7, 1, { lv: 11 }), 3: one(8, 1, { lv: 13 }) }, zen: 2500000 }; await put(240, -1); await p.until('V.chest.on && V.safe', 15000); await wait(1200); await p.shot('dia-bau.png');

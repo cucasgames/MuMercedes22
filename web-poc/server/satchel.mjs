@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isBag } from '../web/rules.js';
 import { isErrtel } from './element.mjs';
+import { M, tally } from './season.mjs';
 
 const id = (g, i) => g * 512 + i, INV = id(14, 162), VAULT = id(14, 163), MAX_INV = 2, MAX_VAULT = 1;
 // GetBundleItem: uma pilha cheia destes vira um item do pacote. 12,144 guarda o elemento; 12,144 e 12,146 voltam ao nível 0.
@@ -63,7 +64,7 @@ export function loadSatchel(dataDir, { items, tell, purse, save, roll = n => Mat
     const t = kind(it), r = rates.get(t), prize = rewards.get(t); if (!t || !r || !prize) return done(p, no); if (c.zen < r.manual) return done(p, `São precisos ${r.manual.toLocaleString('pt-BR')} de zen para desmontar.`);
     const n = roll(10000) + 1; let sum = 0, k = 0; for (; k < 3; k++) { if (r.rate[k] > 0) sum += r.rate[k]; if (n <= sum) break; } const got = prize[k]; if (k > 2 || !got || got.item === -1) return done(p, no);
     delete c.items[at]; const placed = []; for (let i = 0; i < got.n; i++) { const q = items.put(c, fresh(got.item, 0, 1)); if (q < 0) break; placed.push(q); } if (placed.length < got.n) { for (const q of placed) delete c.items[q]; c.items[at] = it; return done(p, 'Não há espaço no inventário para o que sai da desmontagem.'); }
-    c.zen -= r.manual; return done(p, `Desmontado: ${got.n} × ${def(got.item).name}.`);
+    c.zen -= r.manual; tally(p, M.dismantle); return done(p, `Desmontado: ${got.n} × ${def(got.item).name}.`);
   }
 
   function message(p, d) {

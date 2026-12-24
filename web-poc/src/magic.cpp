@@ -25,7 +25,7 @@ struct Edge { float a[3], b[3], age; };
 struct Vert { float p[3], uv[2]; uint8_t rgba[4]; };
 struct Batch { GLuint tex; int mix; std::vector<Vert> v; };
 // Efeito de um objeto do mapa: a gravação dá a volta. phase espalha o começo, para dois fogos vizinhos não piscarem juntos.
-struct Prop { int clip; Play play; float phase; };
+struct Prop { int clip; Play play; float phase; int spot = 0; }; // spot: número do buraco da mina, posto e tirado pela página
 std::vector<Prop> props; Play sky; int skyClip = 0; float skyBox[4], skyAt[2] = {0, 0}, skyShift[2] = {0, 0}; /* clima: uma gravação em volta do herói */ double sceneClock = 0; std::map<int, Clip> clips; std::map<int, Motion> motions; std::vector<Effigy> effigies; std::vector<Play> plays; std::map<uint32_t, std::vector<Edge>> blades;
 std::vector<Batch> solid, over; std::map<GLuint, std::vector<Vert>> glow; GLuint prog = 0, vao = 0, vbo = 0, blur = 0; int drawn = 0; float side[2] = {1, 0}; /* direita da câmera, para o lado do som */ Find place = nullptr;
 constexpr int SIZE[4] = {30, 62, 22, 82}; // bytes de cada desenho: placa, fita, chão e modelo
@@ -177,6 +177,14 @@ API int magic_scene(int type, int clip, float yaw, float scale, float grow, floa
     int n = 0; for (auto& o : world::terrain.objects) if (o.type == type) { Prop p{clip, {}, (float)((n * 37 + type * 13) % 100)}; std::memcpy(p.play.origin, o.pos, 12); p.play.yaw = o.angle[2] - yaw; const float k = o.scale / scale - 1; p.play.grow = std::max(.05f, 1 + grow * k); p.play.spread = std::max(.05f, 1 + spread * k); p.play.dist = 1; p.play.scene = true; p.play.clip = nullptr; props.push_back(p); n++; } return n;
 }
 API int magic_air() { return sky.step >= 0 ? sky.clip->bytes[sky.take->at[sky.step]] | sky.clip->bytes[sky.take->at[sky.step] + 1] << 8 : 0; } // desenhos do clima neste passo
+// Efeito em laço preso a um lugar, com número próprio: troca o desenho ou some com clip 0. burst toca uma gravação uma vez no lugar.
+API void magic_spot(int spot, int clip, float x, float y, float yaw) {
+    std::erase_if(props, [&](Prop& q) { return q.spot == spot; }); if (clip <= 0) return; Prop p{clip, {}, (float)(spot * 37 % 100), spot}; const float at[3] = {x, y, world::terrain.HeightAt(x, y)};
+    std::memcpy(p.play.origin, at, 12); p.play.yaw = yaw; p.play.dist = 1; p.play.scene = true; p.play.clip = nullptr; props.push_back(p);
+}
+API void magic_burst(int clip, float x, float y, float yaw) {
+    auto i = clips.find(clip); if (i == clips.end() || i->second.takes.empty() || plays.size() > 60) return; Play p; p.clip = &i->second; p.take = &i->second.takes[0]; const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; std::memcpy(p.origin, at, 12); p.yaw = yaw; p.dist = 1; plays.push_back(p);
+}
 API int magic_props() { int n = 0; for (auto& q : props) n += q.play.step >= 0; return n; }
 API void magic_mark(float x, float y, float r, float ms, int kind) { if (marks.size() < 64) marks.push_back({x, y, r, std::max(ms, 100.f) / 1000, 0, std::clamp(kind, 0, 2)}); }
 API void magic_rings(int a, int b) { rings[0] = textures[a]; rings[1] = textures[b]; }

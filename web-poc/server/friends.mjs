@@ -2,6 +2,7 @@
 // A sala de conversa do ChatServer vira uma conversa entre duas pessoas.
 import fs from 'node:fs'; import path from 'node:path';
 import { total } from '../web/rules.js';
+import { M, tally } from './season.mjs';
 export const MAX_FRIENDS = 49, LETTER = 1000, SUBJECT = 32, BODY = 1000, FRIEND_LEVEL = 6; // MAX_FRIEND 50 conta a própria pessoa; carta custa 1000 zen; nível do texto 1067 do cliente
 const BOX = 50; // ESTIMADO: o cliente avisa quando a caixa enche, mas o limite não foi achado
 
@@ -20,7 +21,7 @@ export function loadFriends(file, { accounts, players, tell, send, purse }) {
   function add(p, name) {
     const n = real(name), b = book(p.name); if (!n) return tell(p, 'Esse personagem não existe.'); if (n === p.name) return tell(p, 'Você não pode adicionar a si mesmo.'); if (b.list.includes(n)) return tell(p, `${n} já está na sua lista.`);
     if (b.list.length >= MAX_FRIENDS) return tell(p, 'Sua lista de amigos está cheia.'); const o = book(n); if (o.alone) return tell(p, `${n} não aceita pedidos de amizade.`); if (b.waits.includes(n)) return answer(p, n, true);
-    if (!o.waits.includes(p.name)) { o.waits.push(p.name); save(); } tell(p, `Pedido de amizade enviado para ${n}.`); const w = online(n); if (w) next(w);
+    if (!o.waits.includes(p.name)) { o.waits.push(p.name); save(); tally(p, M.friend); } tell(p, `Pedido de amizade enviado para ${n}.`); const w = online(n); if (w) next(w);
   }
   function answer(p, name, ok) {
     const b = book(p.name), i = b.waits.indexOf(name); if (i < 0) return; b.waits.splice(i, 1);
@@ -41,7 +42,7 @@ export function loadFriends(file, { accounts, players, tell, send, purse }) {
     if (d.k === 'mail') { p.letter = { to: clean(d.to, 10), title: clean(d.title, SUBJECT).trim(), text: '' }; return; } const l = p.letter; if (!l) return; if (d.k === 'mailmore') { l.text = (l.text + clean(d.t, 200, true)).slice(0, BODY); return; } p.letter = null;
     const to = real(l.to), fail = t => { tell(p, t); send(p, { k: 'mailed', ok: false }); }; if (!to) return fail('Esse personagem não existe.'); if (to === p.name) return fail('Você não pode mandar carta para si mesmo.'); if (!l.title || !l.text.trim()) return fail('Escreva o assunto e o texto da carta.');
     if (p.trade) return fail('Termine a troca primeiro.'); if (p.char.zen < LETTER) return fail(`A carta custa ${LETTER.toLocaleString('pt-BR')} de zen.`); const b = book(to); if (b.mails.length >= BOX) return fail('A caixa de cartas dessa pessoa está cheia.');
-    p.char.zen -= LETTER; const m = { id: b.next++, from: p.name, title: l.title, text: l.text, date: new Date().toISOString() }; b.mails.push(m); save(); accounts.save(); purse(p); tell(p, 'Carta enviada.'); send(p, { k: 'mailed', ok: true }); const o = online(to); if (o) { tell(o, 'Você recebeu uma carta.'); mails(o); send(o, { k: 'letter' }); }
+    p.char.zen -= LETTER; const m = { id: b.next++, from: p.name, title: l.title, text: l.text, date: new Date().toISOString() }; b.mails.push(m); save(); accounts.save(); purse(p); tell(p, 'Carta enviada.'); tally(p, M.letter); send(p, { k: 'mailed', ok: true }); const o = online(to); if (o) { tell(o, 'Você recebeu uma carta.'); mails(o); send(o, { k: 'letter' }); }
   }
   function read(p, id) { const m = book(p.name).mails.find(m => m.id === id); if (!m) return; if (!m.read) { m.read = true; save(); } send(p, { k: 'mailbody', ...head(m), text: m.text }); }
   function burn(p, ids) { const b = book(p.name), n = b.mails.length; b.mails = b.mails.filter(m => !ids.includes(m.id)); if (b.mails.length !== n) { save(); mails(p); } }

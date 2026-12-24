@@ -1,7 +1,7 @@
 // Executa as telas GFx (Flash) do cliente em um canvas 2D: linha do tempo, desenho, mouse e teclado.
 // A biblioteca do Flash que o AS2 usa está em gfxlib.js; a máquina do AS2, em avm1.js; o leitor dos arquivos, em swf.js.
 import { inflate, parse } from './swf.js';
-import { call, CLIP, decode, exec, fail, get, OP, set, vm } from './avm1.js';
+import { call, CLIP, decode, exec, fail, G, get, OP, set, vm } from './avm1.js';
 import { library } from './gfxlib.js';
 
 export const ID = [1, 0, 0, 1, 0, 0], NOCX = [1, 1, 1, 1, 0, 0, 0, 0], BASE = -16384;
@@ -156,6 +156,12 @@ export class Stage {
     for (const t of c.char.frames[f]) if (t.op === 'code') this.queue.push(() => { if (!c.dead) exec(this.code(c.mv, t.a, t.e), c.o); });
   }
   // Cria um personagem da biblioteca. Os filhos do primeiro quadro já existem quando o construtor roda, e o do pai roda antes do deles.
+  // Cada tela traz a sua cópia de MUDefines, de versões diferentes, e o código só cria a classe se ela não existir. A cópia com mais constantes é a mais nova e prevalece; as outras só completam. Assim a ordem de chegada, que varia com a rede, não muda nada.
+  define(run) {
+    const home = G.Common?.Global, old = home?.MUDefines; if (!old) { run(); const now = G.Common?.Global?.MUDefines; if (now) this.newest = Object.keys(now).length; return; }
+    delete home.MUDefines; run(); const now = home.MUDefines; home.MUDefines = old; if (!now || now === old) return;
+    const n = Object.keys(now).length, newer = n > this.newest; if (newer) this.newest = n; for (const k of Object.keys(now)) if (newer || !Object.hasOwn(old, k)) old[k] = now[k];
+  }
   spawn(mv, id, parent, depth, name, entry, init) {
     const c = mv.chars.get(id), K = { shape: Node, edit: Text, sprite: Clip }[c?.type]; if (!K) return null;
     const outer = this.ctors; this.ctors ??= []; const n = new K(this, c, mv, parent, depth, name || (K === Node ? '' : 'instance' + ++this.nt));
@@ -167,7 +173,7 @@ export class Stage {
     } else parent.put(n);
     if (!outer) { while (this.ctors.length) this.ctors.shift()(); this.ctors = null; } return n;
   }
-  blank(parent, name, depth, mv = parent.mv) { const n = new Clip(this, { type: 'sprite', frames: [[]], labels: new Map() }, mv, parent, depth, name); n.o = Object.create(CP); n.o[CLIP] = n; n.frame = 0; parent.put(n); this.live.add(n); return n; }
+  blank(parent, name, depth, mv = parent.mv) { const old = parent === this.root && parent.kids.get(depth); if (old) throw new Error(`camada ${depth}: ${name} apagaria ${old.name}`); const n = new Clip(this, { type: 'sprite', frames: [[]], labels: new Map() }, mv, parent, depth, name); n.o = Object.create(CP); n.o[CLIP] = n; n.frame = 0; parent.put(n); this.live.add(n); return n; }
   event(n, mask) { for (const e of n.entry?.events ?? []) if (e.mask & mask) exec(this.code(n.mv, e.a, e.e), n.o); }
   go(n, how, f) {
     if (!n?.isClip || n.dead) return; const last = n.char.frames.length;
@@ -185,7 +191,7 @@ export class Stage {
     }).catch(e => { fail(e, 'imagem ' + url); });
     return this.movie(url).then(mv => {
       if (target.dead) return; tell('onLoadStart', target.o); for (const k of [...target.kids.values()]) k.drop();
-      if (!mv.ready) { mv.ready = true; const boot = this.blank(target, '__init', 1048575, mv); for (const [, a, e] of mv.init) exec(this.code(mv, a, e), boot.o); boot.drop(); }
+      if (!mv.ready) { mv.ready = true; const boot = this.blank(target, '__init', 1048575, mv); for (const [, a, e] of mv.init) this.define(() => exec(this.code(mv, a, e), boot.o)); boot.drop(); }
       target.mv = mv; target.char = mv.root; target.playing = true; this.fresh.push(target); this.ctors = []; this.show(target, 0); while (this.ctors.length) this.ctors.shift()(); this.ctors = null; this.flush();
       (this.after ??= []).push(() => { tell('onLoadProgress', target.o, 1, 1); tell('onLoadComplete', target.o, 200); tell('onLoadInit', target.o); }); this.dirty = true;
     }).catch(e => { fail(e, 'filme ' + url); tell('onLoadError', target.o, String(e), 0); });

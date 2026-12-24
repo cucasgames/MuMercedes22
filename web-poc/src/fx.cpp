@@ -31,7 +31,7 @@ struct Owner { float at[3]; int seen; }; struct Eye { std::vector<Point> path; i
 struct Glint { int tex; float pos[3], w, h, turn, rgb[3]; };
 constexpr int SIZE[GLARES][2] = {{64, 64}, {128, 128}, {64, 128}, {16, 128}, {64, 64}, {64, 64}, {64, 64}, {64, 16}}; // as placas têm o tamanho da imagem vezes a escala
 std::vector<Spark> sparks; std::vector<Ribbon> ribbons; std::map<uint32_t, Owner> owners; std::map<uint64_t, Eye> eyes; std::vector<Glint> glints; GLuint glare[GLARES] = {}; int steps = 0, auraTick = 0; float auraRest = 0;
-struct Damage { int value; float pos[3], rgb[3], scale, rise = 10; }; std::vector<Damage> damages; GLuint digits[3] = {}; float damageRest = 0; // font_damage, FontSC (vírgula) e font_miss
+struct Damage { int value; float pos[3], rgb[3], scale, rise = 10; float gone = -1; }; std::vector<Damage> damages; GLuint digits[3] = {}; float damageRest = 0; // font_damage, FontSC (vírgula) e font_miss
 float glow52 = 1, glowHouse = 1;
 int R(int n) { return std::rand() % n; }
 
@@ -194,6 +194,8 @@ void Number(const float* ground, int value, int type, bool mine) {
     static const float C[4][3] = {{1, .6f, 0}, {0, 1, 1}, {0, 1, .6f}, {0, .6f, 1}}; Damage d; d.value = type < 0 ? -1 : value; d.scale = type >= 1 && type <= 3 ? 50 : 15; for (int i = 0; i < 3; i++) d.pos[i] = ground[i]; d.pos[2] += 140;
     for (int i = 0; i < 3; i++) d.rgb[i] = type < 0 ? (mine ? 1 : .5f) : type == 0 && mine ? (i == 0) : C[std::min(type, 3)][i]; if (damages.size() < 1000) damages.push_back(d);
 }
+// Joias da mineração: laranja, sobe 80 começando em 15 por passo e dividindo por 1,15.
+void Jewels(const float* ground, int value) { Damage d; d.value = value; d.scale = 15; for (int i = 0; i < 3; i++) d.pos[i] = ground[i]; d.pos[2] += 140; d.rgb[0] = 1; d.rgb[1] = .8f; d.rgb[2] = 0; d.rise = 15; d.gone = 0; damages.push_back(d); }
 // Dano elemental: menor, 30 ao lado do comum e com a cor do elemento (1 a 5), do golpe excelente (6) ou do crítico (7). 0x01490326 e 0x00745CBD.
 void Elemental(const float* ground, int value, int type) {
     static const float C[7][3] = {{1, 0, 0}, {0, 0, 1}, {1, 1, 0}, {.08f, .55f, .08f}, {.19f, .24f, .55f}, {1, 1, 1}, {.5f, .5f, .5f}}; if (value <= 0 || type < 1 || type > 7 || damages.size() >= 1000) return;
@@ -201,7 +203,7 @@ void Elemental(const float* ground, int value, int type) {
 }
 void Step(float dt, const float* hero, int standing) {
     // Sobe 10 por quadro, perdendo 0,3; some quando para. O número grande encolhe 5 por quadro até 15: 0x0148FB7B.
-    damageRest = std::min(damageRest + dt * 25, 5.f); for (; damageRest >= 1; damageRest -= 1) { for (auto& d : damages) { d.pos[2] += d.rise; d.rise -= .3f; if (d.value >= 0) d.scale = std::max(15.f, d.scale - 5); } std::erase_if(damages, [](auto& d) { return d.rise <= 0; }); }
+    damageRest = std::min(damageRest + dt * 25, 5.f); for (; damageRest >= 1; damageRest -= 1) { for (auto& d : damages) { if (d.gone >= 0) { d.pos[2] += d.rise; d.gone += d.rise; d.rise = d.gone >= 80 ? 0 : std::max(1.f, d.rise / 1.15f); continue; } d.pos[2] += d.rise; d.rise -= .3f; if (d.value >= 0) d.scale = std::max(15.f, d.scale - 5); } std::erase_if(damages, [](auto& d) { return d.rise <= 0; }); }
     glints.clear(); steps = 0; auraRest = std::min(auraRest + dt * 25, 5.f); for (; auraRest >= 1; auraRest -= 1) { steps++; auraTick++; MoveAura(); }
     rest = std::min(rest + dt * 25, 5.f);
     for (; rest >= 1; rest -= 1) {

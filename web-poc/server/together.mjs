@@ -1,5 +1,6 @@
 // Chefe em grupo (Boss Battle Together): até cem pessoas contra dois chefes sorteados. Regras de BossBattleEvent.cpp; números de Events/BossBattleTogether.xml.
 import { evoOf } from '../web/rules.js';
+import { M, tally } from './season.mjs';
 const rand = n => Math.floor(Math.random() * n), id = (g, i) => g * 512 + i, SEC = 1000;
 export const TOGETHER = 7, PASS = id(13, 479); const MAP = 139, IN = 681, OUT = 17, BOSSES = [919, 921, 922, 923, 924], LIFE = 700000000, SPOT = [122, 145, 133, 152], MAIN = 22, BONUS = 23, CAP = 2000000000;
 export function loadTogether(h, k) {
@@ -13,7 +14,7 @@ export function loadTogether(h, k) {
     r.slain = (p, m) => { if (bosses.includes(m)) last = p; };
     function end(won, now) {
       r.phase = 'end'; r.end = now + T.ToClose * SEC; for (const m of bosses) if (!m.dead) h.vanish(z, m); r.send({ k: 'bosses', l: [] }); r.timer('Você sai em', T.ToClose * SEC); const l = rank(), top = l[0]?.n > 0 ? l[0].p : null;
-      l.forEach(({ p, n }, i) => { const got = []; if (won && n >= root.DamageToSuccess) for (const [j, ok] of [true, p === top, p === last].entries()) if (ok && gifts[j]?.length) { h.gremory(p, j ? BONUS : MAIN, gifts[j].map(g => ({ id: g, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }))); got.push(...gifts[j]); }
+      l.forEach(({ p, n }, i) => { const got = []; if (won && n >= root.DamageToSuccess) tally(p, M.boss, 1e6); /* NOSSO: o servidor soma 1 por vitória a um pedido de 1.000.000, que nunca se cumpriria; o texto do cliente é "Achieve 1 million damage" */ if (won && n >= root.DamageToSuccess) for (const [j, ok] of [true, p === top, p === last].entries()) if (ok && gifts[j]?.length) { h.gremory(p, j ? BONUS : MAIN, gifts[j].map(g => ({ id: g, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }))); got.push(...gifts[j]); }
         k.result(r, p, 'Chefe em grupo', [won ? 'Os chefes foram vencidos!' : 'O tempo acabou: os chefes não foram vencidos.', `Seu dano: ${n.toLocaleString('pt-BR')} (${i + 1}º lugar)`, ...top ? [`Maior dano: ${top.name}`] : [], ...won && last ? [`Último golpe: ${last.name}`] : [], ...got.length ? [`${got.length} prêmio${got.length > 1 ? 's' : ''} no baú de Gremory`] : won ? [`Prêmio a partir de ${root.DamageToSuccess.toLocaleString('pt-BR')} de dano`] : []]); });
     }
     r.tick = now => {

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isBag } from '../web/rules.js';
+import { M, tally } from './season.mjs';
 const id = (g, i) => g * 512 + i, BLESS = id(14, 13), FENRIR = id(13, 37);
 export const TRAINER = 226, LIST = ['reviver', 'criar', 'nivel', 'conjunto', 'evoluir', 'divino'];
 
@@ -57,7 +58,7 @@ export function loadTrainer(dataDir, { items, mounts, tell, send, purse, show, s
         const top = items.durability(def(it.id), it.lv, it); if (it.dur >= top) return 'Este Fenrir não precisa de conserto.'; const good = roll(10000) < setting(['Red', 'Black', 'Blue', '', 'Gold'][it.fen ?? 0] + 'FenrirRepairRate'); if (good) it.dur = Math.min(top, it.dur + roll(setting('FenrirsRandomRepairValue')) + setting('FenrirsStaticRepairValue'));
         if (qty(j) > 1) j.dur--; else delete p.char.items[from]; save(); purse(p); tell(p, good ? `O Fenrir foi consertado: ${it.dur} de ${top}.` : 'O conserto falhou: a joia foi gasta.'); return '';
       } if (!guard(it)) return null; const top = items.durability(def(it.id), it.lv, it); if (it.dur >= top) return 'Este Guardião não precisa de conserto.';
-      it.dur = top; if (qty(j) > 1) j.dur--; else delete p.char.items[from]; save(); purse(p); if (it.on) show(p); tell(p, 'O Guardião foi consertado.'); return '';
+      it.dur = top; if (qty(j) > 1) j.dur--; else delete p.char.items[from]; save(); purse(p); if (it.on) show(p); tell(p, 'O Guardião foi consertado.'); tally(p, M.guard); return '';
     },
   };
 }

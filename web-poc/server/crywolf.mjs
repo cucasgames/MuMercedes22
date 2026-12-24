@@ -1,5 +1,6 @@
 // Crywolf: a defesa da Fortaleza (mapa 34). Regras de Crywolf.cpp, CrywolfAltar.cpp e CrywolfStatue.cpp; números de Events/CryWolf.xml; tropas em tactics.mjs.
 import fs from 'node:fs'; import path from 'node:path'; import { loadWorld } from './world.mjs'; import { loadTactics } from './tactics.mjs'; import { isNpc } from './mobs.mjs';
+import { M, tally } from './season.mjs';
 export const CRYWOLF = 34, STATUE = 204; const SEC = 1000, MIN = 60 * SEC, BLESS = 14 * 512 + 13, ELF = 340, TANKER = 348, BALGASS = 349, HAVEN = 118, LEVEL = 260, TURNS = 2, FREE = 0, HELD = 1, TRYING = 2, SPENT = 3;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], /^-?\d+$/.test(m[2]) ? +m[2] : m[2]])), int = Math.trunc, FACES = ['Peace', 'Occupied', 'War'], CLS_ELF = 2, RANKS = 'DCBAS';
 
@@ -54,7 +55,7 @@ export function loadCrywolf(dataDir, file, h) {
   }
   function finish() {
     if (C.boss && !C.boss.dead) { all('Balgass continuou vivo até o fim da batalha.'); lose(); } else if (!C.boss) lose(); guard(true); all(C.taken ? 'A defesa falhou! A estátua do lobo sagrado caiu nas mãos de Balgass.' : 'A defesa venceu! A estátua do lobo sagrado foi protegida.');
-    for (const a of C.altars) if (a.state === HELD && players.has(a.who.id)) { score(a.who, KILL.Contractor); if (!C.taken) gem(a.who); } const l = here(), top = best(); for (const p of l) { const n = C.scores.get(p.id) ?? 0, r = rank(n), exp = C.taken ? int(EXP[r] / 10) : EXP[r]; h.send(p, { k: 'crywolf', end: 1, won: !C.taken, rank: RANKS[r], exp, top }); if (exp > 0) h.exp(p, exp); }
+    for (const a of C.altars) if (a.state === HELD && players.has(a.who.id)) { score(a.who, KILL.Contractor); if (!C.taken) gem(a.who); } const l = here(), top = best(); for (const p of l) { tally(p, M.wolf); if (!C.taken) tally(p, M.wolfWin); const n = C.scores.get(p.id) ?? 0, r = rank(n), exp = C.taken ? int(EXP[r] / 10) : EXP[r]; h.send(p, { k: 'crywolf', end: 1, won: !C.taken, rank: RANKS[r], exp, top }); if (exp > 0) h.exp(p, exp); }
   }
   const score = (p, n) => { C.scores.set(p.id, (C.scores.get(p.id) ?? 0) + n); return C.scores.get(p.id); }, rank = n => { let r = 0; STEPS.forEach((v, i) => { if (n >= v) r = i; }); return r; }, gem = p => h.toss(p.zone, p.x, p.y, { it: { id: BLESS, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } }, p.char);
   const leaders = () => here().filter(p => C.scores.get(p.id) > 0).sort((a, b) => C.scores.get(b.id) - C.scores.get(a.id)).slice(0, 5), best = () => leaders().map(p => [p.name, p.char.cls, C.scores.get(p.id)]), podium = () => { if (!C.taken) for (const p of leaders()) gem(p); };

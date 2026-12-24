@@ -33,6 +33,11 @@ export const loadEffects = cli => (effects ??= (async () => {
   if (m.mapa !== undefined) m.cenario(m.mapa);
   // Som com volume e lado pela posição. ESTIMADO: some a 15 casas do personagem; a curva do cliente não foi lida.
   const wave = f => { if (!sounds.has(f)) sounds.set(f, fetch('/assets/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).catch(() => { lost(f); return null; })); return sounds.get(f); };
+  // Buracos da mina, faísca da picareta e fogos: web/minas (tools/magias/minas.cjs).
+  const MINE = 3e5, plots = new Map(), number = f => { let n = plots.get(f); if (!n) plots.set(f, n = MINE + plots.size); return n; };
+  m.mina = async (spot, f, x, y, yaw, still = () => true) => { if (!f) return m._magic_spot(spot, 0, 0, 0, 0); const n = number(f); if (await film(n, 'minas/' + f) !== -1 && still()) m._magic_spot(spot, n, x * 100 + 50, y * 100 + 50, yaw); };
+  m.estouro = async (f, x, y, yaw = 0) => { const n = number(f); if (await film(n, 'minas/' + f) !== -1) m._magic_burst(n, x, y, yaw); };
+  m.toque = (f, x, y) => ring(f, x, y, 0, 0);
   m.magia = n => { need(n); };
   m.som = async (n, i, ...at) => { const f = (await clips.get(n))?.sounds?.[i]; if (f) ring(f, ...at); };
   m.voz = (n, slot, ...at) => { const l = MOBS[n]?.cries, f = l?.[slot === 4 ? 4 : slot + Math.floor(Math.random() * 2)]; if (f) { cli.info.cries = (cli.info.cries ?? 0) + 1; ring(f, ...at); } };

@@ -39,7 +39,7 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
   // Arma que acertou o alvo. target: { defense, magic }; spell: o golpe foi magia.
   function weapon(c, target, spell) {
     const add = int(wear(c).wearGear ?? 0);
-    const r = c.items[0], l = c.items[1], kb = r && items.defs.get(r.id).kb; if (spell && MAGE.has(c.cls)) return group(r) === 5 && staff(r, target.magic, add);
+    const r = c.items[0], l = c.items[1]; if (r?.id === 41) return false; /* a picareta só gasta minerando: user.cpp:10574 */ const kb = r && items.defs.get(r.id).kb; if (spell && MAGE.has(c.cls)) return group(r) === 5 && staff(r, target.magic, add);
     if (PAIR.has(c.cls) && r && l && group(r) < 4 && group(l) < 4) return blade(roll(2) ? r : l, target.defense, FULL + add);
     if (kb === BOW || kb === CROSSBOW) return blade(r, target.defense, FULL_BOW + add); if (r && group(r) < 4) return blade(r, target.defense, FULL + add); return group(r) === 5 && staff(r, target.defense, add);
   }

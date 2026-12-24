@@ -789,3 +789,26 @@ Mapeamento web: `web-poc/web/inventory.js`, `web-poc/web/storage.js` e `web-poc/
   - `SetFullsetEffect(bool)`, `SetOptionText(html)`, `SetOptionListData(árvore)`, `SetCurrentPage(i, n)` e `InitText({Title, OptionListTitle})`.
 - O índice da tela é o mesmo `pos` do servidor (`pos % 10` linha, `pos / 10` coluna). Os 22 índices válidos (`Spider_Slot.mab`) são 22, 27, 32 a 36, 44, 45, 52 a 56, 64, 65, 72, 73, 75, 76, 82 e 87.
 - Classes que existem no `main.exe` e não foram abertas: `MUArtifactEnchantPage`, `MUArtifactRankUpgradePage`, `MUArtifactRankUpgradePopup`, `ArtifactPackManager` e `ArtifactManager`.
+
+### Mineração e fogos (`unpacked_main.exe`, base Part 1-1)
+
+- Ação 416: passo de 0,29 (`0x01642BCF`, constante em `0x01DA68FC`), 46 quadros. A rotina de passo vai de `0x01641C59` a `0x01642BCA`; leitura em `0x00AB2CF1`.
+- Batidas nos quadros 7, 16, 25, 34 a 34,5 e 43 a 43,5.
+- `CreateEffect`: `0x011A46C8`. `PlayBuffer`: `0x007B2019`.
+- Efeitos: `0x5B2`, `0x5B3` e `0x5B4` são os buracos (subtipo 1 a 3 é a cor); `0x5B8` é a faísca da picareta (escala 0,5, cor 0,8/0,2/0, 110 à frente); `0x7FCA` subtipo 0 é o foguete, com os sons `0x58` e `0x59`, e se abre em 80 pedaços (`0x0125C84A`).
+- `ProtocolCore`: tabela de saltos em `0x0105BD9C` (salto em `0x010550C3`). Recebimento da mineração: `0x0102B8B0`; gerente: `0x00A809CF`; resultado no fim do gesto: `0x00A811B4`.
+- Textos: 3745 a 3748, 3764, 3814 a 3825, 4017 a 4019 e 4140.
+
+### Season Pass (`SeasonPass`, base Part 1-1)
+
+- O nome da tela é carregado em `0x0081401F` (texto em `0x01D5A748`). A classe começa em `0x0097A4AF`.
+- Textos da tela: `0x0097A4E6` a `0x0097AB73` (6158 a 6183 e 6269 a 6276). Confirmação de receber (`OpenCaution2`, texto 6252): `0x0097D1D6`.
+- Chamadas da tela para o programa: registradas entre `0x0097D700` e `0x0097DC00`.
+- Data de fim (texto 6166): `0x0097C19C`.
+- A tela se procura em `_root.mcSeasonPass`: o clipe precisa ter esse nome.
+- Estados dos prêmios: 0 recebido, 1 pode receber, 2 desligado, 3 falta nível. Cabem 6 missões por página. O botão do Passe Especial começa escondido.
+- A tecla que abre a tela não foi localizada.
+
+### `MUDefines` nas telas GFx
+
+A classe `Common.Global.MUDefines` vem copiada em 37 arquivos `.ozg`, com 311 a 424 constantes, e cada cópia só se registra se a classe ainda não existe. Alguns valores também mudam entre versões (`MACRO_MAIN_ARRAY_MAX` 34 ou 36; `SKILL_TREE_4TH_LINK_STATE_NONE` 5 ou 7; `MYQUEST_INFO_TYPE_JOB_CHANGE` 1 ou 2). Quem reunir as telas num único `_global` precisa tratar a ordem de carga.

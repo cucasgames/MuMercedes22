@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, isBag, total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i;
+import { CARD_MASTER, loadLottery } from './lottery.mjs'; import { M, tally } from './season.mjs'; const SOUL_POTION = 'Poção de Soul';
 export const GOBLIN = 238;
 const CHAOS = id(12, 15), BLESS = id(14, 13), SOUL = id(14, 14), LIFE = id(14, 16), CREATION = id(14, 22), CHARM = id(14, 53);
 const STONE1 = id(12, 404), STONE2 = id(12, 405), STONE3 = id(12, 406), STONE5 = id(12, 99), CREST = id(13, 468), AMULETS = [id(14, 96), id(20, 157)];
@@ -83,7 +84,12 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   // O que a tela mostra para o item principal da casa at. n: quantos de cada material dosado; charm: talismãs da sorte; amulet: usa proteção.
   // Imposto do castelo: soma no preço de toda combinação e vai para o cofre da dona.
   const due = (p, q) => { const tax = q.zen ? levy?.(p, q.zen) ?? 0 : 0; return tax ? { ...q, tax, zen: q.zen + tax } : q; }, pay = (p, q) => { p.char.zen -= q.zen; if (q.tax) collect2(q.tax); };
-  const quote = (...a) => due(a[0], appraise(...a)), match = (p, at) => due(p, spot(p, at));
+  const quote = (...a) => due(a[0], appraise(...a)), match = (p, at) => p.box?.type === 256 + CARD_MASTER ? lot(p, at) : due(p, spot(p, at)), lottery = loadLottery(dataDir, { forge: drops?.forge, roll });
+  // Chaos Card Master: uma carta por vez, sem mais nada, sem custo e sem falha.
+  function lot(p, at) {
+    const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean), name = 'Carta do caos'; if (!list.length) return { why: 'Coloque a carta na caixa.' }; if (list.some(it => !lottery.cards.has(it.id))) return { name, why: 'Aqui só entram cartas do caos.' }; if (list.length > 1) return { name, why: 'Só uma carta por vez.' };
+    const out = lottery.draw(list[0].id); return out ? { name, r: { out: () => out }, n: 0, rate: 100, zen: 0 } : { name, why: 'A carta não sorteou nenhum item. Tente de novo.' };
+  }
   function appraise(p, mix, at, n = [], charm = 0, amulet = false) {
     const it = isBag(at) ? p.char.items[at] : null; if (!it) return { why: 'Coloque o item principal.' };
     const row = (i, need, free = false) => ({ id: i, need, have: have(p, i, at), free, name: def(i).name }), luck = Math.max(0, Math.min(CHARMS, charm, have(p, CHARM, at)));
@@ -137,7 +143,7 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   const siege = (jewel, lv, zen, name) => ({ name, need: [[jewel, 25, undefined, true]], rate: 100, zen, out: n => fresh(id(14, 7), { lv, dur: n * 10 }) });
   const REGULAR = [ticket(id(13, 16), id(13, 17), id(13, 18), 'BloodCastleInvitation', 'Capa da invisibilidade (Blood Castle)'), ticket(id(14, 17), id(14, 18), id(14, 19), 'DevilSquareInvitation', 'Convite do Devil Square'), ticket(id(13, 49), id(13, 50), id(13, 51), 'IllusionTempleInvitation', 'Pergaminho de sangue (Illusion Temple)'),
     { name: 'Fruta', need: [[CREATION, 1], [CHAOS, 1]], charm: true, rate: 90, zen: 3000000, level: 10, out: () => { const r = roll(100); return fresh(id(13, 15), { lv: r < 30 ? 0 : r < 55 ? 1 : r < 75 ? 2 : r < 95 ? 3 : 4, dur: 255 }); } },
-    ...(relics ? [{ name: 'Artefato aranha', need: [[relics.MAP.fragment, box('SpiderFragmentCount')], [CREATION, box('SpiderJoCCount')]], rate: box('SpiderSuccessRate'), zen: box('SpiderReqMoney'), out: () => relics.make() }] : []), siege(BLESS, 0, 100000, 'Poção de Bless'), siege(SOUL, 1, 50000, 'Poção de Soul'), potion(id(14, 3), id(14, 35), 'SmallSDPotionMix', 'Poção pequena de SD'), potion(id(14, 38), id(14, 36), 'SDPotionMix', 'Poção de SD'), potion(id(14, 39), id(14, 37), 'LargeSDPotionMix', 'Poção grande de SD')];
+    ...(relics ? [{ name: 'Artefato aranha', need: [[relics.MAP.fragment, box('SpiderFragmentCount')], [CREATION, box('SpiderJoCCount')]], rate: box('SpiderSuccessRate'), zen: box('SpiderReqMoney'), out: () => relics.make() }] : []), siege(BLESS, 0, 100000, 'Poção de Bless'), siege(SOUL, 1, 50000, SOUL_POTION), potion(id(14, 3), id(14, 35), 'SmallSDPotionMix', 'Poção pequena de SD'), potion(id(14, 38), id(14, 36), 'SDPotionMix', 'Poção de SD'), potion(id(14, 39), id(14, 37), 'LargeSDPotionMix', 'Poção grande de SD')];
   // Pedra lapidar (EarringItemMix): 2 anéis excelentes dão 2, 2 colares excelentes 3, 2 brincos 4 e 10 joias iguais 1. Dez Soul seguem dando poção.
   const LAPIS = [LIFE, CREATION, id(14, 31), id(14, 42), CHAOS];
   function lapis(list) {
@@ -163,7 +169,7 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   }
   function combine(p, at) {
     const q = match(p, at); if (q.why) return tell(p, q.why); if (p.char.zen < q.zen) return tell(p, 'Zen insuficiente.'); if (q.it) { pay(p, q); for (const k of new Set(at)) if (isBag(k) && p.char.items[k] !== q.it) delete p.char.items[k]; const good = chance(q.rate); if (good) q.it.up = 1; return over(p, good, good ? 'O item recebeu a opção do nível 380.' : 'A combinação falhou. O item ficou como estava.'); } const out = q.r.out(q.n), left = { ...p.char.items }; for (const k of new Set(at)) if (isBag(k)) delete left[k];
-    if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); pay(p, q); p.char.items = left; if (!chance(q.rate)) return over(p, false, 'A combinação falhou.'); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
+    if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); pay(p, q); p.char.items = left; if (!chance(q.rate)) return over(p, false, 'A combinação falhou.'); if (q.name === SOUL_POTION) tally(p, M.soul); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
   }
 
   // ---- joia largada em cima de um item, ou pilha em cima de pilha igual. null: não é o caso; '': feito; texto: recusa.
@@ -181,7 +187,7 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
 
   const list = v => Array.isArray(v) ? v.slice(0, 32).filter(Number.isInteger) : [];
   return {
-    MIX, REGULAR, quote, match, enchant, polish, jewelable, talk(p, npc) { p.box = npc; send(p, { k: 'goblin' }); },
+    MIX, REGULAR, quote, match, enchant, polish, jewelable, lottery, talk(p, npc) { p.box = npc; send(p, { k: 'goblin', card: npc.type === 256 + CARD_MASTER }); },
     // Pedidos da tela: mix (consulta ou combina) e box (caixa comum).
     ask(p, d) {
       if (!p.box || !near(p, p.box)) { p.box = null; send(p, { k: 'goblinbye' }); return tell(p, 'Fale com o Goblin do Chaos primeiro.'); }

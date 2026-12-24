@@ -1229,3 +1229,71 @@ Arquivos: `server/artifacts.mjs`, `web/artifacts.js` (tela original `ArtifactFra
   - os artefatos criados por lojas e sacolas com o sorteio `-2` (`MakeScriptOption`): por enquanto, só o Goblin cria artefatos com opções.
 
 Testes: `node tests/artifacts.test.mjs` (também no `npm test`) e `node tests/artifacts.mjs` (`results/artefato-vazio.png`, `artefato-cheio.png` e `artefato-lista.png`).
+
+## 44. Mineração
+
+Fontes: `MineSystem.cpp`, arquivos de mineração do servidor e o `main.exe` (ação 416, efeitos `0x5B2` a `0x5B4`, `0x5B8` e `0x7FCA`).
+
+- Os buracos aparecem nos mapas do servidor, em três cores. Com a picareta (0,41) na mão, um clique leva o personagem até o buraco e começa o golpe, com cinco batidas e os sons do cliente.
+- Cada acerto sobe um estágio e a tela pergunta se continua. Quem falha perde tudo; o quinto estágio paga na hora e solta fogos.
+- Servidor: `server/mining.mjs`. Página: `web/mining.js`. Desenhos gravados do cliente: `tools/magias/minas.cjs` (`web/minas/`).
+
+**NOSSO:** andar mais de 3 casas encerra a mineração com o prêmio; o que não couber na mochila fica guardado até a próxima entrada; o quinto estágio é pago sem pergunta. **ESTIMADO:** na área segura, a picareta sai das costas para a mão durante o golpe.
+
+Testes: `tests/mining.test.mjs` e `node tests/mining.mjs` (`results/mina-*.png`).
+
+## 45. Casamento
+
+Fontes: `Marry.cpp`, `GMMng.cpp` e `MarriageSystem.xml`. O cliente não tem tela: tudo é pela conversa, na igreja de Devias.
+
+- `/prop <nome>` pede, `/accept` aceita em até 60 segundos, `/teleport` leva até o par e `/divorce` separa.
+- Exige nível 50, 2.000 de zen e classes de lados diferentes, como no arquivo do servidor. O par recebe os presentes do arquivo e os fogos.
+- O `/teleport` é recusado nos mapas de evento, para quem está fora da lei e abaixo do nível do mapa.
+- Diferença: no original, a conferência do zen de quem aceita não faz nada; aqui ela vale. Apagar um personagem casado também libera o par (**NOSSO**).
+
+Teste: `tests/marriage.test.mjs`. Não há foto da cerimônia na página.
+
+## 46. Cartas do caos
+
+Fontes: `CashLotterySystem.cpp`, `ChaosBox.cpp` (`LotteryItemMix`), `ChaosCardManager.xml` e `ChaosCards/*.xml`.
+
+- O Chaos Card Master (NPC 375, Lorencia 132,161) abre a caixa comum. Uma carta por vez, sem custo e sem falha, vira um item sorteado.
+- Os quatro arquivos de carta deste servidor são iguais: Gold, Rare e Mini sorteiam da mesma lista.
+- As cartas 14,92, 14,93 e 14,95 passaram a ser vendidas na loja do jogo.
+
+Testes: `tests/lottery.test.mjs` e `node tests/season.mjs` (`results/cartas-caixa.png`, `cartas-saiu.png`).
+
+## 47. Passe da temporada (Season Pass)
+
+Fontes: `SeasonPass.cpp`, `Events/SeasonPass.xml`, arquivos `mupass*.txt` do `Lang.mpr` do cliente e a tela `SeasonPass.ozg`.
+
+- **Calendário:** o do servidor acaba em 3/12/2026. Daí em diante vale o do cliente, tirado por `tools/passe.mjs`, até 3/2/2028. Como os números se repetem, a temporada é reconhecida pela data de início.
+- **Missões:** as 25 do servidor, com os mesmos pedidos, valores e repetições. Zeram à meia-noite, e o excesso de cada etapa se perde.
+- **Níveis:** 20, com 6.000 de experiência no total.
+- **Passes:** MU para todos, Gold para quem é VIP ou usa o item 20,123, e Premium com o item 20,124, que exige o Gold. São vendidos na loja do jogo, junto com os bilhetes (20,122).
+- **Prêmios:** recebidos até o nível escolhido. Os itens vão para o baú de Gremory; os bônus valem até o fim da temporada:
+  - vida máxima (411);
+  - experiência (412);
+  - opção dos MUUN Tempest (413);
+  - chance de Cristal do Chifre da Maestria (414 e 415), nos mapas do arquivo e com limite de 100 de cada por dia.
+- **Bilhetes:** cada um vale 300 de experiência ou 2 pontos da loja do Passe Especial, que tem os 15 itens do servidor. Bilhetes e pontos passam para a temporada seguinte.
+- **Tela:** a original, com as abas Desafio, Missão e Passe Especial.
+
+**NOSSO:**
+- A tecla L e a entrada no menu Missões; a tecla original não foi achada.
+- "Causar 1 milhão de dano no Chefe em grupo": o servidor soma 1 a cada vitória, e o pedido de 1.000.000 nunca se cumpriria. Aqui a missão se cumpre com a vitória que já exige esse dano, como diz o texto do cliente.
+- O passe Gold do VIP vale enquanto a conta for VIP.
+- A amizade conta no pedido enviado, e a mana conta quando é gasta.
+- A posição dos itens na loja de pontos e as mensagens de missão cumprida.
+
+**Ainda não conferido em jogo:** cada missão foi ligada ao seu sistema, mas os testes exercitam a contagem, e não as 25 ações uma a uma.
+
+Testes: `tests/season.test.mjs`, `tests/cash.test.mjs` e `node tests/season.mjs` (`results/passe-*.png`).
+
+### Defeitos encontrados na conferência das telas
+
+- **Desenhos ausentes no Goblin do Chaos, às vezes:** cada tela do cliente traz a sua cópia de `MUDefines`, de tamanhos diferentes (311 a 424 constantes), e só a primeira a chegar valia. Quando chegava uma antiga, as casas ficavam sem tipo. Agora a cópia com mais constantes prevalece e as outras só completam (`web/gfx.js`).
+- **Janela das evoluções não abria, desde a etapa 7 (seção 42):** a segunda página do baú ocupava a mesma camada (985) e a apagava. O motor agora recusa duas janelas na mesma camada da raiz.
+- **Pergunta para entrar na sala:** o passe usava uma mensagem com o mesmo nome (`pass`) e a escondia. A do passe passou a ser `passview`. Este defeito não chegou a ser enviado.
+
+Nesta conferência foram abertas 30 telas de teste. Dois testes estavam errados, e não o jogo: o do dia a dia deixava uma pergunta aberta por cima do baú, e o dos Gens pedia aliança entre pessoas de lados opostos.

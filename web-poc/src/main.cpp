@@ -251,12 +251,13 @@ int options = 3; // janela de opções: 1 ataque automático, 2 nome das pessoas
 void Advance(uint32_t id, Actor& a, double now, float dt) {
     const Kind& kind = kinds[a.kind];
     if (a.state) { // toca uma vez: golpe, choque ou morte (que fica no último quadro)
+        if (a.state == Actor::SWING && a.action == 416) a.town = false; // minerando, a picareta sai das costas (ESTIMADO)
         const float end = (float)std::max(1, ModelOf(a).actions[a.action].keys - 1); a.anim += dt * a.rate; a.still = 0;
         // O herói pede o golpe seguinte pouco antes de este acabar, para a resposta chegar a tempo; quem aceita é o servidor. A folga é nossa.
         if (id == myId && prey && !a.asked && a.state == Actor::SWING && a.anim >= end - a.rate * .08f) { a.asked = true; if (options & 1) Send(9, prey); else prey = 0; }
         if (a.state == Actor::DEAD) { a.anim = std::min(a.anim, end); return; }
         if (a.anim < end && !(a.dur > 0 && a.state == Actor::SHOCK)) return; a.state = Actor::FREE; a.blade = false; if (a.queued >= 0) return Swing(a, a.queued); a.action = -1;
-    } a.town = a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1;
+    } a.town = (a.scene || world::terrain.wall[std::clamp((int)(a.y / TILE), 0, 255) * 256 + std::clamp((int)(a.x / TILE), 0, 255)] & 1);
     const bool armed = !a.town && kind.armedIdle >= 0; const auto rest = rests.find(id); const int idle = rest != rests.end() && rest->second >= 0 ? rest->second : armed ? kind.armedIdle : kind.idle, walk = armed ? kind.armedWalk : kind.walk; int act = idle;
     if (a.dur > 0) {
         double k = std::min(1.0, (now - a.start) / a.dur);
@@ -621,6 +622,14 @@ API void poc_send(const uint8_t* d, int n) { if (n > 0 && (d[0] == 5 || d[0] == 
 
 // Ataca um monstro: o servidor leva o personagem até ele e bate uma vez. Repete ao fim de cada golpe, até o monstro morrer ou o jogador mandar outra coisa.
 API void poc_attack(uint32_t id) { if (!online) return; prey = id; Send(9, id); }
+// Gesto que toca uma vez, virado para uma casa: ação do Player.bmd e quadros por segundo. Devolve 1 se começou.
+API int poc_gesture(uint32_t id, int action, float rate, int tx, int ty) {
+    auto it = actors.find(id); if (it == actors.end() || it->second.kind < 0 || it->second.state == Actor::DEAD) return 0; Actor& a = it->second; const Model& model = ModelOf(a); if (action < 0 || action >= (int)model.actions.size() || model.actions[action].keys < 2) return 0;
+    Halt(a); const float dx = Center((uint8_t)tx) - a.x, dy = Center((uint8_t)ty) - a.y; if (dx || dy) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; a.mount.off = 3; a.state = Actor::SWING; a.action = action; a.anim = 0; a.rate = rate; a.queued = -1; a.asked = a.blade = false; return 1;
+}
+// Quadro do gesto em curso, ou -1 se já é outra ação.
+API float poc_gesture_at(uint32_t id, int action) { auto it = actors.find(id); return it == actors.end() || it->second.state != Actor::SWING || it->second.action != action ? -1 : it->second.anim; }
+API void poc_number(float x, float y, int value) { const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; fx::Jewels(at, value); }
 API uint32_t poc_prey() { return prey; }
 API int poc_state(uint32_t id) { auto it = actors.find(id); return it == actors.end() ? -1 : it->second.state * 1000 + it->second.action; }
 

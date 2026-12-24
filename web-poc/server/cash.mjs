@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, isBag, total } from '../web/rules.js';
+import { PASS_CARD, PASS_TICKET } from './season.mjs';
 const id = (g, i) => g * 512 + i, int = Math.trunc, attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 const BOX = 200, LONGEST = 4320000, BOOK = '512.2014.124'; // teto de 50 dias por selo: CashShop.cpp, dump 1403147E9
 const GONE = 'O prazo deste item acabou.', SOON = 'Ainda não funciona na versão web.';
@@ -43,10 +44,10 @@ export function loadCash(dataDir, h) {
     it.dur = o.Durability || (d.stack ? 1 : items.durability(d, it.lv, it)); if (o.Type === 2 && o.Duration > 0) it.until = now + o.Duration * 60000; return it;
   }
   function works(o) {
-    const i = o && id(o.Cat, o.Index), d = items.defs.get(i); if (!d) return false; if (o.Type === 1) return !!adds(i, nobody); if (isVip(o)) return true; if (o.Type === 3) return CARD[i] !== undefined; if (o.Type > 3) return false;
-    return !TWISTS.has(i) && (d.part >= 0 || WORKS.has(i) || h.box?.(i, o.Level) || !!FRUIT[i] || charm(i) !== undefined || o.Cat === 14 && !!adds(i, nobody) || h.scroll(i));
+    const i = o && id(o.Cat, o.Index), d = items.defs.get(i); if (!d) return false; if (o.Type === 1) return !!adds(i, nobody); if (isVip(o)) return true; if (o.Type === 3) return CARD[i] !== undefined; if (o.Type === 5) return i === PASS_TICKET; if (o.Type === 6) return PASS_CARD[i] !== undefined; if (o.Type > 3) return false;
+    return !TWISTS.has(i) && (d.part >= 0 || WORKS.has(i) || h.box?.(i, o.Level) || h.lot?.(i) || !!FRUIT[i] || charm(i) !== undefined || o.Cat === 14 && !!adds(i, nobody) || h.scroll(i));
   }
-  const span = m => m % 1440 === 0 ? `${m / 1440} dia${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`, face = o => { const d = items.defs.get(id(o.Cat, o.Index)); return { i: d.id, lv: o.Level, name: isVip(o) ? `VIP ${TIERS[o.Level]}` : d.name + (o.Level ? ` +${o.Level}` : ''), n: d.stack || FRUIT[d.id] || o.Cat === 13 && o.Durability > 0 && o.Durability < 255 ? o.Durability || 1 : 0, time: o.Type >= 1 && o.Type <= 4 && o.Duration > 0 ? span(o.Type === 4 ? o.Duration * 1440 : o.Duration) : '' }; };
+  const span = m => m % 1440 === 0 ? `${m / 1440} dia${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`, face = o => { const d = items.defs.get(id(o.Cat, o.Index)); return { i: d.id, lv: o.Level, name: isVip(o) ? `VIP ${TIERS[o.Level]}` : d.name + (o.Level ? ` +${o.Level}` : ''), n: o.Type === 5 || d.stack || FRUIT[d.id] || o.Cat === 13 && o.Durability > 0 && o.Durability < 255 ? o.Durability || 1 : 0, time: o.Type >= 1 && o.Type <= 4 && o.Duration > 0 ? span(o.Type === 4 ? o.Duration * 1440 : o.Duration) : '' }; };
   const sales = rows(`CashShop/${BOOK}/CashItem_List.xml`, 'Item').map(num).filter(o => o.CanBuy && NAMES[o.ShopCategory]).map(o => {
     const parts = (o.PackageID ? packs.get(o.PackageID) ?? [] : [o.UniqueID2]).map(k => infos.get(k)).filter(k => k && items.defs.has(id(k.Cat, k.Index))), all = o.PackageID ? packs.get(o.PackageID)?.length : 1;
     return { key: o.GUID, cat: o.ShopCategory, coin: o.CoinType, price: o.CoinValue, back: o.GPRewardValue, gift: !!o.CanGift, pack: !!o.PackageID, luck: !!o.RandomItemSelect, parts, ok: parts.length > 0 && parts.length === all && parts.every(works) };
@@ -67,7 +68,7 @@ export function loadCash(dataDir, h) {
   const log = (...l) => h.log?.(l.join(' '));
   // Quem ainda não pode comprar isto: CheckBuyCondition, CashShop.cpp:1830.
   function barred(a, p, s) {
-    for (const o of s.parts) { const i = id(o.Cat, o.Index); if (CARD[i] !== undefined && (a.cards?.includes(CARD[i]) || vault(a).l.some(e => id(infos.get(e.o).Cat, infos.get(e.o).Index) === i))) return 'A conta já tem esta carta.'; if (isVip(o) && vipOf(a)?.type > o.Level) return `Sua conta já é VIP ${vipOf(a).name}.`; if ((MASTER.has(i) || i === id(13, 181)) && evoOf(p.char) < 3) return 'Só um personagem mestre pode comprar este selo.'; } return '';
+    for (const o of s.parts) { const i = id(o.Cat, o.Index); if (CARD[i] !== undefined && (a.cards?.includes(CARD[i]) || vault(a).l.some(e => id(infos.get(e.o).Cat, infos.get(e.o).Index) === i))) return 'A conta já tem esta carta.'; if (o.Type === 6 && h.season) { const no = h.season.card(p, i); if (no) return no; } if (isVip(o) && vipOf(a)?.type > o.Level) return `Sua conta já é VIP ${vipOf(a).name}.`; if ((MASTER.has(i) || i === id(13, 181)) && evoOf(p.char) < 3) return 'Só um personagem mestre pode comprar este selo.'; } return '';
   }
   function pay(p, s, to, from, text) {
     const mine = coins(p.account), k = KEY[s.coin]; if (!s.ok) return SOON; if (mine[k] < s.price) return 'Você não tem moedas suficientes.'; const l = s.luck ? [s.parts[Math.floor(Math.random() * s.parts.length)]] : s.parts, box = vault(to); if (box.l.length + l.length > BOX) return 'O baú da loja está cheio.';
@@ -88,6 +89,7 @@ export function loadCash(dataDir, h) {
     if (o.Type === 1) { const why = light(p, i, o.Duration * 60); if (why) return h.tell(p, why); }
     // Como no servidor (CashShop.cpp:1067 e IGC_VipAdd), nível menor que o atual não vale e o prazo novo soma ao que resta. NOSSO, pedido pelo dono: o que resta de um nível mais barato é convertido pelo peso; no servidor, viraria dia por dia.
     else if (isVip(o)) { const a = p.account, now = Date.now(), v = vipOf(a, now); if (v?.type > o.Level) return h.tell(p, `Sua conta já é VIP ${v.name}: use este quando o prazo acabar.`); const rest = v ? v.until - now : 0, kept = v ? rest * BONUS.peso[v.type - 1] / BONUS.peso[o.Level - 1] : 0, days = ms => (ms / 864e5).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); if (v && v.type !== o.Level) h.tell(p, `Os ${days(rest)} dias que restavam de VIP ${v.name} viraram ${days(kept)} de VIP ${TIERS[o.Level]}.`); a.vip = { type: o.Level, until: Math.round(now + kept + o.Duration * 864e5) }; log('vip', a.name, TIERS[o.Level], new Date(a.vip.until).toISOString()); greet(p); }
+    else if (o.Type === 5 || o.Type === 6) { const no = h.season.grant(p, i, o.Durability); if (no) return h.tell(p, no); }
     else if (o.Type === 3) { const l = p.account.cards ??= []; if (l.includes(CARD[i])) return h.tell(p, 'A conta já tem esta carta.'); l.push(CARD[i]); h.tell(p, 'A classe nova já pode ser criada na tela de personagens.'); }
     else { const it = forge(o); if (items.put(p.char, it) < 0) return h.tell(p, 'Não há espaço no inventário.'); h.tell(p, `${items.defs.get(i).name} foi para o inventário.`); h.purse(p); }
     b.l.splice(at, 1); h.save(); refresh(p);

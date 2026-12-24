@@ -27,11 +27,11 @@ export function loadMuuns(dataDir, { items, tree }) {
 
   // ---- opção de cada um em uso
   // As dos MUUN Tempest já evoluídos seguem a condição Tempest.
-  function effect(it, c) { const a = infos.get(it.id), lv = total(c), o = a && pick(options, a.OptionIndex, lv), x = a && pick(extras, a.AddOptionIndex, lv); if (!o || !x) return null; const t = a.Grade === 2 && next(it.id) < 0 ? 'Tempest' : '', v = o['Value' + it.lv] ?? 0, add = x['Value' + it.lv] ?? 0; return { type: o.Type, base: v, best: x.Type === 1 ? v * add : x.Type === 2 ? v + add : v, how: x.Type, add, when: o[t + 'ConditionType'], a: o[t + 'ConditionValue1'], b: o[t + 'ConditionValue2'], wait: a.SkillDelayTime, text: o.Description, name: o.Name }; }
+  function effect(it, c) { const a = infos.get(it.id), lv = total(c), o = a && pick(options, a.OptionIndex, lv), x = a && pick(extras, a.AddOptionIndex, lv); if (!o || !x) return null; const t = a.Grade === 2 && next(it.id) < 0 ? 'Tempest' : '', v = o['Value' + it.lv] ?? 0, add = (x['Value' + it.lv] ?? 0) + (a.Grade === 2 ? lift.tempest?.(c) ?? 0 : 0); return { type: o.Type, base: v, best: x.Type === 1 ? v * add : x.Type === 2 ? v + add : v, how: x.Type, add, when: o[t + 'ConditionType'], a: o[t + 'ConditionValue1'], b: o[t + 'ConditionValue2'], wait: a.SkillDelayTime, text: o.Description, name: o.Name }; }
   function meets(e, it, c, map, now) {
     const d = new Date(now), h = d.getHours(), lv = total(c); switch (e.when) { case 0: return true; case 1: return map === e.a; case 2: return lv >= e.a && (e.b === 'MAX' || lv <= e.b); case 3: return h >= e.a && h < e.b; case 4: return !!(e.a & BITS[d.getDay()]); case 7: return (it.play ?? 0) >= e.a * 60; default: return false; }
   }
-  const state = new WeakMap(), kept = new WeakMap(), worn = c => [0, 1, 2].map(i => c.muun?.[i]);
+  const lift = {}, state = new WeakMap(), kept = new WeakMap(), worn = c => [0, 1, 2].map(i => c.muun?.[i]);
   // Uma vez por segundo: conta o tempo em uso e refaz as condições. Devolve true quando alguma mudou.
   function tick(c, map, now = Date.now(), beat = true) {
     const l = worn(c).map(it => { const e = it && it.dur > 0 && effect(it, c); if (!e) return ''; if (beat && e.when === 7 && (it.play ?? 0) < e.a * 60) it.play = (it.play ?? 0) + 1; return meets(e, it, c, map, now) ? dead(it, now) ? 'b' : 'a' : 'x'; }), key = l.join(), was = state.get(c); state.set(c, key); return was !== undefined && was !== key;
@@ -39,7 +39,7 @@ export function loadMuuns(dataDir, { items, tree }) {
   const active = (c, map = 0) => { if (!state.has(c)) tick(c, map, Date.now(), false); const l = state.get(c).split(','); return worn(c).map((it, i) => { const e = it && it.dur > 0 && effect(it, c); return e && (l[i] === 'a' || l[i] === 'b') ? { it, i, ...e, value: l[i] === 'a' ? e.best : e.base, extra: l[i] === 'a' } : null; }).filter(Boolean); };
   // Soma para a conta dos números. pve vale contra monstros e pvp, contra pessoas.
   function sum(c) {
-    if (!c.muun) return null; if (!state.has(c)) tick(c, 0, Date.now(), false); const key = [state.get(c), total(c), ...worn(c).map(it => it && [it.id, it.lv, it.dur > 0].join(':'))].join('|'), old = kept.get(c); if (old?.key === key) return old.t; const l = active(c); if (!l.length) { kept.set(c, { key, t: null }); return null; }
+    if (!c.muun) return null; if (!state.has(c)) tick(c, 0, Date.now(), false); const key = [state.get(c), total(c), lift.tempest?.(c) ?? 0, ...worn(c).map(it => it && [it.id, it.lv, it.dur > 0].join(':'))].join('|'), old = kept.get(c); if (old?.key === key) return old.t; const l = active(c); if (!l.length) { kept.set(c, { key, t: null }); return null; }
     const side = () => ({ atk: 0, max: 0, skill: 0, exc: 0, crit: 0, def: 0, cut: 0 }), t = { muun: { pve: side(), pvp: side() } }, NAME = { 1: 'atk', 2: 'def', 3: 'exc', 4: 'crit', 5: 'skill', 6: 'cut', 7: 'max', 8: 'atk', 9: 'def', 10: 'exc', 11: 'crit', 12: 'skill', 13: 'cut', 14: 'max' }, TOP = { 15: 'fixCut', 16: 'expMore', 17: 'zenMore', 18: 'elementHit', 19: 'elementGuard', 20: 'elementHit', 21: 'elementGuard' };
     for (const e of l) { if (NAME[e.type]) { t.muun.pve[NAME[e.type]] += e.value; if (!NONPVP.has(e.type)) t.muun.pvp[NAME[e.type]] += e.value; } else if (e.type === 22) t.muun.pvp.atk += int(e.value * 40 / 100); else if (TOP[e.type]) t[TOP[e.type]] = (t[TOP[e.type]] ?? 0) + e.value; }
     kept.set(c, { key, t }); return t;
@@ -90,5 +90,5 @@ export function loadMuuns(dataDir, { items, tree }) {
     if (e) { l.push(['a', word(e, e.base)], ['s', 'Vale: ' + when(e)]); if (!dead(it) && e.how !== 3) l.push(['a', `No prazo: ${word(e, e.best)}`]); if (!dead(it) && e.how === 3) l.push(['a', `No prazo: ataca ${e.add} vezes mais rápido`]); } l.push(it.until && !dead(it) ? ['s', `Prazo até ${new Date(it.until).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`] : ['s', it.until ? 'Prazo do bônus vencido' : `Prazo do bônus: ${a.SetPeriod === 3 ? a.Duration + ' segundos' : (a.Duration ?? '?') + ' dias'}`]); return l;
   }
   const look = c => [0, 1].map(i => c.muun?.[i]?.id ?? 0xFFFF), egg = i => EGGS.has(i);
-  return { is, isStone, own, rank, next, dead, term, room, put, effect, active, tick, sum, join, move, use, mend, flip, hurt, ready, blow, offers, trade, tips, look, egg, infos, options };
+  return { lift, is, isStone, own, rank, next, dead, term, room, put, effect, active, tick, sum, join, move, use, mend, flip, hurt, ready, blow, offers, trade, tips, look, egg, infos, options };
 }

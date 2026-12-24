@@ -33,7 +33,7 @@ export async function storage({ cli, S, system, bag, play, me }) {
   }
   const chest = board('StorageInven', 'mcStorageInven', 'g_mcStorageInven', 986, 1, 15), wide = () => chest.home ? S.w - bag.width() - chest.home.world()[4] : 0;
   // Segunda página do baú (expansão 14,163): outra cópia da mesma tela, sem os botões de zen (SetExtend), à esquerda do baú. Casas 120 a 239.
-  const more = board('StorageInven', 'mcStorageInven', 'g_mcStorageInven', 985, 1, 15, { shift: wide, prefix: 'EXT', global: false }), PAGE = 120, deal = board('Trade', 'mcTrade', 'g_mcTrade', 987, 2, 4); let safe = null, trade = null, mine = 1, theirs = 0, carry = null;
+  const more = board('StorageInven', 'mcStorageInven', 'g_mcStorageInven', 985.5, 1, 15, { shift: wide, prefix: 'EXT', global: false }), PAGE = 120, deal = board('Trade', 'mcTrade', 'g_mcTrade', 987, 2, 4); let safe = null, trade = null, mine = 1, theirs = 0, carry = null;
   more.ready = () => { more.send('InitTitle', 'Baú expandido'); more.send('SetExtend', true); };
   const pages = items => [Object.fromEntries(Object.entries(items).filter(([k]) => +k < PAGE)), Object.fromEntries(Object.entries(items).filter(([k]) => +k >= PAGE).map(([k, o]) => [+k - PAGE, o]))];
   function widen(v = !more.on) { if (!safe) return; if (v && !safe.ext) return system('Use a expansão do baú (Expansão do Baú, na loja) antes.'); if (!v) return more.show(false); more.load().then(() => { if (!safe || !chest.on) return; more.show(true); more.draw([pages(safe.items)[1]]); }).catch(e => { console.error(e); system('Esta tela não abriu.'); }); }

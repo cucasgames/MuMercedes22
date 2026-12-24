@@ -43,10 +43,11 @@ const TREE = ['Goblin do Chaos', null, [
   ['Lendários', null, [['Subir a fase', 'fase', 'Pedras comuns'], ['Subir a fase (elite)', 'faseElite', 'Pedras de elite']].map(([n, k, s]) => [n, k, page(n, 'Sobe a opção até +16. Com a opção no máximo, sobe o nível.', 'Arma, escudo ou armadura lendária de conjunto', 'Talismã da sorte (até 10)') + '<BR>' + gold('[Pedras]') + soft(s) + '<BR>' + head('Atenção') + soft('Se falhar, a opção cai.')])],
 ]];
 const FEATHER = { asa3: 13 * 512 + 53, asa4: 13 * 512 + 467 }; // a mesma página aceita a relíquia ou a pena
+const CARD_HELP = soft('Ponha uma carta do caos, com o botão direito ou arrastando. Ela vira um item sorteado.'); // textos 2261 a 2263 do cliente
 const BOX_HELP = soft('Ponha aqui os itens da mochila, com o botão direito ou arrastando.'), BOX_LIST = head('O que dá para fazer') + gold('Blood Castle: Scroll of Archangel + Blood Bone + 1 Chaos') + gold("Devil Square: Devil's Eye + Devil's Key + 1 Chaos") + gold('Opção 380: item de nível 380 +4 ou mais, com opção +4 ou mais, 1 Harmony e 1 Guardian') + gold('Fruta: 1 Creation + 1 Chaos') + gold('Pedra lapidar: 2 anéis ou 2 colares excelentes, 2 brincos ou 10 joias iguais') + gold('Poção de Bless ou Soul: até 25 joias') + gold('Poção pequena de SD: 3 poções grandes de vida');
 
 export async function chaos({ cli, S, system, bag, play, popup }) {
-  const win = {}, frame = {}, born = {}, wake = {}, open = {}, slots = new Map(), icons = new Map(), nodes = []; let loading = null, size = '', goods = null, crate = null, cell = null, tip = null;
+  const win = {}, frame = {}, born = {}, wake = {}, open = {}, slots = new Map(), icons = new Map(), nodes = []; let cards = false, loading = null, size = '', goods = null, crate = null, cell = null, tip = null;
   let mix = null, text = '', shown = false, main = -1, charm = 0, amulet = false, dose = null, quote = null, held = [], boxed = null, busy = false;
   for (const [i, k] of Object.keys(IDS).entries()) { win[k] = S.blank(S.root, 'goblin-' + k, 970 + i); born[k] = new Promise(r => { wake[k] = r; }); }
   const send = (k, f, ...a) => call(get(frame[k].o, f), frame[k].o, ...a.map(lift)), ask = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify(o)), (p, n) => cli.m._poc_send(p, n)), at = (k, name) => { const o = path(name, frame[k].o); if (!o) throw new Error('tela sem ' + name); return [...S.live].find(c => c.o === o); };
@@ -94,7 +95,8 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
     if (!open.box) return; held = held.filter(h => bag.bag[h.from]?.id === h.it.id); wipe(); const state = Array(SIZE).fill(VACANT); for (const h of held) { h.it = bag.bag[h.from]; icons.set(h.at, Object.assign(bag.make(crate, 'c' + h.at, h.at + 1, h.it, area(h)), { shown: h.it })); for (let y = 0; y < h.it.h; y++) for (let x = 0; x < h.it.w; x++) state[h.at + y * COLS + x] = HELD; }
     send('box', 'SetSlotStateAll', 0, state.join()); lend(); boxed = null; note(); if (held.length) ask({ k: 'box', at: held.map(h => h.from) });
   }
-  function note() { const b = boxed; send('box', 'SetText', BOX_HELP, !b ? (held.length ? '' : BOX_LIST) : (b.name ? head(b.name) : '') + (b.why ? `<FONT color='#FF3319'>${b.why}</FONT>` : gold(`Chance: ${b.rate}%`) + soft(`Zen: ${b.zen.toLocaleString('en-US')}`))); send('box', 'SetVisibleMixButton', !!b && !b.why); }
+  let named = 'Combinação comum';
+  function note() { const b = boxed; const t = cards ? 'Chaos Card Master' : 'Combinação comum'; if (named !== t) { named = t; send('box', 'InitText', t, 'Combinar', ''); } send('box', 'SetText', cards ? CARD_HELP : BOX_HELP, !b ? (held.length || cards ? '' : BOX_LIST) : (b.name ? head(b.name) : '') + (b.why ? `<FONT color='#FF3319'>${b.why}</FONT>` : gold(`Chance: ${b.rate}%`) + soft(`Zen: ${b.zen.toLocaleString('en-US')}`))); send('box', 'SetVisibleMixButton', !!b && !b.why); }
   function stow(from) { const it = bag.bag[from]; if (!it || held.some(h => h.from === from)) return; for (let i = 0; i < SIZE; i++) { const x = i % COLS, y = Math.floor(i / COLS); if (x + it.w > COLS || y + it.h > ROWS) continue; let free = true; for (let b = 0; b < it.h; b++) for (let a = 0; a < it.w; a++) if (under(i + b * COLS + a)) free = false; if (free) { held.push({ from, at: i, it }); return fill(); } } system('Não há espaço na caixa.'); }
 
   function grab(from) { // item da mochila vindo do botão direito ou arrastado
@@ -108,7 +110,7 @@ export async function chaos({ cli, S, system, bag, play, popup }) {
     // Com a máquina aberta, o que sai da mochila vem para cá.
     sink: () => open.mix || open.box ? { inside: () => inside('mix') || inside('box'), sell() { const p = bag.held?.from; bag.release(); if (p >= 12 && p < 76) grab(p); else system('Guarde o item na mochila primeiro.'); }, grab } : null,
     packet(d) {
-      if (d.k === 'goblin') { load().then(() => { close(false); show('menu'); }).catch(e => { console.error(e); system('A tela do Goblin não abriu.'); }); return true; } if (d.k === 'goblinbye') { close(); return true; }
+      if (d.k === 'goblin') { load().then(() => { close(false); cards = !!d.card; if (!cards) return show('menu'); show('box'); bag.toggle(true); held = []; fill(); }).catch(e => { console.error(e); system('A tela do Goblin não abriu.'); }); return true; } if (d.k === 'goblinbye') { close(); return true; }
       if (d.k === 'quote') { if (!open.mix || d.at !== main) return true; quote = d; if (d.why) { system(d.why); return clear(), true; } else { turn(); charm = d.charm; amulet = d.guard; dose = d.count ?? (d.choices ? [d.pick] : null); } draw(); return true; } if (d.k === 'boxed') { if (open.box) { boxed = d; note(); } return true; }
       if (d.k === 'mixed') { play(d.good ? 'eMix' : 'eBreak'); system(d.text); busy = false; if (open.mix) { const o = bag.bag[d.at], keep = o && (mix === 'nivel' ? o.lv >= 9 && o.lv < 15 : mix === 'nucleoNivel' || mix === 'artNivel' || mix === 'brinco' || mix?.startsWith('fase') ? o.lv < 15 : mix === 'artGrau') ? d.at : -1; clear(); if (keep >= 0) { main = keep; lend(); consult(); } } else fill(); return true; } return false;
     },

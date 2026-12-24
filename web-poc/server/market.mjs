@@ -2,6 +2,7 @@
 // Cada personagem tem até 20 ofertas de até 5 itens. O que é posto à venda sai da mochila; o que se compra, recebe ou retira vai ao baú de Gremory.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
 import { isBag } from '../web/rules.js';
+import { M, tally } from './season.mjs';
 export const OFFERS = 20, PER_OFFER = 5, TITLE = 44, CASE_STORE = 150, CASE = 50; // MAX_PSTORE_*: 20, 5 e 45 com o zero final; Gremory: 50 por aba e 150 da loja
 const id = (g, i) => g * 512 + i, BLESS = id(14, 13), SOUL = id(14, 14), BOUGHT = 0, PAID = 1, BACK = 2, MAX_JEWELS = 9999, KIND = { store: CASE_STORE, char: CASE };
 
@@ -51,7 +52,7 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
     if (face(f).sign !== d.sign) { tell(p, 'A oferta mudou. Confira de novo.'); return view(p, o.name); } if (p.char.zen < f.zen) return tell(p, 'Zen insuficiente.'); if (count(p.char, BLESS) < f.bless) return tell(p, 'Joias da Bênção insuficientes.'); if (count(p.char, SOUL) < f.soul) return tell(p, 'Joias da Alma insuficientes.'); if (room(p.char, 'store') < f.items.length) return tell(p, 'Seu baú de Gremory está cheio.');
     const pay = [tax(f.zen, 0), tax(f.bless, 1), tax(f.soul, 2)], piles = (i, n) => { const s = stackOf(i), l = []; for (; n > 0; n -= s) l.push({ id: i, lv: 0, skill: 0, luck: 0, opt: 0, dur: s > 1 ? Math.min(n, s) : 0 }); return l; }, jewels = [...piles(BLESS, pay[1]), ...piles(SOUL, pay[2])]; if (room(o.char, 'store') < jewels.length + (pay[0] ? 1 : 0)) return tell(p, 'Quem vende não tem espaço para receber.');
     p.char.zen -= f.zen; spend(p.char, BLESS, f.bless); spend(p.char, SOUL, f.soul); delete S.offers[d.i]; for (const it of f.items) put(p.char, 'store', BOUGHT, life.get(BOUGHT), { it }); if (pay[0]) put(o.char, 'store', PAID, life.get(PAID), { zen: pay[0] }); for (const it of jewels) put(o.char, 'store', PAID, life.get(PAID), { it }); save(); purse(p);
-    tell(p, 'Compra feita. O item está no seu baú de Gremory.'); tell(o, `${p.name} comprou da sua loja. O pagamento está no baú de Gremory.`); send(o, { k: 'sold' }); show(p); show(o); if (!Object.keys(S.offers).length) shut(o); else own(o); view(p, o.name);
+    tell(p, 'Compra feita. O item está no seu baú de Gremory.'); tally(p, M.shop, f.items.length); tell(o, `${p.name} comprou da sua loja. O pagamento está no baú de Gremory.`); send(o, { k: 'sold' }); show(p); show(o); if (!Object.keys(S.offers).length) shut(o); else own(o); view(p, o.name);
   }
   return {
     own, open, shut, show, prize, tax, faces, hold, title: p => p.stall?.title ?? '',
