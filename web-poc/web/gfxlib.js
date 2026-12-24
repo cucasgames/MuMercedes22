@@ -40,7 +40,7 @@ export function library(S) {
     play() { S.go(C(this), 'play'); }, stop() { S.go(C(this), 'stop'); }, gotoAndPlay(f) { S.go(C(this), 'play', f); }, gotoAndStop(f) { S.go(C(this), 'stop', f); }, nextFrame() { S.go(C(this), 'next'); }, prevFrame() { S.go(C(this), 'prev'); },
     createEmptyMovieClip(name, d) { return S.blank(C(this), String(name), depth(C(this), d)).o; }, getNextHighestDepth() { return next(C(this)); }, getInstanceAtDepth(d) { return C(this).kids.get(d)?.o; },
     attachMovie(id, name, d, init) {
-      const n = C(this), mv = [C(vm.clip)?.mv, n.mv].find(m => m?.exports.has(String(id))); if (!mv) { fail('não existe: ' + id, 'attachMovie'); return undefined; }
+      const n = C(this), all = [C(vm.clip)?.mv, n.mv]; let mv = all.find(m => m?.exports.has(String(id))); if (!mv) for (const m of all) { const k = m && [...m.exports.keys()].find(k => k.toLowerCase() === String(id).toLowerCase()); if (k) { mv = m; id = k; break; } } /* o Flash não diferencia maiúsculas nesses nomes */ if (!mv) { fail('não existe: ' + id, 'attachMovie'); return undefined; }
       const outer = S.ctors; S.ctors = null; try { return S.spawn(mv, mv.exports.get(String(id)), n, depth(n, d), String(name), null, init)?.o; } finally { S.ctors = outer; }
     },
     duplicateMovieClip(name, d, init) { const n = C(this), c = n.char.id === undefined ? null : S.spawn(n.mv, n.char.id, n.parent, d, String(name), null, init); if (c) { c.place(n.m); c.cx = n.cx; } return c?.o; },

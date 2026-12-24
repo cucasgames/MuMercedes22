@@ -21,7 +21,7 @@ export function loadPvp(dataDir, h) {
   function refuse(p, t) {
     if (p === t || t.dead || t.travel || p.zone !== t.zone) return 'Alvo inválido.'; if (p.duel || t.duel) return p.duel && p.duel === t.duel ? p.duel.state === 'fight' ? '' : 'Espere a rodada começar.' : 'Quem está em duelo só enfrenta o próprio adversário.';
     const room = p.zone.event; if (room) return room.fight ? room.fight(p, t) : h.castle(p) ? room.phase === 'play' ? '' : 'Espere o evento começar.' : 'Neste evento não se ataca outro jogador.';
-    if (maps.get(p.zone.n)?.safe) return 'Neste mapa não se ataca outro jogador.'; if (p.char.level < minimum || t.char.level < minimum) return `Só se luta com outro jogador a partir do nível ${minimum}.`; const f = h.foes?.(p, t) ?? 0; if (f < 0) return 'Vocês são do mesmo Gens.'; if (!f && h.ally(p, t)) return 'Vocês são da mesma guilda.'; if (guarded(p) || guarded(t)) return 'Não se ataca na área segura.'; return '';
+    const bar = h.arena?.(p, t) ?? null; if (bar !== null) return bar; if (maps.get(p.zone.n)?.safe) return 'Neste mapa não se ataca outro jogador.'; if (p.char.level < minimum || t.char.level < minimum) return `Só se luta com outro jogador a partir do nível ${minimum}.`; const f = h.foes?.(p, t) ?? 0; if (f < 0) return 'Vocês são do mesmo Gens.'; if (!f && h.ally(p, t)) return 'Vocês são da mesma guilda.'; if (guarded(p) || guarded(t)) return 'Não se ataca na área segura.'; return '';
   }
   // Um golpe: acerto pela taxa de PvP e pelo nível, dano pela defesa e o resto repartido entre SD e vida.
   function strike(p, t, a, b, spell) {
@@ -34,6 +34,7 @@ export function loadPvp(dataDir, h) {
 
   // ---- legítima defesa: quem apanha pode revidar por um minuto sem virar PK.
   function defend(p, t) { // p atacou t
+    t.struck = Date.now();
     if (pk(t).level > 4 || p.duel || p.zone.event || h.foes?.(p, t) > 0) return; if (p.guard?.has(t.id) && p.guard.get(t.id) > Date.now()) return;
     t.guard ??= new Map(); const fresh = !(t.guard.get(p.id) > Date.now()); if (fresh && t.guard.size >= 7) return; t.guard.set(p.id, Date.now() + DEFENSE); if (fresh) for (const o of [p, t]) h.tell(o, `Legítima defesa: ${p.name} atacou ${t.name}!`);
   }

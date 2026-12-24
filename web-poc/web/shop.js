@@ -3,7 +3,7 @@ import { call, get, lift, path } from './avm1.js';
 import { describe } from './inventory.js';
 const COLS = 8, ROWS = 15, SIZE = COLS * ROWS, VACANT = 1, HELD = 3, ALIGN_RIGHT = 11, ID = 'g_mcNpcShop';
 
-export async function shop({ cli, S, system, bag, popup }) {
+export async function shop({ cli, S, system, bag, popup, rebuy }) {
   const win = S.blank(S.root, 'loja', 999), born = {}; born.wait = new Promise(r => { born.go = r; });
   let loading = false, frame = null, home = null, goods = null, data = null, tab = 0, size = '', cell = null, lit = null; const icons = new Map();
   const send = (f, ...a) => call(get(frame.o, f), frame.o, ...a.map(lift)), ask = (...b) => cli.withBytes(new Uint8Array(b), (p, n) => cli.m._poc_send(p, n));
@@ -32,7 +32,7 @@ export async function shop({ cli, S, system, bag, popup }) {
     external(name, ...a) {
       if (name === 'UIInit' && a[0] === ID) { born.go(); return true; } if (name === 'requestSlotInfo' && loading) { cell ??= { x: a[0], y: a[1], k: a[2] }; return true; } if (!data) return false;
       if (name === 'onClickBtnTab') { if (a[0] >= 1 && a[0] <= data.tabs.length && a[0] - 1 !== tab) { tab = a[0] - 1; fill(); } return true; }
-      if (name === 'onClickbtnRebuy') { system('Recompra: ainda não existe na versão web.'); return true; } if (/^onClickbtnRepair/.test(name) && a[0] === ID) { if (name === 'onClickbtnRepair') bag.mend(); else all(); return true; }
+      if (name === 'onClickbtnRebuy') { rebuy(); return true; } if (/^onClickbtnRepair/.test(name) && a[0] === ID) { if (name === 'onClickbtnRepair') bag.mend(); else all(); return true; }
       if (!inside()) return false; if (name === 'CloseWindow') { close(); return true; } const m = /^requestItemSlot(\w+)$/.exec(name); if (!m) return false; slot[m[1]]?.(a[0]); return true;
     },
     // Resposta do servidor: a loja de um NPC, ou null quando o personagem se afastou.

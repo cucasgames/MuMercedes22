@@ -21,15 +21,16 @@ export function loadHelper(dataDir, h) {
   const state = (p, more = {}) => h.send(p, { k: 'bot', on: !!p.bot, min: p.bot?.min ?? 0, max: rules.max, stage: stage(Math.max(1, p.bot?.min ?? 1)) + 1, cost: price(p.char, Math.max(1, p.bot?.min ?? 1)), ...more });
   const show = p => h.send(p, { k: 'botset', ...set(p.char), need: rules.min });
 
-  function refuse(p) {
+  // anywhere: o Helper Plus também começa na cidade.
+  function refuse(p, anywhere) {
     const c = p.char, s = set(c); if (!rules.on) return 'O MU Helper está desligado.'; if (total(c) < rules.min) return `O MU Helper funciona a partir do nível ${rules.min}.`; if (p.dead) return 'Você está fora de combate.'; if (p.duel || !maps.get(p.zone.n)) return 'O MU Helper não funciona aqui.';
-    if (p.zone.world.attr(p.x, p.y) & 1) return 'O MU Helper só funciona fora da área segura.'; if (p.trade || p.vault || p.stall || p.shop) return 'Feche a troca, o baú ou a loja primeiro.'; if (!known(p, s.skills[0]) && !s.main[M.punch] && c.cls !== 2) return 'Escolha uma magia ou marque o golpe comum.'; return '';
+    if (!anywhere && p.zone.world.attr(p.x, p.y) & 1) return 'O MU Helper só funciona fora da área segura.'; if (p.trade || p.vault || p.stall || p.shop) return 'Feche a troca, o baú ou a loja primeiro.'; if (!known(p, s.skills[0]) && !s.main[M.punch] && c.cls !== 2) return 'Escolha uma magia ou marque o golpe comum.'; return '';
   }
-  function start(p) { if (p.bot) return; const why = refuse(p); if (why) { h.tell(p, why); return state(p); } const now = Date.now(); p.bot = { x: p.x, y: p.y, min: 0, paid: now, next: 0, acted: now, turn: 0, cast: [now, now, now], buffed: 0, healed: 0, second: 0, skip: new Map(), rolls: new Map(), aim: null }; h.tell(p, 'MU Helper ligado. Um pouco de zen é gasto a cada 5 minutos.'); state(p); }
-  function stop(p, why = 'MU Helper desligado.') { if (!p.bot) return; p.bot = null; p.prey = p.spell = null; if (p.goal?.loot) p.goal = null; h.tell(p, why); state(p); }
+  function start(p) { if (p.bot) return; const why = refuse(p); if (why) { h.tell(p, why); return state(p); } const now = Date.now(); p.bot = { x: p.x, y: p.y, min: 0, paid: now, next: 0, acted: now, turn: 0, cast: [now, now, now], buffed: 0, healed: 0, second: 0, skip: new Map(), rolls: new Map(), aim: null }; h.began?.(p); h.tell(p, 'MU Helper ligado. Um pouco de zen é gasto a cada 5 minutos.'); state(p); }
+  function stop(p, why = 'MU Helper desligado.') { if (!p.bot) return; h.ended?.(p); p.bot = null; p.prey = p.spell = null; if (p.goal?.loot) p.goal = null; h.tell(p, why); state(p); }
   // Um minuto de uso: gObjMuBotPayForUse. Sem zen para pagar, para: o aviso do cliente (texto 3587) diz que o zen não basta.
   function pay(p, now) {
-    const b = p.bot; if (now - b.paid < MINUTE) return; b.paid = now; b.min = Math.min(rules.max, b.min + 1); if (b.min % rules.every === 0) { const v = price(p.char, b.min), short = p.char.zen < v; p.char.zen = Math.max(0, p.char.zen - v); h.save(); h.purse(p); if (short) return stop(p, 'O zen não basta para manter o MU Helper.'); h.tell(p, `O MU Helper gastou ${v.toLocaleString('pt-BR')} de zen.`); }
+    const b = p.bot; if (p.offline || now - b.paid < MINUTE) return; /* o treino offline tem o próprio preço */ b.paid = now; b.min = Math.min(rules.max, b.min + 1); if (b.min % rules.every === 0) { const v = price(p.char, b.min), short = p.char.zen < v; p.char.zen = Math.max(0, p.char.zen - v); h.save(); h.purse(p); if (short) return stop(p, 'O zen não basta para manter o MU Helper.'); h.tell(p, `O MU Helper gastou ${v.toLocaleString('pt-BR')} de zen.`); }
     if (b.min >= rules.max) return stop(p, `O MU Helper parou: passou de ${Math.trunc(rules.max / 60)} horas de uso.`); state(p);
   }
 
@@ -95,7 +96,7 @@ export function loadHelper(dataDir, h) {
     const g = choose(p, s, b, now, list); if (!g) { const d = known(p, s.skills[0]); if (d && !h.affords(p, d)) drinkMana(p, s); return false; } b.acted = now; b.close = !!s.main[M.approach]; /* chega a uma casa antes de lançar */ b.aim = { m: g.m, at: now }; if (g.d) { b.cast[g.i] = now; h.want(p, known(p, s.skills[g.i])?.id === g.d.id ? s.skills[g.i] : g.d.id, g.m.id, g.m.x, g.m.y); if (['self', 'spot'].includes(g.d.shape.kind)) b.aim = null; } else h.hit(p, g.m); return true;
   }
   function tick(p, now) {
-    const b = p.bot; if (!b || now < b.next) return; b.next = now + BEAT; const s = set(p.char); if (p.dead || p.travel || p.duel || p.zone.world.attr(p.x, p.y) & 1 && !b.walk) return stop(p); pay(p, now); if (!p.bot) return; if (p.trade || p.vault || p.stall || p.shop || h.held(p)) return;
+    const b = p.bot; if (!b || now < b.next) return; b.next = now + (p.offline?.hit ?? BEAT); const s = set(p.char); if (p.dead || p.travel || p.duel || p.zone.world.attr(p.x, p.y) & 1 && !b.walk) return stop(p); pay(p, now); if (!p.bot) return; if (p.trade || p.vault || p.stall || p.shop || h.held(p)) return;
     if (b.walk) { if (p.path.length || p.timer) return; b.walk = false; Object.assign(b, { x: p.x, y: p.y, acted: now }); } if (now - b.second >= 1000) { b.second = now; care(p, s); if (b.skip.size > 200) { b.skip.clear(); b.rolls.clear(); } }
     if (mend(p, s, b, now) || aid(p, s, b, now)) { b.acted = now; return; } if (p.goal) return; if (!p.prey && gather(p, s, b, now)) return; if (fight(p, s, b, now)) return;
     if (s.main[M.back] && !p.path.length && !p.timer && (p.x !== b.x || p.y !== b.y) && now - b.acted > Math.max(1, s.main[M.wait]) * 1000) { b.acted = now; h.march(p, b.x, b.y); }

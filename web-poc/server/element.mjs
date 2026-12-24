@@ -88,6 +88,7 @@ export function loadElement(dataDir, { items, combat, roll = n => Math.floor(Mat
     if (a.person) { for (const n of [27, 43, 69]) if (A.on.has(n)) dmg += int(blow * .01); const r = A.R[0]; if (r[3].v > 0 && r[3].n === (b.person ? 1 : 2)) dmg += int(dmg * r[3].v / 100); if (r[4].v > 0) dmg += int(dmg * r[4].v / 100); if (a.on?.(178 + a.el)) dmg += int(dmg * 5 / 100); if (a.on?.(245)) dmg = int(dmg * 1.5); }
     let d = b.person ? (pvp ? B.defP : B.def) : b.m.def; if (b.person) for (const n of [26, 42, 68]) if (B.on.has(n)) d += int(B.armor * .05); let relation = b.el ? (pvp ? PVP : PVM)[a.el - 1][b.el - 1] : pvp ? PVP[a.el - 1][5] : b.person ? MVP[a.el - 1] : PVM[a.el - 1][5];
     if (a.person) { if (A.it) { if (b.el === beats[a.el]) dmg += def(A.it.id).edmg + 3 * A.it.lv; dmg += reinforced(A.it, b.el, false); for (const k of [0, 2]) if (A.R[k][1].n && A.R[k][1].n === b.el) dmg += A.R[k][1].v; } dmg = int(dmg + card(a.c, CARD.power) + (b.el ? card(a.c, CARD.to + b.el - 1) : 0)); if (pvp) relation *= 2; }
+    if (a.person) dmg += int(dmg * (combat.tree.sum(a.c)?.huElem ?? 0) / 100); // pontos de caça
     let all = int(dmg * relation / 100); if (a.person && A.on.has(29)) all += 30;
     if (b.person) { if (B.it) { if (a.el === beats[b.el]) d += shieldOf(B.it); d += reinforced(B.it, a.el, true); for (const k of [1, 3]) if (B.R[k][1].n === a.el) d += B.R[k][1].v; } d = int(d + card(b.c, CARD.guard) + card(b.c, CARD.from + a.el - 1)); }
     let wall = int(d * (b.el ? GUARD[b.el - 1][a.el - 1] : pvp ? BARE.pvp : b.person ? BARE.mvp : BARE.pvm) / 100); if (b.person && B.on.has(30)) wall += 30;
@@ -226,7 +227,7 @@ export function loadSoul(element, h) {
   // Tira a vida sem passar pelas contas do golpe comum. show: tipo e valor que a página mostra.
   function take(a, t, dmg, kind) {
     if (!t.ws) return h.wound(a, t, { kind: 64 | kind, dmg, cost: 0 }, 0, Date.now(), null, true);
-    if (a.ws) { const sd = int(90 * dmg / 100); t.sd = Math.max(0, t.sd - sd); t.hp = Math.max(0, t.hp - (dmg - sd)); } else t.hp = Math.max(0, t.hp - dmg); // sem SD a vida só perde a parte dela: ElementalDmgAffectSDOnly
+    if (h.shielded?.(t, a)) return; if (!a.ws) h.felt?.(t, a, dmg); if (a.ws) { const sd = int(90 * dmg / 100); t.sd = Math.max(0, t.sd - sd); t.hp = Math.max(0, t.hp - (dmg - sd)); } else t.hp = Math.max(0, t.hp - dmg); // sem SD a vida só perde a parte dela: ElementalDmgAffectSDOnly
     h.strike(a, t, { kind: 64 | kind, dmg }, h.percent(t.hp, buffs.top(t)), 0); h.vital(t); if (t.hp <= 0) h.perish(t, a);
   }
   // Os males do terceiro posto de Radiance. As chances e os prazos são os do Skills/Common.lua.

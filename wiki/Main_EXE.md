@@ -799,6 +799,17 @@ Mapeamento web: `web-poc/web/inventory.js`, `web-poc/web/storage.js` e `web-poc/
 - `ProtocolCore`: tabela de saltos em `0x0105BD9C` (salto em `0x010550C3`). Recebimento da mineração: `0x0102B8B0`; gerente: `0x00A809CF`; resultado no fim do gesto: `0x00A811B4`.
 - Textos: 3745 a 3748, 3764, 3814 a 3825, 4017 a 4019 e 4140.
 
+### Telas de caça (`HuntRecord`, `AutomaticMacro`, `RebuyList`)
+
+Observado nos arquivos GFx do cliente, ao executá-los na versão web:
+
+- `HuntRecord`: o clipe raiz se chama `scene` e a tela se procura em `_root.scene`. Ela avisa que nasceu chamando `HuntRecord` no próprio construtor, e não `UIInit`. É preciso chamar `noTest()`; sem isso aparece a bancada de teste do estúdio (`_TestController`).
+- `HuntRecord.close()` esconde `_root` inteiro, e avisa antes com `closeWindow` (inicial minúscula).
+- `setMiniInfo` recebe os totais da sessão: a tela divide pelo tempo.
+- `AutomaticMacro`: o clipe não tem nome de instância; a classe registrada é `g_mcAutomaticMacro`. `SetVisible` chama `CancelAutoStart` quando a espera está ligada.
+- `RebuyList` pede a peça `MUGremoryItemRenderer_004`, exportada como `MuGremoryItemRenderer_004`: nomes de peça não diferenciam maiúsculas.
+- `NpcShop.SetVisibleRepair(true)` esconde `mcRetract`, onde fica `btnRebuy`: a recompra só aparece em loja que não conserta.
+
 ### Season Pass (`SeasonPass`, base Part 1-1)
 
 - O nome da tela é carregado em `0x0081401F` (texto em `0x01D5A748`). A classe começa em `0x0097A4AF`.

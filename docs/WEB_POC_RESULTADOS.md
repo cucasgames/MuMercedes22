@@ -1297,3 +1297,72 @@ Testes: `tests/season.test.mjs`, `tests/cash.test.mjs` e `node tests/season.mjs`
 - **Pergunta para entrar na sala:** o passe usava uma mensagem com o mesmo nome (`pass`) e a escondia. A do passe passou a ser `passview`. Este defeito não chegou a ser enviado.
 
 Nesta conferência foram rodados 33 testes de página. Dois testes estavam errados, e não o jogo: o do dia a dia deixava uma pergunta aberta por cima do baú, e o dos Gens pedia aliança entre pessoas de lados opostos.
+
+## 48. Registro de caça (Hunting Record)
+
+Fontes: `HuntingRecord.cpp`, `HuntingRecord.xml`, `huntingrecord.txt` do `Lang.mpr` e a tela `HuntRecord.ozg`.
+
+- Só anota com o MU Helper ligado: uma linha por dia e por mapa da lista do servidor, até 200 linhas. Guarda tempo, nível, dano, dano elemental, cura, monstros e experiência (base, bônus e total).
+- A tela é a original: tabela, gráfico, total ou por segundo, e a janela pequena com o que rende por segundo.
+- "Deixar à vista" libera o registro para outra pessoa. Para ver o de alguém: `/registro Nome` no chat (**NOSSO**; no cliente é uma opção sobre a pessoa, que a tela de comandos não tem).
+- Abre pelo botão do MU Helper ou pela tecla End, a do cliente.
+
+## 49. Pontos de caça (Hunt Point)
+
+Fontes: `HuntPointSystem.cpp` e `Plugins/HuntPointSystem.xml`.
+
+- Dez abates valem um ponto nos mapas de caça, do nível 400 em diante. Pontos inativos voltam em dobro. A semana com menos de 5.000 abates deixa 5% dos pontos inativos.
+- Os 15 bônus usam a fórmula do servidor. Cada mapa de caça sorteia um bônus para crescer, e ele toma décimos dos outros.
+- Batalha: `/huntbattle [nome]` leva à arena; `/hunt` mostra os pontos. Num mapa de caça, atacar quem também pode lutar leva os dois à arena.
+
+**Do jeito do servidor original, e estranho:**
+- O limite diário é 5.000 sem VIP, 10.000 no Bronze, 15.000 no Silver e **1.000 no Gold e no Platinum**. Parece erro de digitação de `MaxDayMonsterPerVip`, mas foi mantido.
+- `/huntquest` pede resets, e o servidor não tem reset: a missão é inalcançável.
+- Os bônus "Dano" e "Redução de dano" multiplicam um valor que é sempre zero. A janela avisa.
+
+**NOSSO:** a janela dos pontos (no cliente é só uma dica) e a tecla H.
+
+## 50. Banco de itens
+
+Fontes: `ItemBankMng.cpp`, `Plugins/ItemBank.xml` e a janela em script do cliente, com a figura `cut-off-item-bank.ozt`.
+
+- Seis bancos por personagem, com 10 a 60 casas, as moedas e as comissões do servidor. Não abre durante troca, baú, loja, duelo ou mineração.
+- Saque: ou cabe tudo na mochila, ou nada sai.
+
+**NOSSO:** a tecla J e a entrada no menu Inventário. No original a janela abre pela janela de comandos, que não existe aqui.
+
+## 51. Recompra no NPC
+
+Fontes: `Shop.cpp` e `[CancelItemSale]` do `Common.ini`. Tela original `RebuyList`.
+
+- Guarda os 5 últimos itens de valor vendidos, por 24 horas: nível 7 ou mais, excelente, de conjunto, pentagrama +2 ou marcado como caro na lista de itens.
+- Preço: o da venda mais 110%, até 2 bilhões. Com a lista aberta não se vende.
+- O botão só existe nas lojas que não consertam: é assim na tela original.
+
+**ESTIMADO:** a linha muda de cor abaixo de uma hora.
+
+## 52. Treino offline
+
+Fontes: `OfflineLevelling.cpp` e `Plugins/OffLevelling.xml`.
+
+- `/offlevel` fecha a página e deixa o personagem caçando com as opções do MU Helper. Custa 100 de zen na entrada e a cada hora. Dura até 24 horas, ou 48 com VIP.
+- Quem está em treino não leva dano, volta ao começo se passar de 12 casas e sai se faltar zen. Entrar de novo na conta recolhe o personagem.
+- Recusas do servidor: mapas proibidos, área segura, defesa há menos de um minuto, janela aberta e magia básica ausente ou não aceita.
+
+**Limite:** o treino vive na memória do servidor. Se o servidor reinicia, quem estava em treino sai do jogo, com o progresso salvo.
+
+## 53. Helper Plus
+
+Fontes: `MuHelperPlus.cpp`, `HuntAreas` do `MuHelper.xml` e a tela `AutomaticMacro.ozg`.
+
+- 33 lugares e 350 campos. Reserva um campo livre, viaja, anda até a entrada e o ponto de caça e liga o MU Helper. Os 350 campos têm caminho, conferido um a um.
+- Depois de uma morte volta ao campo; no limite de mortes, vai para a área segura. Só quem lidera o grupo pode usar.
+- Quem está no grupo com o MU Helper ligado é chamado, por 50.000 de zen se estiver em outro mapa.
+
+**NOSSO:** como os companheiros andam da entrada até o ponto de caça. "Esperar grupo" espera quem entrar pelo grupo comum; não há a fila automática do original.
+
+**Ainda não conferido:** o convite digitado na tela. O grupo foi testado só no servidor, com duas pessoas.
+
+Testes das seções 48 a 53: `tests/hunt.test.mjs` e `node tests/hunt.mjs` (aceita o nome da parte; fotos `registro-*`, `pontos-de-caca`, `banco-*`, `recompra` e `helper-plus`).
+
+**Corrigido no motor:** `attachMovie` não diferencia mais maiúsculas nos nomes das peças, como o Flash. Sem isso as linhas da recompra não apareciam.
