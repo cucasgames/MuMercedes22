@@ -709,3 +709,11 @@ Medidas (x, y, largura x altura): zonas (95,0) 76x23; categorias (13,31) 73x27, 
 | `0x01038B51` | uso do texto 5029 ("You can enter the boss monster Nix's Haven...") |
 
 Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.
+
+### Obeliscos do Acheron e corpos do Crywolf (extração por emulação, `web-poc/tools/monstros.cjs`)
+
+- `0x00B0AB53`: cria os obeliscos nos mapas 92 e 96. 598/627 → modelo `0x88E` (`Monster230.bmd`, fogo); 599/628 → `0x88F` (`Monster231`, água); 600/629 → `0x890` (`Monster232`, terra); 601/630 → `0x891` (`Monster233`, vento); 602/631 → `0x892` (`Monster234`, trevas).
+- `0x00B07EFF` (chama `0x00B0D4EC`) pergunta se o mapa é da classe, numa lista montada ao abrir o programa (`this+8`); na emulação ela está vazia e é preciso responder por fora.
+- `0x00B0898A`: usa o modelo `0x59B` (`Monster/ObeliskSmall.bmd`), o pilar pequeno das auras da Arca, como efeito.
+- `0x00B4A99C`, mapa 96: 637 a 641 → `Monster243` a `Monster247`.
+- Mapa 34: 340 → `Monster93`, 344 → `Monster92`, 345 → `Monster94`, 348 → `Monster100`, 349 → `Monster90`.

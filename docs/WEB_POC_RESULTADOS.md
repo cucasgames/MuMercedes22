@@ -1023,3 +1023,20 @@ Arquivos: `server/bosses.mjs` (Lord of Ferea, Nix, God of Darkness), `server/tog
 Os corpos de 15 chefes e ajudantes foram extraídos do cliente (`tools/monstros.cjs novos`); sem ação própria nas magias, por falta do dado: 791 a 794 e 924.
 
 Testes: `node tests/bosses.test.mjs [ferea|nix|trevas|grupo|evo]` e `node tests/bosses.mjs` (tela). Atalhos: `/evento ferea|nix|trevas` e `/evento chefes <segundos>`.
+
+## 39. Crywolf, Acheron Guardian e Arca Battle
+
+### Crywolf (mapa 34)
+
+Arquivos: `server/crywolf.mjs` (o evento), `server/tactics.mjs` (tropas com tática) e `web/crywolf.js` (telas `CrywolfTimer`, `CrywolfExplain` e `CrywolfResult`). Fontes: `Crywolf.cpp`, `CrywolfAltar.cpp`, `CrywolfStatue.cpp`, `TMonsterAI*.cpp`, `Events/CryWolf.xml` e `Monsters/AI/*.xml`.
+
+- **Quando:** toda segunda, às 9h30. Aviso de 10 min, preparo de 5 min, contratos por 2 min 30 s, batalha de 15 min e resultado.
+- **Mapa:** na guerra e na ocupação o chão muda (`34_Crywolf_War.att` e `_Occupied.att`), a área segura acaba e os moradores somem.
+- **Altares:** só elfas de nível 260 (`MIN_ELF_LEVEL_ALTAR`; o texto do cliente diz 350, vale o servidor), em cima do altar, sem montaria. O contrato vale depois de 5 s; cada altar aceita dois. Quem guarda não ataca. Sem altar guardado, a batalha está perdida.
+- **Tropas:** 12 grupos com líder, autômatos e rotas do servidor. O Dark Elf cura e chama de volta os mortos; os Tankers não voltam. Balgass chega aos 400 s, com o elemento da semana.
+- **Prêmios:** pontos, classe de D a S com até 1,8 milhão de experiência (10% na derrota) e uma Bless para cada elfa no altar e para os cinco melhores, só na vitória.
+- **Depois:** com vitória, os monstros do mundo nascem com 90% da vida; com derrota, os moradores de Crywolf somem até a próxima batalha. Fica em `dados/crywolf.json`. Como no original, o estado inicial é o de vitória. O corte de vida não vale nas instâncias nem para o Evolution Monster.
+
+**NOSSO / ESTIMADO:** o lugar do relógio na tela; as mensagens em português; a marca do ataque em área do Tanker. O brilho do altar contratado não muda, só a luz do relógio. `PlusChaosRate` só é mostrado no original: nenhuma mistura o usa.
+
+Testes: `node tests/crywolf.test.mjs` e `node tests/crywolf.mjs` (`results/crywolf-*.png`). Atalhos: `/evento crywolf`, `/evento crywolf seguinte`, `/evento balgass`.

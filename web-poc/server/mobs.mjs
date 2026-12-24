@@ -14,10 +14,10 @@ const SLOW = [[817, 820], [855, 858], [884, 887], [901, 904], [933, 936], [951, 
 const NPCS = new Set([367, 371, 379, 385, 415, 416, 417, 464, 465, 478, 479, 492, 522, 540, 603, 604, 643, 651, 695, 748, 873, 874, 891]); for (const [a, b] of [[204, 259], [368, 370], [375, 377], [380, 384], [406, 408], [450, 453], [467, 475], [541, 547], [566, 568], [577, 584], [658, 668], [682, 688], [719, 725], [764, 766], [939, 941]]) for (let n = a; n <= b; n++) NPCS.add(n);
 export const isNpc = n => NPCS.has(n), isTrap = n => (n >= 100 && n <= 110) || n === 523;
 
-export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs que mudam de mapa, postos por fora
+export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) { // ease: a parte da vida com que os monstros nascem; away: NPCs que mudam de mapa, postos por fora
   const block = new RegExp(`<Map Number="${map}"[^>]*>([\\s\\S]*?)</Map>`).exec(read(dataDir, 'Monsters/MonsterSpawn.xml'));
   const info = new Map([...read(dataDir, 'Monsters/MonsterList.xml').matchAll(/<Monster [^>]*>/g)].map(m => { const a = attrs(m[0]); return [+a.Index, a]; }));
-  const fighter = a => ({ foe: true, level: +a.Level, max: +a.HP, hp: +a.HP, attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, extra: +a.ExtraDefense || 0, up: +a.DamageCorrection || 0, expLevel: +a.ExpLevel || 0 }, soul: { el: +a.PentagramMainAttrib || 0, pattern: +a.PentagramAttribPattern || 0, min: +a.PentagramDamageMin || 0, max: +a.PentagramDamageMax || 0, rate: +a.PentagramAttackRate || 0, block: +a.PentagramDefenseRate || 0, def: +a.PentagramDefense || 0, stern: a.PunishImmune === '1' }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
+  const soft = (hp, n) => Math.trunc(hp * ease(map, n)), fighter = a => ({ foe: true, level: +a.Level, base: +a.HP, max: soft(+a.HP, +a.Index), hp: soft(+a.HP, +a.Index), attack: { level: +a.Level, min: +a.DamageMin, max: +a.DamageMax, defense: +a.Defense, magic: +a.MagicDefense || 0, rate: +a.AttackRate, block: +a.BlockRate, absorb: +a.DamageAbsorption || 0, extra: +a.ExtraDefense || 0, up: +a.DamageCorrection || 0, expLevel: +a.ExpLevel || 0 }, soul: { el: +a.PentagramMainAttrib || 0, pattern: +a.PentagramAttribPattern || 0, min: +a.PentagramDamageMin || 0, max: +a.PentagramDamageMax || 0, rate: +a.PentagramAttackRate || 0, block: +a.PentagramDefenseRate || 0, def: +a.PentagramDefense || 0, stern: a.PunishImmune === '1' }, reach: +a.AttackRange, sees: +a.ViewRange, pace: +a.AttackSpeed, regen: +a.RegenTime * 1000 + 1000, prey: null, count: 0, hurt: new Map(), dead: false, gone: false, back: 0, rot: 0 });
   const list = [], taken = new Uint8Array(65536);
   // Elemento: o do lugar onde nasce vale mais que o do MonsterList; 6 sorteia um dos cinco.
   const element = (v, own) => (v ||= own) > 5 ? 1 + rand(5) : v;
@@ -51,12 +51,13 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
     const way = best && findPath(world, m.x, m.y, ...best, 500, open); m.next = now + 400; if (!way?.length || way.length > 14) return true; claim(m, ...best); m.path = way; m.next = now; return true;
   }
   // Quem é atingido vira para quem bateu (90% das vezes se o alcança; sempre que não há parede no caminho).
-  function provoke(m, p) { if (m.dead || m.still || !fair(p) || m.spare?.(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
+  function provoke(m, p) { if (m.mind || m.dead || m.still || !fair(p) || m.spare?.(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
   function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; taken[m.spot]--; m.rot = now + CORPSE; m.back = m.once ? Infinity : now + m.regen; }
   // Armadilha: gObjMonsterTrapAct. Direção 3 vigia a fila em X, 1 em Y, 8 a área em volta; sem alcance, só a própria casa.
   function spring(m, now, ground) { m.next = now + m.idle; for (const p of ground.players()) { if (!here(p)) continue; const dx = p.x - m.x, dy = p.y - m.y, r = m.reach; if (r > 0 ? m.dir === 3 ? dy === 0 && dx > 0 && dx <= r + 1 : m.dir === 1 ? dx === 0 && dy < 0 && -dy <= r + 1 : m.dir === 8 && Math.abs(dx) <= r && Math.abs(dy) <= r : dx === 0 && dy === 0) { m.next = now + m.pace; return ground.hit(m, p); } } }
   // Um pensamento por vez: metade das vezes descansa; senão sorteia até dez destinos perto, sem se afastar do nascimento.
   function think(m, now, ground) {
+    if (m.mind) return m.mind(now, ground);
     if (m.foe) {
       if (m.prey && chase(m, now, ground.hit)) return;
       if (!m.prey && !m.tame) { let best = null; for (const p of ground.players()) if (fair(p) && !m.spare?.(p) && far(m, p) < m.sees && (!best || far(m, p) < far(m, best))) best = p; if (best && rand(2) === 0) { m.prey = best; m.count = 30; m.next = now + 500; return; } }
@@ -72,11 +73,11 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
     }
   }
   // Manda andar até uma casa, no máximo quinze passos por vez.
-  function stroll(m, x, y) { if (m.dead || m.still) return false; const p = findPath(world, m.x, m.y, x, y, 1500, open)?.slice(0, 14); if (!p?.length) return false; claim(m, ...p.at(-1)); m.path = p; m.next = Math.min(m.next, Date.now()); return true; }
+  function stroll(m, x, y, n = 14) { if (m.dead || m.still) return false; const p = findPath(world, m.x, m.y, x, y, 1500, open)?.slice(0, n); if (!p?.length) return false; claim(m, ...p.at(-1)); m.path = p; m.next = Math.min(m.next, Date.now()); return true; }
   // Avança quem já pode agir. ground.step(m, x, y, ms) avisa cada passo, antes de mudar a posição; hit(m, p) é um golpe; hide e show, o corpo que some e o monstro que renasce.
   function tick(now, ground) {
     const { step } = ground; for (const m of [...list]) {
-      if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
+      if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; if (m.base) m.max = soft(m.base, m.type - 256); m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
       if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
       if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; } if (m.buffs?.[241]) { m.path = []; m.next = now + 500; continue; } // preso pela Radiance: bate, mas não anda
       const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed) * (m.slow > now ? 3 : 1); // devagar: um terço da velocidade
@@ -91,7 +92,7 @@ export function loadMobs(dataDir, world, map, away = new Set()) { // away: NPCs 
   // ---- monstros de evento, postos e tirados por fora
   const nameOf = n => info.get(n)?.Name ?? '', sheetOf = n => { const a = info.get(n); return a && !isTrap(n) ? { type: 256 + n, ...fighter(a), range: +a.MoveRange || 0, speed: speedOf(n, a) } : { type: 256 + n }; };
   // more: hp e attack próprios; back Infinity para não renascer; still para porta e estátua; turn, chamada antes de renascer.
-  const spawn = (n, x, y, dir, dist, more = {}) => { add(n, x, y, dir, dist); const m = list.at(-1); names[n] = nameOf(n); if (isNpc(n) && !people.includes(n)) people.push(n); if (m.trap) return Object.assign(m, more); if (!isNpc(n) && !m.foe) Object.assign(m, sheetOf(n)); Object.assign(m, more); if (more.hp) m.max = more.hp; return m; };
+  const spawn = (n, x, y, dir, dist, more = {}) => { add(n, x, y, dir, dist); const m = list.at(-1); names[n] = nameOf(n); if (isNpc(n) && !people.includes(n)) people.push(n); if (m.trap) return Object.assign(m, more); if (!isNpc(n) && !m.foe) Object.assign(m, sheetOf(n)); Object.assign(m, more); if (more.hp) { m.max = more.hp; m.base = 0; } return m; };
   const mold = (m, n) => { const { regen } = m; Object.assign(m, sheetOf(n), { regen }); names[n] = nameOf(n); }; // o mesmo corpo com outro tipo
   const move = (m, x, y) => { claim(m, x, y); Object.assign(m, { x, y, path: [] }); }, wipe = () => { const l = list.splice(0); taken.fill(0); return l; };
   return { list, people, join, leave, tick, stroll, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };

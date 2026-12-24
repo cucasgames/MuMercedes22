@@ -12,7 +12,7 @@ const bare = t => t >= 14099 && t < 14099 + 5 * 76 ? `Player/${['Helm', 'Armor',
 const home = f => (fs.existsSync(path.join(DATA, 'Player', f)) ? 'Player/' : 'Item/') + f; // os conjuntos mais novos ficam em Item
 const out = {};
 for (const [key, r] of Object.entries(raw).sort(([a], [b]) => /^286@30$/.test(b) - /^286@30$/.test(a) || a.split('@')[0] - b.split('@')[0] || a.split('@')[1] - b.split('@')[1])) { // o 286 só existe de verdade no castelo, com modelo próprio
-  const [n, map] = key.split('@').map(Number); if (out[n] || r.t === undefined || n === 364 || key === '106@38') continue; // 364, Maya: o cliente não traz o modelo 121; quem se vê é o cenário do mapa 39
+  const [n, map] = key.split('@').map(Number); if (out[n] || r.t === undefined || n === 364 || key === '106@38' || r.t === MONSTER && Object.entries(raw).some(([q, o]) => q.startsWith(n + '@') && o.t !== MONSTER)) continue; /* o corpo genérico só vale se nenhum mapa tem o próprio */ // 364, Maya: o cliente não traz o modelo 121; quem se vê é o cenário do mapa 39
   const k = { scale: r.scale }, item = t => items.get(t - ITEM), gear = [], light = v => v & 255 ? v & 255 : 0;
   const attach = [6, 7].flatMap(i => { const p = r.parts?.[i]; if (!p) return []; const d = item(p[0]); if (!d) return missing.add(`${key} item ${p[0]}`), []; gear[i - 6] = [d.id, d.kb, d.two]; return [{ file: real('Item/' + d.model), bone: p[2], id: d.id, lv: light(p[1]), glow: glow(d.id) }]; });
   if (r.wing) { const d = item(r.wing); attach.push({ file: real('Item/' + d.model), bone: 47, z: 15, keys: .25 * T, id: d.id, lv: 0, glow: glow(d.id) }); }
@@ -29,6 +29,7 @@ for (const [key, r] of Object.entries(raw).sort(([a], [b]) => /^286@30$/.test(b)
 // Dois casos que a execução não resolve: o corpo do 257 é montado fora da criação, e o 891 tem ritmo próprio. Fichas lidas à mão na etapa de Lorencia.
 out[257] = { scale: 1, skeleton: 'Player/player.bmd', idle: 32, walk: 32, parts: ['Helm', 'Armor', 'Pant', 'Glove', 'Boot'].map(p => real(`Player/${p}Male25.bmd`)), z: 70, attach: [{ file: real('Item/Wing04.bmd'), bone: 47, z: 15, keys: .25 * T }] }; out[891].idleKeys = .175 * T;
 out[106].maps = [39]; // a armadilha é um objeto do mapa: o cliente só traz o modelo dela no 39, e no 38 ninguém a vê
+out[603] = { scale: 1, skeleton: 'Monster/ObeliskSmall.bmd', idle: 0, walk: 0, parts: ['Monster/ObeliskSmall.bmd'] }; // o pilar pequeno das auras da Arca: o cliente o desenha como efeito (0x00B0898A)
 delete out[283].hide; // a estátua do castelo só some fora do cerco (0x00B1DAE2): o servidor avisa
 const round = (_, v) => typeof v === 'number' ? +v.toFixed(4) : v;
 fs.writeFileSync(path.join(ROOT, 'web/monstros.json'), '{\n' + Object.entries(out).map(([n, k]) => `"${n}":${JSON.stringify(k, round)}`).join(',\n') + '\n}\n');

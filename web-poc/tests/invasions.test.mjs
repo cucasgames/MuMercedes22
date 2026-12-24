@@ -17,7 +17,7 @@ assert.deepEqual([DRAGON, KING, WIZARD].map(t => hour(I.next(t, day))), [13, 8, 
 
 const h = await hero('Cavaleiro', 1, 200), z = h.p.zone; await go(h, 0, 135, 128); const live = (n, z) => z.mobs.list.filter(m => m.type === 256 + n && !m.dead);
 // Dragão Vermelho: 3 s depois do aviso, dois no mapa sorteado
-{ let map; for (let i = 0; i < 60 && map !== 0; i++) map = I.dragon(); await until(() => live(44, h.p.zone).length, 'dragões', 5000); const n = live(44, h.p.zone).length; assert.ok(h.json().some(j => /dragões/.test(j.text ?? ''))); const m = live(44, h.p.zone)[0]; assert.equal(m.max, 15000); slay(h, m); await wait(950); assert.ok(loot(h.p.zone).length, 'o dragão não deixou nada'); assert.equal(live(44, h.p.zone).length, n - 1); I.end(DRAGON); await until(() => !live(44, h.p.zone).length, 'fim dos dragões'); }
+{ let map; for (let i = 0; i < 60 && map !== 0; i++) map = I.dragon(); await until(() => live(44, h.p.zone).length, 'dragões', 5000); const n = live(44, h.p.zone).length; assert.ok(h.json().some(j => /dragões/.test(j.text ?? ''))); const m = live(44, h.p.zone)[0]; assert.equal(m.max, 13500); slay(h, m); await wait(950); assert.ok(loot(h.p.zone).length, 'o dragão não deixou nada'); assert.equal(live(44, h.p.zone).length, n - 1); I.end(DRAGON); await until(() => !live(44, h.p.zone).length, 'fim dos dragões'); }
 // Rei Esqueleto
 I.king(); assert.deepEqual(I.plan().filter(q => q.type === KING).map(q => q.n), [53, 54, 54, 55, 56, 56]); await go(h, 2, 210, 40); await until(() => live(53, h.p.zone).length === 1 && live(54, h.p.zone).length === 2, 'Titã em Devias'); { const [b] = live(53, h.p.zone); for (const f of live(54, h.p.zone)) assert.ok(Math.abs(f.x0 - b.x0) <= 4 && Math.abs(f.y0 - b.y0) <= 4); }
 // Mago Branco
