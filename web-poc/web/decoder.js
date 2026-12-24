@@ -1,6 +1,8 @@
 // Worker: busca, guarda em Cache Storage e decodifica fora da linha principal.
 const cache = 'mu-poc-v1';
 async function load(url) {
+  // Fora do localhost e sem HTTPS (rede da casa) o navegador não oferece o Cache Storage: vale o cache comum dele.
+  if (!self.caches) { const r = await fetch(url, { cache: 'force-cache' }); if (!r.ok) throw new Error(`${r.status} ${url}`); return { bytes: await r.arrayBuffer(), hit: false }; }
   const c = await caches.open(cache); let r = await c.match(url), hit = !!r;
   if (!r) { r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); await c.put(url, r.clone()); }
   return { bytes: await r.arrayBuffer(), hit };

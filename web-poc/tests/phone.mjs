@@ -1,13 +1,13 @@
 // O jogo em celular e tablet: telas pequenas, toque emulado. Uso: node tests/phone.mjs
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { randomBytes } from 'node:crypto'; import assert from 'node:assert/strict';
 import { start } from '../server/server.mjs'; import { wait, withChrome } from './chrome.mjs';
-const PASS = randomBytes(6).toString('hex'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-fone-')), s = await start({ port: 0, accountsFile: path.join(dir, 'contas.json') });
+const PASS = randomBytes(6).toString('hex'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-fone-')), s = await start({ port: 0, env: process.env, accountsFile: path.join(dir, 'contas.json') });
 const code = await withChrome(async open => {
   const p = await open('about:blank'); let failed = 0;
   const size = (width, height, dpr) => p.cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: true });
   try {
     await p.cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await size(844, 390, 2);
-    await p.cmd('Page.navigate', { url: `http://localhost:${s.port}/` }); await p.front(); await wait(800); await p.until('window.pronto', 60000); await wait(2500); await p.shot('fone-entrada.tmp.png');
+    await p.cmd('Page.navigate', { url: `http://${process.env.MU_LAN ?? 'localhost'}:${s.port}/` }); await p.front(); await wait(800); await p.until('window.pronto', 60000); await wait(2500); await p.shot('fone-entrada.tmp.png');
     await s.accounts.add('fone', PASS); s.accounts.create(s.accounts.data.fone, 'Dedo', 1); Object.assign(s.accounts.data.fone.chars[0], { level: 300, map: 0, x: 135, y: 125, str: 500, agi: 300, vit: 300, ene: 200, cmd: 0, skills: [41, 42, 43, 48, 19, 22] });
     await p.ev(`fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'fone',password:'${PASS}',server:0})}).then(()=>{delete window.pronto;location.reload();return 1})`); await wait(500); await p.until('window.pronto', 60000); await wait(1500); await p.shot('fone-personagens.tmp.png');
     await p.ev(`[...document.querySelectorAll('#ui button')].find(b=>b.textContent==='Entrar').click();1`); await p.until('cli.m._poc_stat(9) > 0 && document.getElementById("espera").hidden', 40000); await p.ev('telas.then(h=>{window.H=h;return 1})'); await wait(2500); await p.shot('fone-jogo.tmp.png');

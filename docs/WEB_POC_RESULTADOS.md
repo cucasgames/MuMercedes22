@@ -1715,3 +1715,5 @@ Limites conhecidos:
 - O botão Atacar mira só em monstros. Contra jogadores é preciso tocar neles, com as mesmas regras do clique.
 
 Teste: `node tests/phone.mjs`.
+
+**Rede da casa.** `MU_LAN=<endereço deste computador> node server/server.mjs` abre o jogo, na porta 8090, para os aparelhos da mesma rede: os três primeiros números do endereço precisam ser iguais. Conexões de fora são cortadas e o painel do administrador continua só neste computador. Sem `MU_LAN` nada muda. Como nesse modo não há HTTPS, a senha viaja sem criptografia dentro da rede, e os comandos `/teste` ficam liberados para quem entrar: não serve para publicar. Sem HTTPS o navegador também não oferece o Cache Storage; `web/decoder.js` usa então o cache comum. Testes: `node tests/lan.test.mjs` e `MU_LAN=<endereço> node tests/phone.mjs`.
