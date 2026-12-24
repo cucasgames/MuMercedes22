@@ -99,7 +99,7 @@ export async function hud(cli, canvas) {
     let p = m._poc_labels(target) >> 3; const n = m.HEAPF64[p++], seen = new Set();
     for (let i = 0; i < n; i++, p += 4) {
       const [id, type, fx, fy] = m.HEAPF64.subarray(p, p + 4), t = tags.get(id) ?? tag(id, type); seen.add(id); if (!t.mc || get(t.mc, '_initData') !== undefined) continue; // o onLoad do filme repõe a posição inicial
-      const x = fx < -.5 ? NaN : Math.round(S.px(fx)), y = Math.round(S.py(fy)), on = !Number.isNaN(x); if (on !== t.on) set(t.mc, '_visible', t.on = on); if (fresh.delete(id)) crowd.dress(id);
+      const x = fx < -.5 ? NaN : Math.round(fx * S.w), y = Math.round(fy * S.h), on = !Number.isNaN(x); if (on !== t.on) set(t.mc, '_visible', t.on = on); if (fresh.delete(id)) crowd.dress(id);
       if (on && x !== t.x) set(t.mc, '_x', t.x = x); if (on && y !== t.y) set(t.mc, '_y', t.y = y);
     }
     for (const t of [...tags.values()]) if (!seen.has(t.id)) drop(t);

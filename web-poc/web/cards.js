@@ -23,7 +23,7 @@ export function cards({ cli, S, system, bag, info }) {
     const c = info5(b[0]), s = c[4], lv = k?.lv ?? 0, l = [c[3]]; if (sort(b[0]) >= 0) l.push(k ? `Nível ${lv}/5` : 'Você ainda não tem esta carta.'); if (s) l.push(s[2], `Dano da magia: +${s[6][lv]}`, `Bônus: +${s[5]}${s[4].startsWith('chance') ? '%' : ''} de ${s[4]}`, `Pede: ${s[3]}`); l.push(worth(b, lv)); if (k && next(k) && b[5].length) l.push(`Próximo nível: ${worth(b, lv + 1)}`);
     if (k) l.push(`Cartas iguais guardadas: ${k.n}`); if (k && next(k)) { const n = next(k); l.push(`Para subir: ${n.cards} cartas, ${n.stones} cristais e ${commas(n.zen)} de zen`); } return l.join('\n');
   }
-  const hint = t => { tip.hidden = !t; if (!t) return; tip.textContent = t; const [x, y] = S.mouse.map((v, i) => v * S.fit - S.pan[i]); Object.assign(tip.style, { bottom: 'auto', left: Math.min(x + 14, innerWidth - 300) + 'px', top: Math.min(y + 14, innerHeight - tip.offsetHeight - 6) + 'px' }); };
+  const hint = t => { tip.hidden = !t; if (!t) return; tip.textContent = t; const [x, y] = S.mouse.map(v => v * S.fit); Object.assign(tip.style, { bottom: 'auto', left: Math.min(x + 14, innerWidth - 300) + 'px', top: Math.min(y + 14, innerHeight - tip.offsetHeight - 6) + 'px' }); };
   // ---- imagens
   const node = o => o && [...S.live].find(c => c.o === o), dig = (o, ...l) => l.reduce((v, k) => v && get(v, k), o), root = w => w.id && w.frame;
   cli.load('/assets/Interface/5th_Skill_Iv.OZT').then(r => { const t = tga(new Uint8Array(r.bytes, 4)); labels = new OffscreenCanvas(t.w, t.h); labels.getContext('2d').putImageData(new ImageData(t.o, t.w, t.h), 0, 0); later(); }).catch(e => console.error('5th_Skill_Iv', e));

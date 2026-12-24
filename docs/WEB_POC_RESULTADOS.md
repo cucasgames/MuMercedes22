@@ -1696,21 +1696,22 @@ Tudo nesta seção é NOSSO: o cliente original só conhece mouse e teclado. O c
 
 **Controles.** Direcional à esquerda. À direita ficam Atacar (vai no monstro vivo mais perto, até 12 casas), cinco magias por vez das dez da barra, poções Q, W, E e R com a quantidade, e Pegar. O Menu abre as janelas, a conversa, o MU Helper, a montaria e a tela cheia. Casa de magia vazia abre a lista para escolher.
 
-**Dedos no mundo.** Um toque faz o que o botão esquerdo faz; segurar continua andando; dois dedos giram e aproximam a câmera.
+**Dedos no mundo.** Um toque faz o que o botão esquerdo faz; segurar continua andando. Só o primeiro dedo vale: a câmera é fixa no toque.
 
 **Dedos nas janelas.** Um toque é o clique, arrastar move o item, dedo parado mostra a descrição, e dois toques na mochila fazem o que o botão direito faz (vestir, usar ou guardar).
 
-**Leitura.** Dois dedos sobre uma janela aumentam até 2,5 vezes, redesenhando as letras no tamanho novo; "Tamanho normal" desfaz. Banco, loja e painéis aumentam até 3 vezes, mas sem redesenhar, por isso ficam menos nítidos. Em pé, no celular, o jogo pede para virar o aparelho e deixa continuar assim.
+**Leitura.** O tamanho do HUD e das janelas é fixo. A primeira versão aumentava as janelas e girava a câmera com dois dedos; no tablet do dono isso acontecia sem querer, o HUD sumia e a câmera ficava torta, e os gestos foram retirados. O zoom do navegador também é barrado. Em pé, no celular, o jogo pede para virar o aparelho e deixa continuar assim.
 
 **Teclado.** Os campos usam um campo de texto de verdade, que chama o teclado do aparelho; o HUD sobe para o campo não ficar coberto.
 
 **Gráficos leves.** Em aparelho de toque a imagem 3D começa com até 1,5 ponto por pixel e sem suavização de bordas. Abaixo de 27 quadros por segundo durante 2 segundos ela perde nitidez aos poucos, até a metade, e recupera quando sobra velocidade. As janelas não perdem nitidez. Em Lorencia, com um personagem, a estimativa foi de 41 MB na placa e 53 MB no WebAssembly.
 
-Fotos: `celular-jogo.png`, `celular-menu.png`, `celular-lupa.png` e `celular-tablet.png`.
+Fotos: `celular-jogo.png`, `celular-menu.png` e `celular-tablet.png`.
 
 Limites conhecidos:
 
-- **Não foi testado em aparelho real.** Tudo foi provado no Chrome do computador, com toque e tamanho de tela emulados (844x390, 390x844 e 1180x820). O teclado também foi simulado. Velocidade, aquecimento, bateria e Safari do iPhone não foram medidos.
+- **Quase tudo foi provado só no Chrome do computador**, com toque e tamanho de tela emulados (844x390, 390x844 e 1180x820); o teclado também foi simulado. O dono abriu a primeira versão num tablet, e foi daí que saiu a retirada dos gestos. Velocidade, aquecimento, bateria e Safari do iPhone não foram medidos.
+- No celular as letras das janelas ficam pequenas (65% do tamanho original em 844x390), e não há como aumentá-las.
 - O iPhone não abre páginas em tela cheia; o caminho é Adicionar à Tela de Início.
 - O botão Atacar mira só em monstros. Contra jogadores é preciso tocar neles, com as mesmas regras do clique.
 

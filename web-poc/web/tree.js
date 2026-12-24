@@ -26,7 +26,7 @@ export function trees({ cli, S, system, popup, info, titleOf }) {
   const wipe = p => { for (const [k, e] of pics) if (k.startsWith(p)) { if (!e.node.dead) e.node.drop(); pics.delete(k); } };
   const clip = o => o && [...S.live].find(c => c.o === o), dig = (o, ...l) => l.reduce((v, k) => v && get(v, k), o);
   const master = screen({ S, file: 'MasterSkillTree', id: MASTER, z: 982, align: 0, ready: () => { dirty = true; } }), fourth = screen({ S, file: 'SkillTree4th', id: FOURTH, z: 983, align: 0, ready: w => { w.send('SetText', TEXT4); dirty = true; } });
-  const both = [master, fourth], hint = t => { tip.hidden = !t; if (t) { tip.textContent = t; const [x, y] = S.mouse.map((v, i) => v * S.fit - S.pan[i]); Object.assign(tip.style, { bottom: 'auto', left: Math.min(x + 14, innerWidth - 300) + 'px', top: Math.min(y + 14, innerHeight - tip.offsetHeight - 6) + 'px' }); } };
+  const both = [master, fourth], hint = t => { tip.hidden = !t; if (t) { tip.textContent = t; const [x, y] = S.mouse.map(v => v * S.fit); Object.assign(tip.style, { bottom: 'auto', left: Math.min(x + 14, innerWidth - 300) + 'px', top: Math.min(y + 14, innerHeight - tip.offsetHeight - 6) + 'px' }); } };
   // As telas avisam só quando o ponteiro entra; a saída é medida aqui.
   const on = ([, key, at]) => { const [x, y] = S.mouse; if (!key) return Math.hypot(x - at[0], y - at[1]) < 60; const e = pics.get(key); if (!e || e.node.dead) return false; const b = e.node.bounds(e.node.world(), null); return !!b && x >= b[0] - 3 && x <= b[2] + 3 && y >= b[1] - 3 && y <= b[3] + 3; };
   const sure = (...a) => { over = null; hint(''); question(popup(), ...a); };
