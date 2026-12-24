@@ -31,7 +31,7 @@ try {
   // ---- vida baixa: poção
   S = set({ skills: [4, 0, 0] }); c.items = { 13: { id: id(14, 3), lv: 0, skill: 0, luck: 0, opt: 0, dur: 5 } }; p.hp = Math.trunc(s.buffs.top(p) * .3); H.start(p); await until(() => c.items[13].dur < 5, 'poção'); await until(() => p.hp > s.buffs.top(p) * .5, 'vida'); H.stop(p);
   // ---- ajuda que falta
-  S = set({ skills: [4, 0, 0], buffs: [16, 0, 0, 0, 0, 0] }); S.main[M.buff] = 1; p.mp = p.ag = 1e6; c.level = 200; H.start(p); await until(() => p.buffs[4], 'Soul Barrier'); await wait(100); from = h.got.length; await wait(700); assert.equal(h.casts(16, from), 0, 'não repete'); H.stop(p);
+  S = set({ skills: [4, 0, 0], buffs: [16, 0, 0, 0, 0, 0] }); S.main[M.buff] = 1; p.mp = p.ag = 1e6; c.level = 200; H.start(p); await until(() => { p.mp = p.ag = 1e6; return p.buffs[4]; }, 'Soul Barrier'); await wait(100); from = h.got.length; await wait(700); assert.equal(h.casts(16, from), 0, 'não repete'); H.stop(p);
   // ---- chão: só o escolhido
   const drop = (it, x, y) => s.toss(x, y, it), plain = id(0, 0), gem = id(14, 13); S = set({ skills: [4, 0, 0] }); c.items = {}; const junk = { it: { id: plain, lv: 0, skill: 0, luck: 0, opt: 0, dur: 10 } }; drop(junk, X + 2, Y); drop({ it: { id: gem, lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } }, X + 4, Y); drop({ zen: 77 }, X, Y + 4); c.zen = 0; H.start(p); const has = i => Object.values(c.items).some(t => t.id === i);  await until(() => has(gem) && c.zen >= 77, 'joia e zen'); assert.equal(has(plain), false);
   S.main[M.listed] = 1; S.names = ['kris']; p.bot.skip.clear(); await until(() => has(plain), 'item da lista'); H.stop(p);

@@ -1454,3 +1454,18 @@ NOSSO: a bola leva 0,3 segundo rolando; quem renasce cai sempre numa casa livre 
 - O placar de guerra e de duelo sumia depois de 5 segundos ou ao trocar de mapa.
 
 Testes: `node tests/soccer.test.mjs` (regras) e `node tests/soccer.mjs` (página com duas pessoas, fotos `futebol-*`). Na PoC, `/socstart` e `/socstop` apitam e param a partida.
+
+## 59. Scramble Words
+
+Ligado no servidor (`Events/ScrambleWords.xml`): todo dia às 10h, 12h, 15h, 18h e 23h, no relógio do computador do servidor. Regras em `server/scramble.mjs`.
+
+- Um aviso no centro da tela mostra uma palavra embaralhada, a mesma para todos. Responde-se com `/scramble <palavra>`; a resposta aparece na conversa de todos.
+- São oito rodadas. Nas quatro primeiras a palavra vem de trás para a frente; nas outras, com as letras misturadas. Há um minuto entre as rodadas.
+- A palavra se repete a cada minuto. Se ninguém acerta em 15 minutos, o evento acaba.
+- **Prêmio:** o saco original do nível. Os itens vão para o baú de Gremory; o zen cai no chão.
+
+As palavras do arquivo original são em inglês (*camera*, *forest*) e continuam assim.
+
+NOSSO: a cor da resposta na conversa é a do arquivo, clareada para se ler no fundo escuro; o aviso lembra o comando.
+
+Testes: `node tests/scramble.test.mjs` (regras) e `node tests/scramble.mjs` (página, foto `palavras-rodada`). Na PoC, `/evento palavras` começa na hora.

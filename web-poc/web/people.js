@@ -7,7 +7,7 @@ import { field } from './field.js';
 const IDS = { party: 'g_mcPartyFrame', command: 'g_mcCommandWindow', duel: 'g_mcDuel', create: 'g_mcGuildCreate', guild: 'g_mcGuildInfo', rank: 'g_mcGuildPosition' }, FILES = { party: 'PartyFrame', command: 'CommandWindow', duel: 'Duel', create: 'GuildCreateFrame', guild: 'GuildInfoFrame', rank: 'GuildPosition' };
 const NONE = 9; // alinhamento da janela: 9 no main.exe para estas telas; a posição vem do próprio filme
 export const PK = ['#96FFF0', '#568CEE', '#8CB1EE', '#FFDC00', '#FF9600', '#FF4400', '#FF0000']; // cor do nome por situação: 0x009EF325
-const GUILD = '#C8FF00', GREEN = '#32e286', WHISPER = 2, PARTY = 5, CLAN = 6, UNION = 7, GENS = 9, KINDS = { whisper: WHISPER, party: PARTY, guild: CLAN, union: UNION, gens: GENS }, RANKS = { 128: 'Mestre', 64: 'Assistente', 32: 'M. de batalha', 0: 'Membro' };
+const GUILD = '#C8FF00', GREEN = '#32e286', WHISPER = 2, PARTY = 5, CLAN = 6, UNION = 7, GENS = 9, HTML = 101, KINDS = { whisper: WHISPER, party: PARTY, guild: CLAN, union: UNION, gens: GENS }, RANKS = { 128: 'Mestre', 64: 'Assistente', 32: 'M. de batalha', 0: 'Membro' };
 const LATER = { Follow: 'Seguir' };
 const ACTIONS = { Trade: ['trade', 'Clique na pessoa com quem você quer trocar.'], Party: ['party', 'Clique na pessoa que você quer convidar para o grupo.'], Guild: ['join', 'Clique em quem lidera a guilda em que você quer entrar.'], Duel: ['duel', 'Clique na pessoa que você quer desafiar.'], GuildUnion: ['union', 'Clique em quem lidera a aliança em que a sua guilda quer entrar.'], RivalOn: ['rival', 'Clique em quem lidera a guilda que será rival da sua.'], RivalOff: ['truce', 'Clique em quem lidera a guilda rival, para encerrar a rivalidade.'], AddFriend: ['fadd', 'Clique na pessoa que você quer na sua lista de amigos.'], Whisper: ['whisper', 'Clique na pessoa com quem você quer falar em particular.'], Purchase: ['sview', 'Clique na pessoa com a loja aberta.'] };
 // Na tela o quadro 1 da paleta é o quadrado vazio; guardado, o vazio é 0.
@@ -58,12 +58,14 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
     for (const [id, k] of marks) if (k.guild) dress(id);
   }
 
+  const light = c => '#' + c.slice(1).match(/../g).map(v => Math.round(parseInt(v, 16) * .4 + 153).toString(16)).join(''); // NOSSO: a cor do arquivo, clareada para se ler no fundo escuro da conversa
   function packet(d) {
     if (d.k === 'aura') { for (const [id, l] of d.l) loadEffects(cli).then(() => cli.m.ajudas?.(id, l)); return true; } if (d.k === 'rise') { loadEffects(cli).then(() => cli.m.subiu?.(d.id, d.high)); return true; }
     if (d.k === 'mark') { marks.set(d.id, d); dress(d.id); return true; } if (d.k === 'party') { party(d); return true; } if (d.k === 'partyhp') { state(d.l); return true; } if (d.k === 'duel') { duel(d); return true; }
     if (d.k === 'ask') { if (d.title === 'Duelo') { send('duel', 'SetDuelInfo', 'Duelo', 0, d.text); show('duel'); play('iDuelWindow'); } else question(d.title, d.text, ok => ask({ k: 'answer', ok })); return true; } if (d.k === 'asked') { withdraw(); return true; }
     if (d.k === 'say') { if (d.kind === 'whisper' && prefs.all.isWhisperSound) play('iWhisper'); hud('chat', 'AddChatInfo', { type: KINDS[d.kind] ?? CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }
     if (d.k === 'guild') { clan = d.g; rank = d.rank; if (open.guild) guild(); if (!clan) show('rank', false); return true; } if (d.k === 'guildnotice') { if (d.text) { hud('hudNotice', 'addText', `<font color='${GUILD}'>${plain(d.text)}</font><br>`); system('Aviso da guilda: ' + d.text); } return true; }
+    if (d.k === 'post') { hud('chat', 'AddChatInfo', { type: HTML, name: d.name, msg: `<font color='${light(d.color)}'>[${plain(d.tag)}] ${plain(d.name)}: ${plain(d.text)}</font>` }); return true; }
     if (d.k === 'soccer') { soccer(d); return true; }
     if (d.k === 'war') { war = d.on ? d : null; board(d.on ? `Guerra  ${clan?.name ?? ''} ${d.score[0]} x ${d.score[1]} ${d.foe}` : ''); return true; }
     if (d.k === 'guildnew') { send('create', 'ClearText'); send('create', 'SetGuildMasterName', names.get(me()) ?? ''); send('create', 'SetBtnFlagTradeVisible', false); send('create', 'ShowGuildCreateInfo'); show('create'); return true; }
