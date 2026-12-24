@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MASTER } from './guild.mjs';
 export const ALLY = 1, RIVAL = 2, GOAL = 20; // GOAL: pontos que vencem a guerra; a morte de quem lidera vale 2
+import { FULL } from './soccer.mjs';
 const key = s => String(s).toLowerCase();
 
 // h: guilds, gens, players, tell, send, ask, mark, all, pk(p), owner() dona do castelo, frozen() motivo do cerco ou '', castle(p), duel.
@@ -36,27 +37,34 @@ export function loadUnion(dataDir, h) {
 
   // ---- guerra: vence quem faz 20 pontos.
   const warOf = g => g ? wars.get(key(g.name)) : null, fight = (p, t) => { const a = guilds.of(p), b = guilds.of(t), w = warOf(a); return !!w && w.on && a !== b && w === warOf(b); };
-  function declare(p, name) {
+  // type 1: Battle Soccer (soccer.mjs), a mesma declaração, num campo só.
+  function declare(p, name, type = 0) {
     const a = guilds.of(p); if (!a) return h.tell(p, 'Você não está em uma guilda.'); if (warOf(a)) return h.tell(p, 'Não é possível declarar guerra agora.'); if (h.pk(p) >= 6) return h.tell(p, 'Quem está fora da lei não declara guerra.'); if (a.master !== p.name) return h.tell(p, 'Só quem lidera a guilda declara guerra.'); const b = find(name); if (!b) return h.tell(p, 'Essa guilda não existe.'); if (a === b) return;
     if (warOf(b)) return h.tell(p, 'Não é possível declarar guerra agora.'); if (tie(a, b) === ALLY) return h.tell(p, 'Não se declara guerra a uma guilda aliada.'); const t = here(b.master); if (!t) return h.tell(p, 'Quem lidera a outra guilda não está no jogo.'); if (h.pk(t) >= 6 || busy(p, t)) return h.tell(p, 'Não é possível declarar guerra agora.'); if (h.castle(p) || h.castle(t)) return h.tell(p, 'Não se declara guerra dentro do Chaos Castle.');
-    const w = { g: [key(a.name), key(b.name)], names: [a.name, b.name], score: [0, 0], on: false }; wars.set(w.g[0], w); wars.set(w.g[1], w); h.ask(p, t, 'war', 'Guerra de guildas', `A guilda ${a.name} declara guerra à sua. Aceita?`); h.tell(p, 'Você declarou guerra.');
+    if (type && !h.soccer().on) return h.tell(p, 'O Battle Soccer está desligado.'); if (type && [...wars.values()].some(w => w.type)) return h.tell(p, 'O campo do Battle Soccer já está em uso.');
+    const w = { type, g: [key(a.name), key(b.name)], names: [a.name, b.name], score: [0, 0], on: false }; wars.set(w.g[0], w); wars.set(w.g[1], w); if (type) h.ask(p, t, 'war', 'Battle Soccer', `A guilda ${a.name} quer jogar Battle Soccer.`); else h.ask(p, t, 'war', 'Guerra de guildas', `A guilda ${a.name} declara guerra à sua.`); h.tell(p, type ? 'Desafio de Battle Soccer enviado.' : 'Você declarou guerra.');
   }
-  const drop = w => { for (const k of w.g) wars.delete(k); }, sides = w => w.g.map(find), board = w => { const l = sides(w); l.forEach((g, i) => { if (g) for (const p of guilds.online(g)) h.send(p, { k: 'war', on: w.on, foe: w.names[1 - i], score: [w.score[i], w.score[1 - i]] }); }); };
-  function accept(p, t, ok) { const w = warOf(guilds.of(p)); if (!w || w.on) return; if (!ok) { drop(w); return h.tell(p, 'A declaração de guerra foi recusada.'); } if (h.castle(p) || h.castle(t)) { drop(w); return h.tell(p, 'Não se declara guerra dentro do Chaos Castle.'); } w.on = true; w.g.forEach((k, i) => { for (const o of guilds.online(find(k))) h.tell(o, `Começou a guerra contra a guilda ${w.names[1 - i]}!`); }); board(w); }
+  const drop = w => { for (const k of w.g) wars.delete(k); }, sides = w => w.g.map(find), board = w => { if (w.type) return h.soccer().board(w); const l = sides(w); l.forEach((g, i) => { if (g) for (const p of guilds.online(g)) h.send(p, { k: 'war', on: w.on, foe: w.names[1 - i], score: [w.score[i], w.score[1 - i]] }); }); };
+  function accept(p, t, ok) { const w = warOf(guilds.of(p)); if (!w || w.on) return; if (!ok) { drop(w); return h.tell(p, w.type ? 'O desafio de Battle Soccer foi recusado.' : 'A declaração de guerra foi recusada.'); } if (h.castle(p) || h.castle(t)) { drop(w); return h.tell(p, 'Não se declara guerra dentro do Chaos Castle.'); } w.on = true; w.g.forEach((k, i) => { for (const o of guilds.online(find(k))) h.tell(o, w.type ? `Começou um Battle Soccer contra a guilda ${w.names[1 - i]}.` : `Começou a guerra contra a guilda ${w.names[1 - i]}!`); }); if (w.type) { if (w.g[0] !== key(guilds.of(t).name)) { w.g.reverse(); w.names.reverse(); } h.soccer().open(w, [t, p]); } else board(w); }
   // how: 'score', 'left' (quem lidera saiu) ou 'gone' (a guilda acabou).
   function finish(w, winner, how = 'score') {
-    const why = { score: ['', ''], left: [' Quem lidera a outra guilda saiu.', ' Quem lidera a guilda saiu.'], gone: [' A outra guilda foi desfeita.', ' A guilda foi desfeita.'] }[how]; w.on = false; w.g.forEach((k, i) => { const g = find(k); if (g) for (const o of guilds.online(g)) { h.tell(o, (i === winner ? 'Sua guilda venceu a guerra!' : 'Sua guilda perdeu a guerra.') + why[i === winner ? 0 : 1]); h.send(o, { k: 'war', on: false, won: i === winner }); } }); drop(w); h.all(`Guerra de guildas: ${w.names[0]} ${w.score[0]} x ${w.score[1]} ${w.names[1]}.`);
+    const why = { score: ['', ''], left: [' Quem lidera a outra guilda saiu.', ' Quem lidera a guilda saiu.'], gone: [' A outra guilda foi desfeita.', ' A guilda foi desfeita.'] }[how]; w.on = false; w.g.forEach((k, i) => { const g = find(k); if (g) for (const o of guilds.online(g)) { h.tell(o, (i === winner ? `Sua guilda venceu ${w.type ? 'o Battle Soccer' : 'a guerra'}!` : `Sua guilda perdeu ${w.type ? 'o Battle Soccer' : 'a guerra'}.`) + why[i === winner ? 0 : 1]); if (!w.type) h.send(o, { k: 'war', on: false, won: i === winner }); } }); drop(w); if (w.type) h.soccer().close(w); h.all(`${w.type ? 'Battle Soccer' : 'Guerra de guildas'}: ${w.names[0]} ${w.score[0]} x ${w.score[1]} ${w.names[1]}.`);
   }
   // Morte de um rival de guerra. Devolve true quando conta para a guerra, e não para o PK.
   function killed(p, t) {
-    if (!fight(p, t)) return false; const g = guilds.of(p), w = warOf(g), i = w.g.indexOf(key(g.name)); w.score[i] += guilds.of(t).master === t.name ? 2 : 1;
-    if (w.score[i] >= GOAL) { const a = w.score[i], b = w.score[1 - i]; g.score = (g.score ?? 0) + (a > GOAL && b === 0 ? 3 : a > GOAL && b <= 10 ? 2 : 1); save(); guilds.refresh(g); finish(w, i); } else board(w); return true;
+    if (!fight(p, t)) return false; const g = guilds.of(p), w = warOf(g), i = w.g.indexOf(key(g.name)); score(w, i, guilds.of(t).master === t.name ? 2 : 1); return true;
   }
+  // Pontos de um lado; ao chegar no total, a disputa acaba. Vencer passando do total sem tomar ponto vale 3 para a guilda; tomando até 10, vale 2.
+  function score(w, i, n) {
+    const g = find(w.g[i]), top = w.type ? FULL : GOAL; w.score[i] += n; if (w.score[i] < top) return board(w); const a = w.score[i], b = w.score[1 - i]; g.score = (g.score ?? 0) + (a > top && b === 0 ? 3 : a > top && b <= 10 ? 2 : 1); save(); guilds.refresh(g); finish(w, i);
+  }
+  // ObjAttack.cpp:346: em guerra não se bate em monstro; no futebol, antes do apito não se bate em nada.
+  const idle = (p, t) => { const w = warOf(guilds.of(p)); return !!w?.on && (w.type ? !w.go : !t.ws); };
   // Quem lidera saiu do jogo: a guerra acaba e a outra guilda vence.
   function left(p) { const g = guilds.of(p), w = warOf(g); if (!w || g.master !== p.name) return; if (!w.on) return drop(w); finish(w, 1 - w.g.indexOf(key(g.name)), 'left'); }
   // A guilda vai ser desfeita: solta aliança, rival e guerra. Devolve o motivo para não desfazer, ou ''.
   function dissolve(g) { if (head(g) && pact(g).length > 1) return 'Retire antes as outras guildas da aliança.'; const w = warOf(g); if (w) w.on ? finish(w, 1 - w.g.indexOf(key(g.name)), 'gone') : drop(w); if (g.union) cut(g); const o = g.rival && find(g.rival); if (o) { delete o.rival; delete g.rival; both([o]); } save(); return ''; }
   const view = g => ({ union: g.union ? pact(g).sort((a, b) => head(b) - head(a)).map(o => ({ name: o.name, mark: o.mark, n: count(o) })) : [], head: head(g), rival: (o => o ? { name: o.name, mark: o.mark, n: count(o) } : null)(g.rival && find(g.rival)) });
-  const enter = p => { const g = guilds.of(p), w = warOf(g); if (w?.on) board(w); };
-  return { conf, pact, head, tie, bond, kin, ally, allied, part, expel, rivalry, rivals, truce, calm, declare, accept, killed, fight, left, dissolve, view, enter, warOf, wars, online: g => pact(g).flatMap(guilds.online) };
+  const enter = p => { const g = guilds.of(p), w = warOf(g); if (w?.on && !w.type) board(w); };
+  return { conf, pact, head, tie, bond, kin, ally, allied, part, expel, rivalry, rivals, truce, calm, declare, accept, killed, score, idle, fight, left, dissolve, view, enter, warOf, wars, online: g => pact(g).flatMap(guilds.online) };
 }

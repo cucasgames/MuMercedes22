@@ -23,7 +23,7 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
   const element = (v, own) => (v ||= own) > 5 ? 1 + rand(5) : v;
   const add = (n, x, y, dir, dist, el = 0) => {
     if (away.has(n)) return; const a = info.get(n) ?? {}; taken[y * 256 + x]++;
-    list.push({ type: 256 + n, x, y, dir: dir === -1 ? rand(8) : dir, x0: x, y0: y, spot: y * 256 + x, dist, ...(isTrap(n) ? { trap: true, attack: fighter(a).attack, reach: +a.AttackRange, pace: +a.AttackSpeed, idle: +a.MoveSpeed } : !isNpc(n) && n !== 200 && a.IsTrap !== '1' && +a.HP > 0 ? fighter(a) : {}), range: isNpc(n) && !GUARDS.has(n) ? 0 : +a.MoveRange || 0, speed: speedOf(n, a), guard: GUARDS.has(n), rest: false, path: [], next: Date.now() + rand(1000) }); const m = list.at(-1); if (m.foe) m.el = element(el, m.soul.el);
+    list.push({ type: 256 + n, x, y, dir: dir === -1 ? rand(8) : dir, x0: x, y0: y, spot: y * 256 + x, dist, ...(isTrap(n) ? { trap: true, attack: fighter(a).attack, reach: +a.AttackRange, pace: +a.AttackSpeed, idle: +a.MoveSpeed } : !isNpc(n) && n !== 200 && a.IsTrap !== '1' && +a.HP > 0 ? fighter(a) : {}), range: isNpc(n) && !GUARDS.has(n) ? 0 : +a.MoveRange || 0, speed: speedOf(n, a), ...(n === 200 && { ball: true, still: true }), guard: GUARDS.has(n), rest: false, path: [], next: Date.now() + rand(1000) }); const m = list.at(-1); if (m.foe) m.el = element(el, m.soul.el);
   };
   // gObjMonster.cpp e MonsterSetBase.cpp: tipo 0 nasce no ponto exato, 1 em qualquer casa livre da área, 2 a até três casas do ponto.
   const free = (x0, y0, w, h) => { for (let i = 0; i < 100; i++) { const x = x0 + rand(w), y = y0 + rand(h); if (x >= 0 && y >= 0 && x < 256 && y < 256 && !(world.attr(x, y) & 13)) return [x, y]; } return null; };

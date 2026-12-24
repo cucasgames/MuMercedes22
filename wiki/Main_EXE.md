@@ -876,3 +876,19 @@ Leitura estática e execução emulada de `MuClient/unpacked_main.exe`.
 Tipos de aviso em AlarmFrame (`AddBanner`): 7 MU Rummy, 8 bombas, 9 Jewel Bingo, 11 bolas. O tipo 0 é o desenho "Event Inventory", usado quando a lista vem sem tipo.
 
 Listas de JewelBingo.ozg, sem elemento inicial de sobra: `SetTile` [resultado, 25 casas, 6 contagens]; `SetJewel` [resultado, joia, sorteios, 12 linhas, 25 casas, caixa]; `GameResult` [25 casas, 12 linhas, centro, comuns, joias].
+
+## Battle Soccer e guerra de guildas (`unpacked_main.exe`, leitura estática; portado em `web-poc/`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01D85864` | Vtable de `CNewUIBattleSoccerScore`; construtor em `0x00C4F277`, criação em `0x00CC41E0` na posição (509, 359) |
+| `0x00C4F3BA`, `0x00C4F46F`, `0x00C4F4BD` | Desenho do placar: entrada, moldura de 131 x 70 (`newui_Figure_ground`) e conteúdo |
+| `0x0748468A`, `0x0748468B` | Em guerra; em Battle Soccer |
+| `0x0748468F` | Time: 0 vermelho (255, 60, 0), outro azul (0, 150, 255) |
+| `0x074846BA` | Há um Battle Soccer para quem assiste |
+| `0x074847DC`, `0x074847E8` | Nome da guilda rival; os dois pontos |
+| `0x074847F4` | Nomes dos dois times para quem assiste, 9 bytes cada |
+| `0x01009DB0` | Recebe o começo da guerra (textos 526 e 533) |
+| `0x0104B9C9`, `0x0104BAEF` | Ponto de uma guilda (texto 534); placar para todos |
+| `0x01145D5F` | Cor da capa por time: (1; 0,2; 0) e (0; 0,2; 1) |
+| `0x01141AAB`, `0x0113664C` | Desenha a capa de pano; monta a capa. No futebol ela é simulada, com 10 x 10 pontos, no osso 19 |

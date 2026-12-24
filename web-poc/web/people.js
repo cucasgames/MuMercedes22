@@ -15,8 +15,8 @@ const BATTLE = 63; // Vulcanus: o mapa de batalha dos Gens ligado no GensSystem.
 const plain = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), palette = hex => [...hex].map(c => parseInt(c, 16) + 1).join(','), hexed = s => String(s).split(',').slice(0, 64).map(n => (Math.max(0, Math.min(15, (Number(n) || 1) - 1))).toString(16)).join('').padEnd(64, '0');
 
 // h: hud(tela, função, ...), popup() devolve a tela Popups, tag(id) o nome sobre a cabeça, me() o próprio id, names, map() o mapa atual.
-export async function people({ cli, S, system, hud, play, popup, tag, me, names, map, visit }) {
-  const win = {}, frame = {}, born = {}, wake = {}, open = {}, marks = new Map(); let size = '', group = { me: -1, l: [] }, spots = [], clan = null, rank = null, chosen = null, foe = 0, war = null, asking = 0, target = null, role = 64, always = false, draft = null;
+export async function people({ cli, S, system, hud, play, popup, notes, tag, me, names, map, visit }) {
+  const win = {}, frame = {}, born = {}, wake = {}, open = {}, marks = new Map(); let size = '', group = { me: -1, l: [] }, spots = [], clan = null, rank = null, chosen = null, foe = 0, war = null, match = null, asking = 0, target = null, role = 64, always = false, draft = null;
   for (const [i, k] of Object.keys(IDS).entries()) { win[k] = S.blank(S.root, 'gente-' + k, 950 + i); born[k] = new Promise(r => { wake[k] = r; }); }
   const send = (k, f, ...a) => call(get(frame[k].o, f), frame[k].o, ...a.map(lift)), ask = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify(o)), (p, n) => cli.m._poc_send(p, n));
   function fit() { const k = `${S.w}x${S.h}x${S.scale}`; if (k === size) return; size = k; for (const w of Object.keys(IDS)) { send(w, 'SetScale', S.h < 768 ? 83 : 100); send(w, 'SetWindowSize', S.w, S.h); } }
@@ -30,7 +30,7 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   }
 
   // ---- nome sobre a cabeça: cor da situação de PK e nome da guilda
-  function dress(id) { const t = tag(id), k = marks.get(id); if (!t?.mc || !k) return; const n = plain(names.get(id) ?? ''); call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: `<font color='${PK[Math.min(6, k.pk)]}'>${n}</font>`, storeName: n })); call(get(t.mc, 'setStore'), t.mc, lift({ isOpen: !!k.shop, store: 'Loja', title: k.shop ?? '' })); call(get(t.mc, 'setGuildName'), t.mc, lift({ GuildName: k.guild ? `<font color='${GUILD}' size='12'>&lt; ${plain(k.guild)} &gt;</font>` : '' })); const top = get(t.mc, '_info'); call(get(top, 'setGensFrame'), top, k.gens ?? 29); call(get(top, 'setStrifeGens'), top, map()?.map === BATTLE && !!k.side && k.side !== marks.get(me())?.side); call(get(top, 'setCastleMark'), top, k.cs ?? 0); }
+  function dress(id) { const t = tag(id), k = marks.get(id); if (!t?.mc || !k) return; const n = plain(names.get(id) ?? ''); call(get(t.mc, 'setPlayerName'), t.mc, lift({ name: `<font color='${PK[Math.min(6, k.pk)]}'>${n}</font>`, storeName: n })); call(get(t.mc, 'setStore'), t.mc, lift({ isOpen: !!k.shop, store: 'Loja', title: k.shop ?? '' })); call(get(t.mc, 'setGuildName'), t.mc, lift({ GuildName: k.guild ? `<font color='${TEAM[side(k.guild)] ?? GUILD}' size='12'>&lt; ${plain(k.guild)} &gt;</font>` : '' })); const top = get(t.mc, '_info'); call(get(top, 'setGensFrame'), top, k.gens ?? 29); call(get(top, 'setStrifeGens'), top, map()?.map === BATTLE && !!k.side && k.side !== marks.get(me())?.side); call(get(top, 'setCastleMark'), top, k.cs ?? 0); }
   // ---- grupo
   function party(d) {
     if (d) group = d; spots = d ? [] : spots; const boss = group.me === 0; show('party', group.l.length > 0);
@@ -45,8 +45,18 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
   function toggleGuild() { if (open.guild) return show('guild', false); if (!clan) return system('Você não está em uma guilda. Para criar uma, fale com o mestre das guildas, em Devias. Para entrar, use a tecla D.'); ask({ k: 'guild' }); show('guild'); guild(); send('guild', 'ShowGuildInfo'); }
   function roles() { send('rank', 'InitMentTitle', `${target}\n${role === 64 ? 'Nomear assistente do mestre' : 'Nomear mestre de batalha'}?`); }
   // ---- duelo: o placar usa as linhas do centro da tela, escolha nossa
-  const board = t => { hud('hudNotice', 'clearEventMapText'); if (t) hud('hudNotice', 'addEventMapText', `<font size='16' color='${GREEN}'>${plain(t)}</font><br>`); };
+  // A tela apaga uma linha a cada 5 segundos (NoticeText), mas limpar o texto para esse relógio de vez: por isso o placar é posto, limpo e posto de novo.
+  let pinned = ''; const area = () => { const o = path('_eventMap', notes()); return o ? { on: !!get(o, '_visible'), html: String(get(path('tfNotice', o), 'htmlText') ?? '') } : null; };
+  const pin = html => { pinned = html || ''; const put = () => { hud('hudNotice', 'clearEventMapText'); if (html) hud('hudNotice', 'addEventMapText', html); }; put(); if (html) put(); }, board = t => pin(t && `<font size='16' color='${GREEN}'>${plain(t)}</font><br>`);
   function duel(d) { if (d.state === 'over') { foe = 0; return board(''); } foe = d.foe; board(`Duelo  ${d.names[0]} ${d.score[0]} x ${d.score[1]} ${d.names[1]}`); if (d.state === 'count') play('iDuelWindow'); if (d.state === 'fight') play('iDuelStart'); }
+
+  // ---- Battle Soccer: o placar, com as cores e a ordem de CNewUIBattleSoccerScore (0x00C4F4BD): quem joga vê a própria guilda primeiro. O cliente marca o time com uma capa; aqui a cor vai no nome da guilda, NOSSO.
+  const TEAM = ['#FF3C00', '#0096FF'], side = name => match ? match.names.indexOf(name) : -1;
+  function soccer(d) {
+    const old = match; match = d.names ? d : null; if (match && old) d.score.forEach((n, i) => { if (n > old.score[i]) system(`Ponto da guilda ${d.names[i]}.`); }); // texto 534
+    pin(match && (d.my === 1 ? [1, 0] : [0, 1]).map(i => `<font size='16' color='${TEAM[i]}'>${d.score[i]}   ${plain(d.names[i])}</font><br>`).join(''));
+    for (const [id, k] of marks) if (k.guild) dress(id);
+  }
 
   function packet(d) {
     if (d.k === 'aura') { for (const [id, l] of d.l) loadEffects(cli).then(() => cli.m.ajudas?.(id, l)); return true; } if (d.k === 'rise') { loadEffects(cli).then(() => cli.m.subiu?.(d.id, d.high)); return true; }
@@ -54,15 +64,16 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
     if (d.k === 'ask') { if (d.title === 'Duelo') { send('duel', 'SetDuelInfo', 'Duelo', 0, d.text); show('duel'); play('iDuelWindow'); } else question(d.title, d.text, ok => ask({ k: 'answer', ok })); return true; } if (d.k === 'asked') { withdraw(); return true; }
     if (d.k === 'say') { if (d.kind === 'whisper' && prefs.all.isWhisperSound) play('iWhisper'); hud('chat', 'AddChatInfo', { type: KINDS[d.kind] ?? CLAN, name: d.name, msg: d.text.replace(/&/g, '&amp;') }); return true; }
     if (d.k === 'guild') { clan = d.g; rank = d.rank; if (open.guild) guild(); if (!clan) show('rank', false); return true; } if (d.k === 'guildnotice') { if (d.text) { hud('hudNotice', 'addText', `<font color='${GUILD}'>${plain(d.text)}</font><br>`); system('Aviso da guilda: ' + d.text); } return true; }
+    if (d.k === 'soccer') { soccer(d); return true; }
     if (d.k === 'war') { war = d.on ? d : null; board(d.on ? `Guerra  ${clan?.name ?? ''} ${d.score[0]} x ${d.score[1]} ${d.foe}` : ''); return true; }
     if (d.k === 'guildnew') { send('create', 'ClearText'); send('create', 'SetGuildMasterName', names.get(me()) ?? ''); send('create', 'SetBtnFlagTradeVisible', false); send('create', 'ShowGuildCreateInfo'); show('create'); return true; }
     if (d.k === 'guildcheck') { if (d.ok) send('create', 'ShowGuildCreateCheck'); return true; } if (d.k === 'guildmade') { show('create', false); return true; } return false;
   }
   return {
-    packet, dress, toggleGuild, get frames() { return frame; }, get open() { return open; }, get group() { return group; }, get clan() { return clan; }, get foe() { return foe; }, get war() { return war; }, get chosen() { return chosen; }, get spots() { return spots; }, get marks() { return marks; },
+    packet, dress, toggleGuild, get frames() { return frame; }, get open() { return open; }, get group() { return group; }, get clan() { return clan; }, get foe() { return foe; }, get war() { return war; }, get match() { return match; }, get chosen() { return chosen; }, get spots() { return spots; }, get marks() { return marks; },
     forget: id => marks.delete(id), toggleCommand() { show('command', !open.command); if (!open.command) chosen = null; }, close() { for (const k of ['rank', 'create', 'guild', 'command']) if (open[k]) { show(k, false); chosen = null; return true; } return false; },
     // CTRL automático: F12 no original.
-    lock() { always = !always; system(always ? 'Ataque a jogadores ligado: não é preciso segurar CTRL.' : 'Ataque a jogadores desligado: segure CTRL para atacar.'); }, hostile: (id, ctrl) => ctrl || always || id === foe || !!war && marks.get(id)?.guild === war.foe || map()?.map >= 18 && map()?.map <= 23 || map()?.map === 53, // Chaos Castle
+    lock() { always = !always; system(always ? 'Ataque a jogadores ligado: não é preciso segurar CTRL.' : 'Ataque a jogadores desligado: segure CTRL para atacar.'); }, hostile: (id, ctrl) => ctrl || always || id === foe || !!war && marks.get(id)?.guild === war.foe || side(marks.get(me())?.guild) >= 0 && side(marks.get(id)?.guild) === 1 - side(marks.get(me()).guild) || map()?.map >= 18 && map()?.map <= 23 || map()?.map === 53, // Chaos Castle
    
     // Clique em outra pessoa: cumpre a ação escolhida na janela de comandos.
     choose(id) { if (!chosen) return false; const name = names.get(id) ?? ''; if (chosen === 'whisper') hud('chat', 'SetWhisper', name); else if (chosen === 'sview') visit(name); else ask(chosen === 'fadd' ? { k: chosen, name } : { k: chosen, id }); chosen = null; send('command', 'ResetButton'); return true; },
@@ -87,6 +98,6 @@ export async function people({ cli, S, system, hud, play, popup, tag, me, names,
       if (name === 'onClickbtnUnionDisbandGuild') { const n = a[1]; if (n) question('Aliança', n === clan?.name ? 'Sair da aliança?' : `Retirar ${n} da aliança?`, ok => ok && ask(n === clan?.name ? { k: 'unionout' } : { k: 'unionfire', name: n })); return true; } if (name === 'onClickbtnUnionDisbandUnion') { question('Aliança', 'Sair da aliança?', ok => ok && ask({ k: 'unionout' })); return true; }
       if (name === 'CloseWindow') for (const k of ['rank', 'create', 'guild', 'command']) if (open[k] && S.inside(win[k], win[k].world(), ...S.mouse)) { show(k, false); if (k === 'command') chosen = null; return true; } return false;
     },
-    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war) board(''); war = null; always = false; }, tick() { if (Object.values(open).some(Boolean)) fit(); },
+    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war || match) board(''); war = match = null; always = false; }, tick() { if (Object.values(open).some(Boolean)) fit(); if (pinned && area()?.on === false) pin(pinned); }, get area() { return area(); }, // a janela de eventos limpa a mesma área ao trocar de mapa
   };
 }

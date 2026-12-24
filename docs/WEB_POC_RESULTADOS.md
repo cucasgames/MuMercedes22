@@ -1432,3 +1432,25 @@ Os quatro estão ligados no servidor. As regras vêm dos fontes e dos arquivos d
 ESTIMADO: dois segundos vendo o campo de bombas antes do resultado e a cor da carta especial na combinação. NOSSO: a janela de Bolas e Números fica à esquerda, para não cobrir o inventário de evento.
 
 Testes: `node tests/minigames.test.mjs` (regras) e `node tests/minigames.mjs` (página, fotos `mini-*`). Na PoC, `/teste minigames` dá 8 baralhos e 9 cartas especiais.
+
+## 58. Battle Soccer
+
+Ligado no servidor (`Events/BattleSoccer.ini`). É uma guerra de guildas do tipo 1, com regras em `server/soccer.mjs` e pontos em `server/union.mjs`.
+
+- **Desafio:** `/battlesoccer <guilda>`, só para quem lidera, com as mesmas exigências da guerra. Há um campo só, na Arena.
+- **Quem joga:** quem lidera cada guilda e os membros que estão no grupo de quem lidera. A guilda que aceita é a vermelha; a que desafiou, a azul. A partida começa 10 segundos depois; antes disso, ninguém bate em nada.
+- **Bola:** cada golpe ou magia a empurra duas casas para longe de quem bateu. Na parede ela inverte a direção.
+- **Pontos:** gol vale 20, matar um rival vale 1 e matar quem lidera vale 2. Vence quem chega a 100. A guilda vencedora ganha 1 ponto, 2 se passar de 100 tomando até 10, e 3 se passar de 100 sem tomar ponto.
+- **Campo:** quem joga renasce nele e não viaja. Quem não é de uma guilda em guerra vai para Lorencia. Se quem lidera sai do jogo, a outra guilda vence.
+- **Placar:** aparece para todos no servidor, com as cores do cliente. Quem joga vê a própria guilda em cima.
+
+**Falta:** no cliente cada time usa uma capa de pano vermelha ou azul. A página ainda não simula capas de pano; por enquanto a cor vai no nome da guilda, sobre a cabeça (NOSSO). O placar não usa a moldura antiga.
+
+NOSSO: a bola leva 0,3 segundo rolando; quem renasce cai sempre numa casa livre do campo; quem está em duelo não é levado para a partida; o aviso final mostra os pontos.
+
+**Correções que vieram junto:**
+- Durante uma guerra de guildas comum, os membros não ferem monstros, como no original.
+- Avisos que chegavam antes de a tela abrir se perdiam. Por isso, a janela da guilda podia dizer que a pessoa não tinha guilda. Agora eles esperam.
+- O placar de guerra e de duelo sumia depois de 5 segundos ou ao trocar de mapa.
+
+Testes: `node tests/soccer.test.mjs` (regras) e `node tests/soccer.mjs` (página com duas pessoas, fotos `futebol-*`). Na PoC, `/socstart` e `/socstop` apitam e param a partida.

@@ -339,7 +339,7 @@ void Blow(const uint8_t* d) {
         Actor& o = a->second; o.turn = o.angle; if (t != actors.end()) { const float dx = t->second.x - o.x, dy = t->second.y - o.y; if (dx || dy) o.turn = std::atan2(dy, dx) * 57.2957795f + 90; }
         if (o.state == Actor::SWING) o.queued = speed; else { Halt(o); Swing(o, speed); }
     }
-    if (t != actors.end() && t->second.kind >= 0) {
+    if (t != actors.end() && t->second.kind >= 0 && !(kind & 128)) { // 128: só o movimento de quem bate
         Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
         if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Voice(o, 2); Begin(o, o.mount.on() ? o.mount.hands[0] : f.shock); o.state = Actor::SHOCK; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
