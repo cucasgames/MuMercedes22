@@ -8,6 +8,7 @@ import { EV } from './missions.mjs';
 import { DG, loadDouble, LUGARD } from './double.mjs';
 import { IT as TEMPLE, loadTemple } from './temple.mjs';
 import { PASS as EXTRA, TOGETHER, loadTogether } from './together.mjs';
+import { loadTormented } from './tormented.mjs';
 const int = Math.trunc, rand = n => Math.floor(Math.random() * n), id = (g, i) => g * 512 + i, SEC = 1000, MIN = 60 * SEC;
 const attrs = t => { const o = Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2].trim()])); for (const k in o) if (/^-?\d+(\.\d+)?$/.test(o[k])) o[k] = +o[k]; return o; };
 export const CC = 0, BC = 1, DS = 2, IG = 5; // posição de cada um na janela de eventos do cliente (0x00854C47)
@@ -190,7 +191,7 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const worth = (ev, what) => worths.get(ev)?.[what] ?? 0, scorer = p => evoOf(p.char) >= 3 && levelOfChar(p.char) >= 400, gain = (p, ev, what) => { if (scorer(p)) p.points = (p.points ?? 0) + worth(ev, what); };
   const grant = (p, o) => { const it = { lv: 0, skill: 0, luck: 0, opt: 0, ...o }; if (items.put(p.char, it) < 0) h.toss(p.zone, p.x, p.y, { it }, p.char); h.purse(p); return items.defs.get(it.id).name; };
   const reward = (p, ev, lv, col) => { if (!scorer(p)) return []; gain(p, ev, 'Winning'); const n = p.points, b = boxes.find(b => n >= b.Min && (b.Max === 'MAX' || n <= b.Max)), many = b ? counts.find(c => c.Level === lv)?.[col] ?? 0 : 0; p.points = 0; return Array.from({ length: Math.max(0, many) }, () => grant(p, { id: id(b.ItemCat, b.ItemIndex), dur: 1 })); };
-  const kit = { read, tags, attrs, part, room, close, put, evict, result, prize, ticket, spend, count, rooms, next, forced, levelOf, gain, reward, worth, grant, used: (p, ev) => (tally(p.char)[ev] ?? 0) >= LIMIT[ev] }, double = loadDouble(h, kit), temple = loadTemple(h, kit); conf[DG] = double.conf; conf[TEMPLE] = temple.conf; const together = loadTogether(h, kit); conf[TOGETHER] = together.conf;
+  const kit = { dataDir, read, tags, attrs, part, room, close, put, evict, result, prize, ticket, spend, count, rooms, next, forced, levelOf, gain, reward, worth, grant, used: (p, ev) => (tally(p.char)[ev] ?? 0) >= LIMIT[ev] }, double = loadDouble(h, kit), temple = loadTemple(h, kit); conf[DG] = double.conf; conf[TEMPLE] = temple.conf; const together = loadTogether(h, kit); conf[TOGETHER] = together.conf; const tormented = loadTormented(h, kit);
 
   // ---- entrada. Devolve o motivo da recusa ou ''.
   const names = ev => NAMES[ev];
@@ -222,6 +223,6 @@ export function loadEvents(dataDir, h) { // h: o que o servidor oferece (zonas, 
   const goldKinds = n => plan.filter(q => q.map === n && !q.dead).map(q => q.n);
 
   let last = 0;
-  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); }
-  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88), home: n => n >= 45 && n <= 49 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
+  function tick(now) { if (now >= last && now - last < 250) return; last = now; if (now >= goldNext) { goldNext = goldTime(now); if (!goldFirst) invade(); goldFirst = false; } for (const r of [...rooms]) r.tick(now); tormented.tick(now); }
+  return { conf, forced, next, isOpen, levelOf, enter, info, arrive, leave, tick, rooms, invade, golden, goldKinds, goldBag, roomOf, purge: c => { for (const k in c.items) if (c.items[k].id === WEAPON) delete c.items[k]; }, double, temple, together, tormented, out: (r, p) => { const o = typeof r.out === 'function' ? r.out(p) : r.out ?? OUT.die[r.ev]; return typeof o === 'object' ? o : { gate: o }; }, room, close, put, evict, isRoom: n => (n >= 11 && n <= 17) || n === 9 || n === 32 || (n >= 18 && n <= 23) || n === 53 || (n >= 69 && n <= 72) || n === 121 || n === 139 || (n >= 45 && n <= 49) || (n >= 82 && n <= 88) || (n >= 103 && n <= 106), home: n => n >= 45 && n <= 49 || n >= 103 && n <= 106 ? 333 : n >= 82 && n <= 88 ? 503 : n === 121 ? 537 : n >= 69 && n <= 72 ? 680 : n === 9 || n === 32 ? 503 : 22, TICKET };
 }

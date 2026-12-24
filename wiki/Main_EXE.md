@@ -733,3 +733,25 @@ Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.
 - Vtables: `CGMLabyrinthOfDimension` `0x01D81E9C`, entrada `0x01D81CC8`, informação `0x01D93A30`. Tratador do pacote 77:01 perto de `0x0102FAF6`.
 - Criação dos monstros (`0x00BAEB0F`, emulada por `web-poc/tools/monstros.cjs`): 754 → `Monster304`, 755 → `Monster305`, 756 → `Monster306` (escala 1,1), 757 Duende → `Monster273` (escala 0,75).
 - Constantes da interface (GFx): estado da missão NONE 0 / IN_PROGRESS 1 / FAILED 2 / COMPLETE 3; portões N 0, S 1, O 2, L 3; fundo ENTRANCE 1 / NORMAL 3; ícone GOAL 3; liga com 5 linhas; 41 andares.
+
+### Tormented Square (mapas 102 a 106): `unpacked_main.exe`, base Part 1-1
+
+- `0x00811E61` em diante: a criação das telas guarda cada uma em um campo do gerenciador (`0x0080E58C` devolve o gerenciador):
+  - `OrdealSquareEnterMenu` em `+0x1B0`;
+  - `BattleCoreDialog` (três);
+  - `OrdealSquareBattleEnter` em `+0x1D4` (`0x008122EC`).
+- Resposta de conversa com NPC (S2C `0xC5`, tratador `0x0104CBBD`):
+  - o tipo de janela 0x21..0x39 passa pela tabela `0x0104DA09`;
+  - a janela `0x34` (enviada por `NpcLevine`, NPC 695) chama `0x0104D74A`, que abre `+0x1D4` = `OrdealSquareBattleEnter`.
+- `0x01039F42`: tratador da resposta do horário do torneio (DB:00). Com resultado 0 em `+5`, preenche `OrdealSquareEnterMenu` (`+0x1B0`) pelos bytes `+6`, `+7` e pelos dados a partir de `+8` (`0x008A6D9B`).
+- Os mapas 102 a 106 usam todos o cenário de `World103` (já em `web-poc/web/pastas.js`).
+- Criação dos monstros (`web-poc/tools/monstros.cjs`):
+  - Goblins dourados: 652 → `Monster20` (escala 0,8), 653 → `Monster40` (1,8), 654 → `Monster43` (1,8), 655 → `monster257` (2,0);
+  - Goblins do Caos: 709 → `Monster270`, 710 → `Monster271`, 711 → `Monster272`, 712 → `Monster273`, todos com escala 0,5;
+  - Levine (695) → `NPC_LIVAIN` (escala 1,19).
+- Telas GFx (decompiladas):
+  - `OrdealSquareBattleEnter`: `SetText(título, diálogo)`, `SetIndexBtnText(i, texto, ativo)` com 8 vagas (`btnSelect0..3` na tela), retorno `onClickIndexBtn(i, uid)`;
+  - `OrdealSquareBattleCnt`: `SetText(título, principal, secundário, ok, cancelar)`, `SetTimer(n)`, que ao zerar chama `onCancelBtnClick`; retornos `onOkBtnClick` e `onCancelBtnClick`;
+  - `OrdealSquareScore`: quatro quadros, com a própria equipe no quadro 2 (`HeroParty_Slot_Index`); `SetPartyNameInfo(equipe, nome)`, `SetPartyRank/SetPartyRank2(quadro, equipe, lugar, pontos)` (equipe −1 limpa o quadro); `SetMatchInfo(rodada, tempo, estado)` só escreve o tempo com estado 1;
+  - `OrdealSquareResult`: `InitText`, `SetResultInfo(lugar, equipe, pontos)`, `SetResultExplain`, `SetHeroRankPosition`;
+  - o fechar chama `CloseWindow`.

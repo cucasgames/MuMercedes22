@@ -50,6 +50,8 @@ function wanted() {
   for (const f of ['IllusionTemple_Renewal/IllusionTemple_Renewal_NPC', 'IllusionTemple_Renewal/IllusionTemple_Renewal_Monster', 'Kanturu/KanturuEvent_Monster', 'Raklion/RaklionHatchery_Monsters']) for (const m of rd(`Events/${f}.xml`).matchAll(/<(?:Monster|NPC|Spawn) [^>]*>/g)) { const a = attrs(m[0].replace('Index =', 'Index=')); add(+(a.Index ?? a.MonsterIndex), +(a.MapNumber ?? (f[0] === 'K' ? 39 : 58))); }
   for (const m of rd('Events/LorenDeep.xml').matchAll(/MonsterIndex="(\d+)"/g)) add(+m[1], 30);
   for (const m of rd('Events/LabyrinthOfDimension/LabyrinthOfDimension.xml').matchAll(/(?:MonsterIndex\d|GoblinMonster Type)="(\d+)"/g)) add(+m[1], 115); // Labirinto: as salas criam os monstros (Labyrinth.cpp)
+  for (const m of rd('Events/Tormented Square Battle/TormentedSquare_Battle_Monsters.xml').matchAll(/MapNumber="(\d+)" MonsterIndex="(\d+)"/g)) add(+m[2], +m[1]); for (const n of [709, 710, 711, 712]) add(n, n - 606); // Tormented Square Battle: DevilSquareNormal.cpp põe os monstros das rodadas e o Goblin do Caos (GetGoblinType)
+  for (const m of rd('Events/Tormented Square/TormentedSquare_Monsters.xml').matchAll(/<\w+ [^>]*Index="(\d+)"[^>]*>/g)) add(+m[1], 102); // Tormented Square (torneio): DevilSquareFinal.cpp
   for (const n of [215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 277, 278, 283, 285, 286, 287, 288]) add(n, 30); // Castle Siege: siege.mjs põe
   // Invocações, campos e pedra das magias; os monstros da pedra saem no mapa de cada um.
   for (const n of [150, 151, 821, 822, 890, 918, 962, 982]) add(n, 0); for (const m of rd('Skills/ConfusionStone.xml').matchAll(/<Map Number="(\d+)"\s*MonsterIndex="(-?\d+)"/g)) add(+m[2], +m[1]);

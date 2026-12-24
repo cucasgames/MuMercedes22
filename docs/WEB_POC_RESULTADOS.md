@@ -1105,3 +1105,51 @@ Testes: `node tests/labyrinth.test.mjs` (também em `npm test`) e `node tests/la
 Os relógios do cerco, dos chefes, dos eventos, das invasões, do Kanturu/Selupan, do Double Goer e dos monstros de evolução guardavam a última batida e ignoravam qualquer outra até passar o intervalo. Se a hora voltasse (acerto do relógio do sistema, ou um teste que adianta o tempo para chegar a uma etapa), a conta dava negativo e o relógio ficava parado até a hora real alcançar a guardada. No cerco, o interruptor da coroa nunca era solto. Agora uma hora anterior à última batida também conta, e o relógio se acerta sozinho.
 
 O teste do cerco falhava só em alguns dias da semana, conforme quanto precisava adiantar. O do Kanturu falhava por outro motivo, só do teste: dois segundos depois de cada abate o servidor repõe a vida e a limita ao máximo (`gObjMonsterDieLifePlus`, `user.cpp`). A vida de teste caía para 160 e as crias da Selupan matavam a personagem antes de ela entrar no Kanturu. Agora o teste repõe a vida o tempo todo.
+
+## 41. Tormented Square (Batalha)
+
+Arquivos: `server/tormented.mjs` e `web/tormented.js`. Telas: `OrdealSquareBattleEnter`, `OrdealSquareBattleCnt`, `OrdealSquareScore` e `OrdealSquareResult`. Fonte: `DevilSquareNormal.cpp`. Números: `Events/Tormented Square Battle/TormentedSquare_Battle.xml`, `TormentedSquare_Battle_Monsters.xml` e `BattleCore.xml`. Este é o Tormented Square de quatro praças por faixa de nível (mapas 103 a 106). O torneio de duplas por dia do mês (`DevilSquareFinal.cpp`, mapa 102) é a próxima parte.
+
+- **Entrada:** por Levine (NPC 695), no Mercado de Loren. No servidor, Levine abre a janela 0x34; no cliente, a janela 0x34 é `OrdealSquareBattleEnter` (`0x0104D74A`). Há quatro praças: 220–400, 401–500, 501–650 e de 651 até o nível máximo.
+  - A entrada abre `StartIn` (5) minutos antes de cada horário (6:14 e 22:30) e fecha 5 segundos antes.
+  - Os avisos 660, 661 e 662 saem como no fonte. O 660 sai `TownSpawn` (10) minutos antes.
+- **Pedido:**
+  - Em grupo, só quem lidera pede a entrada; sozinho também se pode.
+  - O servidor confere de todos: a faixa de nível, se é fora da lei, se está em duelo e se tem janela aberta.
+  - Cada pessoa no Mercado de Loren recebe a confirmação (`OrdealSquareBattleCnt`). A equipe só vai para a praça, pelos portões 483 a 486, quando todos aceitam. Um "cancelar" desfaz a equipe.
+  - Cada praça comporta 20 pessoas em até 20 equipes.
+- **Começo:**
+  - Na hora marcada, fica só quem está na praça. Com menos de `MinPlayers` (3), todos voltam ao Mercado de Loren com a resposta 26.
+  - Com gente suficiente vem a espera (`WaitingArea`), com os nomes das equipes e a contagem dos últimos 20 segundos.
+  - Depois vêm seis rodadas de `Round` (2) minutos. Entre elas há um intervalo de `AfterRound` (10) segundos, que limpa a praça. O fonte usa esse mesmo intervalo depois das rodadas de chefe.
+- **Monstros:**
+  - Cada linha de `RegularMonsters` é uma rodada, com 100 monstros que renascem.
+  - `EventMonsters`: dez monstros dourados por rodada, que não renascem.
+  - O Goblin do Caos (709 a 712, um por praça) pode aparecer uma vez por batalha, com 30% nas rodadas 3 e 6. Ele leva 1 de dano por golpe e salta pelas regras `ChaosGoblinTeleportSettings`. O saco dele (`ItemBags/Monster_(709..712)`) cai onde está quem mais o feriu.
+  - Nas praças não há experiência nem outros itens (`gObjMonster_NoDropControl` e `gObjLifeCheck`).
+- **Pontos:**
+  - Cada abate vale `Point / 10 × (10 − membros) + Point / membros` para a equipe de quem matou.
+  - Uma equipe sem ninguém nas praças fica com zero pontos.
+  - Classificação: mais pontos, depois maior nível somado, depois a equipe que entrou antes.
+  - Quem morre sai da batalha e volta ao Mercado de Loren. Se quem lidera um grupo sai da praça, a equipe inteira sai.
+- **Fim e prêmios:**
+  - O resultado sai 3 segundos depois do fim da rodada 6.
+  - O tipo de prêmio vem de `GiveRewardItem`: a praça, a colocação e quantos começaram a rodada 1. Ele indica as poções de experiência 14,269 a 14,280, que vão para o baú de Gremory (tipo 11).
+  - As caixas do Goblin (14,265 a 14,268) saem da mochila e vão para o baú quando a pessoa deixa a praça.
+- **Na tela:** a janela de Levine, a confirmação com contagem, o placar com rodada e tempo, e o resultado com todas as equipes.
+
+**NOSSO / ESTIMADO:**
+- o original só corre no servidor BattleCore e entrega os prêmios no servidor normal; aqui um servidor faz as duas coisas, e os prêmios vão direto para o baú de Gremory;
+- os textos das respostas de erro são nossos, em português;
+- na janela de Levine, só a praça da faixa do personagem fica ativa;
+- a confirmação conta 20 segundos;
+- o nome da equipe é o de quem a lidera;
+- no placar, os quadros 1 e 3 mostram a equipe logo acima e a logo abaixo da sua;
+- o relógio de espera antes do começo, como nos outros eventos da versão web;
+- o título da janela de Levine ficou "Tormented Square", porque o do texto 4473 não cabe;
+- o Goblin do Caos ainda não foge de quem o ataca (`Emotion` 2);
+- o atalho `/evento tormented` abre a entrada já (só na PoC).
+
+Testes: `node tests/tormented.test.mjs` (também em `npm test`) e `node tests/tormented.mjs` (`results/tormented-*.png`).
+
+Observação: `tests/helper.test.mjs` falha às vezes no passo do Soul Barrier, também sem esta mudança (1 em 6 execuções na versão anterior). Rodado sozinho, passa na maioria das vezes. A causa ainda não foi achada.
