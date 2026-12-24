@@ -135,14 +135,14 @@ export function loadArts(dataDir, h) {
   };
   // ---- as que nascem na árvore da 3ª classe
   const SMALL = [55, 56, 58, 72, 73, 74, 75, 76, 77, 86, 137]; // males que a cura tira, um por vez
-  const rush = (p, d, t = d) => { if (far(p, t) <= 1.5) return; const s = clean(p.zone, t.x, t.y, 1); if (s) h.hop(p, ...s); }; // quem corre até o alvo: no original a posição vem do cliente (C1:D4)
+  const rush = (p, d, t = d) => { if (far(p, t) <= 1.5) return; const s = clean(p.zone, t.x, t.y, 1); if (s && !h.block?.(p, ...s)) h.hop(p, ...s); }; // quem corre até o alvo: no original a posição vem do cliente (C1:D4)
   Object.assign(T, {
     425: own((p, d, t) => { const o = t?.ws ? t : p, bad = Object.keys(o.buffs).find(n => o.buffs[n].bad || SMALL.includes(+n)); if (bad && roll(100) + 1 <= buffs.setting('CureSuccessRate')) drop(o, +bad); }),
     426: { use: (p, d) => { const v = int(run(d, p)[0] * (100 + V(p, 429)) / 100 + own4(d)) + (sum0(p.char).partyHeal ?? 0); for (const o of kin(p)) heal(p, o, v); } },
     430: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 142); give(o, 142, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 433) + own4(d)) + (sum0(p.char).moreBless ?? 0) }); }),
     461: { hit: (p, m) => { if (roll(100) <= int(sum(p).ene / 200) + 5) give(m, 144, 7, {}, { hold: !m.ws }); } },
     565: own((p, d) => give(p, V(p, 567) ? 167 : 166, d.keep || 60)),
-    651: { use: (p, d, t, at) => { const n = Math.max(Math.abs(at.x - p.x), Math.abs(at.y - p.y)); if (!n) return; let to = null; for (let i = 1; i <= 5; i++) { const x = Math.round(p.x + (at.x - p.x) * i / n), y = Math.round(p.y + (at.y - p.y) * i / n); if (p.zone.world.attr(x, y) & 13) break; to = [x, y]; } if (to) h.hop(p, ...to); } }, 813: { start: rush }, 631: { start: rush },
+    651: { use: (p, d, t, at) => { const n = Math.max(Math.abs(at.x - p.x), Math.abs(at.y - p.y)); if (!n) return; let to = null; for (let i = 1; i <= 5; i++) { const x = Math.round(p.x + (at.x - p.x) * i / n), y = Math.round(p.y + (at.y - p.y) * i / n); if (p.zone.world.attr(x, y) & 13) break; to = [x, y]; } if (to && !h.block?.(p, ...to)) h.hop(p, ...to); } }, 813: { start: rush }, 631: { start: rush },
     652: own((p, d) => { const [v, s] = run(d, p); give(p, 214, s, { evade: int(v) }); }),
     700: own(p => give(p, V(p, 701) ? 226 : 219, buffs.setting('LancerBurstTime'), { ignore: buffs.setting('LancerBurstValue') / 100 }, { power: V(p, 701) })),
     642: { check: p => p.pet ? '' : (p.zone.n >= 18 && p.zone.n <= 23) || p.zone.n === 53 || p.zone.n === 97 ? 'Não se invoca neste mapa.' : '', use: (p, d) => { if (p.pet) return take(p.pet); const s = h.able(p), life = top(p) * int(total(p) / 20), m = summon(p, d, 707); Object.assign(m, { attack: { ...m.attack, min: int(s.spell[0] * 1.5), max: s.spell[1] * 2 }, max: life, hp: life, until: Date.now() + d.keep * 1000 }); } },

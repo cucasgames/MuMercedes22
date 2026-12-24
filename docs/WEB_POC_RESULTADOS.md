@@ -1005,3 +1005,21 @@ A administração tem a aba **Bônus**: liga e desliga, e define até 20 horári
 - **Fora do alcance no original também:** a caixa 20,85 está na lista de abrir na mão com o tipo 71 e o servidor a recusa.
 
 **Provas.** `tests/ruud.test.mjs` (as 204 ofertas e as 162 caixas, nas 16 classes) e `tests/ruud.mjs` (`results/ruud.png`).
+
+## 38. Chefes que faltavam
+
+Arquivos: `server/bosses.mjs` (Lord of Ferea, Nix, God of Darkness), `server/together.mjs` (Chefe em grupo, evento 7), `server/evomon.mjs` (Evolution Monster) e `web/bosses.js` (telas `BossHPUI` e `MonsterCompensation`).
+
+| Chefe | Como funciona | Fonte |
+| :--- | :--- | :--- |
+| Lord of Ferea (mapa 112) | esfera de cristal, quatro bandos em 90/70/50/30% da vida, porta fechada, minas (95% da vida atual), redemoinho (80%), rugido com cura enquanto o Ferea General vive; volta em 18 a 23 h, ou 5 min se vencer | `Ferea.cpp`, `FereaBossZone.xml` |
+| Nix (113) | custa 1 Fragmento, uma pessoa ou grupo de até 5, 15 min; cristais em 90/30/10%, gelo do diabo com três abrigos em 80/50/5%, sopro e bombas; saco de prêmio para cada pessoa | `NixiesLake.cpp`, `NixiesBossZone.xml` |
+| God of Darkness (122) | portões 588 e 589 com pergunta, até 10 pessoas; Water e Swamp Monster, depois o chefe, 10 min cada; morte em área a menos de 6 casas | `GodOfDarkness.cpp/.xml` |
+| Chefe em grupo (139) | todo dia às 20:00, ingresso 20,109, 4ª evolução; dois chefes sorteados de 700 milhões de vida, 5 min; prêmio com 1 milhão de dano, mais um para maior dano e último golpe, no baú de Gremory | `BossBattleEvent.cpp`, `BossBattleTogether.xml` |
+| Evolution Monster | o primeiro a bater vira dono; vencido, volta 15 s depois mais forte; a partir do nível 2 dá uma carta entre cinco; pode virar dourado; pergaminho 14,244 chama um | `EvoMon.cpp`, `EvolutionMonsterEvent.xml` |
+
+**NOSSO / ESTIMADO:** o ponto (70,218) onde se pede a entrada do Nix, pois o ponto do cliente não foi achado; a largura (30°) e a volta do sopro, que no original o cliente informa; o desenho das marcas de perigo no chão, com texturas do cliente; a caixa do Evolution Monster vai para a mochila, porque o inventário de evento ainda não existe. O arquivo do God of Darkness traz cura -1 para o Water Monster: ele volta ao canto, mas não se cura. O nível 124 do Evolution Monster pediria quatro magias; o 681 só tem três.
+
+Os corpos de 15 chefes e ajudantes foram extraídos do cliente (`tools/monstros.cjs novos`); sem ação própria nas magias, por falta do dado: 791 a 794 e 924.
+
+Testes: `node tests/bosses.test.mjs [ferea|nix|trevas|grupo|evo]` e `node tests/bosses.mjs` (tela). Atalhos: `/evento ferea|nix|trevas` e `/evento chefes <segundos>`.

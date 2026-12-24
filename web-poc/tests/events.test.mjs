@@ -16,7 +16,7 @@ const skip = r => { r.start -= 0; r.end = 0; }, foes = r => r.z.mobs.list.filter
 const all = {
   async entrada() {
     const h = await hero('Porteiro', 1, 60); assert.deepEqual(E.conf[BC].times.length, 22); assert.equal(E.conf[DS].times.length, 22); assert.equal(E.conf[CC].times.length, 6); const day = new Date(2026, 5, 1, 12, 0).getTime(); assert.equal(new Date(E.next(BC, day)).getHours() * 60 + new Date(E.next(BC, day)).getMinutes(), 13 * 60 + 10); assert.equal(E.isOpen(BC, day), false); assert.ok(E.isOpen(BC, day + 66 * 60000));
-    assert.deepEqual([50, 399, 400, 1700, 1800, 49].map(l => E.levelOf(DS, l)), [0, 0, 1, 6, 6, -1]); h.ask(BC); await until(() => h.said().length, 'aviso'); assert.match(h.said()[0], /Capa/); h.ask(255); const board = () => h.json().find(j => j.l?.length && j.k !== 'mq'); await until(board, 'janela'); assert.equal(board().l.length, 6);
+    assert.deepEqual([50, 399, 400, 1700, 1800, 49].map(l => E.levelOf(DS, l)), [0, 0, 1, 6, 6, -1]); h.ask(BC); await until(() => h.said().length, 'aviso'); assert.match(h.said()[0], /Capa/); h.ask(255); const board = () => h.json().find(j => j.l?.length && j.k !== 'mq'); await until(board, 'janela'); assert.equal(board().l.length, 7);
     h.chat('/evento bc 60'); await until(() => E.forced[BC], 'teste'); h.c.level = 40; assert.match(E.enter(h.p, BC), /nível 50/); h.c.level = 60; h.c.visits = { day: E.info(h.p) && h.c.visits.day, [BC]: 4 }; assert.match(E.enter(h.p, BC), /4 vezes/); delete h.c.visits[BC]; h.c.items[60] = undefined; delete h.c.items[60];
     assert.equal(E.enter(h.p, BC), ''); await until(h.in, "sala"); assert.match(E.enter(h.p, DS), /já está/); h.ws.close(); await until(() => !E.rooms.size, 'sala vazia fecha'); assert.equal(h.c.map, 11); h.ws.close();
   },

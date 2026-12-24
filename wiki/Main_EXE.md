@@ -698,3 +698,14 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 | `0xAC2CBA`, `0xAC3F45`, `0xAC4EFB`, `0xAC5991` | Lista B, presente, uso e lista A (não lidas por dentro) |
 
 Medidas (x, y, largura x altura): zonas (95,0) 76x23; categorias (13,31) 73x27, passo 33; itens em grade 3x3 com passo 122x121, nome y=40, modelo (102,51) 108x58, preço y=113, comprar (162,126) 52x26; páginas (231,397) e (307,397); baú com abas em (486,122) 49x20, busca (486,319) 90x17 e usar (572,396). Imagens `0x8043` a `0x8058`. Textos 2883 a 2959.
+
+### Nix (protocolo 0x76) — `unpacked_main.exe`, base Part 1-1
+
+| VA | O que é |
+| :--- | :--- |
+| `0x0088EAD7` | envia 76:02 (entrar na toca do Nix) |
+| `0x0088EA36` | envia 76:03 (resposta ao convite do grupo) |
+| `0x0088BAB6`, `0x0088BAC9` | chamadas das duas, no tratador das perguntas |
+| `0x01038B51` | uso do texto 5029 ("You can enter the boss monster Nix's Haven...") |
+
+Não localizado: o envio de 76:01 e o ponto do mapa 113 que o dispara.

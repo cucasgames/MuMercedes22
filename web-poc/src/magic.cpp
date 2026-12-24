@@ -109,6 +109,12 @@ const char* VS = R"(#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 t; layout(location=2) in vec4 c; uniform mat4 pv; out vec2 uv; out vec4 col; void main(){ uv=t; col=c; gl_Position=pv*vec4(p,1.); })";
 const char* FS = R"(#version 300 es
 precision highp float; in vec2 uv; in vec4 col; uniform sampler2D tex; uniform float cut; out vec4 o; void main(){ o=texture(tex,uv)*col; if(o.a<cut) discard; })";
+// Marca redonda no chão, colada ao terreno. A posição e o tempo vêm do servidor; as texturas são do cliente, o desenho é NOSSO: o original usa modelos próprios de cada chefe.
+struct Mark { float x, y, r, life, t; int kind; }; std::vector<Mark> marks; GLuint rings[2] = {0, 0};
+void DrawMark(const Mark& m) {
+    static const float C[3][3] = {{1, .16f, .08f}, {.2f, .75f, 1}, {1, .55f, .2f}}; const GLuint tex = rings[m.kind == 2]; if (!tex) return; const float f = m.t / m.life, r = m.kind == 2 ? m.r * (.5f + .7f * f) : m.r, g = m.kind == 2 ? 1 - f : std::min(1.f, m.t * 5) * (.7f + .3f * std::sin(m.t * (4 + 10 * f)));
+    const int N = 8; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { Vert c[4]; for (int k = 0; k < 4; k++) { const float u = (i + (k == 1 || k == 2)) / (float)N, v = (j + (k >= 2)) / (float)N; c[k].p[0] = m.x + (u * 2 - 1) * r; c[k].p[1] = m.y + (v * 2 - 1) * r; c[k].p[2] = Ground(c[k].p[0], c[k].p[1]) + 6; c[k].uv[0] = u; c[k].uv[1] = v; for (int q = 0; q < 3; q++) c[k].rgba[q] = Byte(C[m.kind][q] * g); c[k].rgba[3] = 255; } Quad(glow[tex], c); }
+}
 } // namespace
 
 Motion MotionOf(int skill) { auto i = motions.find(skill); if (i == motions.end()) return {-1, 0, 0, false}; Motion m = i->second; if (m.action == 161 || m.action == 162) m.action = 161 + std::rand() % 2; return m; }
@@ -123,6 +129,7 @@ void Blade(uint32_t id, const float* a, const float* b) { auto& l = blades[id]; 
 
 void Step(float dt, Find find) {
     place = find; for (auto i = blades.begin(); i != blades.end();) { auto& l = i->second; for (auto& e : l) e.age += dt; std::erase_if(l, [](auto& e) { return e.age > .22f; }); i = l.empty() ? blades.erase(i) : std::next(i); }
+    std::erase_if(marks, [&](Mark& m) { return (m.t += dt) >= m.life; });
     dt = std::min(dt, .2f); std::erase_if(plays, [&](Play& p) {
         p.t += dt * 25 * (p.t < p.take->hit ? p.rate : 1); const int end = (int)p.take->at.size(); while (p.step < (int)p.t && p.step + 1 < end) { p.step++; Enter(p); } return p.t >= end; });
 }
@@ -143,6 +150,7 @@ void Draw(const float* pv, const float* right, const float* up) {
     }
     if (sky.step >= 0) DrawStep(sky, right, up);
     for (auto& p : plays) if (p.step >= 0) DrawStep(p, right, up);
+    for (auto& m : marks) DrawMark(m);
     // Rastro da arma: uma tira entre os dois pontos da lâmina. ESTIMADO: é nosso, não vem da gravação.
     if (blur) for (auto& [id, l] : blades) for (size_t j = 0; j + 1 < l.size(); j++) { const float f = 1 - l[j].age / .22f, g = 1 - l[j + 1].age / .22f; const Edge &a = l[j], &b = l[j + 1]; Vert c[4]; const float* at[] = {a.b, b.b, b.a, a.a};
         for (int k = 0; k < 4; k++) { std::memcpy(c[k].p, at[k], 12); c[k].uv[0] = k == 0 || k == 3 ? f : g; c[k].uv[1] = k < 2 ? 0 : 1; for (int q = 0; q < 3; q++) c[k].rgba[q] = Byte(f * .5f); c[k].rgba[3] = 255; } Quad(glow[blur], c); }
@@ -155,7 +163,7 @@ void Draw(const float* pv, const float* right, const float* up) {
     for (auto& b : over) { glUniform1f(cut, b.mix == 2 ? .25f : 0); switch (b.mix) { case 1: glBlendFunc(GL_ZERO, GL_SRC_COLOR); break; case 4: glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR); break; case 5: glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); break; default: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); } Flush(b.tex, b.v); }
     glUniform1f(cut, 0); glBlendFunc(GL_ONE, GL_ONE); for (auto& [t, v] : glow) Flush(t, v); glDisable(GL_BLEND); glDepthMask(1);
 }
-void Clear() { plays.clear(); blades.clear(); }
+void Clear() { marks.clear(); plays.clear(); blades.clear(); }
 } // namespace magic
 
 using namespace magic;
@@ -170,6 +178,8 @@ API int magic_scene(int type, int clip, float yaw, float scale, float grow, floa
 }
 API int magic_air() { return sky.step >= 0 ? sky.clip->bytes[sky.take->at[sky.step]] | sky.clip->bytes[sky.take->at[sky.step] + 1] << 8 : 0; } // desenhos do clima neste passo
 API int magic_props() { int n = 0; for (auto& q : props) n += q.play.step >= 0; return n; }
+API void magic_mark(float x, float y, float r, float ms, int kind) { if (marks.size() < 64) marks.push_back({x, y, r, std::max(ms, 100.f) / 1000, 0, std::clamp(kind, 0, 2)}); }
+API void magic_rings(int a, int b) { rings[0] = textures[a]; rings[1] = textures[b]; }
 API void magic_blur(int texture) { blur = textures[texture]; }
 API int magic_bmd(const uint8_t* data, int size) {
     Effigy e; std::string error; if (!e.model.Load(data, size, error)) return -1; e.skins.resize(e.model.meshes.size());

@@ -41,7 +41,7 @@ export const loadEffects = cli => (effects ??= (async () => {
     audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {}); const w = await wave(f); if (!w || performance.now() - now > 400) return;
     const dx = x - m._poc_stat(9) * 100, dy = y - m._poc_stat(10) * 100, far = Math.hypot(dx, dy) / 1500; if (far >= 1) return; const s = audio.createBufferSource(), g = audio.createGain(), p = audio.createStereoPanner(); s.buffer = w; g.gain.value = prefs.volume * .9 * (1 - far); p.pan.value = Math.max(-1, Math.min(1, (dx * rx + dy * ry) / 1500)); s.connect(g).connect(p).connect(audio.destination); s.start();
   };
-  image('Effect/blur01.jpg').then(t => m._magic_blur(t), () => lost('Effect/blur01.jpg')); return { need };
+  image('Effect/blur01.jpg').then(t => m._magic_blur(t), () => lost('Effect/blur01.jpg')); Promise.all(['Effect/Magic_Ground1.jpg', 'Effect/Damage_ring_mono.jpg'].map(image)).then(([a, b]) => m._magic_rings(a, b), () => lost('Effect/Magic_Ground1.jpg')); return { need };
 })());
 
 const DIGITS = [49, 50, 51, 52, 53, 54, 55, 56, 57, 48], W = 32, H = 38;
