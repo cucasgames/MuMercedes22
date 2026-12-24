@@ -147,9 +147,9 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const limits = ['MaxStrength', 'MaxAgility', 'MaxVitality', 'MaxEnergy', 'MaxCommand'].map(constant);
   // Devolve pontos já gastos: fruta de reinício (CashShopExMinusStatFruit).
   function lower(c, k, v) { c[k] -= v; c.points = (c.points ?? 0) + v; if (k === 'vit') c.life -= growth[c.cls].perVit * v; if (k === 'ene') c.mana -= growth[c.cls].perEne * v; }
-  function raise(c, n) {
-    const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= 1)) return 'Você não tem pontos para distribuir.'; if (c[k] >= limits[n]) return 'Este atributo já está no máximo.';
-    c[k]++; c.points--; if (k === 'vit') c.life += growth[c.cls].perVit; if (k === 'ene') c.mana += growth[c.cls].perEne; return '';
+  function raise(c, n, many = 1) { // many: vários de uma vez, pela janela de pontos
+    const k = STAT[n]; if (!k || (k === 'cmd' && c.cls !== 4)) return 'Atributo inválido.'; if (!((c.points ?? 0) >= many)) return many > 1 ? 'Você não tem tantos pontos para distribuir.' : 'Você não tem pontos para distribuir.'; if (c[k] + many > limits[n]) return many > 1 ? `O máximo deste atributo é ${limits[n].toLocaleString('pt-BR')}.` : 'Este atributo já está no máximo.';
+    c[k] += many; c.points -= many; if (k === 'vit') c.life += growth[c.cls].perVit * many; if (k === 'ene') c.mana += growth[c.cls].perEne * many; return '';
   }
   // Opções que diminuem o dano (em % e fixas), o ajudante, a asa e a montaria de quem recebe o golpe.
   const shelter = (s, dmg) => { const t = s.tree ?? {}, cut = v => { if (v && dmg > 1) dmg = int(dmg * (100 - v) / 100); }; dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0); if (dmg <= 0) return 0; cut(t.petCut); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); cut(t.dinoCut); if (!(s.life < 1)) cut(t.horseCut); cut(t.fenCut); return dmg; };

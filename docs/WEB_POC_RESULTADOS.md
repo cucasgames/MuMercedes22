@@ -1511,3 +1511,21 @@ Os testes ligam tudo; só o servidor de verdade usa a lista de desligados. Teste
 - Não feito: os fogos que o original solta quando o comando dá certo.
 
 Testes: `node tests/commands.test.mjs` (regras e selo) e `node tests/rank.mjs` (página, foto `selo-vip`).
+
+## 62. Painel de comandos (F1), pontos e ranking
+
+Janelas `UICommandWindow`, `UIAddStats` e `UIRankingPanelV2` da `IGC.dll`, com as figuras e medidas originais de `Data/Custom/Interface/UI`. Código: `web/panel.js` e `server/ladder.mjs`. Abre com F1 ou pelo menu Sistema.
+
+| Botão | O que faz |
+| :--- | :--- |
+| Limpar a mochila | Apaga as bolsas, depois de confirmar. Ficam o que está vestido, a montaria em uso e os itens com prazo correndo. Grátis, como em `Common.ini` |
+| Próximos eventos | O mesmo que `/eventinfo` |
+| Distribuir pontos | Põe ou devolve vários pontos de uma vez, sem passar do máximo nem baixar do início da classe. Devolver é grátis, como em `Common.ini` |
+| Ranking | Personagens (100 primeiros, por classe) e Arca Battle, Blood Castle, Devil Square, Chaos Castle, Illusion Temple e cerco (50 primeiros, por nível) |
+| Banco de itens | A janela que já existia |
+
+- O ranking dos eventos começa vazio e soma cada participação, como nos procedimentos de `Database/07_RankingDB_Schema.sql`. Fica em `ranking.json`, ao lado das contas.
+- **Sem botão:** reset (regra do servidor: nível 1800, sem reset); treino offline, loja offline, pontos automáticos e prêmio diário (desligados nos arquivos do servidor). A aba do Last Man Standing também não aparece: o evento está desligado.
+- NOSSO: a moldura do painel é mais curta que a original, por ter menos botões; o tempo da coroa e o do interruptor aparecem os dois em segundos (o original mistura unidades); larguras de algumas colunas.
+
+Testes: `node tests/ladder.test.mjs` (regras) e `node tests/panel.mjs` (página, fotos `painel-comandos`, `painel-pontos` e `painel-ranking`).

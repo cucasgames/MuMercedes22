@@ -31,7 +31,7 @@ export function loadTemple(h, k) {
       const s = stones.find(s => s.body === body); if (!s) return true; if (s.busy) h.tell(p, 'Outra pessoa já está mexendo nesta pedra.'); else if (s.owner === me) h.tell(p, 'Esta pedra já é da sua equipe.'); else if (s.owner !== null) has ? h.tell(p, 'Você já está com uma relíquia.') : work(p, 'break', s, body); else if (s.broken) h.tell(p, 'Esta pedra só volta a funcionar na próxima rodada.'); else if (!has) h.tell(p, 'É preciso estar com a relíquia para ocupar a pedra.'); else work(p, 'set', s, body); return true;
     };
     function done(p, j) {
-      jobs.delete(p); if (j.heart) { uncurse(); own(p); return board(); } const s = j.stone; s.busy = null; if (j.kind === 'break') { s.owner = null; s.broken = true; k.gain(p, IT, 'StatueNeutralize'); own(p); return board(); }
+      jobs.delete(p); const mark = r.people.get(p.id); if (mark) { const c = j.heart ? 'relics' : j.kind === 'break' ? 'broken' : 'held'; mark[c] = (mark[c] ?? 0) + 1; } if (j.heart) { uncurse(); own(p); return board(); } const s = j.stone; s.busy = null; if (j.kind === 'break') { s.owner = null; s.broken = true; k.gain(p, IT, 'StatueNeutralize'); own(p); return board(); }
       s.owner = team(p); clean(p); k.gain(p, IT, 'StatueDestroy'); r.tell(`${p.name} ocupou uma pedra para a equipe ${NAMES[s.owner]}!`); r.send({ k: 'temple', point: score() }); pause(Date.now());
     }
     // Pausa entre rodadas: relíquias somem, todos voltam ao início e as pedras neutralizadas ficam livres.
@@ -67,6 +67,7 @@ export function loadTemple(h, k) {
     function finish(now) {
       for (const p of [...jobs.keys()]) cancel(p); for (const p of all()) clean(p); h.sweep(z); uncurse(); r.phase = 'end'; r.end = now + T.TownSpawn * MIN; const s = score(), n = [kills(0), kills(1)], sum = t => all().filter(p => team(p) === t).reduce((a, p) => a + levelOfChar(p.char), 0), L = [sum(0), sum(1)];
       const win = s[0] !== s[1] ? +(s[1] > s[0]) : n[0] !== n[1] ? +(n[1] > n[0]) : L[0] !== L[1] ? +(L[0] > L[1]) : -1; r.win = win; for (const p of all()) if (!p.dead) start0(p); const rows = [...r.people.values()].map(e => [e.team, e.p.name, [e.p.char.cls, evoOf(e.p.char)], e.kills]);
+      for (const e of r.people.values()) if (h.players.has(e.p.id)) h.ladder?.('it', e.p, { plays: 1, wins: +(e.team === win), score: s[e.team] ?? 0, kills: e.kills, relics: e.relics ?? 0, held: e.held ?? 0, broken: e.broken ?? 0 }, lv + 1);
       for (const p of all()) { const mine = team(p) === win, got = mine ? [k.grant(p, { id: id(14, 236 + lv), dur: 1 }), ...k.reward(p, IT, lv, 'IT')] : []; p.points = 0; h.send(p, { k: 'temple', over: true, win: mine, rows, score: s }); k.result(r, p, 'Illusion Temple', [win < 0 ? 'Empate' : mine ? 'Vitória' : 'Derrota', `Pedras: ${s[0]} a ${s[1]}`, ...got.map(n => 'Prêmio: ' + n)]); } h.save(); r.timer('Saída em', T.TownSpawn * MIN);
     }
     r.stones = stones; Object.defineProperty(r, 'heart', { get: () => heart }); r.score = score; r.jobs = jobs; r.team = team; return r;
