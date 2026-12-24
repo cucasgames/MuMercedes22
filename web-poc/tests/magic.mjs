@@ -12,7 +12,8 @@ const GEAR = { 0: { 0: id(5, 0) }, 1: { 0: id(0, 1) }, 2: { 1: id(4, 0), 0: id(4
 const NEED = { 18: [1, id(6, 0)], 1502: [1, id(6, 0)], 2109: [0, [...s.items.defs.values()].find(d => d.kb === 123)?.id] }; // escudo e martelo de Crusader
 const ALL = { 0: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 17], 1: [19, 20, 21, 22, 23, 41], 2: [24, 26, 27, 28], 3: [56], 4: [60], 5: [214], 6: [260, 261], 7: [271, 274], 8: [240, 283], 9: [292], 10: [2004, 2006], 11: [241], 12: [245], 13: [2028], 14: [2091], 15: [2105] };
 // As demais entram pela classe que as aprende. LOTE=1/8 roda só as classes 0 e 8; LOTE=2/8, as classes 1 e 9, e assim por diante. 15 e 63 pedem grupo (arts.test.mjs); 1125 a 1127, o mal forte do círculo (tree.test.mjs).
-const old = new Set(Object.values(ALL).flat()), index = JSON.parse(fs.readFileSync('web/magias/indice.json')); for (const d of s.skills.defs.values()) { const cls = d.classes.findIndex(v => v); if (d.shape && !old.has(d.id) && index[d.id] && cls >= 0 && ![15, 63, 1125, 1126, 1127].includes(d.id)) (ALL[cls] ??= []).push(d.id); }
+// Sem LOTE nem SO, só as da lista acima: as outras pedem o personagem forte do lote.
+const old = new Set(Object.values(ALL).flat()), index = JSON.parse(fs.readFileSync('web/magias/indice.json')); for (const d of s.skills.defs.values()) { const cls = d.classes.findIndex(v => v); if ((process.env.LOTE || only) && d.shape && !old.has(d.id) && index[d.id] && cls >= 0 && ![15, 63, 1125, 1126, 1127].includes(d.id)) (ALL[cls] ??= []).push(d.id); }
 if (process.env.LOTE) { const [k, n] = process.env.LOTE.split('/').map(Number); for (const cls in ALL) ALL[cls] = +cls % n === k - 1 ? ALL[cls].filter(v => !old.has(v)) : []; }
 // Um monstro com campo aberto em volta, imóvel e com vida de sobra. O personagem fica a quatro casas.
 const open5 = m => { for (let y = -5; y < 6; y++) for (let x = -5; x < 6; x++) if (s.world.attr(m.x + x, m.y + y) & 13) return false; return true; };

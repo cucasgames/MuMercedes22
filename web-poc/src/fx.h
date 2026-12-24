@@ -20,6 +20,11 @@ int Particles();
 enum Glare { FLARE, MAGIC, SHINY4, PIN, SHINY5, FLARE1, RED, LASER, GLARES };
 void Sprite(int tex, const float* pos, float scale, float r, float g, float b, float turn = 0);
 void Aura(uint32_t owner, int level, const float* at);
+// Partículas de cada MUUN: 15 jeitos de nascer (0x006E9FC5) e de se mover (0x006EB744), em passos de 1/25 s. box: caixa do corpo, com o pé na origem.
+struct Mote { float pos[3], vel[3] = {}, rgb[3], scale, top, light = 0, turn = 0, spin = 0; int life, total; };
+struct Motes { unsigned tex = 0; int type = 0, count = 0; float rgb[3], scale = 1, w = 0, h = 0; bool fixed = false, soft = false; std::vector<Mote> list; void Step(const float* at, float angle, const float (*box)[3]); void Draw(const float* at, float angle, const float (*box)[3]) const; private: void Make(const float* at, float angle, const float (*box)[3], const float* spot); };
+// Luz que os MUUNs de montar deixam por onde passam.
+struct Trail2 { bool on = false; unsigned tex[3] = {}; float size[3] = {}, rgb[2][3] = {}, rest = 1; struct Dot { float at[3], turn[2]; int age, side; }; std::vector<Dot> dots; void Draw(const float* root, float dt); };
 // Número de dano sobre a cabeça: type é o do protocolo (0 normal, 1 ignora a defesa, 2 excelente, 3 crítico); -1 é MISS. mine: quem recebe é o próprio personagem.
 void Number(const float* ground, int value, int type, bool mine);
 void Jewels(const float* ground, int value);

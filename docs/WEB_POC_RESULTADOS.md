@@ -1552,7 +1552,24 @@ Testes: `node tests/ladder.test.mjs` (regras) e `node tests/panel.mjs` (página,
 ### Árvore zerada
 
 - Os nove pergaminhos Oblivion funcionam: `13,152` a `13,159` zeram uma parte ou toda a árvore de mestre; `13,509`, a da 4ª classe. Regras de `protocol.cpp:15915` e `ResetMasterSkill`: não vale com menos de um minuto do ataque de outra pessoa, e a 4ª classe precisa ser zerada antes da 3ª. Recusado, o pergaminho fica.
-- **Nenhum arquivo do servidor entrega esses pergaminhos.** O outro caminho do original é o comando de GM `/mlsreset`; no lugar dele há um botão por personagem no painel do administrador.
+- **Nenhum arquivo do servidor entrega esses pergaminhos.** O outro caminho do original é o comando de GM `/mlsreset`; no lugar dele há um botão por personagem no painel do administrador. Decisão do dono: os pergaminhos não são vendidos; a árvore só se zera pelo painel.
 - NOSSO: a árvore se refaz na hora, sem voltar à escolha de personagem.
 
 Testes: `node tests/muun.test.mjs`, `node tests/tree.test.mjs zerar`, `node tests/admin.test.mjs` e `node tests/muun.mjs` (fotos `muun-montado-0`, `muun-montado-1`, `muun-heroi` e `muun-vender`).
+
+## 64. Brilhos dos MUUNs
+
+Os brilhos vêm de `Data/Local/muunmeshinfo.bmd` e `muunrenderinfo.bmd`, lidos como o `main.exe` lê.
+
+| Assunto | Como ficou |
+| :--- | :--- |
+| Partes que brilham | Cada parte do corpo tem textura, transparência, cor e ondulação próprias: `(1 + sen(tempo · ritmo)) / 2` entre o mínimo e o máximo do arquivo |
+| Partículas | Os 15 tipos do arquivo, com os pontos do corpo, a quantidade, o tempo de vida, a subida e o giro do cliente |
+| Rastros | Fitas presas aos ossos nos MUUNs que as têm |
+| Montáveis | Luzes próprias da classe de montaria, só enquanto alguém está montado |
+
+- **Não feito:** as partes que só emitem luz de `16,226` e uma de `16,164`; o sumiço das asas de `16,148` e `16,149` conforme a ação; fitas, faíscas e clarões a mais de `16,167`, `16,168` e `16,170`.
+- ESTIMADO: a caixa em volta do corpo, usada para espalhar partículas, não acompanha o giro no instante em que elas nascem.
+- As regras foram lidas do executável. Não houve comparação lado a lado com o jogo original aberto.
+
+Testes: `node tests/muun.test.mjs` (dados e imagens de todos) e `node tests/muun.mjs` (página).

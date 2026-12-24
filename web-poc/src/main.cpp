@@ -23,7 +23,7 @@
 using namespace mu;
 #define API extern "C" EMSCRIPTEN_KEEPALIVE
 
-std::vector<GLuint> textures; std::map<GLuint, size_t> textureBytes; size_t gpuBytes = 0; int statDraws = 0, statTris = 0;
+std::vector<GLuint> textures; std::map<GLuint, size_t> textureBytes; std::map<GLuint, std::array<int, 2>> textureSize; size_t gpuBytes = 0; int statDraws = 0, statTris = 0;
 
 namespace {
 constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGame.h
@@ -31,7 +31,7 @@ constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // PlaySpeed 0,28 das ações do jogador (0x01641BCA) a 25 quadros por segundo; a base 25 é ESTIMADA
 
 struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; bool cell = false; }; // mode: 0 opaca, 1 recorte, 2 luz somada
-struct Layer { int mesh, wave; float rgb[3]; GLuint tex = 0; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
+struct Layer { int mesh, wave; float rgb[3]; GLuint tex = 0; float alpha = -1, lo = 1, hi = 1, speed = 0; int frames = 0; bool lum = false; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 // Arma ou asa: modelo próprio preso a um osso; os ossos dela vêm depois dos do corpo.
@@ -41,11 +41,11 @@ struct Extra { int skeleton, base; float keys; int bone[2]; float at[2][3][4]; }
 // Golpes de um tipo: ação de cada um (o golpe n usa blows[n % quantos], ou um sorteio), quadros por segundo e quanto a velocidade de ataque soma; choque e morte.
 struct Fight { std::vector<int> blows; bool draw = false; float keys = 0, perSpeed = 0; int shock = -1, die = -1; float shockKeys = 0, dieKeys = 0; };
 struct Move { int act = -1; float keys = 0; }; // ação de andar e quadros por segundo dela
-struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; Move moves[4][3]; int aura = 0; std::vector<Spot> spots; Fight fight; }; // moves: parado, andando e correndo na área segura, fora dela, na água e no céu (SetPlayerWalk, 0x011713BA); aura: nível do conjunto completo; walkKeys 0: pelo passo do pé
+struct Kind { int skeleton, idle, walk; float unitsPerKey, scale = 1, idleKeys = IDLE_KEYS, walkKeys = 0, z = 0; int bones = 0; std::vector<Extra> extra; Move moves[4][3]; int aura = 0; float box[2][3] = {}; std::vector<Spot> spots; Fight fight; }; // moves: parado, andando e correndo na área segura, fora dela, na água e no céu (SetPlayerWalk, 0x011713BA); aura: nível do conjunto completo; walkKeys 0: pelo passo do pé
 // Montaria em uso. rate: quadros por segundo de cada ação dela; hands: ações da pessoa montada parada, andando, correndo e golpeando, conforme as armas (0x00DDCC2C).
-struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
+struct Mount { int kind = -1, seat = -1, action = 0; float z = 0, anim = 0, rate[8] = {}, at[3] = {}; int hands[4] = {}; double off = 0; fx::Trail2 shine; bool on() const { return kind >= 0 && off <= 0; } }; // off: some enquanto a pessoa ataca, por 3 segundos (0x01173ED0 e 0x00E154CE)
 // Ajudante ou espírito que acompanha a pessoa. way 0: voa acima dela (PetActionStand, 0x01076B37); 1: ronda perto do chão (PetActionCollecter, 0x0106F7E3); 2: corvo, pousado no ombro (0x007310D0); 3: MUUN, que fica no lugar e segue quando a pessoa se afasta (0x006E8461 e 0x006E9748).
-struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; bool shy = false; }; // shy: MUUN que só aparece quando ataca (0x006E81B2)
+struct Pet { int kind = -1, way = 0, bone = -1; float pos[3] = {}, angle = 0, anim = 0, keys = 0, speed = 0, plus = 0, high = 0; bool set = false; uint32_t prey = 0; double from = 0; bool wide = false; float off[3] = {}, rate[5] = {}, vel[3] = {}, rest = 0; int act = 0; bool shy = false; fx::Motes motes; }; // shy: MUUN que só aparece quando ataca (0x006E81B2)
 // Caminho como no cliente original, copiado do PathSystem do servidor (0x1406C22A0): a cada 40 ms anda para o próximo de quatro pontos de uma curva que passa pelas casas e vira no máximo metade do que falta.
 struct Way { std::vector<std::array<float, 2>> at; int seg = 1, sub = 0; float x = 0, y = 0, ox = 0, oy = 0, dx = 0, dy = 1, angle = 0, was = 0; double t = 0; bool more = false, done = false; float next[2] = {}; };
 struct Actor {
@@ -68,7 +68,7 @@ constexpr float LIFT[] = {-160, -100, -50, -70, 0}; // grupos 7 a 11, modelados 
 struct Bust { int kind = -1, action = 0; float anim = 0, rect[4] = {}, cam[3] = {}, angle[3] = {}, scale = 1; } bust;
 std::vector<Skeleton> skeletons; std::vector<Kind> kinds; std::vector<GpuMesh> gpu; int strideBones = 0;
 GLuint progModel, boneTex;
-GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint, uCell; float cellAt[2] = {}; GLuint cellTex = 0; // desenho das cartas da 5ª classe: a casa da folha e a folha apagada
+GLint uLit, uPV, uBase, uBones, uTex, uCut, uEye, uFade, uWave, uTime, uTint, uCell, uMine, uMist; float cellAt[2] = {}; GLuint cellTex = 0; // desenho das cartas da 5ª classe: a casa da folha e a folha apagada
 const uint32_t SCENE = 0xFFFFFFFF; // id do personagem das cenas de seleção e criação
 std::map<uint32_t, int> rests; // pose de descanso trocada pelo servidor: 2, portão do castelo aberto (0x00B1D972); -2, estátua fora do cerco (0x00B1DAFC). Nenhum dos dois pode ser escolhido
 std::map<uint32_t, Loot> loots; std::map<uint32_t, Actor> actors; std::vector<Actor> crowd; std::map<int, int> typeKind; int boidKind[8] = {-1, -1, -1, -1, -1, -1, -1, -1}; // 0 anda, 1 voa, 2 a 7 peixes de Atlans
@@ -82,7 +82,7 @@ float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int stat
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in float bone;
-uniform mat4 pv; uniform vec2 cell; uniform int base, wave, lit; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
+uniform mat4 pv; uniform vec2 cell; uniform int base, wave, lit, mine; uniform float time; uniform vec3 tint; uniform sampler2D bones; out vec2 uv; out vec3 light, pos;
 void main(){
   int i=int(bone)*3; ivec2 r=ivec2(0,base+gl_InstanceID);
   vec4 a=texelFetch(bones,r+ivec2(i,0),0), b=texelFetch(bones,r+ivec2(i+1,0),0), c=texelFetch(bones,r+ivec2(i+2,0),0), q=vec4(p,1.);
@@ -99,11 +99,12 @@ void main(){
     if(wave==1) uv=vec2(N.z*.5+w,N.y*.5+w*2.); else if(wave==2) uv=vec2(N.z*.5+.2,N.y*.5+.5);
     else if(wave==3) uv=vec2((N.z+N.x)*.8+v*2.,N.y+N.x+v*3.); else { float d=dot(L,N); uv=vec2(N.y*.5+L.y*3.+d,1.-d-(N.z*.5+w*3.)); }
   }
+  if(mine>0) light=min(light*own.rgb,1.);
   pos=vec3(dot(a,q),dot(b,q),dot(c,q)); gl_Position=pv*vec4(pos,1.);
 })";
 const char* FS_MODEL = R"(#version 300 es
-precision highp float; in vec2 uv; in vec3 light, pos; uniform sampler2D tex; uniform float cut; uniform vec3 eye; uniform vec2 fade; out vec4 o;
-void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*light*(1.-smoothstep(fade.x,fade.y,distance(pos,eye))),1.); })";
+precision highp float; in vec2 uv; in vec3 light, pos; uniform sampler2D tex; uniform float cut, mist; uniform vec3 eye; uniform vec2 fade; out vec4 o;
+void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*light*(1.-smoothstep(fade.x,fade.y,distance(pos,eye))),mist<0.?1.:c.a*mist); })";
 } // namespace
 
 GLuint Program(const char* vs, const char* fs) {
@@ -204,9 +205,9 @@ void Tint(int t) {
 }
 // Cor da camada neste instante. 5: conjunto, 0x015F2788; 6: excelente, 0x015EF772; 7 e 8: peças do +15, 0x014FF3E1.
 void Pulse(const Layer& l, float* c) {
-    const float t = (float)std::fmod(clock_, 6283.185307), s = .5f * std::sin(t * 2) + .5f, piece = .7f - std::abs(.5f * std::sin(1.8f * t));
+    const float t = (float)std::fmod(clock_, 6283.185307), s = .5f * std::sin(t * 2) + .5f, beat = l.lo + (l.hi - l.lo) * (.5f + .5f * std::sin(t * l.speed)), piece = .7f - std::abs(.5f * std::sin(1.8f * t));
     if (l.wave == 6) { c[0] = s; c[1] = s * .3f; c[2] = 1 - s; return; }
-    const float k = l.wave == 5 ? std::max(0.f, .4f + .5f * std::sin(t)) : l.wave == 7 ? piece : l.wave == 8 ? std::max(0.f, piece - .2f) : 1; for (int i = 0; i < 3; i++) c[i] = l.rgb[i] * k;
+    const float k = l.wave == 5 ? std::max(0.f, .4f + .5f * std::sin(t)) : l.wave == 7 ? piece : l.wave == 8 ? std::max(0.f, piece - .2f) : beat; for (int i = 0; i < 3; i++) c[i] = l.rgb[i] * k;
 }
 // Luzes do +15 e aura do conjunto completo de um personagem recém-posado (ossos em scratch).
 void Sparks(uint32_t id, const Actor& a) {
@@ -241,7 +242,12 @@ template <class R> void DrawParts(R range, bool icon = false) {
     }
     glUniform1f(uCut, 0); glUniform1i(uLit, 0);
     for (auto& l : layers) { const GpuMesh& g = gpu[l.mesh]; const GLuint tex = l.tex ? l.tex : l.wave == 6 || l.wave == 7 || l.wave > 8 ? g.tex : waveTex[l.wave]; if (!g.tex || !tex) continue; auto [base, count] = range(g.kind); if (!count) continue;
-        glUniform1i(uBase, base); glUniform1i(uWave, l.wave); float c[3]; Pulse(l, c); glUniform3fv(uTint, 1, c); glBindTexture(GL_TEXTURE_2D, tex); Shape(g, count); }
+        glUniform1i(uBase, base); glUniform1i(uWave, l.wave); float c[3]; Pulse(l, c); glUniform3fv(uTint, 1, c); glBindTexture(GL_TEXTURE_2D, tex); glUniform1i(uMine, l.lum); glUniform1f(uMist, l.alpha);
+        // Malhas dos MUUNs (0x01605D30): alpha de 0 a 1 mistura com o fundo; frames, folha de 4 x 4 com 20 ms por quadro.
+        if (l.alpha >= 0) { if (icon) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE); else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glUniform1f(uCut, .01f); glDepthMask(l.alpha >= .99f); }
+        if (l.frames) { const int f = (int)(clock_ * 50) % l.frames; glUniform2f(uCell, f % 4 * .25f, f / 4 * .25f); }
+        Shape(g, count); if (l.frames) glUniform2f(uCell, 0, 0); if (l.alpha >= 0) { add(); glUniform1f(uCut, 0); } }
+    glUniform1i(uMine, 0); glUniform1f(uMist, -1);
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
 
@@ -392,7 +398,7 @@ bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false;
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += textureBytes[t] = (size_t)w * h * 4 * (mip ? 4 : 3) / 3;
+    textureSize[t] = {w, h}; glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); gpuBytes += textureBytes[t] = (size_t)w * h * 4 * (mip ? 4 : 3) / 3;
     if (mip) glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mip ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mip ? GL_LINEAR : GL_NEAREST);
@@ -406,7 +412,7 @@ API int poc_init(const char* canvas) {
     auto ctx = emscripten_webgl_create_context(canvas, &at); if (ctx <= 0) return 0;
     emscripten_webgl_make_context_current(ctx);
     progModel = Program(VS_MODEL, FS_MODEL); if (!progModel || !world::Init() || !fx::Init()) return 0;
-    uPV = glGetUniformLocation(progModel, "pv"); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
+    uPV = glGetUniformLocation(progModel, "pv"); uMine = glGetUniformLocation(progModel, "mine"); uMist = glGetUniformLocation(progModel, "mist"); glUseProgram(progModel); glUniform1f(uMist, -1); uBase = glGetUniformLocation(progModel, "base"); uBones = glGetUniformLocation(progModel, "bones"); uTex = glGetUniformLocation(progModel, "tex"); uCut = glGetUniformLocation(progModel, "cut");
     uEye = glGetUniformLocation(progModel, "eye"); uFade = glGetUniformLocation(progModel, "fade"); uWave = glGetUniformLocation(progModel, "wave"); uTime = glGetUniformLocation(progModel, "time"); uTint = glGetUniformLocation(progModel, "tint"); uLit = glGetUniformLocation(progModel, "lit"); uCell = glGetUniformLocation(progModel, "cell");
     return 1;
 }
@@ -461,6 +467,10 @@ API void poc_pet(uint32_t id, int slot, int kind, int way, float keys, float plu
 API void poc_peck(uint32_t id, uint32_t to, int wide) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[1].kind < 0) return; Pet& p = it->second.pets[1]; p.prey = to; p.from = emscripten_get_now(); p.wide = wide; }
 // MUUN: casas 2 a 4 (a 4 é a do herói). v: deslocamento x, y, z e quadros por passo parado, brincando, andando, atacando e na habilidade.
 API void poc_muun(uint32_t id, int slot, int kind, const float* v) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind == kind) return; Pet p; p.kind = kind; p.way = 3; p.shy = it->second.pets[slot].shy; std::memcpy(p.off, v, 12); std::memcpy(p.rate, v + 3, 20); it->second.pets[slot] = p; }
+// Partículas soltas do MUUN (muunrenderinfo.bmd, 0x120 a 0x234). v: tipo, quantas, cor, tamanho, se ficam presas ao corpo e se a imagem mistura em vez de somar.
+API void poc_muun_motes(uint32_t id, int slot, int texture, const float* v) { auto it = actors.find(id); if (it == actors.end()) return; fx::Motes m; m.tex = textures[texture]; m.type = (int)v[0]; m.count = (int)v[1]; for (int i = 0; i < 3; i++) m.rgb[i] = v[2 + i]; m.scale = v[5]; m.fixed = v[6] > 0; m.soft = v[7] > 0; m.w = (float)textureSize[m.tex][0]; m.h = (float)textureSize[m.tex][1]; it->second.pets[slot].motes = m; }
+// Luz dos MUUNs de montar, no osso raiz: 0x007006C1.
+API void poc_ride_shine(uint32_t id, int a, int b, int c, const float* v) { auto it = actors.find(id); if (it == actors.end()) return; fx::Trail2 t; t.on = a >= 0; if (t.on) { const int n[3] = {a, b, c}; for (int i = 0; i < 3; i++) { t.tex[i] = textures[n[i]]; t.size[i] = (float)textureSize[t.tex[i]][0]; } std::memcpy(t.rgb, v, 24); } it->second.mount.shine = t; }
 API void poc_muhit(uint32_t id, int slot, uint32_t to) { auto it = actors.find(id); if (it == actors.end() || it->second.pets[slot].kind < 0) return; Pet& p = it->second.pets[slot]; p.prey = to; p.act = 3; p.anim = 0; }
 API void poc_muun_shy(uint32_t id, int slot, int shy) { if (auto it = actors.find(id); it != actors.end()) it->second.pets[slot].shy = shy; }
 API int poc_muun_act(uint32_t id, int slot) { auto it = actors.find(id); return it == actors.end() || it->second.pets[slot].kind < 0 ? -1 : it->second.pets[slot].act; }
@@ -479,6 +489,10 @@ API int poc_part(int kind, const uint8_t* data, int size, int base) {
     Model part; if (!part.Load(data, size, lastError)) return -1;
     for (auto& m : part.meshes) if (base) for (auto& v : m.vertices) v.bone += base;
     if (!base && part.bones.size() > skeletons[kinds[kind].skeleton].model.bones.size()) { lastError = "a peca tem mais ossos que o esqueleto"; return -1; }
+    if (!base) { // caixa do corpo na pose parada, para as partículas dos MUUNs (0x006E9BF0)
+        Kind& k = kinds[kind]; static float pose[MAX_BONES][3][4]; Body b; b.scale = k.scale; skeletons[k.skeleton].model.Animate(k.idle, k.idle, 0, 0, b, pose); for (int i = 0; i < 3; i++) { k.box[0][i] = 9999; k.box[1][i] = -9999; }
+        for (auto& m : part.meshes) for (auto& v : m.vertices) { const auto& t = pose[(int)v.bone]; for (int i = 0; i < 3; i++) { const float at = t[i][0] * v.pos[0] + t[i][1] * v.pos[1] + t[i][2] * v.pos[2] + t[i][3]; k.box[0][i] = std::min(k.box[0][i], at); k.box[1][i] = std::max(k.box[1][i], at); } }
+    }
     for (auto& m : part.meshes) {
         GpuMesh g; g.kind = kind; g.texture = m.texture; g.count = (int)m.vertices.size(); g.vao = VertexArray(m.vertices, &g.vbo);
         gpu.push_back(g);
@@ -496,7 +510,7 @@ void MuunStep(Actor& a, Pet& p) {
     if (d > reach + 10) return go(2); if (p.act == 1) { if (done) go(0); } else if (rand() % 500 == 0) go(1);
 }
 void Follow(Actor& a, Pet& p, double now, float dt) {
-    if (p.way == 3) { if (!p.set || std::hypot(a.x - p.pos[0], a.y - p.pos[1]) > 2500) { p.pos[0] = a.x + p.off[0]; p.pos[1] = a.y + p.off[1]; p.pos[2] = world::terrain.HeightAt(a.x, a.y) + p.off[2]; p.angle = a.angle; p.set = true; } p.rest = std::min(p.rest + dt * 25, 10.f); while (p.rest >= 1) { p.rest -= 1; MuunStep(a, p); } return; }
+    if (p.way == 3) { if (!p.set || std::hypot(a.x - p.pos[0], a.y - p.pos[1]) > 2500) { p.pos[0] = a.x + p.off[0]; p.pos[1] = a.y + p.off[1]; p.pos[2] = world::terrain.HeightAt(a.x, a.y) + p.off[2]; p.angle = a.angle; p.set = true; } p.rest = std::min(p.rest + dt * 25, 10.f); while (p.rest >= 1) { p.rest -= 1; MuunStep(a, p); p.motes.Step(p.pos, p.angle, kinds[p.kind].box); } return; }
     const float ground = world::terrain.HeightAt(a.x, a.y), t = (float)std::fmod(now, 4000) * .00157f; float to[3] = {a.x, a.y, ground}; p.anim += dt * p.keys;
     if (p.way == 2) { // pousado no osso 35 da pessoa; a ida até o alvo e a volta são nossas, no tempo do golpe do servidor
         static float bones[MAX_BONES][3][4]; PoseActor(a, bones); const auto& m = bones[std::min<size_t>(35, ModelOf(a).bones.size() - 1)]; for (int i = 0; i < 3; i++) to[i] = m[i][1] * 20 + m[i][2] * 20 + m[i][3]; to[2] += 30; p.angle = a.angle; const float hit = p.wide ? 300.f : 600.f, s = (float)(now - p.from) / hit; auto it = actors.find(p.prey);
@@ -529,6 +543,9 @@ API const char* poc_mesh_texture(int i) { return gpu[i].texture.c_str(); }
 API void poc_mesh_tint(int mesh, int tint) { gpu[mesh].tint = tint; }
 API void poc_mesh_layer(int mesh, int wave, float r, float g, float b) { layers.push_back({mesh, wave, {r, g, b}}); }
 API void poc_mesh_coat(int mesh, int wave, float r, float g, float b, int texture) { layers.push_back({mesh, wave, {r, g, b}, texture < 0 ? 0 : textures[texture]}); } // camada com textura própria; 9 é somada com a luz do vértice
+// Malha de MUUN (muunmeshinfo.bmd). v: cor, alpha (-1 soma), brilho mínimo e máximo, ritmo, quadros e se a luz do lugar entra na cor.
+API void poc_mesh_glow(int mesh, int wave, int texture, const float* v) { Layer l{mesh, wave, {v[0], v[1], v[2]}, texture < 0 ? 0 : textures[texture]}; l.alpha = v[3]; l.lo = v[4]; l.hi = v[5]; l.speed = v[6]; l.frames = (int)v[7]; l.lum = v[8] > 0; layers.push_back(l); }
+API void poc_mesh_mode(int mesh, int mode) { gpu[mesh].mode = mode; }
 API void poc_waves(int chrome, int metal, int chrome2, int mix) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = waveTex[5] = textures[chrome2]; waveTex[8] = textures[mix]; }
 API void poc_mesh_cell(int mesh) { gpu[mesh].cell = true; }
 API void poc_cell(float u, float v, int texture) { cellAt[0] = u; cellAt[1] = v; cellTex = texture < 0 ? 0 : textures[texture]; }
@@ -596,7 +613,7 @@ API void poc_frame(float dt, int w, int h) {
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
         for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
-        for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && (!p.shy || p.act == 3) && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); } }
+        for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y); if (a.mount.shine.on) { const float root[3] = {scratch[0][0][3], scratch[0][1][3], scratch[0][2][3]}; a.mount.shine.Draw(root, dt); } } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && (!p.shy || p.act == 3) && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1]); p.motes.Draw(p.pos, p.angle, kinds[k].box); } }
         for (auto& a : crowd) if (a.kind == (int)k) pose(a);
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });

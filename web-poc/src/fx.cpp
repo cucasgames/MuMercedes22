@@ -28,7 +28,7 @@ struct Point { float at[3], half, light; };
 struct Spark { uint32_t owner; int life = 60; float height = 0, phase, rise, scale; };
 struct Ribbon { uint32_t owner; int kind, life, tails; float from[3], height = 0, radius, rise, half, phase, sign = 1, light = 1; std::vector<Point> path; }; // kind 0: espiral em volta de quem veste; 1: onda que sobe parada
 struct Owner { float at[3]; int seen; }; struct Eye { std::vector<Point> path; int seen; };
-struct Glint { int tex; float pos[3], w, h, turn, rgb[3]; };
+struct Glint { int tex; float pos[3], w, h, turn, rgb[3]; }; struct Loose { bool soft; GLuint tex; Glint g; }; std::vector<Loose> loose;
 constexpr int SIZE[GLARES][2] = {{64, 64}, {128, 128}, {64, 128}, {16, 128}, {64, 64}, {64, 64}, {64, 64}, {64, 16}}; // as placas têm o tamanho da imagem vezes a escala
 std::vector<Spark> sparks; std::vector<Ribbon> ribbons; std::map<uint32_t, Owner> owners; std::map<uint64_t, Eye> eyes; std::vector<Glint> glints; GLuint glare[GLARES] = {}; int steps = 0, auraTick = 0; float auraRest = 0;
 struct Damage { int value; float pos[3], rgb[3], scale, rise = 10; float gone = -1; }; std::vector<Damage> damages; GLuint digits[3] = {}; float damageRest = 0; // font_damage, FontSC (vírgula) e font_miss
@@ -148,7 +148,7 @@ const char* FS = R"(#version 300 es
 precision highp float; in vec2 uv; in vec3 col; uniform sampler2D tex; uniform float cut, alpha; out vec4 o; void main(){ vec4 c=texture(tex,uv); if(c.a<cut) discard; o=vec4(c.rgb*col,alpha*c.a); })";
 std::vector<float> buf;
 void Quad(const float (*c)[3], const float* uv, const float* rgb) { for (int k : {0, 1, 2, 0, 2, 3}) { for (int i = 0; i < 3; i++) buf.push_back(c[k][i]); buf.push_back(uv[(k == 1 || k == 2) ? 2 : 0]); buf.push_back(uv[k > 1 ? 1 : 3]); for (int i = 0; i < 3; i++) buf.push_back(rgb[i]); } }
-std::map<GLuint, std::vector<float>> paints; std::vector<std::array<float, 6>> lamps, sceneLamps;
+std::map<GLuint, std::vector<float>> paints, softs; std::vector<std::array<float, 6>> lamps, sceneLamps;
 void Flush(GLuint tex) { if (buf.empty()) return; glBufferData(GL_ARRAY_BUFFER, buf.size() * 4, buf.data(), GL_STREAM_DRAW); glBindTexture(GL_TEXTURE_2D, tex); glDrawArrays(GL_TRIANGLES, 0, (int)buf.size() / 8); statDraws++; statTris += (int)buf.size() / 24; buf.clear(); }
 void Card(const Glint& g, const float* right, const float* up) {
     const float a = g.turn * .0174532925f, s = std::sin(a), k = std::cos(a), uv[] = {0, 0, 1, 1}, q[4][2] = {{-g.w, -g.h}, {g.w, -g.h}, {g.w, g.h}, {-g.w, g.h}}; float c[4][3];
@@ -176,6 +176,73 @@ void Aura(uint32_t owner, int level, const float* at) {
 // Rastro azul dos olhos do conjunto +15: Effect/JointLaser01, 8 pontos, largura 6.
 void Trail(uint32_t owner, int side, const float* at) { Eye& e = eyes[(uint64_t)owner << 1 | side]; e.seen = auraTick; if (!steps && !e.path.empty()) return; e.path.insert(e.path.begin(), Point{{at[0], at[1], at[2]}, 3, 1}); if (e.path.size() > 8) e.path.pop_back(); }
 
+void Motes::Make(const float* at, float angle, const float (*box)[3], const float* spot) {
+    Mote q; const float a = angle * .0174532925f, ahead[2] = {std::sin(a), -std::cos(a)}; for (int i = 0; i < 3; i++) { q.pos[i] = spot ? spot[i] : fixed ? 0 : at[i]; q.rgb[i] = rgb[i] == -1 ? R(101) / 100.f : rgb[i]; } if (!spot && !fixed) q.pos[2] += (box[0][2] + box[1][2]) / 2; q.scale = q.top = scale;
+    auto live = [&](int n) { q.life = q.total = n; }; auto near_ = [&] { for (float& v : q.pos) v += R(70) - 35; }; auto within = [&](float x, float z) { for (int i = 0; i < 3; i++) if (const int n = (int)((box[1][i] - box[0][i]) * (i < 2 ? x : z))) q.pos[i] += R(std::abs(n)) - std::abs(n) / 2; };
+    auto burst = [&](float k) { float d = 0; for (float& v : q.vel) { v = R(200) - 100.f; d += v * v; } d = d > 0 ? k / std::sqrt(d) : 0; for (float& v : q.vel) v *= d; q.scale = q.top = scale + R(5) / 20.f - .1f; q.light = 1; };
+    const float tenth = scale / 10; switch (type) {
+        case 0: case 2: case 3: live(R(15) + 15); q.turn = (float)R(180); q.top -= tenth * R(7); near_(); break;
+        case 1: live(5); q.turn = (float)R(180); q.top -= tenth * R(9); within(.7f, .7f); break;
+        case 4: if (!R(2)) return; live(25); q.turn = R(11) - 5.f; burst(2); break;
+        case 5: if (!R(2)) return; live(45); q.turn = (float)R(180); burst(.8f); break;
+        case 6: live(30); q.turn = (float)R(180); q.top -= tenth * R(9); within(.25f, .8f); break;
+        case 7: live(40); q.turn = (float)R(180); q.top -= scale / 20 * R(19); within(.3f, .3f); break;
+        case 8: case 9: case 12: live(R(20) + 20); q.top -= tenth * R(9); within(.5f, .5f); break;
+        case 10: live(R(15) + 15); q.turn = (float)R(180); q.top -= tenth * R(7); near_(); q.spin = R(20) - 10.f; break;
+        case 11: live(5); q.turn = (float)R(180); q.top -= tenth * R(9); within(1.2f, 1.2f); break;
+        case 13: q.total = 100; q.life = 10; q.light = .5f; q.turn = (float)R(180); q.pos[0] += R(7) - 7.f; q.pos[1] += R(7) - 7.f; q.pos[2] += 0; break;
+        case 14: live(14); q.turn = (float)R(360); q.scale = q.top = scale + R(10) * .015f; q.pos[0] += (R(101) - 50) * .1f + ahead[0] * 40; q.pos[1] += (R(101) - 50) * .1f + ahead[1] * 40; q.pos[2] += (R(101) - 50) * .05f - 40; q.vel[0] = (R(101) - 50) * .03f; q.vel[1] = R(101) * .01f + 7; break;
+        default: return;
+    }
+    list.push_back(q);
+}
+void Motes::Step(const float* at, float angle, const float (*box)[3]) {
+    if (!tex) return; const float a = angle * .0174532925f, s = std::sin(a), k = std::cos(a);
+    for (auto& q : list) {
+        // MovePosition, 0x0107DF8F: a velocidade vale no rumo do bicho, para todos os tipos.
+        q.pos[0] += q.vel[0] * k - q.vel[1] * s; q.pos[1] += q.vel[0] * s + q.vel[1] * k; q.pos[2] += q.vel[2];
+        const int half = q.total / 2; const float f = q.life > half ? (float)(q.total - q.life) / (q.total - half) : (float)q.life / (q.total - half); auto swell = [&] { q.light = f * .9f + .1f; q.scale = (f * .5f + .5f) * q.top; }; auto grow = [&](float low, float k) { q.light = f * k + low; };
+        auto drift = [&](float xy, float z, int mid) { grow(.1f, 1); q.scale += (q.life > half ? .1f : -.1f) * q.top; q.vel[0] += (R(20) - 10) * xy; q.vel[1] += (R(20) - 10) * xy; q.vel[2] += (R(20) - mid) * z; for (int i = 0; i < 3; i++) q.pos[i] += q.vel[i]; q.turn += R(16); };
+        switch (type) {
+            case 0: case 1: case 11: swell(); break;
+            case 2: swell(); q.pos[2] -= 1; break;
+            case 3: swell(); q.pos[2] += 1; break;
+            case 4: q.turn *= 1.15f; swell(); break;
+            case 5: for (float& c : q.rgb) c /= 1.05f; q.scale += .025f; q.light -= .001f; break;
+            case 6: grow(.1f, .9f); q.scale += .025f; q.pos[2] += 2; break;
+            case 7: grow(.05f, .9f); q.scale += .025f; q.pos[2] += 2; break;
+            case 8: drift(.04f, .015f, 5); break;
+            case 9: drift(.03f, .03f, 10); break;
+            case 10: swell(); q.turn += q.spin; break;
+            case 12: drift(.02f, .018f, 5); q.pos[0] -= 2 * s; q.pos[1] += 2 * k; break;
+            case 13: { const float left = 100.f * q.life / q.total; q.light -= left * .00001f + R(5) * .005f; q.pos[2] += 2; const float n = (R(7) - 3) * .01f; q.pos[0] += n; q.pos[1] += n; q.scale -= left > 70 ? R(5) * .002f + .01f : R(5) * .001f + .003f; break; }
+            case 14: q.scale = (2 - (float)q.life / q.total) * q.top; q.light = std::sin((float)q.life / q.total * 3.141592f); break;
+        }
+        q.life--;
+    }
+    std::erase_if(list, [](auto& q) { return q.life <= 0 || q.light <= 0; });
+    // Quem nasce: 0x006E8E4D. O tipo 7 só quando todas acabaram; o 13, em sete pontos do corpo com relógios próprios.
+    if (type == 7) { if (list.empty() && count != 255) for (int i = 0; i < count; i++) Make(at, angle, box, nullptr); return; }
+    if (type == 13) {
+        const uint64_t now = (uint64_t)emscripten_get_now(); auto put = [&](float x, float y, float z) { const float p[3] = {x, y, z}; Make(at, angle, box, p); }; int t = (int)(now % 3100);
+        if (t < 1300) put(13, 25, R(16) + 5.f); else if (t > 1400 && t < 2825) put(23, 18, R(16) - 5.f); t = (int)(now % 3250);
+        if (t < 830) put(20, -30, R(15) - 5.f); else if (t > 1010 && t < 1840) put(-24, -27, R(13) + 5.f); else if (t > 2170 && t < 2860) put(24, -15, R(10) - 13.f); t = (int)(now % 2450);
+        if (t < 1008) put(-15, 30, R(10) - 5.f); else if (t > 1210 && t < 2180) put(-24, 8, R(8) - 5.f); return;
+    }
+    if (count == 255 || (int)list.size() < count) Make(at, angle, box, nullptr);
+}
+void Motes::Draw(const float* at, float angle, const float (*box)[3]) const {
+    const float a = angle * .0174532925f, s = std::sin(a), k = std::cos(a);
+    for (auto& q : list) { Glint g{0, {q.pos[0], q.pos[1], q.pos[2]}, w * q.scale / 2, h * q.scale / 2, q.turn, {q.rgb[0] * q.light, q.rgb[1] * q.light, q.rgb[2] * q.light}};
+        if (fixed) { float p[3]; for (int i = 0; i < 3; i++) p[i] = q.pos[i] + (box[0][i] + box[1][i]) / 2; g.pos[0] = at[0] + p[0] * k - p[1] * s; g.pos[1] = at[1] + p[0] * s + p[1] * k; g.pos[2] = at[2] + p[2]; }
+        loose.push_back({soft, tex, g}); }
+}
+// Os dois brilhos por passo gravados do cliente (CreateParticle, 0x0148E133): 5 passos o raio, 7 o clarão; cor vezes força e largura vezes tamanho.
+void Trail2::Draw(const float* root, float dt) {
+    static const float LIGHT[2][7] = {{.1f, .4f, .7f, .7f, .4f}, {.1f, .325f, .55f, .775f, .775f, .55f, .325f}}, SIZE_[2][7] = {{.7f, .9333f, 1.1667f, 1.1667f, .9333f}, {1.225f, 1.53125f, 1.8375f, 2.14375f, 2.14375f, 1.8375f, 1.53125f}};
+    rest = std::min(rest + dt * 25, 5.f); for (; rest >= 1; rest -= 1) { for (auto& d : dots) d.age++; std::erase_if(dots, [](auto& d) { return d.age > 6; }); dots.push_back({{root[0], root[1], root[2]}, {(float)R(360), (float)R(360)}, 0, R(2)}); }
+    for (auto& d : dots) for (int n = 0; n < 2; n++) if (n || d.age < 5) { const int t = n ? 2 : d.side; const float l = LIGHT[n][d.age], h = size[t] * SIZE_[n][d.age] / 2; loose.push_back({false, tex[t], {0, {d.at[0], d.at[1], d.at[2]}, h, h, d.turn[n], {rgb[n][0] * l, rgb[n][1] * l, rgb[n][2] * l}}}); }
+}
 void Paint(unsigned tex, const float (*c)[3], const float* uv, const float* rgb) { auto& p = paints[tex]; std::swap(buf, p); Quad(c, uv, rgb); std::swap(buf, p); }
 void SceneLights(std::vector<std::array<float, 6>> l) { sceneLamps = std::move(l); }
 void Lamp(float x, float y, float range, float r, float g, float b) { if (lamps.size() < 12) lamps.push_back({x, y, range, r, g, b}); }
@@ -223,7 +290,7 @@ void Step(float dt, const float* hero, int standing) {
 }
 
 void Draw(const world::View& v, const float* right, const float* up) {
-    if (!on && glints.empty() && sparks.empty() && ribbons.empty() && eyes.empty() && damages.empty() && paints.empty()) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
+    if (!on && glints.empty() && sparks.empty() && ribbons.empty() && eyes.empty() && damages.empty() && paints.empty() && loose.empty()) return; glUseProgram(prog); glUniformMatrix4fv(glGetUniformLocation(prog, "pv"), 1, 0, v.pv); GLint cut = glGetUniformLocation(prog, "cut"); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glDepthMask(0); glDisable(GL_CULL_FACE);
     // Folhas: placas de 3x3 no chão da própria folha, 0x0132AA4C.
     glUniform1f(cut, .25f); for (auto& f : leaves) if (f.live) { float m[3][4], c[4][3]; AngleMatrix(f.angle, m); const float q[4][2] = {{-3, -3}, {3, -3}, {3, 3}, {-3, 3}}, uv[] = {0, 0, 1, 1}, rgb[] = {f.light, f.light, f.light};
         for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) c[k][i] = f.pos[i] + m[i][0] * q[k][0] + m[i][1] * q[k][1]; Quad(c, uv, rgb); }
@@ -238,7 +305,9 @@ void Draw(const world::View& v, const float* right, const float* up) {
     for (auto& s : sparks) { const Owner& o = owners[s.owner]; const float a = (s.life + s.phase) * .1f, l = s.life < 20 ? std::pow(1.1f, (float)(s.life - 20)) : 1, h = 32 * s.scale; Card({FLARE, {o.at[0] + std::cos(a) * 40, o.at[1] - std::sin(a) * 40, o.at[2] + s.height}, h, h, 0, {l, l, l}}, right, up); }
     Flush(glare[FLARE]);
     for (int t = 0; t < GLARES; t++) { for (auto& g : glints) if (g.tex == t) Card(g, right, up); if (t == LASER) for (auto& [k, e] : eyes) Strip(e.path, 8, .09f, .09f, .8f); Flush(glare[t]); }
+    for (auto& l : loose) { auto& p = (l.soft ? softs : paints)[l.tex]; std::swap(buf, p); Card(l.g, right, up); std::swap(buf, p); } loose.clear();
     for (auto& [t, p] : paints) { std::swap(buf, p); Flush(t); } paints.clear();
+    if (!softs.empty()) { glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); for (auto& [t, p] : softs) { std::swap(buf, p); Flush(t); } softs.clear(); }
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); for (auto& r : ribbons) Strip(r.path, r.tails, r.light, r.light, r.light); Flush(glare[FLARE]); // 0x0165BC55
     // Números de dano: RenderNumber, 0x0165DF28. Cada algarismo é uma placa de 1 x 1,5; o seguinte fica meio tamanho adiante em X e em Y, que na câmera do jogo é para a direita. Sem teste de profundidade.
     if (!damages.empty()) {

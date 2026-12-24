@@ -81,6 +81,12 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
     }));
     // Camadas do próprio item, na ordem do cliente. Só a segunda vez da malha normal é que muda o desenho.
     await Promise.all([...rules].flatMap(([mesh, list]) => list.filter(r => r[1]).map(async ([, wave, a, b, c, file]) => { let t = -1; if (file) { const key = '/assets/' + file.replace(/^(Data\/)?/, '').replace(/^Item\/texture\//i, 'Item/').toLowerCase().replace(/^([a-z]+)\//, (_, d) => (FOLDER[d] ?? d) + '/'); try { t = await texture(key); } catch { if (!missing.includes(key)) missing.push(key); return; } } m._poc_mesh_coat(mesh, wave, a, b, c, t); })));
+    // MUUN: malhas de brilho na ordem do cliente. Sem o corpo inteiro, só aparece o que está na lista.
+    for (const k of cast) if (k.glows) {
+      const rows = k.glows.filter(r => r[0] >= 0 && r[0] < dirs.length), file = f => texture(ITEM + f.split('/').pop().toLowerCase().replace(/\.jpeg$/, '.jpg')).catch(() => { if (!missing.includes(f)) missing.push(f); return null; }), tex = await Promise.all(rows.map(r => r[11] ? file(r[11]) : -1));
+      if (!k.whole) dirs.forEach((_, i) => { if (!rows.some(r => r[0] === i && !r[1])) m._poc_mesh_mode(base0 + i, 3); });
+      rows.forEach((r, n) => { if (tex[n] === null) return; if (r[1]) withBytes(new Float32Array(r.slice(2, 11)).buffer, p => m._poc_mesh_glow(base0 + r[0], r[1], tex[n], p)); else if (tex[n] >= 0) m._poc_mesh_use(base0 + r[0], tex[n], /\.tga$/i.test(r[11]) ? 1 : 0); });
+    }
     return ids;
   }
 
@@ -107,18 +113,19 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   };
   const look = items => [...Array.from({ length: 8 }, (_, p) => items?.[p]?.id ?? 0xFFFF), ...Array.from({ length: 8 }, (_, p) => mark(items?.[p]))]; // casas 0 a 7 e o nível de cada uma, como a mensagem 9 do servidor
   // Montaria, ajudante e espírito: ids do item (0xFFFF: nenhum) e a cor do Fenrir. Cada modelo é carregado uma vez.
-  const beasts = new Map(), beast = r => { if (!beasts.has(r.file)) { const p = loadCast([{ skeleton: r.file, glow: r.glow, idle: 0, walk: r.walk ?? 0, scale: r.scale, parts: [r.file] }]).then(([id]) => id); beasts.set(r.file, p); p.catch(e => { missing.push('montaria ' + r.file + ': ' + e.message); beasts.delete(r.file); }); } return beasts.get(r.file); }, led = new Map();
+  const beasts = new Map(), beast = r => { const key = r.key ?? r.file; if (!beasts.has(key)) { const p = loadCast([{ skeleton: r.file, glow: r.glow, idle: 0, walk: r.walk ?? 0, scale: r.scale, parts: [r.file], glows: r.glows, whole: r.whole }]).then(([id]) => id); beasts.set(key, p); p.catch(e => { missing.push('montaria ' + r.file + ': ' + e.message); beasts.delete(key); }); } return beasts.get(key); }, led = new Map();
   let herd; const mount = async (actor, [steed, helper, soul, color, ...two], ids, shown = 0) => {
     for (const i of [0, 1, 2]) m._poc_muun_shy(actor, 2 + i, i !== shown); for (const i of [0, 1, 2]) muun(actor, i, two[i] ?? 0xFFFF); const key = [steed, helper, soul, color].join(), cls = m._poc_type_of(actor); if (cls < 0 || cls > 255) return; led.set(actor, key); const r = rideOf(steed, color), pets = [PETS[helper], PETS[soul]];
     try {
       const [n, ...k] = await Promise.all([r ? beast(r) : -1, ...pets.map(p => p ? beast(p) : -1)]); items ??= fetch('/api/outfits').then(r => r.json()); const kit = await items, at = p => ids[p] === 0xFFFF || !kit[ids[p]] ? null : [ids[p], kit[ids[p]][1]]; if (led.get(actor) !== key) return;
-      const seat = new TextEncoder().encode((r?.seat ?? '') + '\0'), f = new Uint8Array(new Float32Array(r?.rates ?? Array(8).fill(0)).buffer), a = new Uint8Array(new Int32Array(reins(cls & 15, at(0), at(1))).buffer); withBytes(f, F => withBytes(a, A => withBytes(seat, s => m._poc_ride(actor, n, s, r?.z ?? 0, F, A)))); pets.forEach((p, i) => m._poc_pet(actor, i, k[i], p?.way ?? 0, p?.keys ?? 0, p?.plus ?? 0, p?.speed ?? 0, p?.high ?? 0));
+      const seat = new TextEncoder().encode((r?.seat ?? '') + '\0'), f = new Uint8Array(new Float32Array(r?.rates ?? Array(8).fill(0)).buffer), a = new Uint8Array(new Int32Array(reins(cls & 15, at(0), at(1))).buffer); withBytes(f, F => withBytes(a, A => withBytes(seat, s => m._poc_ride(actor, n, s, r?.z ?? 0, F, A)))); const shine = r?.shine ? await Promise.all(['lighting_mega01.jpg', 'lighting_mega02.jpg', 'flare01.jpg'].map(effect)) : [-1, -1, -1]; if (led.get(actor) !== key) return; withBytes(new Float32Array(r?.shine ?? Array(6).fill(0)).buffer, p => m._poc_ride_shine(actor, ...(shine.includes(-1) ? [-1, -1, -1] : shine), p)); pets.forEach((p, i) => m._poc_pet(actor, i, k[i], p?.way ?? 0, p?.keys ?? 0, p?.plus ?? 0, p?.speed ?? 0, p?.high ?? 0));
     } catch { /* continua a pé até o modelo chegar */ }
   };
   // MUUN em uso: modelo, tamanho, lugar e ritmos vêm de Data/Local/muunrenderinfo.bmd.
+  const effect = f => texture('/assets/Effect/' + f.toLowerCase()).catch(() => texture(ITEM + f.toLowerCase())).catch(() => { if (!missing.includes(f)) missing.push(f); return -1; });
   const paired = new Map(), muun = async (actor, i, id) => {
     const at = actor + ':' + i; if ((paired.get(at) ?? 0xFFFF) === id && (id === 0xFFFF || m._poc_muun_act(actor, 2 + i) >= 0)) return; /* a pessoa pode ter sumido e voltado, sem o bicho */ paired.set(at, id); const none = new Float32Array(8); if (id === 0xFFFF) return withBytes(new Uint8Array(none.buffer), p => m._poc_muun(actor, 2 + i, -1, p));
-    try { herd ??= fetch('/api/muuns').then(r => r.json()); const r = (await herd)[id]; if (!r) return; const n = await beast({ file: ITEM + r[0], scale: r[1] }); if (paired.get(at) === id) withBytes(new Uint8Array(new Float32Array(r.slice(2)).buffer), p => m._poc_muun(actor, 2 + i, n, p)); } catch { paired.delete(at); }
+    try { herd ??= fetch('/api/muuns').then(r => r.json()); const r = (await herd)[id]; if (!r) return; const [img, ...mote] = r[12], n = await beast({ key: 'muun' + id, file: ITEM + r[0], scale: r[1], glows: r[11], whole: r[10] }), dust = mote[1] ? await effect(img) : -1; if (paired.get(at) !== id) return; withBytes(new Float32Array(r.slice(2, 10)).buffer, p => m._poc_muun(actor, 2 + i, n, p)); if (dust >= 0) withBytes(new Float32Array([...mote, /\.tga$/i.test(img) ? 1 : 0]).buffer, p => m._poc_muun_motes(actor, 2 + i, dust, p)); } catch { paired.delete(at); }
   };
   const strip = actor => (led.delete(actor), paired.delete(actor + ':0'), paired.delete(actor + ':1'), paired.delete(actor + ':2'), worn.delete(actor));
   // Item sozinho, para a mochila. Peças de armadura são modeladas sobre o corpo: usam o esqueleto do jogador, na altura de 0x014C3FB6.

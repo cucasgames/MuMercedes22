@@ -42,5 +42,9 @@ try {
   { const c = who({ 0: { id: at(231) }, 3: { id: at(211), lv: 0 }, 4: { id: at(239), lv: 0 } }, { mride: 0 }); assert.equal(M.sell(c, 0), ''); assert.equal(c.zen, 500000); assert.equal(c.mride, undefined); assert.equal(M.sell(c, 3), ''); assert.equal(c.zen, 700000); assert.match(M.sell(c, 4), /não pode ser vendido/); assert.match(M.sell(c, 9), /Não há/); c.zen = 2e9; c.muun[5] = { id: at(4) }; assert.match(M.sell(c, 5), /zen/); assert.ok(c.muun[5]); }
   // ---- prazo 3 conta em minutos
   { const n = [...M.infos].find(([, a]) => a.SetPeriod === 3); assert.ok(n); const t = M.term({ id: n[0], lv: 1 }); assert.ok(Math.abs(t.until - Date.now() - n[1].Duration * 60000) < 5000); }
+  // ---- brilhos: todos os MUUNs têm malhas e partículas lidas do cliente, e as imagens existem
+  { const D = new URL('../../MuClient/Data/', import.meta.url), has = d => fs.readdirSync(new URL(d, D)).map(f => f.toLowerCase().replace(/\.ozj$/, '.jpg').replace(/\.ozt$/, '.tga')), item = new Set([...has('Item/'), ...has('Item/texture/')]), effect = new Set([...has('Effect/'), ...item]);
+    const looks = await (await fetch(`http://localhost:${s.port}/api/muuns`)).json(), rows = Object.values(looks); assert.ok(rows.length > 380); for (const r of rows) { assert.equal(r.length, 13); for (const m of r[11]) { assert.equal(m.length, 12); assert.ok([0, 1, 2, 3, 9, 10].includes(m[1])); if (m[11]) assert.ok(item.has(m[11].split('/').pop().toLowerCase()), m[11]); } assert.ok(r[12][1] <= 14 && effect.has(r[12][0].toLowerCase()), r[12][0]); if (!r[10]) assert.ok(r[11].length, 'corpo invisível ' + r[0]); }
+    assert.deepEqual(looks[at(213)][11][0].slice(0, 9), [0, 10, 1, 1, 1, -1, 0, .4, 2]); }
   console.log('MUUN no servidor ok');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(); }

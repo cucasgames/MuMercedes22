@@ -10,10 +10,25 @@ export const RIDE = 4, HERO = 5; // Type do MuunInfo.xml: os 8 que se montam (Ki
 const PRICE = { muun: 500000, stone: 200000, [id(13, 239)]: 300000, [id(13, 240)]: 1000000 }; // CGMuunItemSellRequestRecv, protocol.cpp:24642; os do grupo 16 (conversor e Wizardry Stone) não se vendem
 const NONPVP = new Set([8, 9, 10, 11, 12, 13, 14, 20, 21]), BITS = [64, 32, 16, 8, 4, 2, 1];    // bits do dia da semana, a partir do domingo
 
-// Desenho de cada um, de Data/Local/muunrenderinfo.bmd (registros de 612 bytes): modelo, escala, deslocamento e ritmos das cinco ações.
+// Malhas com brilho, de Data/Local/muunmeshinfo.bmd (registros de 300 bytes), na ordem do cliente (0x01605D30 e RenderMesh, 0x01087FDE): [malha, camada, r, g, b, alpha ou -1 (soma), mínimo, máximo, ritmo, quadros, cor do lugar, imagem].
+// Camadas: 0 a malha normal, 1 a 3 os cromos, 9 soma com a luz do vértice, 10 soma sem luz.
+const SHEETS = { [id(16, 167)]: { 1: 13 }, [id(16, 168)]: { 5: 13, 6: 15 } }, BASE = 'Data/Item/Texture/';
+export function muunMeshes(clientData) {
+  const b = fs.readFileSync(path.join(clientData, 'Local/muunmeshinfo.bmd')), n = b.readUInt32LE(0), KEY = [0xFC, 0xCF, 0xAB], out = new Map(); if ((b.length - 8) / n !== 300) throw new Error('muunmeshinfo.bmd fora do esperado');
+  for (let i = 0; i < n; i++) {
+    const r = Buffer.from(b.subarray(4 + i * 300, 304 + i * 300)).map((v, k) => v ^ KEY[k % 3]), f = k => +r.readFloatLE(k).toFixed(4), who = r.readInt32LE(0), mesh = r.readInt32LE(4), name = r.toString('latin1', 8, 264).split('\0')[0], flags = r.readUInt32LE(292), [pulse, light, tinted, faded] = r.subarray(296, 300), sheet = SHEETS[who]?.[mesh] ?? 0;
+    const rgb = tinted ? [264, 268, 272].map(f) : [1, 1, 1], alpha = faded ? f(276) : 1, chrome = flags & 0x200 ? 3 : flags & 4 ? 1 : flags & 8 ? 2 : 0, add = flags & 64, file = name === 'default' ? '' : BASE + name, row = (wave, c, a, lo = 1, hi = 1, speed = 0) => [mesh, wave, ...c, a, lo, hi, speed, sheet, tinted ? 0 : 1, file];
+    let o; if (chrome) o = add ? row(chrome, rgb.map(v => +(v * alpha).toFixed(4)), -1) : row(chrome, rgb, alpha);
+    else if (light || sheet) o = row(10, rgb, -1, ...(!light ? [] : pulse ? [f(284), f(288), f(280)] : [f(284), f(284), 0]));
+    else if (add) { if (!(flags & 2)) continue; o = row(9, rgb, -1); } // 64 sozinho pinta a malha sem imagem: só duas, 16.226 e 16.164, ficam de fora
+    else o = alpha < .99 || tinted ? row(9, rgb, alpha) : row(0, rgb, -1);
+    if (!out.has(who)) out.set(who, []); out.get(who).push(o);
+  } return out;
+}
+// Desenho de cada um, de Data/Local/muunrenderinfo.bmd (registros de 612 bytes): modelo, escala, deslocamento, ritmos das cinco ações, se o corpo inteiro é desenhado antes das malhas de cima, elas, e as partículas soltas: [imagem, tipo, quantas, r, g, b, tamanho, presas ao corpo].
 export function muunLooks(clientData, defs) {
-  const b = fs.readFileSync(path.join(clientData, 'Local/muunrenderinfo.bmd')), n = b.readUInt32LE(0), z = (b.length - 8) / n, KEY = [0xFC, 0xCF, 0xAB], out = {}; if (z !== 612) throw new Error('muunrenderinfo.bmd fora do esperado');
-  for (let i = 0; i < n; i++) { const r = Buffer.from(b.subarray(4 + i * z, 4 + (i + 1) * z)).map((v, k) => v ^ KEY[k % 3]), id = r.readInt32LE(4), f = k => +r.readFloatLE(k).toFixed(4), model = defs.get(id)?.model; if (model) out[id] = [model, ...[272, 276, 280, 284, 568, 572, 576, 580, 584].map(f)]; } return out;
+  const b = fs.readFileSync(path.join(clientData, 'Local/muunrenderinfo.bmd')), n = b.readUInt32LE(0), z = (b.length - 8) / n, KEY = [0xFC, 0xCF, 0xAB], out = {}, meshes = muunMeshes(clientData); if (z !== 612) throw new Error('muunrenderinfo.bmd fora do esperado');
+  for (let i = 0; i < n; i++) { const r = Buffer.from(b.subarray(4 + i * z, 4 + (i + 1) * z)).map((v, k) => v ^ KEY[k % 3]), id = r.readInt32LE(4), f = k => +r.readFloatLE(k).toFixed(4), model = defs.get(id)?.model; if (model) out[id] = [model, ...[272, 276, 280, 284, 568, 572, 576, 580, 584].map(f), r[600] ? 1 : 0, meshes.get(id) ?? [], [r.toString('latin1', 0x123, 0x227).split('\0')[0], r[0x121], r[0x122], ...[0x228, 0x22c, 0x230, 0x234].map(f), r[0x120]]]; } return out;
 }
 
 export function loadMuuns(dataDir, { items, tree }) {
