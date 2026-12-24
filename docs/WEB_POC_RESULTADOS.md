@@ -1296,4 +1296,4 @@ Testes: `tests/season.test.mjs`, `tests/cash.test.mjs` e `node tests/season.mjs`
 - **Janela das evoluções não abria, desde a etapa 7 (seção 42):** a segunda página do baú ocupava a mesma camada (985) e a apagava. O motor agora recusa duas janelas na mesma camada da raiz.
 - **Pergunta para entrar na sala:** o passe usava uma mensagem com o mesmo nome (`pass`) e a escondia. A do passe passou a ser `passview`. Este defeito não chegou a ser enviado.
 
-Nesta conferência foram abertas 30 telas de teste. Dois testes estavam errados, e não o jogo: o do dia a dia deixava uma pergunta aberta por cima do baú, e o dos Gens pedia aliança entre pessoas de lados opostos.
+Nesta conferência foram rodados 33 testes de página. Dois testes estavam errados, e não o jogo: o do dia a dia deixava uma pergunta aberta por cima do baú, e o dos Gens pedia aliança entre pessoas de lados opostos.
