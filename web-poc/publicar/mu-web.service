@@ -5,6 +5,8 @@ After=network-online.target
 [Service]
 User=mu
 WorkingDirectory=/opt/mu/web-poc
+# Hora dos eventos e do bônus por horário
+Environment=TZ=America/Sao_Paulo
 Environment=MU_SITE=https://jogo.exemplo.com
 Environment=MAX_PLAYERS=300
 Environment=POC_ACCOUNTS=/var/lib/mu/contas.json

@@ -977,3 +977,15 @@ Preços e prazo são do servidor; os bônus foram escolhidos pelo dono em 23/12/
 - Não vale para o zen, para os itens de missão nem para os mapas de batalha dos Gens, onde o servidor também não dá bônus de itens.
 - Comprar de novo o mesmo nível soma o prazo. Subir de nível **converte o que resta em proporção** (Bronze 1, Silver 2, Gold 3, Platinum 4): quatro semanas de Bronze viram uma de Platinum. Foi pedido do dono; no servidor original (`IGC_VipAdd`) a troca é de um dia por um dia. Nível menor que o atual é recusado, como lá.
 - Selos e bichos com bônus de itens continuam na conta original, com o mesmo ganho pequeno.
+
+## 36. Bônus de experiência e itens por horário
+
+A administração tem a aba **Bônus**: liga e desliga, e define até 20 horários com dias da semana, começo, fim, XP a mais e itens a mais. Vale na hora e fica em `dados/ajustes.json`.
+
+- **Origem:** `BonusEvent.cpp` e `BonusEvent.xml`. O arquivo do servidor tem quatro horários por dia (2h, 8h, 14h e 20h, duas horas cada). O painel começa com eles na lista, **desligado**.
+- **Conta:** pela fórmula 0 do `ExpCalc.lua`, o `ExpMultiplier="1.5"` **soma** à taxa: são +150%, ou 2,5 vezes, e não 1,5 vez. O bônus soma com o do VIP; os selos multiplicam por cima.
+- **Itens (nosso):** usa os sorteios extras do VIP (seção 35), para o valor do painel ser o ganho real.
+- **Horários (nosso):** um horário pode passar da meia-noite e acaba no começo do minuto final; o servidor inclui esse minuto. Há aviso no começo, no fim e a quem entra.
+- **Hora:** é a do computador do servidor, mostrada no painel. `publicar/mu-web.service` fixa `America/Sao_Paulo`; não foi testado em Linux.
+
+**Provas.** `tests/admin.test.mjs` e `tests/admin.mjs` (`results/admin-bonus.png`).
