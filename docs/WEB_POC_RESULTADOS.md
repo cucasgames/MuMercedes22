@@ -1573,3 +1573,54 @@ Os brilhos vêm de `Data/Local/muunmeshinfo.bmd` e `muunrenderinfo.bmd`, lidos c
 - As regras foram lidas do executável. Não houve comparação lado a lado com o jogo original aberto.
 
 Testes: `node tests/muun.test.mjs` (dados e imagens de todos) e `node tests/muun.mjs` (página).
+
+## 65. Ofertas da loja, artefatos de caixa, Kundun e bolsas de prêmio
+
+### Ofertas que passaram a funcionar
+
+A loja tem 237 ofertas do servidor: **213 funcionam** e 24 continuam desligadas.
+
+| Oferta | Como ficou |
+| :--- | :--- |
+| Bilhetes da sorte (`13,135` a `13,144`) | Trocam-se pela peça da classe, com nível, sorte, adicional e conjunto sorteados pelos arquivos de `Items/Lucky`. Pedem 4 por 4 casas livres |
+| Itens da sorte | Não se consertam, não aceitam joias e não se largam no chão. Perdem 1 de durabilidade a cada 2.400 segundos vestidos. A Jewel of Extension devolve a durabilidade |
+| Fundição | Uma peça da sorte vira Jewel of Extension: 60% com a durabilidade cheia, 10% gasta |
+| Mochila mágica (`14,162`) | Abre mais uma página, até o limite de duas |
+| Anéis do Panda e do Esqueleto (`13,76` a `13,78` e `13,122`) | Trocam o corpo e somam dano, zen e, com o ajudante do par, experiência (`PetSettings.ini`) |
+| Contratos e selo da 5ª classe (`20,383` a `20,387` e `19,17`) | Dano, velocidade, vida, mana, AG e experiência conforme `ItemOptionManager.xml` |
+
+### Ofertas que continuam desligadas
+
+| Oferta | Motivo |
+| :--- | :--- |
+| Canal pago (378 a 381 e 546 a 549) | Não existe canal pago |
+| Pacotes 192 a 197 | Trazem `12,30` e `12,31`, que não estão no `ItemList.xml` |
+| Caixas `14,146` e `14,149` (163, 164, 181 e 339) | Não há arquivo de prêmios |
+| Chaves de prata e ouro (204 e 205) | As caixas seladas não caem: `SealedBoxDrop = 0` |
+| Illusion Temple (389 e 390) e Varka (395 e 396) | Nenhum código do servidor usa o ingresso |
+
+### Artefatos
+
+- Artefato saído de caixa nasce com as opções que o arquivo pede (`MakeScriptOption`): sorteio com `-2`, ou conjuntos e graus fixos. Antes nascia vazio.
+- A pergunta "o tabuleiro está cheio?" (`83:05`) já é respondida junto com o tabuleiro.
+- `ItemRestriction` está desligado: o arquivo não existe no servidor e o padrão é desligado.
+
+### Kundun e bolsas de prêmio
+
+| Assunto | Antes | Agora |
+| :--- | :--- | :--- |
+| Volta do Kundun, do Lord Silvester e do Core Magriffy | Tempo comum do monstro (o Kundun, 12 horas) | Sorteio de 18 a 24 horas (`MonsterRegenSpanTime.xml`) |
+| Vida do Kundun (275 e 657) | Não recuperava | 500 por segundo e, a cada 600 segundos, mais 500 a 15.499 (`Common.ini`, `[Kundun]`) |
+| Prêmio do Kundun | Para quem mais feriu | Para quem dá o último golpe (`gObjMonster.cpp:4443`) |
+| Pentagram Box (`14,286`) | Vazia | Pentagrama de iniciante e quatro errtels, do mesmo elemento |
+
+- Das 348 bolsas de `ItemBags`, só `Event_LastManStanding_Looser_Reward` sai vazia, porque o arquivo manda zero itens. O evento está desligado.
+- As cinco Box of Kundun dão uma peça por abertura. Elas vêm dos monstros dourados.
+- **Bolsas de temporada, sem uso na web:** Cherry Blossom, Maple Leaf, Lucky Coin, Santa Claus e os anéis do guerreiro de nível 40 e 80. As quedas de Cherry Blossom, Lucky Coin e Natal estão em 0 no `EventItemDrop.ini`.
+- As bolsas dos eventos desligados (IceWindValley, HideAndSeek, Raffle, PlayTime, DailyReward, BlessingBox, LastManStanding e a liga do Illusion Temple) também não têm uso.
+
+- NOSSO: a fundição é feita no Goblin, porque o David (NPC 579) não aparece em nenhum mapa. As peças da Pentagram Box saem como as das outras caixas.
+- ESTIMADO: as asas continuam visíveis com os anéis do Panda e do Esqueleto.
+- Não feito: Jewel of Rise (`14,161`), que nenhum arquivo entrega.
+
+Testes: `node tests/lucky.test.mjs`, `node tests/kundun.test.mjs`, `node tests/cash.test.mjs`, `node tests/ring.mjs` (fotos `anel-antes`, `anel-panda`, `anel-esqueleto` e `anel-depois`).

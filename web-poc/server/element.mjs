@@ -134,6 +134,8 @@ export function loadElement(dataDir, { items, combat, roll = n => Math.floor(Mat
     if (it.wel) { out.push(['a', `Defesa elemental +${WING_MAIN[it.wel[0]]} (nível ${it.wel[0]})`]); if (it.wel[1] >= 0) out.push(['a', `${WING_TEXT[it.wel[1]]}${WING_MORE.find(o => o.n === it.wel[1]).v[it.wel[2]]} (nível ${it.wel[2]})`]); } return out;
   }
   const old = items.tips; items.tips = (it, who) => { const t = it.el || it.wel ? tips(it) : []; return [...(old?.(it, who) ?? []), ...t]; };
+  // Pentagrama de iniciante com quatro casas abertas e os quatro errtels dele, todos de um elemento: DropBagPreItems, Bag.cpp:693.
+  combat.gear.novice = () => { const el = 1 + roll(5); return [215, 222, 232, 242, 252].map((n, k) => { const i = id(12, n), it = { id: i, lv: 0, skill: 0, luck: 0, opt: 0, dur: items.durability(def(i), 0, { id: i }) || 1, el }; if (k) it.ert = makeRanks(i, 1, 0); else it.pent = [0, 0, 0, 0, -1]; return it; }); };
   combat.gear.birth = birth; combat.elemental = sum; combat.spirit = plain;
 
   // ---- misturas do Adniel. A ordem e os números são os do elementalmixlist.txt do cliente.

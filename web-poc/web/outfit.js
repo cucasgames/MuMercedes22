@@ -86,6 +86,8 @@ const CRYSTAL = [[['head', 20, 180, -90, 0, 28, 20, 0]], [['bodyleft', 35, 0, -9
 // Nível do conjunto completo, que decide a aura: 0x0115A9CA. O Magic Gladiator não usa elmo e o Rage Fighter não usa luvas. Abaixo de +9 não conta.
 export function fullSet(cls, ids, lv) { const use = [2, 3, 4, 5, 6].filter(p => !(cls === 3 && p === 2) && !(cls === 6 && p === 5)), low = Math.min(...use.map(p => ids[p] === NONE ? 0 : (lv[p] ?? 0) & 15)); return low >= 9 && use.every(p => ids[p] % 512 === ids[6] % 512) ? low : 0; }
 
+// Anel que troca o corpo (13,76 a 13,78 e 13,122): o servidor manda o anel no lugar do elmo. O cliente desenha um modelo só com os ossos do jogador (SubType 0x541, 0x5BB, 0x5BC e 0x552); armas e asas continuam.
+const BODY = new Map([[76, 'panda'], [77, 'panda_brown'], [78, 'panda_pink'], [122, 'trans_skeleton']].map(([i, f]) => [id(13, i), ITEM + f + '.bmd']));
 // Monta a ficha para o carregador. body: ficha da classe; ids: casas 0 a 7; lv: o nível de cada uma; items: id -> [modelo, KindB, duas mãos].
 export function outfit(type, body, ids, items, lv = []) {
   const cls = type & 15;
@@ -98,6 +100,7 @@ export function outfit(type, body, ids, items, lv = []) {
   for (let p = 2; p < 7; p++) if (at(p) && (lv[p] & 15) === 15) for (const [name, bone, ...m] of CRYSTAL[p - 2]) attach.push({ file: ITEM + 'class15_' + name + '.bmd', piece: true, lv: 15, ...both(bone, angle(...m)) });
   // Luzes ao longo da mão com arma +15 (0x014D7B97) e olhos do conjunto +15 (0x01155BFA).
   const aura = fullSet(cls, ids, lv), spots = [0, 1].flatMap(p => at(p) && (lv[p] & 15) === 15 ? [[[27, 36][p], 1, 0, 0, 0], [[27, 36][p], 1, 10, 0, 0], [[27, 36][p], 1, 20, 0, 0], [[28, 37][p], 2, 10, 0, 0]] : []); if (aura === 15) spots.push([20, 3, 13, 10, 3], [20, 3, 13, 10, -3]);
+  if (BODY.has(ids[2])) return { ...body, hide: undefined, cls: type, parts: [BODY.get(ids[2])], lv: [null], attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
   return { ...body, spots, aura, cls: type, parts: body.parts.map((f, i) => at(i + 2) ? file(i + 2) : f), lv: body.parts.map((f, i) => at(i + 2) ? [ids[i + 2], lv[i + 2] ?? 0] : null), attach, moves: moves(cls, at(0), at(1), !!at(7)), fight: swings(cls, at(0), at(1)) };
 }
 export const place = a => { const flat = ([b, m]) => [b, ...m]; return new Float32Array([...flat(a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)]), ...flat(a.town ?? a.use ?? [a.bone, angle(0, 0, 0, 0, 0, a.z ?? 0)])]); };

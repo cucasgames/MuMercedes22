@@ -16,7 +16,7 @@ const TABLE = { 3: [6181, 6180, 6182, 6183, 6184, 6187, 6194, 6414, 6611, 6616, 
 const PLUS_ZEN = [2000000, 2500000, 3000000, 3500000, 4000000, 4500000];
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 
-export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades = () => ({}), collect, special, items, drops, tell, send, purse, save, near, levy, collect2, roll = n => Math.floor(Math.random() * n) }) {
+export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades = () => ({}), collect, special, fate, items, drops, tell, send, purse, save, near, levy, collect2, roll = n => Math.floor(Math.random() * n) }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = f => { const t = read(f); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?\\d+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const box = ini('ChaosBox.ini'), common = ini('Common.ini'), xml = read('Items/ExcellentOptions.xml').replace(/<!--[\s\S]*?-->/g, '');
   const KINDS = ['Normal', 'Enhanced', 'Socket', 'Pentagram'], plus = KINDS.map(k => [10, 11, 12, 13, 14, 15].map(l => box(`Mix${l}Rate_${k}`))), lucky = KINDS.map(k => box('MixAddLuckRate_' + k)), CHARMS = box('TOLMaxPercent');
@@ -78,7 +78,7 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   const LUCKY = id(14, 189), MASTER = new Set(['mestre', 'alma', 'fase', 'faseElite']);
   const graded = it => { const d = def(it.id); return d.ka === 6 ? 0 : it.exc || it.ext || it.set || late.has(it.id) || [6, 8].includes(d.type) ? 1 : it.sock ? 2 : it.pent ? 3 : 0; };
   const step = it => ({ sub: [[BLESS, it.lv - 8], [SOUL, it.lv - 8], [CHAOS, 1]], rate: plus[graded(it)][it.lv - 9] + (it.luck ? lucky[graded(it)] : 0), zen: PLUS_ZEN[it.lv - 9] });
-  const jewelable = it => { const d = def(it.id); if (it.id === id(4, 7) || it.id === id(4, 15) || it.id === id(0, 41)) return false; if (d.ka === 6) return [23, 24, 25, 26, 27, 28, 76, 80, 106].includes(d.kb) || it.id === id(12, 268); return it.id < id(12, 0); };
+  const jewelable = it => { const d = def(it.id); if (d.type === 4) return false; /* item da sorte: AllowEnchantLuckyItemByJewels=0 */ if (it.id === id(4, 7) || it.id === id(4, 15) || it.id === id(0, 41)) return false; if (d.ka === 6) return [23, 24, 25, 26, 27, 28, 76, 80, 106].includes(d.kb) || it.id === id(12, 268); return it.id < id(12, 0); };
   const pend = 'Este item não serve para esta combinação.';
 
   // O que a tela mostra para o item principal da casa at. n: quantos de cada material dosado; charm: talismãs da sorte; amulet: usa proteção.
@@ -163,7 +163,7 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   }
   function spot(p, at) {
     const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean); if (!list.length) return { why: 'Coloque os itens na caixa.' }; const sum = new Map(), low = new Map(); for (const it of list) { sum.set(it.id, (sum.get(it.id) ?? 0) + qty(it)); low.set(it.id, Math.max(low.get(it.id) ?? 0, it.lv)); }
-    if (list.some(it => it.on)) return { why: 'Guarde a montaria antes de combinar.' }; const rare = special?.(list) ?? lapis(list) ?? beast(list); if (rare) return rare; const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
+    if (list.some(it => it.on)) return { why: 'Guarde a montaria antes de combinar.' }; const rare = special?.(list) ?? fate?.melt(list) ?? lapis(list) ?? beast(list); if (rare) return rare; const charm = sum.get(CHARM) ?? 0, kinds = [...sum.keys()].filter(i => i !== CHARM), r = REGULAR.find(r => kinds.length === r.need.length && r.need.every(([i, , lv]) => sum.has(i) && (lv === undefined || low.get(i) === lv)) && (r.charm || !charm)); if (!r) return { why: 'Os itens não formam nenhuma combinação.' };
     if (r.need.some(([i, n, , upTo]) => upTo ? sum.get(i) > n : sum.get(i) !== n)) return { name: r.name, why: r.need[0][3] ? 'No máximo 25 joias por vez.' : `Quantidade errada: ${r.need.map(([i, n]) => `${n} ${def(i).name}`).join(', ')}.` };
     if (charm > CHARMS) return { name: r.name, why: `No máximo ${CHARMS} talismãs da sorte.` }; if (total(p.char) < (r.level ?? 0)) return { name: r.name, why: `Exige nível ${r.level}.` }; return { name: r.name, r, n: sum.get(r.need[0][0]), rate: Math.min(100, r.rate + charm), zen: r.zen };
   }

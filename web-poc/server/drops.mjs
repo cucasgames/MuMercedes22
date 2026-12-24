@@ -52,6 +52,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const inside = (file, p) => { const n = new Map(); for (const s of bagOf(file).sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel)); for (const d of a?.drops ?? []) for (const e of d.items) if (items.defs.has(id(e.Cat, e.Index)) && !(e.Cat === 14 && e.Index === 15)) n.set(id(e.Cat, e.Index), (n.get(id(e.Cat, e.Index)) ?? 0) + d.Rate / d.items.length); } return [...n].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
   function bag(file, p, map = -1) {
     const { conf, ruud, sections } = bagOf(file), out = []; if (roll(10000) >= (conf.BagUseRate ?? 10000)) return out; if (ruud.GainRate > 0 && roll(10000) < ruud.GainRate) out.push({ ruud: ruud.MinValue + roll(ruud.MaxValue - ruud.MinValue + 1) });
+    if (conf.IsPentagramForBeginnersDrop && gear.novice) return [...out, ...gear.novice().map(it => ({ it }))];
     if (conf.SetItemRate > 0 && roll(10000) < conf.SetItemRate) { const it = suit(); if (it) return [...out, { it }]; }
     if (conf.MoneyDrop > 0 && roll(10000) >= conf.ItemRate) return [...out, { zen: conf.MoneyDrop }];
     for (const s of sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel) && (a.MapNumber === -1 || a.MapNumber === map)); if (!a?.drops.length) continue;
@@ -65,7 +66,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const SPECIAL = new Set([id(14, 11), id(14, 51), id(14, 63)]); // caixas e fogos têm efeito próprio ao cair
   function bound(it) {
     const d = items.defs.get(it.id); if (it.on) return 'Desça da montaria antes.'; if (SPECIAL.has(it.id)) return 'Este item ainda não pode ser largado na versão web.';
-    return !d.dump || d.ka === 6 || NO.has(it.id) || between(it.id, id(13, 0), id(13, 3)) || between(it.id, id(12, 0), id(12, 6)) || between(it.id, id(12, 36), id(12, 40)) || (it.lv > MAX_LEVEL && it.id < id(12, 0)) || it.exc || it.set ? 'Este item não pode ser largado no chão.' : '';
+    return !d.dump || d.type === 4 || between(it.id, id(13, 135), id(13, 144)) || d.ka === 6 || NO.has(it.id) || between(it.id, id(13, 0), id(13, 3)) || between(it.id, id(12, 0), id(12, 6)) || between(it.id, id(12, 36), id(12, 40)) || (it.lv > MAX_LEVEL && it.id < id(12, 0)) || it.exc || it.set ? 'Este item não pode ser largado no chão.' : '';
   }
   const open = i => between(i, id(14, 0), id(14, 10)) || i === id(4, 7) || i === id(4, 15) || i === id(14, 64); // largados, já nascem sem dono
 

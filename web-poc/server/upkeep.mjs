@@ -14,7 +14,7 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
   const ini = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), key = (t, k) => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(\\d+)`, 'mi').exec(t); if (!m) throw new Error('Falta a configuração ' + k); return +m[1]; };
   const minLevel = key(ini('Common.ini'), 'SelfItemRepairMinLevel'), divisor = key(ini('PriceSettings.ini'), '\\w*divisor\\w*');
   const small = new WeakMap(), full = it => items.durability(items.defs.get(it.id), it.lv, it), round = v => v >= 1000 ? int(v / 100) * 100 : v > 100 ? int(v / 10) * 10 : v;
-  const fixable = it => { const d = items.defs.get(it.id); return !!d.fix && !it.until && !NEVER.has(it.id) && !(it.id === id(13, 20) && it.lv <= 2) && !(it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5); };
+  const fixable = it => { const d = items.defs.get(it.id); return !!d.fix && d.type !== 4 && !it.until && !NEVER.has(it.id) && !(it.id === id(13, 20) && it.lv <= 2) && !(it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5); };
   // Preço do conserto. own: feito pela mochila, sem ferreiro, custa 2,1 vezes. null quando não se conserta; 0 quando está inteiro.
   function cost(it, own) {
     if (!it || !fixable(it) || it.id === id(13, 10)) return null; const max = full(it); if (it.dur >= max) return 0; const p = items.price(it); if (!p) return null;
@@ -45,7 +45,7 @@ export function loadUpkeep(dataDir, { items, wear = () => ({}), roll = n => Math
   }
   // Uma peça sorteada ao apanhar; nas mãos, só escudo.
   function armor(c, min) {
-    const p = roll(7), it = c.items[p]; if (!it || !(it.dur > 0) || p < 2 && group(it) !== 6) return false; const v = items.view(it), def = v.def; if (!def) return false;
+    const p = roll(7), it = c.items[p]; if (!it || items.defs.get(it.id).type === 4 || !(it.dur > 0) || p < 2 && group(it) !== 6) return false; const v = items.view(it), def = v.def; if (!def) return false;
     const k = group(it) === 6 ? 5 : GUARD.find(([cls]) => v.classes[cls])?.[1] ?? 0, div = def * k + plus(it); return div ? rub(it, int(min / div), FULL_WORN + int(wear(c).wearGear ?? 0)) : false;
   }
   // De dez em dez segundos: a asa sempre; anéis e colar só fora da área segura.

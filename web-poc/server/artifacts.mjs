@@ -68,6 +68,11 @@ export function loadArtifacts(dataDir, { items, tell, purse, save, send, formula
     for (const s of SELECT) { if (s.type !== k.type) continue; t += s.rate; if (r > t) continue; s.sets.forEach((set, i) => { if (set) { art[i * 2] = set; art[i * 2 + 1] = value(set); } }); return art; }
     return art;
   }
+  // MakeScriptOption: as opções que o arquivo pede. -1 nada, -2 sorteio, ou pares conjunto;grau, sem repetir o conjunto.
+  function script(itemId, exc) {
+    if (exc === -2) return rollOptions(itemId); const art = [NONE, NONE, NONE, NONE, NONE, NONE], l = String(exc ?? -1).split(';').map(Number); if (l[0] === -1) return art; let n = 0;
+    for (let i = 0; i < 3 && i * 2 + 1 < l.length; i++) { const s = SETS.get(l[i * 2]), g = l[i * 2 + 1] - 1; if (!s || [0, 2, 4].some(k => art[k] === l[i * 2])) continue; art[n * 2] = l[i * 2]; art[n * 2 + 1] = s.values[g < 0 || g >= GRADES ? GRADES - 1 : g]; n++; } return art;
+  }
   // GetMixResultItem: um dos artefatos do ArtifactItem pelo Rate.
   function pick() { const l = [...KINDS], all = l.reduce((t, [, k]) => t + k.rate, 0); let r = roll(all); for (const [i, k] of l) if ((r -= k.rate) < 0) return i; return l[0][0]; }
   const make = (i = pick()) => ({ id: i, lv: 0, skill: 0, luck: 0, opt: 0, dur: items.durability(def(i), 0, { id: i }) || 1, art: rollOptions(i) });
@@ -160,6 +165,6 @@ export function loadArtifacts(dataDir, { items, tell, purse, save, send, formula
     if (d.a === 'open') send(p, view(p.char)); else if (d.a === 'place') place(p, +d.at, +d.pos); else if (d.a === 'move') move(p, +d.t, +d.pos); else if (d.a === 'take') take(p, +d.t, d.at === undefined ? undefined : +d.at);
     return true;
   }
-  return { is, make, rollOptions, pick, value, grade, cells, board, full, view, sum, tips, lines, place, move, take, message, enhance, upgrade, same, raise, levelUp, levelDown, itemOf, shapeOf,
+  return { is, make, script, rollOptions, pick, value, grade, cells, board, full, view, sum, tips, lines, place, move, take, message, enhance, upgrade, same, raise, levelUp, levelDown, itemOf, shapeOf,
     SETS, KINDS, SELECT, ENHANCE, GRADE, MAP, SLOTS, posOf, cellOf, NONE, MAX_LEVEL };
 }

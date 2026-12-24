@@ -52,7 +52,13 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
   }
   // Quem é atingido vira para quem bateu (90% das vezes se o alcança; sempre que não há parede no caminho).
   function provoke(m, p) { if (m.mind || m.dead || m.still || !fair(p) || m.spare?.(p) || (far(m, p) <= m.reach ? rand(10) === 0 : !clear(m, p))) return; if (m.prey !== p) { m.prey = p; m.count = 10; } else m.count = Math.max(m.count, 10); }
-  function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; taken[m.spot]--; m.rot = now + CORPSE; m.back = m.once ? Infinity : now + m.regen; }
+  // MonsterRegenSpanTime.xml: o Kundun, o Lord Silvester e o Core Magriffy voltam num tempo sorteado entre os dois limites (SetRegenTime).
+  const spans = new Map([...read(dataDir, 'Monsters/MonsterRegenSpanTime.xml').matchAll(/<Monster ([^>]*)\/>/g)].map(([, t]) => { const a = attrs(t); return [+a.Index, ['Hour', 'Minute', 'Second'].map(k => [+a['RegenMin' + k], +a['RegenMax' + k]])]; }));
+  const rest = m => { const s = spans.get(m.type - 256); if (!s) return m.regen; const [h, i, e] = s.map(([a, b]) => b > a ? a + rand(b - a + 1) : a); return ((h * 60 + i) * 60 + e) * 1000; };
+  const heal = k => +new RegExp(`^${k}\\s*=\\s*(\\d+)`, 'm').exec(read(dataDir, 'Common.ini'))[1], REFILL = { sec: 500, rand: heal('RefillHPRandValue'), add: heal('RefillHPAddValue'), every: heal('RefillHPInterval') };
+  // gObjRefillMonsterHP: o Kundun (275 e 657) recupera 500 de vida por segundo (GameMain.cpp:1251) e, a cada intervalo do Common.ini [Kundun], mais um sorteio.
+  function refill(m, now) { const n = Math.trunc((now - (m.fed ??= now)) / 1000); if (n < 1) return; m.fed += n * 1000; let more = REFILL.sec * n; m.beat = (m.beat ?? 0) + n; if (m.beat > REFILL.every) { m.beat = 0; more += rand(Math.max(1, REFILL.rand)) + REFILL.add; } m.hp = Math.min(m.max, m.hp + more); }
+  function kill(m, now) { m.dead = true; m.hp = 0; m.prey = null; m.path = []; m.fed = undefined; taken[m.spot]--; m.rot = now + CORPSE; m.back = m.once ? Infinity : now + rest(m); }
   // Armadilha: gObjMonsterTrapAct. Direção 3 vigia a fila em X, 1 em Y, 8 a área em volta; sem alcance, só a própria casa.
   function spring(m, now, ground) { m.next = now + m.idle; for (const p of ground.players()) { if (!here(p)) continue; const dx = p.x - m.x, dy = p.y - m.y, r = m.reach; if (r > 0 ? m.dir === 3 ? dy === 0 && dx > 0 && dx <= r + 1 : m.dir === 1 ? dx === 0 && dy < 0 && -dy <= r + 1 : m.dir === 8 && Math.abs(dx) <= r && Math.abs(dy) <= r : dx === 0 && dy === 0) { m.next = now + m.pace; return ground.hit(m, p); } } }
   // Um pensamento por vez: metade das vezes descansa; senão sorteia até dez destinos perto, sem se afastar do nascimento.
@@ -78,7 +84,7 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
   function tick(now, ground) {
     const { step } = ground; for (const m of [...list]) {
       if (m.dead) { if (!m.gone && now >= m.rot) { m.gone = true; ground.hide(m); if (m.back === Infinity) list.splice(list.indexOf(m), 1); } if (now < m.back) continue; if (m.base) m.max = soft(m.base, m.type - 256); m.turn?.(m); Object.assign(m, { dead: false, gone: false, hp: m.max, x: m.x0, y: m.y0, spot: m.y0 * 256 + m.x0, next: now + 500 }); m.hurt.clear(); taken[m.spot]++; ground.show(m); continue; }
-      if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
+      if (m.type === 531 || m.type === 913) refill(m, now); if (now < m.next || m.still || m.hold > now) continue; if (m.trap) { spring(m, now, ground); continue; }
       if (!m.path.length) { think(m, now, ground); if (!m.path.length) continue; } if (m.buffs?.[241]) { m.path = []; m.next = now + 500; continue; } // preso pela Radiance: bate, mas não anda
       const [x, y] = m.path.shift(), dx = x - m.x, dy = y - m.y, ms = stepMs(dx, dy, m.speed) * (m.slow > now ? 3 : 1); // devagar: um terço da velocidade
       step(m, x, y, ms, m.path[0]);
