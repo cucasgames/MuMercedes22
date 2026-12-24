@@ -150,6 +150,10 @@ export function loadMounts(dataDir, { items, formula, tree, roll = n => Math.flo
   return { slot, used, sum, refuse, stay, flies, hurt, pace, runs, lent, quake, toll, spirit, peck, tire, feed, grow, shrink, need, topOf, lvl, gifts, endow, guardOf, tips, value, look, isPet, isHorse, divine, HEAL, SPEED, NEAR, NUMBER, plain, elite, setting: S };
 }
 
+// As quatro ordens do corvo ficam na lista de habilidades de quem está com o espírito em uso: números 150 a 153 do main.exe (0x00A00A70), textos 1219 a 1226 e desenhos 120 a 123 da folha.
+const ORDER = 150, ORDERS = [['Ação básica', 'Acompanha o personagem.'], ['Ataque automático ao acaso', 'Ataca qualquer monstro em volta do personagem.'], ['Atacar com o dono', 'Ataca o monstro junto com o personagem.'], ['Atacar o alvo', 'Ataca o monstro que o personagem escolher.']];
+export const isOrder = n => n >= ORDER && n < ORDER + ORDERS.length, orderOf = n => n - ORDER;
+export const orders = ORDERS.map(([name, about], i) => ({ id: ORDER + i, name, about, icon: 120 + i, type: 0, use: 0, mana: 0, ag: 0, range: 0, delay: 0, damage: 0, kind: 'order', ok: true }));
 // O corvo em ação. h: { players, buffs, foes(p), rival(p, t), stats(t), hit(p, t, dano, tipo), show(p, t, tipo), frayed }.
 export function loadRavens(mounts, h) {
   const roll = n => Math.floor(Math.random() * n), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), later = [];

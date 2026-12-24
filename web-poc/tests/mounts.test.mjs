@@ -30,6 +30,9 @@ try {
   const m = s.mobs.spawn(3, p.x + 2, p.y, 1, 0, { still: true }); Object.assign(m, { hp: 1e9, max: 1e9, next: Infinity, id: 6e5, zone: p.zone }); m.attack = { ...m.attack, block: 1, defense: 0, absorb: 0 }; s.hop?.(m, m.x, m.y); p.seen.add(m.id);
   use(23); await until(() => c.items[23].on, 'chamar o corvo'); await until(() => json('peck').length > 1, 'corvo atacar'); await until(() => m.hp < 1e9, 'dano do corvo'); const v = M.spirit(c, c.items[23]); assert.deepEqual([v.min, v.max], [20 * 15 + 375 + 180, 20 * 15 + 750 + 200]);
   ws.send(Buffer.from('\x15' + JSON.stringify({ k: 'raven', mode: 0 }))); await until(() => json('raven').at(-1)?.mode === 0, 'parar o corvo'); await wait(800); const hp = m.hp; await wait(2500); assert.equal(m.hp, hp, 'parado não ataca');
+  // As quatro ordens entram na lista de habilidades; a de atacar o alvo pede um alvo, e a casa da barra aceita a ordem.
+  const lists = () => got.filter(d => d[0] === 20).map(d => JSON.parse(d.toString('utf8', 5)).skills).at(-1); assert.deepEqual(lists().filter(k => k.kind === 'order').map(k => [k.id, k.icon]), [[150, 120], [151, 121], [152, 122], [153, 123]]);
+  const cmd = (n, t = 0) => { const b = Buffer.alloc(9); b[0] = 14; b.writeUInt16LE(n, 1); b.writeUInt32LE(t, 3); ws.send(b); }; cmd(153); await until(() => said().some(t => /Escolha um alvo/.test(t)), 'sem alvo'); cmd(153, m.id); await until(() => p.raven.mode === 3 && p.raven.prey === m, 'alvo'); await until(() => m.hp < hp, 'ataca o alvo'); ws.send(Buffer.from([15, 9, 152, 0])); await until(() => c.spells?.[9] === 152, 'barra'); cmd(150); await until(() => p.raven.mode === 0, 'ação básica'); await wait(800);
   // Item em uso não sai da mochila.
   assert.match(items.sell(c, 20), /Desça/); assert.ok(c.items[20]); console.log(said().join(' | ')); ws.close();
   console.log('Montarias, ajudantes, Guardiões e corvo: tudo certo');

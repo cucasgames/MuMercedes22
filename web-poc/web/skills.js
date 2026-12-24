@@ -60,7 +60,7 @@ export function skills({ cli, S, page, system }) {
   // As folhas de ícones e as caixas da lista são as que o main.exe usa: newui_skill00, newui_skillbox e newui_skillbox2.
   const picture = async n => { const r = await cli.load(`/assets/Interface/${n}.OZJ`, true), c = document.createElement('canvas'); c.width = r.w; c.height = r.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.bytes), r.w, r.h), 0, 0); return c; };
   const box = Object.assign(document.createElement('div'), { className: 'magias', hidden: true }), tip = Object.assign(document.createElement('div'), { className: 'magia-dica', hidden: true }); document.body.append(box, tip);
-  const describe = k => `${k.name}\n${[k.damage && `Dano ${k.damage}`, `Mana ${k.mana}`, k.ag && `AG ${k.ag}`, k.range && `Alcance ${k.range}`].filter(Boolean).join('  ')}${k.ok ? '' : '\nRequisitos insuficientes'}`;
+  const describe = k => k.kind === 'order' ? `${k.name}\n${k.about}` : `${k.name}\n${[k.damage && `Dano ${k.damage}`, `Mana ${k.mana}`, k.ag && `AG ${k.ag}`, k.range && `Alcance ${k.range}`].filter(Boolean).join('  ')}${k.ok ? '' : '\nRequisitos insuficientes'}`;
   const say = (k, x, y) => { tip.hidden = !k; if (k) { tip.textContent = describe(k); Object.assign(tip.style, { left: Math.min(x, innerWidth - 190) + 'px', bottom: innerHeight - y + 8 + 'px' }); } };
 
   function refresh() {
@@ -85,8 +85,8 @@ export function skills({ cli, S, page, system }) {
     get list() { return list; }, get chosen() { return byId(chosen); }, get spells() { return spells; }, choose, register, toggle, refresh, get open() { return !box.hidden; },
     // Resposta de "enter" e mensagem 20. Magias novas entram nas casas vazias: escolha nossa, para a barra não começar vazia.
     show(l, s) {
-      const old = new Set(list.map(k => k.id)); list = l; loadEffects(cli).then(e => l.forEach(k => e.need(k.id))).catch(() => {}); spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
-      for (const k of list) if (!spells.includes(k.id) && (blank || (old.size && !old.has(k.id)))) { const i = spells.indexOf(0); if (i < 0) break; spells[i] = k.id; send(new Uint8Array([15, i, k.id & 255, k.id >> 8])); }
+      const old = new Set(list.map(k => k.id)); list = l; loadEffects(cli).then(e => l.forEach(k => k.kind !== 'order' && e.need(k.id))).catch(() => {}); spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
+      for (const k of list) if (k.kind !== 'order' && !spells.includes(k.id) && (blank || (old.size && !old.has(k.id)))) { const i = spells.indexOf(0); if (i < 0) break; spells[i] = k.id; send(new Uint8Array([15, i, k.id & 255, k.id >> 8])); }
       if (!byId(chosen)) chosen = spells.find(Boolean) ?? list[0]?.id ?? 0; close(); refresh();
     },
     hide() { list = []; spells = []; chosen = 0; wait.clear(); close(); },
@@ -95,7 +95,7 @@ export function skills({ cli, S, page, system }) {
     // Lança a magia escolhida. target: monstro ou jogador sob o ponteiro, ou 0; tile: casa do mapa (y * 256 + x).
     cast(target, tile, spare = false) {
       const k = byId(chosen); if (spare && k?.kind !== 'help') target = 0; // sem CTRL, magia de ataque não mira em gente
-      if (!k) { system('Você não tem uma magia escolhida.'); return false; } if (tile < 0 && !target || (wait.get(k.id) ?? 0) > performance.now()) return false; if (k.kind === 'one' && !target) return false;
+      if (!k) { system('Você não tem uma magia escolhida.'); return false; } if (tile < 0 && !target || (wait.get(k.id) ?? 0) > performance.now()) return false; if (k.kind === 'one' && !target) return false; if (k.id === 153 && !target) { system('Escolha um alvo primeiro.'); return false; }
       const b = new Uint8Array(9), v = new DataView(b.buffer); b[0] = 14; v.setUint16(1, k.id, true); v.setUint32(3, target, true); b[7] = tile < 0 ? 0 : tile & 255; b[8] = tile < 0 ? 0 : tile >> 8; send(b); return true;
     },
     // Número com a lista aberta e o ponteiro numa magia: guarda ali. Fora disso a própria tela trata as teclas.

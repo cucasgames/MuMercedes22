@@ -57,9 +57,10 @@ const STAFF = 12, STAFF2 = 124, GUN = 84;
 
 export function loadSkills(dataDir, items) {
   let api = {}; const tree = loadTree(dataDir), files = new Map(), read = f => { let t = files.get(f); if (t === undefined) files.set(f, t = fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '')); return t; }, defs = new Map();
-  for (const m of read('Skills/SkillList.xml').matchAll(/<Skill ([^>]*)\/>/g)) {
+  const skillList = read('Skills/SkillList.xml'), sorts = new Map([...skillList.matchAll(/<Skill Index="(\d+)"[^>]*\bImprintValue="(\d+)"/g)].map(m => [+m[1], +m[2]]));
+  for (const m of skillList.matchAll(/<Skill ([^>]*)\/>/g)) {
     const a = Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(v => [v[1], /^-?\d+$/.test(v[2]) ? +v[2] : v[2]])), shape = SHAPE[a.Index] ?? FIVE[a.Index]?.(() => 0, a.Distance); if (!shape) continue;
-    defs.set(a.Index, { id: a.Index, name: a.Name.replace(/&apos;/g, "'"), icon: a.IconNumber, type: a.Type, use: a.UseType, mastery: 0, keep: a.Duration, damage: a.Damage, mana: a.ManaUsage, ag: a.BPUsage, range: a.Distance, delay: a.Delay, classes: COLUMN.map(c => a[c]), req: { level: a.ReqLevel, ene: a.ReqEnergy, str: a.ReqStrength, agi: a.ReqDexterity, vit: a.ReqVitality, cmd: a.ReqCommand }, weapon: !!a.ItemSkill, more: [[a.StatType1, a.StatValue1], [a.StatType2, a.StatValue2]].filter(([t, v]) => t > 0 && v > 0).map(([t, v]) => [STAT[t], v]), shape });
+    defs.set(a.Index, { imprint: a.ImprintValue ?? 100, element: a.Element ?? 0, id: a.Index, name: a.Name.replace(/&apos;/g, "'"), icon: a.IconNumber, type: a.Type, use: a.UseType, mastery: 0, keep: a.Duration, damage: a.Damage, mana: a.ManaUsage, ag: a.BPUsage, range: a.Distance, delay: a.Delay, classes: COLUMN.map(c => a[c]), req: { level: a.ReqLevel, ene: a.ReqEnergy, str: a.ReqStrength, agi: a.ReqDexterity, vit: a.ReqVitality, cmd: a.ReqCommand }, weapon: !!a.ItemSkill, more: [[a.StatType1, a.StatValue1], [a.StatType2, a.StatValue2]].filter(([t, v]) => t > 0 && v > 0).map(([t, v]) => [STAT[t], v]), shape });
   }
   // Fórmulas citadas pelos scripts: blocos Character (8) e CombatPower (13) do FormulaData.xml.
   const xml = read('FormulaData.xml'), formulas = new Map(); for (const [tag, type] of [['Character', 8], ['CombatPower', 13]]) for (const m of new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml)[1].matchAll(/ID="(\d+)" Data="([^"]*)"/g)) formulas.set(type * 1000 + +m[1], m[2]);
@@ -107,9 +108,10 @@ export function loadSkills(dataDir, items) {
   const pow = v => { const n = int(items.power(v) / 2) + v.lv * 2; return n - int(n * items.fade(v.dur, v.max)); }, tome = c => { const v = worn(c, 1); return v && v.id >> 9 === 5 ? pow(v) : 0; }, wand = c => { const v = worn(c, 0); return v?.kb === 13 ? pow(v) : 0; }; // % do livro (maldição) e do bastão (magia) da Summoner
   const extra = (d, c) => d.more.reduce((a, [k, v]) => { const n = int((c[k] ?? 0) / v); return [a[0] + n, a[1] + int(n * 1.5)]; }, [0, 0]);
   // Dano mínimo e máximo antes do sorteio. spell: dano mágico da ficha.
+  // A marca do pentagrama entra por último, no mínimo e no máximo de cada mão; na magia dos magos, antes da porcentagem da arma: ObjAttack.cpp:4513, 5250 e 5629.
   function range(d, c, s) {
-    const m = [d.damage + (d.add ?? 0), d.damage + int(d.damage / 2) + (d.add ?? 0)], T = d.value ? tree.sum(c) ?? {} : {}, set = (T.skill4 ?? 0) + (FIVE[d.id] ? T.skill5 ?? 0 : 0) + (d.id === 62 ? tree.mounts.quake(c) : 0), x = extra(d, c).map(v => v + (s.skill ?? 0) + set); if (c.cls === 5 && CURSE.has(d.id)) { const k = 100 + tome(c) + (d.curse ?? 0); return [[int((s.spell[2] + m[0] + x[0]) * k / 100), int((s.spell[3] + m[1] + x[1]) * k / 100)]]; } if (wizard(d, c)) { const k = 100 + rate(c); return [[int((s.spell[0] + m[0] + x[0]) * k / 100), int((s.spell[1] + m[1] + x[1]) * k / 100)]]; }
-    return s.hands.map(([a, b], i) => [a + (i ? 0 : m[0]) + x[0], b + (i ? 0 : m[1]) + x[1]]); // com duas armas, o dano da magia vai só na mão direita
+    const b = api.stamp?.(c), I = b?.el && (d.element === b.el || d.element === 6) ? int((sorts.get(d.top ?? d.id) ?? d.imprint) * b.v / 100) : 0, m = [d.damage + (d.add ?? 0), d.damage + int(d.damage / 2) + (d.add ?? 0)], T = d.value ? tree.sum(c) ?? {} : {}, set = (T.skill4 ?? 0) + (FIVE[d.id] ? T.skill5 ?? 0 : 0) + (d.id === 62 ? tree.mounts.quake(c) : 0), x = extra(d, c).map(v => v + (s.skill ?? 0) + set); if (c.cls === 5 && CURSE.has(d.id)) { const k = 100 + tome(c) + (d.curse ?? 0); return [[int((s.spell[2] + m[0] + x[0]) * k / 100) + I, int((s.spell[3] + m[1] + x[1]) * k / 100) + I]]; } if (wizard(d, c)) { const k = 100 + rate(c); return [[int((s.spell[0] + m[0] + x[0] + I) * k / 100), int((s.spell[1] + m[1] + x[1] + I) * k / 100)]]; }
+    return s.hands.map(([a, b], i) => [a + (i ? 0 : m[0]) + x[0] + I, b + (i ? 0 : m[1]) + x[1] + I]); // com duas armas, o dano da magia vai só na mão direita
   }
   const wizard = (d, c) => WIZARDS.has(c.cls) && (d.type === 1 || c.cls === 0 && d.type !== 0);
   // Multiplicador do script. n: número do golpe, nas magias de vários.

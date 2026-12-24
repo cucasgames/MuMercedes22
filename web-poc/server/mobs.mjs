@@ -80,6 +80,11 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
   }
   // Manda andar até uma casa, no máximo quinze passos por vez.
   function stroll(m, x, y, n = 14) { if (m.dead || m.still) return false; const p = findPath(world, m.x, m.y, x, y, 1500, open)?.slice(0, n); if (!p?.length) return false; claim(m, ...p.at(-1)); m.path = p; m.next = Math.min(m.next, Date.now()); return true; }
+  // Emotion 2 de gObjMonsterBaseAct: por dez pensamentos de 0,8 s, corre três casas para o lado oposto de quem bateu. Depois volta a atacar.
+  function flee(m, p) {
+    if (m.dead || !p) return; m.fear = 10; m.scare = p; m.prey = null; m.next = Math.min(m.next, Date.now() + 800);
+    m.mind = now => { if (m.fear-- <= 0) { m.mind = undefined; m.prey = m.scare; m.count = 10; return; } m.next = now + 800; const dx = Math.sign(m.x - m.scare.x), dy = Math.sign(m.y - m.scare.y); if (dx || dy) for (let n = 3; n; n--) if (stroll(m, m.x + n * dx, m.y + n * dy, 3)) break; };
+  }
   // Avança quem já pode agir. ground.step(m, x, y, ms) avisa cada passo, antes de mudar a posição; hit(m, p) é um golpe; hide e show, o corpo que some e o monstro que renasce.
   function tick(now, ground) {
     const { step } = ground; for (const m of [...list]) {
@@ -101,7 +106,7 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
   const spawn = (n, x, y, dir, dist, more = {}) => { add(n, x, y, dir, dist); const m = list.at(-1); names[n] = nameOf(n); if (isNpc(n) && !people.includes(n)) people.push(n); if (m.trap) return Object.assign(m, more); if (!isNpc(n) && !m.foe) Object.assign(m, sheetOf(n)); Object.assign(m, more); if (more.hp) { m.max = more.hp; m.base = 0; } return m; };
   const mold = (m, n) => { const { regen } = m; Object.assign(m, sheetOf(n), { regen }); names[n] = nameOf(n); }; // o mesmo corpo com outro tipo
   const move = (m, x, y) => { claim(m, x, y); Object.assign(m, { x, y, path: [] }); }, wipe = () => { const l = list.splice(0); taken.fill(0); return l; };
-  return { list, people, join, leave, tick, stroll, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };
+  return { list, people, join, leave, tick, stroll, flee, provoke, kill, clear, lost, names, spawn, mold, move, wipe, free, nameOf };
 }
 const DIRS = [0, 1, 2, 7, 0, 3, 6, 5, 4]; // RoadPathTable: 0 é (-1,-1) e segue no sentido horário
 export const dirOf = (dx, dy) => DIRS[(dy + 1) * 3 + dx + 1];

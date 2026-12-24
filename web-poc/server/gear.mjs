@@ -159,7 +159,7 @@ export function loadGear(dataDir, items, formula, growth) {
     return { ...(bits && { [wing ? 'wing' : 'exc']: bits }), ...(ext.length && { ext }) };
   }
   // Marca de conjunto: um dos que o item pode ser e o atributo menor (80%; 95% nos de maestria e lendários) ou maior.
-  function ancient(d, roll) { const l = (tiers.get(d.id) ?? []).flatMap((v, i) => v ? [[1, 2, 16, 32][i]] : []); return l.length ? { set: l[roll(l.length)] | (roll(100) < (SET_STAT.has(d.ka) ? 95 : 80) ? 4 : 8) } : {}; }
+  function ancient(d, roll, tier = 0) { const l = tier ? tiers.has(d.id) ? [[1, 2, 16, 32][tier - 1]] : [] : (tiers.get(d.id) ?? []).flatMap((v, i) => v ? [[1, 2, 16, 32][i]] : []); return l.length ? { set: l[roll(l.length)] | (roll(100) < (SET_STAT.has(d.ka) ? 95 : 80) ? 4 : 8) } : {}; }
   // Casas de encaixe: n é o máximo; -2 usa o peso de cada quantidade.
   function holes(d, roll, n) { if (d.type !== SOCKET || !n) return {}; const w = d.two && d.id >> 9 !== 4 ? holesOf.get('two') : holesOf.get(d.id >> 9); if (n < 0 && !w) return {}; const k = Math.min(slotsOf(d), n < 0 ? draw(w, roll(w.reduce((a, b) => a + b))) + 1 : 1 + roll(n)); return { sock: Array(k).fill(-1) }; }
   // Bônus dos encaixes: as três primeiras casas na ordem certa, 30% de chance. Os seis primeiros valem em qualquer nível; os outros, por faixa de nível das esferas.

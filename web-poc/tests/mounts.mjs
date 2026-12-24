@@ -14,7 +14,9 @@ const code = await withChrome(async open => {
       await show({ 20: it(i, { on: 1, fen, lv: 0, pl: 20 }) }); try { await p.until(`cli.m._poc_mounted(${me}) >= 0`, 15000); } catch { throw new Error(name + ': ' + JSON.stringify(await p.ev('cli.info?.missing ?? cli.missing ?? 0'))); } await wait(700); await p.shot(`monta-${name}.png`);
     }
     if (!only || only.includes('ajudantes')) for (const [name, n] of [['anjo', 0], ['diabinho', 1], ['demonio', 64], ['espirito', 65], ['rena', 67], ['panda', 80], ['unicornio', 106], ['esqueleto', 123]]) { await show({ 8: it(id(13, n)) }); await wait(1500); await p.shot(`ajudante-${name}.png`); }
-    if (!only || only.includes('corvo')) { await show({ 20: it(id(13, 4), { on: 1, pl: 30 }), 23: it(id(13, 5), { on: 1, pl: 30 }) }); await wait(1500); await p.shot('corvo.png'); }
+    if (!only || only.includes('corvo')) { await show({ 20: it(id(13, 4), { on: 1, pl: 30 }), 23: it(id(13, 5), { on: 1, pl: 30 }) }); await wait(1500); await p.shot('corvo.png');
+      // As ordens do corvo na lista de habilidades e na barra.
+      s.redress(P); await p.until('H.spells.list.filter(k => k.kind === "order").length === 4', 5000); await p.ev('H.spells.register(1,151);H.spells.register(2,153);H.spells.choose(151);H.spells.toggle();1'); await wait(1500); await p.shot('corvo-ordens.png'); assert.equal(await p.ev('document.querySelectorAll(".magias canvas").length >= 4'), true); await p.ev('H.spells.cast(0, 0);1'); await wait(400); assert.equal(P.raven?.mode, 1); await p.ev('H.spells.choose(150);H.spells.cast(0, 0);1'); await wait(400); assert.equal(P.raven?.mode, 0); }
   } catch (e) { failed = 1; console.error(e); await p.shot('monta-erro.tmp.png').catch(() => {}); }
   const errors = p.errors ?? []; if (errors.length) { failed = 1; console.log(errors.slice(0, 5)); } console.log(failed ? 'Montarias na página: FALHOU' : 'Montarias na página ok'); return failed;
 });

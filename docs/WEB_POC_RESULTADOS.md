@@ -666,8 +666,8 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 
 **Falta no pentagrama**
 
-- marca elemental (linha 85 da ficha) e as opções estendidas;
-- Guardião e cavalo ainda não somam;
+- opções estendidas: nenhum arquivo as entrega (a marca elemental foi feita na seção 66);
+- Guardião e cavalo somam desde a seção das montarias;
 - as magias 720 a 722 funcionam, mas o desenho delas não foi conferido;
 - nada foi comparado com o cliente original em funcionamento.
 
@@ -714,7 +714,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 **Estimado ou escolhido por nós.**
 - Assento do Fenrir (o modelo não tem o osso que o cliente procura); ritmo da pessoa montada, 7,5 quadros por segundo; movimento e tamanho do anjo e do diabinho; voo do corvo até o alvo.
 - Correr montado começa com velocidade acima de 15; toda magia de ataque faz descer (no original, só parte delas); entrar no Chaos Castle desmonta sozinho.
-- Com cavalo e Guardião em uso ao mesmo tempo, aparece o Guardião. Item em uso não sai da mochila. O modo do corvo não fica gravado.
+- Com cavalo e Guardião em uso ao mesmo tempo, aparece o Guardião. Item em uso não sai da mochila. O modo do corvo não fica gravado (as ordens dele estão na seção 66).
 - O botão da montaria usa a última montaria usada; o original guarda essa escolha de outra forma.
 - A tabela de experiência dos bichos divinos usa `FormulaData.xml`, porque a rotina original está protegida.
 
@@ -736,7 +736,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 
 **Escolhido por nós.** O conversor do código do servidor é o `13,239`, mas as lojas vendem o `16,239` e a Monica pede a pedra `16,240`: aceitamos os dois e devolvemos a pedra do mesmo grupo. Ao atacar, o bicho vira para o alvo. Juntar dois itens pede confirmação. Textos em português.
 
-**Feito depois (seção 63).** Montar, casa do herói, escolher qual acompanha, ovos antigos e vender. **Falta.** O brilho próprio de cada um (`muunmeshinfo.bmd`), os brilhos dos montáveis e a tela dos modos do corvo.
+**Feito depois (seção 63).** Montar, casa do herói, escolher qual acompanha, ovos antigos e vender. **Falta.** O brilho próprio de cada um (`muunmeshinfo.bmd`) e os brilhos dos montáveis foram feitos na seção 64; as ordens do corvo, na 66.
 
 **Mouse nas telas.** Um desenho sem função deixou de impedir o clique no botão que está atrás dele, na mesma janela, como no Flash. Uma janela continua cobrindo a de trás.
 
@@ -775,7 +775,7 @@ Todas as magias com regra no GameServer S22 funcionam na web, menos as da lista 
 - Um monstro sem caminho é deixado de lado por 4 segundos, e um item que não coube, por 30.
 - Morrer, trocar de mapa, duelar ou entrar na área segura desliga. Com troca, baú ou loja aberta, ele espera.
 
-**Falta.** Itens de ajuda (as três casas da tela), o controle do corvo (a tela original esconde esse quadro), o Helper Plus e o registro de caça (tecla End). O Drain Life e o Bat Flock seguem as regras lidas, mas não têm teste próprio. Nada foi comparado com o cliente original em funcionamento.
+**Falta.** Itens de ajuda (as três casas da tela), o Helper Plus e o registro de caça (tecla End). O Drain Life e o Bat Flock seguem as regras lidas, mas não têm teste próprio. Nada foi comparado com o cliente original em funcionamento.
 
 **Provas.** `tests/missions.test.mjs`, `tests/missions.mjs`, `tests/helper.test.mjs` e `tests/helper.mjs`.
 
@@ -1147,7 +1147,7 @@ Arquivos: `server/tormented.mjs` e `web/tormented.js`. Telas: `OrdealSquareBattl
 - no placar, os quadros 1 e 3 mostram a equipe logo acima e a logo abaixo da sua;
 - o relógio de espera antes do começo, como nos outros eventos da versão web;
 - o título da janela de Levine ficou "Tormented Square", porque o do texto 4473 não cabe;
-- o Goblin do Caos ainda não foge de quem o ataca (`Emotion` 2);
+- o Goblin do Caos foge de quem o ataca (`Emotion` 2) desde a seção 66;
 - o atalho `/evento tormented` abre a entrada já (só na PoC).
 
 Testes: `node tests/tormented.test.mjs` (também em `npm test`) e `node tests/tormented.mjs` (`results/tormented-*.png`).
@@ -1183,7 +1183,7 @@ Arquivos: `server/satchel.mjs`, `web/rules.js` (`rowsOf`, `bagEnd`, `band`), `we
 - a posição das janelas do inventário expandido, da segunda página do baú e de dividir;
 - a janela do inventário expandido só abre pelo botão (o atalho K do cliente ainda não);
 - não há conferência da lista de itens da loja de cash (`IsCashItem`) nem dos itens da sorte ao dividir, juntar e desmontar. O `AllowSplitCashShopItems` do Common.ini também não foi lido;
-- só a desmontagem manual existe (300 de zen). A automática (`ReqMoneyAuto`) ainda não;
+- só a desmontagem manual existe (300 de zen). A automática (`ReqMoneyAuto`) não existe neste cliente (seção 66);
 - se os prêmios da desmontagem não couberem, nada acontece (no original eles seriam criados mesmo assim).
 
 Testes: `node tests/satchel.test.mjs` (também em `npm test`) e `node tests/satchel.mjs` (`results/mochila-*.png` e `results/bau-expandido.png`).
@@ -1624,3 +1624,46 @@ A loja tem 237 ofertas do servidor: **213 funcionam** e 24 continuam desligadas.
 - Não feito: Jewel of Rise (`14,161`), que nenhum arquivo entrega.
 
 Testes: `node tests/lucky.test.mjs`, `node tests/kundun.test.mjs`, `node tests/cash.test.mjs`, `node tests/ring.mjs` (fotos `anel-antes`, `anel-panda`, `anel-esqueleto` e `anel-depois`).
+
+## 66. Monster Soul, Moss, marca elemental, corvo, quedas por mapa e bolsas de temporada
+
+**Monster Soul** (`server/souls.mjs`, `web/souls.js`). Cinco conversores na loja de Ruud, um por nível e três por semana. Cada semana sorteia os monstros; com as almas completas, o botão direito abre a escolha do prêmio. A semana vira na quinta às 10:30.
+
+**Moss, o apostador** (`server/moss.mjs`, `web/moss.js`). As 11 caixas do `MiracleBoxShop.xml`, pagas em zen ou itens, na tela original.
+
+**Marca elemental.** A linha 85 da ficha funciona. As opções estendidas do pentagrama ficaram de fora porque nenhum arquivo as entrega.
+
+**Desmontagem automática.** Não existe neste cliente: o único envio (`0x008F0CB5`) usa sempre o modo manual.
+
+**Comando Seguir** (`server/tail.mjs`). O personagem acompanha a pessoa escolhida e para com qualquer ação própria. ESTIMADO: começa a andar a mais de 2 casas.
+
+**Goblin do Caos.** Foge por dez decisões de 0,8 s, 3 casas de cada vez, e depois ataca.
+
+**Ordens do corvo.** São quatro ícones na lista de magias (150 a 153), como no cliente, e podem ir para a barra.
+
+**Quedas por mapa** (`server/drops.mjs`). Antes só a lista de Lorencia era lida. Agora cada mapa usa a sua: 96.576 linhas em 75 mapas, lidas quando o primeiro monstro de lá cai (até 159 ms).
+
+**Peças de conjunto** (`SetItemMonsterBag.xml`). Land of Trials para a guilda dona do castelo e a aliança; Acheron para quem venceu a Arca Battle. NOSSO: em Acheron vale a bênção da Arca, porque nada entrega a ajuda 187 que o código confere; o comentário do arquivo fala nos vencedores da Arca.
+
+**Raridades com limite** (`server/limits.mjs`). `ItemDrop_Realm.xml`: 100 por semana no servidor. `ItemDrop_Character.xml`: por dia e por personagem.
+
+**Bolsas de temporada** (`server/festive.mjs`). Três chaves novas no painel, todas desligadas:
+
+| Chave | O que faz ligada |
+| --- | --- |
+| Festival das cerejeiras | Monstros dão a Cherry Blossom Play-Box (`EventItemMonsterBag.xml`, tipo 8) |
+| Festival do bordo | Monstros dão a Maple Play Box (tipo 21) |
+| Vila do Papai Noel | O Papai Noel fica na vila (234, 38, lugar do `MiniMap.xml`) e o convite do dia é entregue |
+
+- As caixas se largam no chão. Ramos (10 brancos, 50 vermelhos ou 255 dourados), 50 folhas ou 10 moedas viram um prêmio com o espírito das cerejeiras, em Devias (179, 126), mesmo com a chave desligada, para ninguém perder o que juntou.
+- Papai Noel: 1ª visita da conta, bolsa 1; 2ª e 3ª, bolsa 2; depois, bolsa 3. As renas dão vida, mana, ataque, defesa, velocidade e AG por 30 minutos (`Common.ini`). O boneco de neve leva de volta a Devias.
+- Anéis do guerreiro (`13,20` +1 e +2): largar no chão a partir do nível 40 e do 80.
+
+Limites conhecidos:
+
+- NOSSO: uma lista de trocas no lugar da caixa de combinar, que soma as pilhas do inventário de evento. O original pede a quantia exata na caixa.
+- NOSSO: as moedas são trocadas com o espírito, porque o Delgado (NPC 478) não aparece em nenhum mapa.
+- NOSSO: um convite por dia para cada personagem de nível 15 ou mais, porque nenhum arquivo entrega o convite; e um presente por chegada, porque o texto do cliente diz que só se pode clicar uma vez.
+- As moedas da sorte têm chance 0 no `EventItemMonsterBag.xml`, e nenhum arquivo entrega os anéis +1 e +2. As regras existem, mas hoje ninguém recebe esses itens.
+
+Testes: `node tests/souls.test.mjs`, `node tests/rare.test.mjs`, `node tests/festive.test.mjs`, `node tests/element.test.mjs`, `node tests/people.test.mjs`, `node tests/mounts.test.mjs`, `node tests/tormented.test.mjs`; na página, `node tests/souls.mjs`, `node tests/festive.mjs` e `node tests/mounts.mjs corvo`.

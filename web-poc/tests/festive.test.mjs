@@ -1,0 +1,34 @@
+// Bolsas de temporada: cerejeiras, bordo, moedas da sorte, vila do Papai Noel e anéis do guerreiro. Uso: node tests/festive.test.mjs
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { randomBytes } from 'node:crypto';
+import { start } from '../server/server.mjs'; import { loadFestive } from '../server/festive.mjs'; import { loadDrops } from '../server/drops.mjs'; import { OFF } from '../server/switches.mjs';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-festa-')), s = await start({ port: 0, accountsFile: path.join(dir, 'contas.json'), off: OFF }), id = (g, i) => g * 512 + i, data = path.resolve('../MuServer/Data');
+await s.accounts.add('festa', randomBytes(6).toString('hex')); s.accounts.create(s.accounts.data.festa, 'Convidado', 1); const c = s.accounts.data.festa.chars[0]; Object.assign(c, { items: {}, zen: 0, level: 100 });
+const it = (i, dur = 1, lv = 0) => ({ id: i, lv, skill: 0, luck: 0, opt: 0, dur }); for (const k of ['cereja', 'bordo', 'natal']) assert.equal(s.switches.live(k), false, k + ' nasce desligado');
+// Caixas dos festivais: só caem com a chave ligada (casa 2180 do sorteio).
+let on = false, script = []; const d = loadDrops(data, s.items, s.tree.gear, 0, n => script.length ? Math.min(n - 1, script.shift()) : 0, () => on), mob = { type: 256 + 1, level: 5 }, fall = r => { script = [2180, r]; return d.fall(c, mob, 0).filter(o => o.it).map(o => o.it.id); };
+{ const got = v => { on = v; const l = new Set(); for (let r = 0; r < 1000000; r += 5000) for (const i of fall(r)) l.add(i); return l; }, no = got(false), yes = got(true); for (const i of [84, 503]) { assert.ok(!no.has(id(14, i)), 'desligado'); assert.ok(yes.has(id(14, i)), 'ligado ' + i); } }
+const out = [], zone = { n: 3 }, npc = n => ({ type: 256 + n, x: 5, y: 5, zone }), p = { id: 1, char: c, account: s.accounts.data.festa, zone, x: 5, y: 5, ws: { send: m => out.push(m), readyState: 1 }, buffs: {}, sum: {} };
+// Trocas com o espírito: do inventário de evento, somando as pilhas, e a sobra fica.
+// Papai Noel: três faixas de presente pela conta, um por visita, só com convite.
+let t = new Date(2026, 11, 24, 12).getTime(), said = [], floor = [], gone = null, lit = false; const f = loadFestive(data, { items: s.items, drops: s.drops, live: () => lit, tell: (_, m) => said.push(m), send: (_, m) => said.push(m), room: s.boxes.room, ask: (a, b, k) => said.push(k), travel: (_, to) => { gone = to; }, spot: n => ({ gate: n }), buffs: { give: (_, n, secs) => said.push([n, secs]), drop() {} }, refresh() {}, toss: (_, o) => floor.push(o), purse() {}, save() {}, now: () => t });
+{ f.talk(p, npc(450)); const l = said.at(-1); assert.equal(l.k, 'castle'); assert.deepEqual(l.l.map(t => t.replace(/.*de /, '')), ['10', '50', '255', '50', '10']); assert.deepEqual(f.swaps.map(m => m.item), [88, 89, 90, 504, 100].map(i => id(14, i)));
+  for (const [i, m] of f.swaps.entries()) for (let k = 0; k < 25; k++) {
+    c.items = {}; floor = []; c.pocket = { 0: it(m.item, m.n - 1) }; f.swap(p, m); assert.equal(c.pocket[0].dur, m.n - 1); assert.deepEqual(c.items, {}); c.pocket[1] = it(m.item, 4); p.desk.l[i]();
+    assert.match(said.at(-2), /^Você ganhou/); assert.ok(Object.values(c.pocket).some(o => o.id === m.item && o.dur >= 3)); assert.ok(f.have(c, m.item) < m.n);
+  }
+  c.pocket = { 0: it(id(14, 88), 10) }; c.items = Object.fromEntries(Array.from({ length: 64 }, (_, k) => [k + 12, it(id(14, 13))])); f.swap(p, f.swaps[0]); assert.equal(c.pocket[0].dur, 10); assert.match(said.at(-1), /4 por 4/); c.pocket = {}; }
+c.items = {}; f.enter(p); assert.deepEqual(c.items, {}); lit = true; c.level = 14; f.enter(p); assert.deepEqual(c.items, {}); c.level = 100; f.enter(p); f.enter(p); assert.deepEqual(Object.values(c.pocket).map(o => o.id), [id(13, 66)]); c.items[250] = Object.values(c.pocket)[0]; assert.match(said.at(-1), /convite/);
+const slot = 250; assert.equal(f.use(p, 5), false); c.level = 14; f.use(p, slot); assert.equal(gone, null); c.level = 100; assert.equal(f.use(p, slot), true); assert.deepEqual([gone.map, gone.x, gone.y], [62, 220, 20]); assert.deepEqual(c.items, {});
+zone.n = 62; f.talk(p, npc(465)); assert.equal(floor.length, 1); f.talk(p, npc(465)); assert.equal(floor.length, 1); assert.match(said.at(-1), /cada visita/); assert.equal(p.account.noel, 1);
+const tier = n => { const l = new Set(); for (let i = 0; i < 400; i++) { p.account.noel = n; c.noel.open = 1; floor = []; f.gift(p); for (const o of floor) l.add(o.zen ?? o.it.id); } return l; }; assert.ok(tier(0).has(30000)); assert.deepEqual([...tier(1)].sort((a, b) => a - b), [id(13, 68), id(14, 99), 60000].sort((a, b) => a - b)); assert.deepEqual([...tier(2)].sort(), [...tier(1)].sort()); assert.deepEqual([...tier(3)].sort((a, b) => a - b), [id(13, 67), 90000]);
+// Renas: seis ajudas de meia hora que somam na ficha e acabam; o boneco de neve pergunta antes de levar.
+said = []; for (const n of [468, 469, 472, 473, 474, 475]) f.talk(p, npc(n)); assert.deepEqual(f.sum(c), { life: 500, mana: 500, min: 30, max: 30, mag: 30, curse: 30, def: 100, pace: 15, agBack: 10 }); assert.equal(f.sum(c), f.sum(c)); f.talk(p, npc(467)); assert.equal(said.at(-1), 'noel'); gone = null; f.answer(p, false); assert.equal(gone, null); f.answer(p, true); assert.deepEqual(gone, { gate: 22 }); assert.equal(f.talk(p, npc(240)), false);
+t += 1800 * 1000 + 1; assert.equal(f.sum(c), null); f.tick(new Map([[1, p]])); assert.deepEqual(c.noel.buffs, {});
+// Na ficha de verdade a ajuda aparece.
+{ c.items = {}; const was = s.tree.sum(c)?.life ?? 0; c.noel.buffs = { 92: Date.now() + 60000 }; assert.equal((s.tree.sum(c)?.life ?? 0) - was, 500); c.noel.buffs = {}; }
+// Anéis do guerreiro: nível 40 e 80; o anel comum não é um deles.
+for (const [lv, least, plus] of [[1, 40], [2, 80]]) { c.items = { 30: it(id(13, 20), 255, lv) }; c.level = least - 1; assert.match(f.ring(p, 30), new RegExp(least)); assert.ok(c.items[30]); c.level = least; floor = []; assert.equal(f.ring(p, 30), ''); assert.equal(c.items[30], undefined); assert.ok(floor[0].it.id < id(12, 0)); }
+c.items = { 30: it(id(13, 20), 255, 0) }; assert.equal(f.ring(p, 30), undefined);
+// Papai Noel só fica na vila com a chave ligada, no lugar do minimapa.
+{ const z = s.zone(62), here = () => z.mobs.list.filter(m => m.type === 256 + 465); assert.equal(here().length, 0); s.switches.set('natal', true); s.hail(true); assert.deepEqual(here().map(m => [m.x, m.y]), [[234, 38]]); assert.ok(z.world.walkable(233, 37) || z.world.walkable(234, 37) || z.world.walkable(233, 38)); assert.ok(z.world.walkable(220, 20)); s.hail(true); assert.equal(here().length, 1); s.hail(false); assert.equal(here().length, 0); }
+console.log('bolsas de temporada ok'); await s.close(); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0);

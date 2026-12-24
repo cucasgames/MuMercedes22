@@ -107,7 +107,7 @@ export function loadTormented(h, k) {
     const a = regular[q.i][n], b = special[q.i][n];
     if (a) for (let i = 0; i < Math.min(a.count, 200); i++) put(a, a.respawn ? { regen: SEC } : { once: true });
     if (b) for (let i = 0; i < Math.min(b.count, 200); i++) put(b, b.respawn ? { regen: SEC } : { once: true });
-    if (!q.goblin && rand(100) < (rates[n] ?? 0) && a) { const m = put({ ...a, type: GOBLINS[q.i] }, { once: true }); if (m) { q.goblin = true; m.tsqHops = 0; m.felt = () => hop(q, m); toAll(q, { k: 'tsqgoblin' }); } } // DD:08
+    if (!q.goblin && rand(100) < (rates[n] ?? 0) && a) { const m = put({ ...a, type: GOBLINS[q.i] }, { once: true }); if (m) { q.goblin = true; m.tsqHops = 0; m.felt = p => { hop(q, m); q.r.z.mobs.flee(m, p); }; toAll(q, { k: 'tsqgoblin' }); } } // DD:08
   }
   // ChaosGoblinTeleport: a cada regra cujo número é o de saltos já dados e a vida está no limite, o Goblin salta até 8 casas.
   function hop(q, m) { if (m.dead) return; const o = hops.find(o => o.n === m.tsqHops && m.hp <= o.hp); if (!o) return; m.tsqHops++; const at = q.r.z.mobs.free(m.x - 8, m.y - 8, 16, 16); if (at) h.warpMob(m, ...at); }

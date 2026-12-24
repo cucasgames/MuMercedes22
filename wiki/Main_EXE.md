@@ -900,3 +900,21 @@ Listas de JewelBingo.ozg, sem elemento inicial de sobra: `SetTile` [resultado, 2
 | `0x0104B9C9`, `0x0104BAEF` | Ponto de uma guilda (texto 534); placar para todos |
 | `0x01145D5F` | Cor da capa por time: (1; 0,2; 0) e (0; 0,2; 1) |
 | `0x01141AAB`, `0x0113664C` | Desenha a capa de pano; monta a capa. No futebol ela é simulada, com 10 x 10 pontos, no osso 19 |
+
+## Monster Soul, Moss, desmontagem, marca elemental e corvo (`unpacked_main.exe`, leitura estática; portado em `web-poc/`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x00938EB0`, `0x009390FE`, `0x009391AA` | MonsterSoulReward: textos, título e botões |
+| `0x009395A0` | MonsterSoulReward: pergunta antes de trocar |
+| `0x00EED962` | Lista de prêmios por nível do conversor |
+| `0x0091DB00` a `0x00922800` | `CGFxMBoxShop`, loja do Moss (textos 5207 a 5215); global em `0x07476138`; os quatro prêmios à mostra vêm de `mboxshop(kor).txt` |
+| `0x008F0CB5` | Único pedido de desmontagem: modo 1, sempre manual |
+| `0x008F3FEC`, `0x008F4473` | Pacote da desmontagem |
+| `0x008F1440` a `0x008F1718` | O que não pode ser desmontado |
+| `0x00984080` | Marca elemental do pentagrama: campo `+0x80`, textos 4767 a 4790 |
+| `0x00A00A70` | Envio das ordens do corvo, magias `0x96` a `0x99` |
+| `0x00A00D0C` | Descrição das ordens, textos `0x4C3` a `0x4CA` |
+| `0x008A2D78`, `0x008A2AA8` | Janela de comandos: Seguir é a ação 9 |
+
+Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido de `0x0115F7EF` por `web-poc/tools/monstros.cjs`.
