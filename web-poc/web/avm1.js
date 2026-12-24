@@ -254,6 +254,8 @@ conv('Object', OP, v => isObj(v) ? v : Object.create(OP)); conv('Function', FP, 
 methods(conv('String', SP, v => v === undefined ? '' : str(v)), { fromCharCode: (...a) => String.fromCharCode(...a) }); conv('Boolean', BP, v => truth(v));
 const N = conv('Number', NP, v => v === undefined ? 0 : num(v)); for (const k of ['MAX_VALUE', 'MIN_VALUE', 'NEGATIVE_INFINITY', 'POSITIVE_INFINITY', 'NaN']) hide(N, k, Number[k]);
 const M = hide(G, 'Math', Object.create(OP)); for (const k of Reflect.ownKeys(Math)) if (typeof k === 'string') hide(M, k, typeof Math[k] === 'function' ? nat((...a) => Math[k](...a.map(num))) : Math[k]);
+// GFx do cliente (main.exe, 0x5637E0 e 0x563850): uma comparação só, em que "não é número" perde a vez para o segundo valor.
+hide(M, 'max', nat((a, b) => { a = num(a); b = num(b); return a > b ? a : b; })); hide(M, 'min', nat((a, b) => { a = num(a); b = num(b); return a < b ? a : b; }));
 const DP = Object.create(OP); klass('Date', DP, (...a) => { const o = Object.create(DP); o[MAKE] = a.length ? new Date(...a) : new Date(); return o; });
 for (const k of ['getTime', 'getFullYear', 'getMonth', 'getDate', 'getDay', 'getHours', 'getMinutes', 'getSeconds', 'getMilliseconds']) hide(DP, k, nat(function () { return this[MAKE][k](); }));
 klass('Error', Object.create(OP), message => obj({ message, name: 'Error' }));

@@ -862,3 +862,17 @@ Leitura estática e execução emulada de `MuClient/unpacked_main.exe`.
 | `0x0117D571` | Monta a elfa: asa `0x22F0` (12,3) em `+0x21AC`; peças `0x1905`, `0x1B05`, `0x1D05`, `0x1F05`, `0x2105` (conjunto 24) com nível 13; escala 1; classe 18 convertida por `0x01181E95`; altura +70. Chamada só em `0x01164A42` |
 | `0x01173397` | SetPlayerStop: `+0x14E == 257` entra sempre no ramo de voo (elfa: ação 25) |
 | `0x01188BE6` | Único outro teste direto do número 257 em `+0x14E` (texto/som 0x723) |
+
+## Minigames e avisos (`unpacked_main.exe`, leitura estática; portado em `web-poc/`)
+
+| VA | O que faz |
+| --- | --- |
+| `0x005637E0` | `Math.max` do GFx: `a > b ? a : b`; com NaN devolve o segundo |
+| `0x00563850` | `Math.min` do GFx: `a < b ? a : b`; com NaN devolve o segundo |
+| `0x01DEBD30` | Tabela de funções de Math (nome, função) |
+| `0x009C1331`, `0x0092A09A`, `0x009DDE00` | Código das janelas dos minigames |
+| `0x01D69A94`, `0x01D604AC`, `0x01D6354C`, `0x01D69384` | Vtables das janelas dos minigames |
+
+Tipos de aviso em AlarmFrame (`AddBanner`): 7 MU Rummy, 8 bombas, 9 Jewel Bingo, 11 bolas. O tipo 0 é o desenho "Event Inventory", usado quando a lista vem sem tipo.
+
+Listas de JewelBingo.ozg, sem elemento inicial de sobra: `SetTile` [resultado, 25 casas, 6 contagens]; `SetJewel` [resultado, joia, sorteios, 12 linhas, 25 casas, caixa]; `GameResult` [25 casas, 12 linhas, centro, comuns, joias].

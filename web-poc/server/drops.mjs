@@ -10,6 +10,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const all = rows('Items/Drop/AllMonsterBag.xml'), each = rows(`Items/Drop/EachMonsterMapDrop/MonsterMap_(${map})_Bag.xml`), common = ini('Common.ini');
+  // Itens de evento: só os tipos ligados. 12 são as cartas dos minigames, 14 o pergaminho do Evolution Monster, 18 os símbolos elementais e 19 os sinos das asas (IsEventEnable).
+  const flags = ini('Items/Drop/EventItemDrop.ini'), games = f => +/^\s*(?:Event)?Enable\s*=\s*(\d+)/m.exec(read(`Events/MiniGames/${f}.ini`))[1], lit = { 12: games('MuRummy') || games('JewelBingo') || games('NumericBaseBall') || /<BombGame [^>]*Enable="1"/.test(read('Events/MiniGames/BombGame.xml')), 14: /<EvolutionMonster [^>]*Enable="1"/.test(read('Events/EvolutionMonsterEvent.xml')), 18: flags('ElementalSymbolDrop'), 19: flags('WingSolutionDrop') }, festive = rows('Items/Drop/EventItemMonsterBag.xml').filter(e => lit[e.EventType] && e.Rate > 0);
   const TOP = common('Is28Option') ? 8 : 5;
 
   const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(total(p), e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
@@ -29,7 +31,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     const out = []; if (total(p) <= 20 && roll(10000) < 2000) out.push({ it: { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 } });
     const a = plus > 0 ? int(180 * (100 + plus) / 100) : 180, b = a + (plus > 0 ? int(2000 * (100 + plus) / 100) : 2000), r = roll(Math.max(2396, b + 213)); let e = null;
     if (r < a) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < b) e = pick(each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)));
-    else if (r < b + 213 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2180 a 2192: eventos e conjuntos, que Lorencia não tem
+    else if (r === b) { e = pick(festive.filter(e => (e.MonsterID === -1 || e.MonsterID === m.type - 256) && fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p) && (e.EventType !== 18 || m.el))); if (e?.EventType === 18) e = { ...e, Index: e.Index + m.el - 1 }; } // EventItemDrop, casa 2180
+    else if (r < b + 213 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos, que Lorencia não tem
     if (e) out.push({ it: forge(e) });
     for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each.filter(e => e.MonsterID === m.type - 256 && suits(e, p)) : [], o = pick(l); if (o) out.push({ it: forge(o) }); }
     return out;

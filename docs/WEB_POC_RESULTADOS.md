@@ -1415,3 +1415,20 @@ Teste: `node tests/moving.mjs` (quadro a quadro: sem saltos nem paradas no camin
 Teste: `node tests/elfa.mjs` (fotos `elfa.png` e `elfa-buff.png`). `refine.test.mjs` abria o arquivo de contas real por um nome de opção errado; agora usa uma pasta temporária, como os outros.
 
 **Janela C, peça por peça.** `node tests/sheet.mjs` abre a janela, tira e veste cada peça do conjunto mais fraco (couro) e compara os textos desenhados: todas mudam os números e voltam ao que eram. Uma varredura das 570 combinações de peça de armadura e classe (nível 1800, atributos altos) mudou a defesa em todas. Peça sem durabilidade ou sem o requisito cumprido vale zero, como em `ObjCalCharacter.cpp` (`m_IsValidItem`). O conjunto de teste do personagem novo traz escudo, asa, anjo, pingente e anéis que um nível 4 ainda não pode usar: eles aparecem no corpo, mas não somam nada até o requisito ser cumprido.
+
+## 57. Minigames: MU Rummy, Caça às Bombas, Jewel Bingo e Bolas e Números
+
+Os quatro estão ligados no servidor. As regras vêm dos fontes e dos arquivos dele; a página usa as telas originais (MiniGameRummy, MiniGameHelpWindow, BombHunt, JewelBingo, NumberBaseball e EventInventoryFrame), com textos em português. Abrem pelos avisos do canto esquerdo.
+
+- **Inventário de evento:** 32 casas próprias. Todo item da classe 11 vai para lá, não para a mochila. 24 pedaços (14,215) viram um baralho (14,216). O jogo especial do Rummy pede também cartas 14,445.
+- **Cada partida gasta um baralho;** o Rummy X3 gasta três. A partida do Rummy fica gravada no personagem; as outras três acabam ao sair.
+- **Prêmios:** os do Rummy vão para a mochila; os outros, para o baú da Gremory.
+- **O servidor decide tudo.** A página não recebe cartas, bombas nem o número secreto antes da hora.
+
+**Os pedaços são muito raros.** Com os arquivos originais, a conta dá cerca de 1 pedaço a cada 48.000 monstros, e são precisos 24 por baralho. Ficou como está. As Card Box (14,392 e 14,393) também dão pedaços e baralhos.
+
+**Correção no leitor de telas:** `Math.min` e `Math.max` agora decidem como o motor do cliente quando um dos valores não é número. Sem isso, a lista de avisos ficava vazia.
+
+ESTIMADO: dois segundos vendo o campo de bombas antes do resultado e a cor da carta especial na combinação. NOSSO: a janela de Bolas e Números fica à esquerda, para não cobrir o inventário de evento.
+
+Testes: `node tests/minigames.test.mjs` (regras) e `node tests/minigames.mjs` (página, fotos `mini-*`). Na PoC, `/teste minigames` dá 8 baralhos e 9 cartas especiais.

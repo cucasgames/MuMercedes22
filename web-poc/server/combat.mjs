@@ -1,4 +1,5 @@
 // Regras do combate contra monstros, sem magias. As contas vêm dos arquivos do servidor; a ordem delas, de ObjAttack.cpp e ObjCalCharacter.cpp.
+import { loadPocket } from './minigames.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { evoOf, fitsClass, lacks, total } from '../web/rules.js';
@@ -37,7 +38,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const book = read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''), made = new Map(), formula = (tag, n, ...v) => {
     const k = tag + n; let f = made.get(k); if (!f) { const t = new RegExp(`<${tag}>[\\s\\S]*?ID="${n}"\\s+Data="([^"]*)"[\\s\\S]*?</${tag}>`).exec(book)?.[1]; if (!t || /[^\d+\-*/().%d^\s]/.test(t)) throw new Error('Fórmula não entendida: ' + k); let i = 0; made.set(k, f = new Function('a', `return ${t.replace(/%d/g, () => `(a[${i++}])`).replace(/\^/g, '**')};`)); f.count = i; }
     if (v.length < f.count) throw new Error('Faltam valores para a fórmula ' + k); return f(v);
-  }; items.formula = formula; const gear = tree.gear = loadGear(dataDir, items, formula, () => growth), cores = tree.cores = loadCores(dataDir, { items, formula }), mounts = tree.mounts = loadMounts(dataDir, { items, formula, tree, roll }), muuns = tree.muuns = loadMuuns(dataDir, { items, tree }); Object.assign(items, { own: i => muuns.own(i), stash: (c, it) => muuns.put(c, it) }); { const tips = items.tips; items.coreLines = c => tree.cores.tips(c); items.tips = (it, c) => [...tips(it, c), ...cores.tips(it), ...gear.ears.tips(it, c), ...muuns.tips(it, c)]; }
+  }; items.formula = formula; const gear = tree.gear = loadGear(dataDir, items, formula, () => growth), cores = tree.cores = loadCores(dataDir, { items, formula }), mounts = tree.mounts = loadMounts(dataDir, { items, formula, tree, roll }), muuns = tree.muuns = loadMuuns(dataDir, { items, tree }); const pocket = tree.pocket = loadPocket(items); Object.assign(items, { own: i => muuns.own(i) || pocket.is(i), stash: (c, it) => muuns.own(it.id) ? muuns.put(c, it) : pocket.put(c, it) }); { const tips = items.tips; items.coreLines = c => tree.cores.tips(c); items.tips = (it, c) => [...tips(it, c), ...cores.tips(it), ...gear.ears.tips(it, c), ...muuns.tips(it, c)]; }
   const push = (T, kind, lo, hi) => { for (const [to, o] of T.boosts ?? []) if (to === kind) { const up = v => v + (o.pct ? int(v * o.pct / 100) : o.add); if (o.end !== 1) lo = up(lo); if (o.end !== 0) hi = up(hi); } return [lo, hi]; }; // aumentos dos itens, na ordem
   // O que as asas da 4ª e da 5ª classe e duas especiais somam a todo dano.
   const wingPower = (w, cls) => !w ? 0 : w.id === id(12, 268) ? 100 + w.lv * 5 : w.id === id(12, 480) ? 300 : w.kb === 76 ? int(formula('Wing4thDamage', cls, w.lv)) : w.kb === 106 ? int(formula('Wing5thDamage', w.id === id(12, 185) ? 1 : 0, w.lv)) : 0;
