@@ -989,3 +989,19 @@ A administração tem a aba **Bônus**: liga e desliga, e define até 20 horári
 - **Hora:** é a do computador do servidor, mostrada no painel. `publicar/mu-web.service` fixa `America/Sao_Paulo`; não foi testado em Linux.
 
 **Provas.** `tests/admin.test.mjs` e `tests/admin.mjs` (`results/admin-bonus.png`).
+
+## 37. Loja de Ruud e caixas de prêmio
+
+**Loja do Priest James** (NPC 725). Dados de `RuudShop.xml` (204 ofertas: a lista de cada classe e 58 comuns, `Class="-1"`), regras de `RuudStore.cpp`, tela `RuudShopFrame` do cliente.
+
+- O item é sorteado na compra. Armas de maestria (`Exc="-10"`) usam os jogos de opções de `MasteryWeaponExcellentOption.xml`, com as chances de sorte, magia e bônus de lá.
+- **Fechados por enquanto:** os cinco conversores de alma de monstro (14,460 a 14,464), que dependem do sistema Monster Soul.
+- O original fecha a loja depois de 60 segundos; aqui ela fecha ao se afastar do NPC (nosso).
+- O nome comprido ocupa as duas linhas da oferta (nosso; o cliente tem ali o nome da temporada, em coreano).
+
+**Caixas.** `ItemBagScript.lua` lista todas: 102 se abrem com o botão direito e 60 se largam no chão. O tipo do item (`KindB` 72 ou 71) confirma a divisão, e as duas formas usam o saco de prêmios do servidor. Para abrir na mão valem as regras de `CGReqUseInventoryItemBag`: menos de 1,9 bilhão de zen e um espaço de 4 por 4 livre. Antes, só a Luck Box abria.
+
+- As caixas de maestria são a fonte de Ruud: `RuudPerLevel` e `RuudPerML` não estão configurados no servidor.
+- **Fora do alcance no original também:** a caixa 20,85 está na lista de abrir na mão com o tipo 71 e o servidor a recusa.
+
+**Provas.** `tests/ruud.test.mjs` (as 204 ofertas e as 162 caixas, nas 16 classes) e `tests/ruud.mjs` (`results/ruud.png`).

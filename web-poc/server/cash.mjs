@@ -44,7 +44,7 @@ export function loadCash(dataDir, h) {
   }
   function works(o) {
     const i = o && id(o.Cat, o.Index), d = items.defs.get(i); if (!d) return false; if (o.Type === 1) return !!adds(i, nobody); if (isVip(o)) return true; if (o.Type === 3) return CARD[i] !== undefined; if (o.Type > 3) return false;
-    return !TWISTS.has(i) && (d.part >= 0 || WORKS.has(i) || !!FRUIT[i] || charm(i) !== undefined || o.Cat === 14 && !!adds(i, nobody) || h.scroll(i));
+    return !TWISTS.has(i) && (d.part >= 0 || WORKS.has(i) || h.box?.(i, o.Level) || !!FRUIT[i] || charm(i) !== undefined || o.Cat === 14 && !!adds(i, nobody) || h.scroll(i));
   }
   const span = m => m % 1440 === 0 ? `${m / 1440} dia${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`, face = o => { const d = items.defs.get(id(o.Cat, o.Index)); return { i: d.id, lv: o.Level, name: isVip(o) ? `VIP ${TIERS[o.Level]}` : d.name + (o.Level ? ` +${o.Level}` : ''), n: d.stack || FRUIT[d.id] || o.Cat === 13 && o.Durability > 0 && o.Durability < 255 ? o.Durability || 1 : 0, time: o.Type >= 1 && o.Type <= 4 && o.Duration > 0 ? span(o.Type === 4 ? o.Duration * 1440 : o.Duration) : '' }; };
   const sales = rows(`CashShop/${BOOK}/CashItem_List.xml`, 'Item').map(num).filter(o => o.CanBuy && NAMES[o.ShopCategory]).map(o => {
@@ -145,12 +145,10 @@ export function loadCash(dataDir, h) {
   const ROAM = new Set([0, 1, 2, 3, 4, 6, 7, 8, 10, 33, 37, 38, 51, 56, 57, 112, 113, 122]), within = (n, ...l) => l.some(v => Array.isArray(v) ? n >= v[0] && n <= v[1] : n === v), returns = (now, was) => !within(now, 9, [11, 32], 36, 53, 91, 92, [95, 99], [45, 49]) && !within(was, 9, [11, 32], 36, [45, 49], 53, [82, 90], 98, 99);
   // Morreu: guarda o lugar para o Talisman of Resurrection.
   const fell = p => { if (!p.zone.event) p.char.fell = { map: p.zone.n, x: p.x, y: p.y }; };
-  // Caixa largada no chão: o saco de prêmios com o número e o nível dela (BAG_COMMON).
-  const files = fs.readdirSync(path.join(dataDir, 'ItemBags')).filter(f => f.startsWith('Item_(14,11,')).map(f => f.slice(0, -4)), box = it => it.id === LUCK ? files.find(f => f.startsWith(`Item_(14,11,${it.lv})`)) : undefined;
   // Item com prazo não se vende, não se troca e não se conserta depois de vencido.
   const until = it => it.until ? `Vale até ${new Date(it.until).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '';
   const tips = it => { if (it.id >> 9 === 16) return []; const out = [], a = CHARMS[it.id] ?? (it.id >> 9 === 14 && it.id >= id(14, 85) && it.id <= id(14, 87) ? adds(it.id, nobody) : null); if (a) out.push(['a', words(a)]); const j = it.id >> 9 === 13 && JEWEL[it.id & 511]; if (j) out.push(['a', { 109: '+4% de mana máxima', 110: '+4% de vida máxima' }[it.id & 511] ?? words(Object.fromEntries(Object.entries(j({ life: 0, mana: 0 })).filter(([k]) => k !== 'healLife')))], ['a', '+3% da vida recuperada']); if (it.until && items.defs.get(it.id).ka !== 12) out.push(['s', it.until <= Date.now() ? GONE : until(it)]); return out; };
 
   const ask = (p, d) => d.k === 'cash' ? show(p) : d.k === 'cashpage' ? h.send(p, { k: 'cashpage', cat: d.cat, l: page(d.cat, String(d.q ?? '').trim().toLowerCase().slice(0, 20)) }) : d.k === 'cashbuy' ? buy(p, d.key) : d.k === 'cashgift' ? gift(p, d.key, d.name, d.text) : d.k === 'cashuse' ? use(p, d.u) : undefined;
-  credit(); return { greet, ask, credit, grant, sum, tick, wake, drink, light, fell, box, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
+  credit(); return { greet, ask, credit, grant, sum, tick, wake, drink, light, fell, tips, expire, sales, infos, cats, page, coins, vault, NAMES, works, adds, signs };
 }
