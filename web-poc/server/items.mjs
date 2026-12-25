@@ -11,6 +11,7 @@ const text = s => s.replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', 
 const ONE = new Set([id(14, 29), id(14, 100), id(12, 144), id(12, 146), id(14, 51), id(14, 63), id(13, 51), id(14, 216), id(14, 244), id(14, 290)]);
 
 const CHAOS = { [id(2, 6)]: 15, [id(5, 7)]: 25, [id(4, 6)]: 30 }, WING3 = n => n >= id(12, 36) && n <= id(12, 40) || [id(12, 43), id(12, 50), id(12, 268)].includes(n), WING2 = n => n >= id(12, 3) && n <= id(12, 6) || n === id(13, 30) || n === id(13, 4), LEGEND_SHIELD = [47, 48, 49, 56];
+const PART = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).magias; if (!Number.isInteger(PART) || PART < 1 || PART > 100) throw new Error('precos.json: magias vai de 1 a 100');
 export function loadItems(dataDir, clientData) {
   const xml = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), defs = new Map(), n = v => +v || 0;
   for (const s of xml('Items/ItemList.xml').split('<Section ').slice(1)) {
@@ -28,7 +29,7 @@ export function loadItems(dataDir, clientData) {
 
   // ItemGetDurability. it traz as marcas: conjunto soma 20 e excelente, 15, menos em asas, brincos e itens de anjo.
   const durability = (d, lv, it) => ONE.has(d.id) || [51, 71, 72].includes(d.kb) ? 1 : Math.min(255, d.dur + ([6, 8].includes(d.type) || [6, 19].includes(d.ka) ? 0 : it?.set ? 20 : it?.exc ? 15 : 0) + (lv < 5 ? lv : lv < 10 ? lv * 2 - 4 : lv * 2 + [-3, -1, 2, 6, 11, 17][Math.min(lv, 15) - 10]));
-  const tidy = v => v >= 1000 ? Math.floor(v / 100) * 100 : v >= 100 ? Math.floor(v / 10) * 10 : v, quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id), v = api.petPrice?.(it); return v ? { buy: tidy(v), sell: tidy(v) } : quote(d, it, durability(d, it.lv, it)); };
+  const tidy = v => v >= 1000 ? Math.floor(v / 100) * 100 : v >= 100 ? Math.floor(v / 10) * 10 : v, quote = loadPrices(dataDir), price = it => { const d = defs.get(it.id), v = api.petPrice?.(it); if (v) return { buy: tidy(v), sell: tidy(v) }; const q = quote(d, it, durability(d, it.lv, it)); return q && api.teaches?.(it.id) ? { buy: tidy(Math.floor(q.buy * PART / 100)), sell: tidy(Math.floor(q.sell * PART / 100)) } : q; }; // NOSSO: magias mais baratas (precos.json), na compra e na venda
   // Quanto o desgaste tira do item: CItem::Convert e CheckDurabilityState.
   const fade = (dur, max) => dur <= 0 ? 1 : dur < Math.fround(max * Math.fround(.2)) ? .5 : dur < Math.fround(max * Math.fround(.3)) ? .3 : dur < max * .5 ? .2 : 0;
   const level = (d, lv) => !d.req.level ? 0 : d.id === id(13, 10) ? (lv <= 2 ? 20 : 50) : d.req.level + lv * ([23, 26, 27, 28].includes(d.kb) || d.ka === 2 || d.ka === 4 || (d.kb === 43 && !d.mastery) ? 4 : d.kb === 24 ? 5 : 0);

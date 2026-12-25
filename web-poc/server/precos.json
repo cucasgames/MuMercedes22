@@ -1,0 +1,4 @@
+{
+  "nota": "Preço dos itens que ensinam magia, em % do original, na compra e na venda ao NPC. Escolhido pelo dono em 24/12/2026: 90% mais baratos. O ItemList.xml do servidor original não foi alterado. 100 volta ao preço original.",
+  "magias": 10
+}

@@ -98,7 +98,7 @@ export function loadSkills(dataDir, items) {
     if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
-  const scroll = i => BOOK.has(i);
+  const scroll = i => BOOK.has(i); items.teaches = scroll;
   // Aumento do dano mágico dado pela arma, em %: GetWizardWeaponMagicRate.
   function rate(c) {
     const [r, l] = [worn(c, 0), worn(c, 1)], pow = v => { const m = items.power(v), n = int(m / 2) + v.lv * 2; return n - int(n * items.fade(v.dur, v.max)); }, staff = v => v && (v.kb === STAFF || v.kb === STAFF2);

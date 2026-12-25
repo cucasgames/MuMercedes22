@@ -1740,3 +1740,9 @@ Quais números são NPC saiu da própria rotina do cliente (`0x0119BC33`), execu
 **Preço das magias.** Conferido, sem mudança: é o `Money` do `ItemList.xml`, que o `zzzitem.cpp` usa como preço de compra. O cliente original traz os mesmos números: `item.bmd`, deslocamento 652, igual nos 40 pergaminhos conferidos (índices 0 a 40 do grupo 15).
 
 Teste: `node tests/satchel.mjs`.
+
+## 70. Magias 90% mais baratas nas lojas
+
+**NOSSO, escolhido pelo dono em 24/12/2026.** Todo item que ensina magia (147, de todas as classes) custa 10% do preço original. A venda ao NPC cai na mesma proporção; sem isso, daria para comprar por 10% e revender por 33%. O valor fica em `web-poc/server/precos.json` (`magias`, em % do original; 100 volta ao original). `ItemList.xml` e os arquivos do servidor original não mudaram.
+
+Exemplos: Fire Ball 10 mil, Lightning 30 mil, Poison 150 mil, Flame 400 mil, Teleport 700 mil, Evil Spirit 800 mil. `tests/server.test.mjs` confere os preços e que nenhuma magia dá lucro na revenda.
