@@ -1746,3 +1746,16 @@ Teste: `node tests/satchel.mjs`.
 **NOSSO, escolhido pelo dono em 24/12/2026.** Todo item que ensina magia (147, de todas as classes) custa 10% do preço original. A venda ao NPC cai na mesma proporção; sem isso, daria para comprar por 10% e revender por 33%. O valor fica em `web-poc/server/precos.json` (`magias`, em % do original; 100 volta ao original). `ItemList.xml` e os arquivos do servidor original não mudaram.
 
 Exemplos: Fire Ball 10 mil, Lightning 30 mil, Poison 150 mil, Flame 400 mil, Teleport 700 mil, Evil Spirit 800 mil. `tests/server.test.mjs` confere os preços e que nenhuma magia dá lucro na revenda.
+
+## 71. Zen dos monstros 10 vezes maior
+
+**NOSSO, escolhido pelo dono em 24/12/2026.** A regra do servidor original (`MoneyZenDrop`) segue igual: metade da experiência-base, em cerca de 1 a cada 11 mortes. Só o multiplicador mudou, de 1 para 10. O valor fica em `web-poc/server/precos.json` (`zen`); o `ZenDropMultipler` de `MuServer` continua em 1.0. O zen fixo das caixas e sacos de prêmio não mudou.
+
+| Nível / monstro | Cada queda | Média por morte (60 mil sorteios) |
+|---|---|---|
+| 4 / 4 | 300 | 26 |
+| 20 / 20 | 1.530 | 135 |
+| 40 / 35 | 10.620 | 928 |
+| 100 / 75 | 23.100 | 2.099 |
+
+`tests/tormented.test.mjs` falha se rodar entre 22:25 e 22:30 ou entre 6:09 e 6:14, porque o evento está mesmo aberto nesses minutos.

@@ -6,6 +6,7 @@ const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= 
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
 
+const ZEN = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).zen; if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
 export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n), season = () => false) { // season: chave do festival no painel
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; if (/^\d+;\d+$/.test(a.SocketCount)) { const [lo, hi] = a.SocketCount.split(';'); a.SocketCount = +lo > 0 ? +hi : 0; } return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
@@ -42,7 +43,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     if (r < a) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < b) e = pick(each(at, m, p));
     else if (r === b) { e = pick(festive.filter(e => (typeof lit[e.EventType] !== 'function' || lit[e.EventType]()) && (e.MonsterID === -1 || e.MonsterID === m.type - 256) && fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p) && (e.EventType !== 18 || m.el))); if (e?.EventType === 18) e = { ...e, Index: e.Index + m.el - 1 }; } // EventItemDrop, casa 2180
     else if (r <= b + 12 && suitsOf.has(at)) { const s = suitsOf.get(at); e = s.flag === 1 && !more.castle || s.flag === 2 && !more.arca ? null : pick(s.l.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); if (e) return [...out, { it: ancient(e) }]; }
-    else if (r < b + 213 && exp > 1) { const zen = int(exp / 2); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
+    else if (r < b + 213 && exp > 1) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
     if (e) out.push({ it: forge(e) });
     for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each(at, m, p) : [], o = pick(l); if (o) out.push({ it: forge(o) }); }
     return out;

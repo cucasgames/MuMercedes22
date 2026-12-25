@@ -1,4 +1,6 @@
 {
   "nota": "Preço dos itens que ensinam magia, em % do original, na compra e na venda ao NPC. Escolhido pelo dono em 24/12/2026: 90% mais baratos. O ItemList.xml do servidor original não foi alterado. 100 volta ao preço original.",
-  "magias": 10
+  "magias": 10,
+  "nota2": "zen: quantas vezes o valor original cai dos monstros. Escolhido pelo dono em 24/12/2026. É o papel do ZenDropMultipler do ItemDropRateControl.ini, que continua em 1.0 no servidor original.",
+  "zen": 10
 }
