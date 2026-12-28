@@ -13,7 +13,7 @@ const DAY = 86400000, MAX_ZEN = 2e9, NEAR = 9, ZYRO = 568, BUFF = 3, GROUPS = { 
 const id = (g, i) => g * 512 + i, int = Math.trunc;
 const attrs = s => Object.fromEntries([...s.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], /^-?\d+$/.test(m[2]) ? +m[2] : m[2].replace(/&apos;/g, "'").replace(/&amp;/g, '&')]));
 
-export function loadMissions(dataDir, clientData, { items, maps, events, buffs, monsters, roll = n => Math.floor(Math.random() * n), tell, send, purse, save, learn, travel, spot, birth, contribute = () => 0, collect, shop, near, zyro, classic, now = Date.now }) {
+export function loadMissions(dataDir, clientData, { items, maps, events, buffs, monsters, roll = n => Math.floor(Math.random() * n), tell, send, purse, save, learn, travel, spot, birth, contribute = () => 0, collect, shop, near, roam, zyro, classic, now = Date.now }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const lang = openLang(path.dirname(clientData)), text = f => new TextDecoder('euc-kr').decode(lang.read(f)).split(/\r?\n/).map(l => l.split('\t'));
   // Falas: tipo 1 título, 2 conversa (várias páginas), 3 em andamento, 4 prêmio, 5 diário.
@@ -120,8 +120,12 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
   }
   function quit(p, i) { const c = p.char, q = main.get(i), st = q && of(c, i); if (!st || st.s !== ACTIVE) return false; if (q.cycle === KEEP) delete c.mq[i]; else Object.assign(st, { s: GIVEN_UP, d: now() }); tell(p, `Você desistiu da missão ${q.name}.`); begin(p); show(p); save(); return true; }
   const betray = p => { for (const q of active(p.char)) if (q.gens === 1 || q.gens === 2) quit(p, q.i); }; // quem sai do Gens larga as missões dele
-  // Leva ao portão da missão e, dali, anda até o ponto (o cliente original faz a caminhada sozinho).
-  function go(p, q) { const g = maps.gates.get(q.gate); if (!g || p.zone.event || p.duel) return tell(p, 'Não é possível ir agora.'); if (total(p.char) < g.level) return tell(p, `É preciso ter nível ${g.level} para ir a ${maps.about(q.map).name}.`); p.bound = q.x > 0 && q.y > 0 ? { map: q.map, x: q.x, y: q.y } : null; travel(p, spot(q.gate)); }
+  // Vai ao ponto da missão como o cliente original (main.exe ACCBE5 e AD13ED): no mesmo mapa, anda de onde está; em outro mapa ou sem caminho, passa pelo portão e anda dali.
+  function go(p, q) {
+    const g = maps.gates.get(q.gate); if (!g || p.zone.event || p.duel) return tell(p, 'Não é possível ir agora.');
+    if (p.zone.n === q.map && q.x > 0 && q.y > 0) { if (p.x === q.x && p.y === q.y) return void (arrived(p) || tell(p, 'Você já está no lugar da missão.')); if (roam(p, q.x, q.y)) return; }
+    if (total(p.char) < g.level) return tell(p, `É preciso ter nível ${g.level} para ir a ${maps.about(q.map).name}.`); p.bound = q.x > 0 && q.y > 0 ? { map: q.map, x: q.x, y: q.y } : null; travel(p, spot(q.gate));
+  }
   // Com o objetivo cumprido, volta ao NPC que deu a missão.
   function back(p, q) {
     if (p.zone.event || p.duel) return tell(p, 'Não é possível ir agora.'); for (const s of seats) {

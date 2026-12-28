@@ -956,3 +956,16 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | peça `+0x24` | objeto próprio da asa ou arma (tipo 0); a cor vem de `personagem + 0x1C0` |
 | `0x016305EA`–`0x0163074A` | carga dos ponteiros: conserto `0x7543`, desmontar `0x754C`, não se desmonta `0x754D`, dividir `0x754E` |
 | `0x014B1634`, `0x008F1731` | escolha do ponteiro ao desmontar; 0 = o item se desmonta |
+
+### Botão "Ir agora" das missões (Observado: disassembly de `unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x009441A9`, `0x009442EF` | cliques `onClickbtnLeaveGuideQuestImmediately` e `onClickbtnLeaveQuestImmediately` |
+| `0x00ACCBE5` | missão guia: mesmo mapa e com caminho, anda; senão envia F6:54 (`0x00ACC9E0`) |
+| `0x00AD1131` | missão comum: cumprida vai a `0x00AD17B4` (F6:7D, `0x00AD1A94`, se veio de NPC); senão `0x00AD13ED`, igual à guia, com F6:7A (`0x00AD19E2`) |
+| `0x0209A5CC` | número do mapa atual |
+| `[0x0A857CD4]` `+0x188`, `+0x18C` | casa X e Y do personagem |
+| missão guia `+0x24`, `+0x28`, `+0x2C` / comum `+0x20`, `+0x24`, `+0x28` | mapa, X e Y do objetivo |
+| `0x0106A56F` | guarda o destino e procura o caminho (1º argumento: 1 guarda para depois da viagem, 2 anda já); devolve 1 se achou |
+| `0x014B65B2` | envia a caminhada |

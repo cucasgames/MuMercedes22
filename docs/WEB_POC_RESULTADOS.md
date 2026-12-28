@@ -1778,3 +1778,14 @@ O servidor publicado caiu quando o dono matou o primeiro monstro e voltou sozinh
 - As pastas de regras de `MuServer/Data` agora vão inteiras. A VPS foi comparada com o pacote corrigido: 842 arquivos iguais (SHA-256).
 - Testes de regras rodados na própria VPS, em pasta temporária: 48 de 50 passam. `admin` espera arquivos do cliente que não são publicados de propósito; `bosses` falha igual fora da VPS.
 - O cadastro foi aberto a pedido do dono.
+
+## 73. "Ir agora" das missões (28/12/2026)
+
+O dono avisou que o botão teletransportava em vez de andar. O nosso passava sempre pelo portão da missão.
+
+**Cliente original (observado em `unpacked_main.exe`, `0xACCBE5` e `0xAD13ED`):** se a missão é no mapa atual, procura caminho e anda de onde a pessoa está. Só pede o portão ao servidor (F6:54 na guia, F6:7A na comum) se a missão é em outro mapa ou se não há caminho. Se o MU Helper está ligado, desliga antes.
+
+- `server/missions.mjs` (`go`) faz o mesmo. No mesmo mapa não se exige o nível do portão, como no cliente. Com a missão comum já cumprida, a volta ao NPC continua sendo um salto, como no original (F6:7D).
+- **Outra falha corrigida:** a busca de caminho parava em 20 mil casas; nos lugares longe do portão, a pessoa chegava ao mapa e ficava parada. Agora usa o mapa inteiro (média de 1,4 ms, pior caso medido 7,4 ms).
+- **NOSSO:** a frase "Você já está no lugar da missão.". O cliente original, em cima do ponto, envia BF:51 com valor 0 fora de certas condições (parece ligar o MU Helper); não foi copiado, porque a condição não foi confirmada.
+- Medido com 152 lugares de missão, a partir do portão e da cidade: nenhum caminho cruza um portal.

@@ -1,6 +1,6 @@
 // Missões comuns e missões guia no servidor, sem navegador. Números esperados: MuQuest.xml, GuideQuest.xml, MuQuest.cpp e GuideQuest.cpp.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
-import { start } from '../server/server.mjs'; import { EV } from '../server/missions.mjs';
+import { start } from '../server/server.mjs'; import { EV } from '../server/missions.mjs'; import { findPath } from '../server/world.mjs';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-missoes-')), s = await start({ port: 0, accountsFile: path.join(tmp, 'contas.json') }), M = s.missions, id = (g, i) => g * 512 + i, wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, what, ms = 5000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('tempo esgotado: ' + what); await wait(15); } };
 for (const m of s.mobs.list) if (m.foe) m.next = Infinity;
@@ -51,5 +51,10 @@ try {
   face(h, 257); c.level = 60; M.ask(p, { op: 'help' }); assert.deepEqual([p.sum.atk, p.sum.def], [65, 62]); s.buffs.clear(p); c.level = 230; M.ask(p, { op: 'help' }); assert.ok(!p.sum.atk); c.level = 60;
   // ---- ir ao lugar e voltar ao NPC
   c.level = 60; c.mq = { 20: { s: 1, n: 0, d: 0 } }; M.ask(p, { op: 'go', i: 20 }); await until(() => !p.travel && p.zone.n === 1, 'ir'); assert.ok(p.path.length > 5); assert.deepEqual(p.path.at(-1), [84, 190]); c.mq[20].n = 40; M.ask(p, { op: 'job' }); M.ask(p, { op: 'days' }); await until(() => h.json('mqdays').length && h.json('mqjob').length, 'abas'); M.ask(p, { op: 'go', i: 20 }); await until(() => !p.travel && p.zone.n === 0, 'voltar'); assert.ok(Math.abs(p.x - 173) <= 1 && p.y >= 125 && p.y <= 130);
+  // No mesmo mapa, anda de onde está: nada de portão. O MU Helper se desliga. Em cima do ponto, não sai do lugar.
+  { const q = M.main.get(20), home = p.zone.n; c.level = 60; c.mq = { 20: { s: 1, n: 0, d: 0 } }; M.ask(p, { op: 'go', i: 20 }); await until(() => !p.travel && p.zone.n === 1, 'outro mapa passa pelo portão'); assert.notEqual(home, 1); p.path = []; await wait(700);
+    const w = p.zone.world, far = [[230, 126], [215, 45], [200, 60]].map(([x, y]) => { for (let r = 0; r < 20; r++) for (let i = -r; i <= r; i++) if (w.walkable(x + i, y + r) && findPath(w, x + i, y + r, q.x, q.y, 65536)) return [x + i, y + r]; }).find(Boolean); s.hop(p, ...far); const from = [p.x, p.y];
+    c.level = 80; s.helper.start(p); c.level = 60; assert.ok(p.bot, "Helper não ligou: " + s.helper.refuse(p)); M.ask(p, { op: 'go', i: 20 }); assert.ok(!p.bot); assert.ok(Math.abs(p.x - from[0]) <= 1 && Math.abs(p.y - from[1]) <= 1, 'saiu do lugar de uma vez'); assert.equal(p.travel, false); assert.deepEqual(p.path.at(-1), [q.x, q.y]); const n = p.path.length; await until(() => p.path.length < n - 1, 'andar'); assert.ok(Math.max(Math.abs(p.x - from[0]), Math.abs(p.y - from[1])) <= 4);
+    p.path = []; await wait(700); s.hop(p, q.x, q.y); M.ask(p, { op: 'go', i: 20 }); await wait(100); assert.deepEqual([p.x, p.y, p.path.length], [q.x, q.y, 0]); await until(() => h.said(/já está no lugar/), 'aviso'); }
   console.log('Missões no servidor ok');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await s.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(); }
