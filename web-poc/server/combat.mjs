@@ -2,7 +2,7 @@
 import { loadPocket } from './minigames.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { evoOf, fitsClass, lacks, total } from '../web/rules.js';
+import { evoOf, fitsClass, serves, total } from '../web/rules.js';
 import { lua } from './lua.mjs';
 import { masterTable } from './status.mjs';
 const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
@@ -64,7 +64,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   // Números do personagem com o que ele veste. Item com requisito não cumprido não conta (m_IsValidItem).
   function stats(c) {
     const T = tree.sum(c) ?? {}, tr = k => int(T[k] ?? 0); c = tree.grown(c);
-    const worn = Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it), f = Math.fround(items.fade(it.dur, v.max)); if (f) { v.dmg = v.dmg.map(n => n - int(n * f)); v.def -= int(v.def * f); v.block -= int(v.block * f); } return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; });
+    const worn = Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it), f = Math.fround(items.fade(it.dur, v.max)); if (f) { v.dmg = v.dmg.map(n => n - int(n * f)); v.def -= int(v.def * f); v.block -= int(v.block * f); } return serves(v, c) ? v : null; });
     const group = v => v ? v.id >> 9 : -1, [right, left] = worn, bow = [right, left].some(v => v && (v.kb === BOW || v.kb === CROSSBOW)), raw = [c.str, c.agi, c.vit, c.ene], stance = c.cls === 1 && c.buffs?.[325] || c.cls === 10 && c.buffs?.[380] ? 1 : 0, dark = c.cls === 5 && c.buffs?.[301] || stance ? 1 : 0; // IsSpecialBuff
     const name = c.cls === 2 && bow ? 'ElfWithBow' : NAMES[c.cls]; let [minL, minR, maxL, maxR] = C[name + 'DamageCalc'](...raw, c.cls === 4 ? c.cmd : stance).map(int); const lv = total(c), sword = v => v && v.id >> 9 === 0, big = c.buffs?.[365] && sword(right) && right.two, quick = c.buffs?.[366] && [right, left].some(v => sword(v) && !v.two), wave = c.buffs?.[367] && right && (right.kb === 12 || right.kb === 124); // cargas do Magic Gladiator: CalcChargeBuff
     if (big) { const n = int(formula('Character', 30, lv, c.str)); minL += n; minR += n; maxL += n; maxR += n; }

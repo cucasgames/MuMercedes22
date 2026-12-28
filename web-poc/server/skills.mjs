@@ -1,7 +1,7 @@
 // Magias: dados do SkillList.xml, multiplicadores dos scripts Lua por classe e regras de ObjUseSkill.cpp, ObjAttack.cpp, MagicInf.cpp e protocol.cpp.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fitsClass, lacks } from '../web/rules.js';
+import { fitsClass, lacks, serves } from '../web/rules.js';
 import { lua } from './lua.mjs';
 import { loadTree } from './tree.mjs';
 const int = Math.trunc, id = (g, i) => g * 512 + i;
@@ -85,7 +85,7 @@ export function loadSkills(dataDir, items) {
     return { ...d, top: b.id, name: b.name, icon: b.icon, mana: a.ManaUsage ?? d.mana, ag: a.BPUsage ?? d.ag, delay: b.value(1019) ? 0 : Math.max(0, (a.Delay ?? d.delay) - cut - quicker(b.id, c)), ...(root !== null && { damage: root }), add: b.add, pct: b.pct, curse: b.curse, flat: b.flat, luck: b.value(1007) + (b.four ? tree.sum(c)?.again ?? 0 : 0), splash: b.value(1010), quick: b.value(1008), base: d, value: b.value, shape: d.shape.blow ? { ...d.shape, blow: shape } : shape };
   }
   // Magias da ficha: a de nascença, as da arma vestida e as aprendidas.
-  const worn = (c, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, c)).length ? v : null; };
+  const worn = (c, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return serves(v, c) ? v : null; };
   const allowed = (d, c) => !!d && (d.id >= 720 && d.id <= 722 ? true : FIVE[d.id] ? !!tree.cards.spell(c.cls, d.id) : fitsClass(d, c));
   const INFINITE = +/^\s*InfinityArrowUseLevel\s*=\s*(\d+)/m.exec(fs.readFileSync(path.join(dataDir, 'Skills/SkillSettings.ini'), 'latin1'))[1]; // a elfa ganha a 77 sozinha: user.cpp:7181
   function known(c) { const l = [FIRST[c.cls], c.cls === 2 && c.level >= INFINITE && (c.evo ?? 1) >= 2 ? 77 : 0, ...[0, 1].map(p => { const v = worn(c, p), it = c.items?.[p]; return v && it.skill ? items.defs.get(v.id).skill : 0; }), ...(c.skills ?? []), ...tree.born(c), ...(api.lent?.(c) ?? [])]; return [...new Set(l)].filter(n => allowed(defs.get(n), c)); }
@@ -95,7 +95,7 @@ export function loadSkills(dataDir, items) {
   // Aprender: CGUseItemRecv e gObjMagicAdd. Cavaleiro tem 10 de energia de desconto; elfa e Dark Lord, 5.
   function learn(c, it) {
     const n = BOOK.get(it.id) + (it.id === id(12, 11) ? Math.min(6, it.lv) : 0) || undefined, d = defs.get(n), book = items.defs.get(it.id); if (n === undefined) return null; if (!d) return 'Esta magia ainda não existe na versão web.';
-    if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c, true), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
+    if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
   const scroll = i => BOOK.has(i); items.teaches = scroll;

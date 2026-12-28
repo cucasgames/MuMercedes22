@@ -1840,16 +1840,19 @@ ESTIMADO: monstros do nível do personagem até o 150, sozinho, sem bônus.
 
 A lista está em `usable` (`web/hotkeys.js`). Ela saiu de um teste com os 1.741 itens que o clique não enviava: foi incluído o que o servidor não recusa como "ainda não pode ser usado". Joias continuam sendo arrastadas. Teste: `node tests/use.mjs`, com cliques de verdade.
 
-## 78. Equipamento sem exigir atributos
+## 78. O que está equipado sempre vale
 
-**NOSSO, escolhido pelo dono em 28/12/2026.** Armas, escudos, armaduras e montarias valem mesmo sem a força, a agilidade, a vitalidade, a energia ou o comando pedidos. Vale para todos os personagens.
+**NOSSO, escolhido pelo dono em 28/12/2026.** Todo item que já está no corpo dá seus atributos, mesmo sem o nível, a força, a agilidade, a vitalidade, a energia ou o comando pedidos. É o caso das asas com que o personagem novo começa. No original (`m_IsValidItem`) o item sem requisito fica no corpo sem somar nada.
 
-- Continuam valendo o **nível**, a **classe** e a energia para **aprender** magias.
-- A dica do item ainda mostra o que o original pede, sem o aviso de quanto falta.
-- O personagem novo nasce com os mesmos itens de antes.
-- A chave é `FREE_STATS`, em `web/rules.js`; com `false`, volta a regra original. `MuServer` não foi alterado.
+- Para **vestir**, valem todos os requisitos do original. Quem tira um item sem ter os requisitos só o veste de novo quando os alcançar.
+- Trocar de mão ou de dedo, sem passar pela mochila, não conta como tirar.
+- A classe do item e a durabilidade continuam contando, e pergaminhos e montarias usados da mochila seguem o original.
+- A dica do item mostra em vermelho o que falta, também no item equipado.
+- A chave é `WORN_COUNTS`, em `web/rules.js`; com `false`, volta a regra original. `MuServer` não foi alterado.
 
-Medido com uma cópia do Cucas (nível 14, 80 de energia, Legendary Staff +9): a Lightning passa de 27 a 48 para 62 a 96, antes da defesa do monstro.
+Medido com uma cópia do Cucas (nível 14, 80 de energia, Legendary Staff +9 na mão): a Lightning passa de 27 a 48 para 62 a 96, antes da defesa do monstro.
+
+Os personagens novos das 16 classes começam com asas +9, que pedem mais 185 níveis e passam a valer desde o nível 1. No Dark Wizard a defesa vai de 146 para 178; no Dark Knight, de 150 para 187, com mais 12 de ataque. Em 1.000 golpes simulados por monstro, os quatro medidos em Lorencia (níveis 2, 6, 12 e 17, ataque até 62) não feriram nenhum dos dois; a armadura inicial sozinha já passava desse ataque.
 
 ## 79. Zen dos monstros 50 vezes maior
 

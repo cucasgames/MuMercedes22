@@ -6,7 +6,7 @@
 // grade [[opção, grau]] das asas, more (opção extra de maestria ou lendária) e arms (opções da arma lendária).
 import fs from 'node:fs';
 import path from 'node:path';
-import { evoOf, fitsClass, lacks, total } from '../web/rules.js';
+import { evoOf, fitsClass, serves, total } from '../web/rules.js';
 import { EARS, GIVES, loadEarrings } from './earring.mjs';
 const int = Math.trunc, id = (g, i) => g * 512 + i, KEYS = ['str', 'agi', 'vit', 'ene', 'cmd'];
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], /^-?\d+$/.test(m[2]) ? +m[2] : m[2]]));
@@ -62,8 +62,8 @@ export function loadGear(dataDir, items, formula, growth) {
 
   // Valor de uma esfera. base: o número que ela aumenta, nas que valem por porcentagem ou por nível.
   const worth = (type, v, base = 0) => !v ? 0 : type === 1 ? v : type === 2 ? int(base * v / 100) : type === 3 ? int(int(base / 20) / 10) + int(base / 20) + int(base / 200) * (v - 10) - 3 : int(base / v);
-  // Itens que valem: com durabilidade, da classe e com os atributos pedidos (m_IsValidItem).
-  const usable = (c, who) => Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return fitsClass(v, c) && !Object.keys(lacks(v, who)).length ? it : null; });
+  // Itens que valem: com durabilidade, da classe e, no original, com os atributos pedidos (m_IsValidItem; ver WORN_COUNTS).
+  const usable = (c, who) => Array.from({ length: 12 }, (_, p) => { const it = c.items?.[p]; if (!it || !(it.dur > 0)) return null; const v = items.view(it); return serves(v, c, who) ? it : null; });
   // Conjuntos vestidos: número -> peças. A segunda arma e o segundo anel iguais não contam, nem as armas lendárias.
   function worn(l) {
     const n = new Map(); let legend = false; l.forEach((it, p) => {
