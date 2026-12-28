@@ -264,6 +264,8 @@ void Keep(Actor& a) { if (a.action < 0 || a.kind < 0) return; const auto& acts =
 void Begin(Actor& a, int act) { Keep(a); a.action = act; a.anim = 0; }
 // Voz do monstro: 0 ao andar ou parar, uma vez em cada 16 (0x011713BA e 0x011711F9); 2 no golpe e no choque; 4 na morte. A página escolhe entre os dois sons.
 void Voice(const Actor& a, int slot) { if (a.type >= 256 && a.type < 65535 && (slot || !(std::rand() % 16))) magic::Voice(a.type - 256, slot, a.x, a.y); }
+// Grito da pessoa ao levar dano (2) e ao morrer (4): fim de SetPlayerShock (0x01170FFF) e de SetPlayerDie (0x011757C8).
+void Cry(const Actor& a, int slot, uint32_t id) { if (a.type < 256) magic::Voice(-1 - (a.type & 15), slot, a.x, a.y, id); else Voice(a, slot); }
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
 void Swing(Actor& a, int speed) {
     a.mount.off = 3;
@@ -355,7 +357,7 @@ void Blow(const uint8_t* d) {
     }
     if (t != actors.end() && t->second.kind >= 0 && !(kind & 128)) { // 128: só o movimento de quem bate
         Actor& o = t->second; const float at[3] = {o.x, o.y, world::terrain.HeightAt(o.x, o.y)}; if (kind & 64) fx::Elemental(at, dmg, kind & 15); else fx::Number(at, dmg, kind & 16 ? -1 : kind & 15, to == myId); const Fight& f = kinds[o.kind].fight;
-        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Voice(o, 2); Begin(o, o.mount.on() ? o.mount.hands[0] : f.shock); o.state = Actor::SHOCK; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
+        if (dmg > 0 && f.shock >= 0 && o.state == Actor::FREE && !(o.dur > 0)) { Cry(o, 2, to); Begin(o, o.mount.on() ? o.mount.hands[0] : f.shock); o.state = Actor::SHOCK; o.rate = f.shockKeys; } // SetPlayerShock, 0x01170CAF
     }
     ToPage(d, 17);
 }
@@ -396,7 +398,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
         const uint32_t id = rd<uint32_t>(d + 1); if (id == prey || id == myId) prey = 0; auto it = actors.find(id);
         if (it != actors.end()) { Actor& a = it->second; Halt(a); a.queued = -1; if ((a.type >= 256 + 131 && a.type <= 256 + 134) || a.type == 256 + 277 || a.type == 256 + 283) { // castelo: 0x00B1EF31 e 0x00B1EFEF
                 a.type = 65535; typeKind[a.type] = -1; a.kind = -1; } // portões e estátuas somem na hora (0x0075D085 e 0x0075D2A2)
-            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { Voice(a, 4); Begin(a, kinds[a.kind].fight.die); a.state = Actor::DEAD; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
+            else if (a.kind >= 0 && kinds[a.kind].fight.die >= 0) { Cry(a, 4, id); Begin(a, kinds[a.kind].fight.die); a.state = Actor::DEAD; a.rate = kinds[a.kind].fight.dieKeys; } } ToPage(d, (int)n); }
     else if ((d[0] >= 7 && d[0] <= 13) || (d[0] >= 16 && d[0] <= 18) || (d[0] >= 20 && d[0] <= 24)) ToPage(d, (int)n);
     return true;
 }

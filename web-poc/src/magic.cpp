@@ -120,7 +120,7 @@ void DrawMark(const Mark& m) {
 
 Motion MotionOf(int skill) { auto i = motions.find(skill); if (i == motions.end()) return {-1, 0, 0, false}; Motion m = i->second; if (m.action == 161 || m.action == 162) m.action = 161 + std::rand() % 2; return m; }
 
-void Voice(int mob, int slot, float x, float y) { EM_ASM({ if (Module.voz) Module.voz($0, $1, $2, $3, $4, $5); }, mob, slot, x, y, side[0], side[1]); }
+void Voice(int mob, int slot, float x, float y, uint32_t who) { EM_ASM({ if ($0 < 0) { if (Module.grito) Module.grito($6, -1 - $0, $1, $2, $3, $4, $5); } else if (Module.voz) Module.voz($0, $1, $2, $3, $4, $5); }, mob, slot, x, y, side[0], side[1], who); }
 void Cast(int skill, uint32_t from, uint32_t to, const float* spot, float keys) {
     auto i = clips.find(skill); if (i == clips.end()) { EM_ASM({ if (Module.magia) Module.magia($0); }, skill); return; } if (!place || plays.size() > 60) return;
     const Where me = place(from), him = to ? place(to) : Where{}; if (!me.ok) return; const float* t = him.ok ? him.pos : spot; const Clip& c = i->second; Play p; p.clip = &c; { auto m = motions.find(skill); if (m != motions.end() && m->second.base > 0 && keys > 0) p.rate = keys / m->second.base; } p.yaw = me.angle; p.dist = std::hypot(t[0] - me.pos[0], t[1] - me.pos[1]); p.take = &c.takes[0];

@@ -969,3 +969,13 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | missão guia `+0x24`, `+0x28`, `+0x2C` / comum `+0x20`, `+0x24`, `+0x28` | mapa, X e Y do objetivo |
 | `0x0106A56F` | guarda o destino e procura o caminho (1º argumento: 1 guarda para depois da viagem, 2 anda já); devolve 1 se achou |
 | `0x014B65B2` | envia a caminhada |
+
+### Voz da pessoa (Observado: disassembly de `unpacked_main.exe`)
+
+| Endereço | O que é |
+| :--- | :--- |
+| `0x01170FFF`–`0x011710B6` | `SetPlayerShock`: sons 105 a 107 (homem), 109 e 110 (mulher), 454 (Dark Lord, 4 em 5) |
+| `0x01170DFD` | no Fenrir (`0x1A25` = 13,37): 1 em 3, sons 700 e 701 |
+| `0x011757C8`–`0x0117581A` | `SetPlayerDie`: 108 (homem), 110 (mulher), 455 (Dark Lord); `0x01175834` soma o 697 no Fenrir |
+| `0x011756FC` | mapa de Chaos Castle (`0x0071BFB0`: 18 a 23, 53 e 97): sons 94 e 95 no lugar do grito |
+| `0x008F432F` | é mulher: classes 2, 5, 7, 8, 9, 12 e 14 |

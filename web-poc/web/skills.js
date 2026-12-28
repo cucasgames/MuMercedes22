@@ -50,6 +50,13 @@ export const loadEffects = cli => (effects ??= (async () => {
   m.magia = n => { need(n); };
   m.som = async (n, i, ...at) => { const f = (await clips.get(n))?.sounds?.[i]; if (f) ring(f, ...at); };
   m.voz = (n, slot, ...at) => { const l = MOBS[n]?.cries, f = l?.[slot === 4 ? 4 : slot + Math.floor(Math.random() * 2)]; if (f) { cli.info.cries = (cli.info.cries ?? 0) + 1; ring(f, ...at); } };
+  // Grito da pessoa: 0x01170FFF ao levar dano e 0x011757C8 ao morrer. No Chaos Castle a morte é uma explosão (0x011756FC); no Fenrir, o som é o dele (0x01170DFD e 0x01175834).
+  const WOMEN = new Set([2, 5, 7, 8, 9, 12, 14]), FENRIR = 13 * 512 + 37, dice = n => Math.floor(Math.random() * n), cries = { hurt: 0, dead: 0, last: '' };
+  function cry(cls, slot, fenrir, map) {
+    const say = f => 'Sound/' + f + '.wav', her = WOMEN.has(cls); if (slot !== 4) return fenrir ? dice(3) ? [] : [say('pWpain' + (1 + dice(2)))] : [say(her ? 'pFemaleScream' + (1 + dice(2)) : cls === 4 && dice(5) ? 'pDarkPain' : 'pMaleScream' + (1 + dice(3)))];
+    if (map >= 18 && map <= 23 || map === 53 || map === 97) return [say('eMonsterBoom' + (1 + dice(2)))]; return [say(her ? 'pFemaleScream2' : cls === 4 ? 'pDarkDeath' : 'pMaleDie'), ...(fenrir ? [say('pWdeath')] : [])];
+  }
+  cli.info.shouts = cries; m.grito = (id, cls, slot, ...at) => { for (const f of cry(cls, slot, cli.steedOf(id >>> 0) === FENRIR, cli.world - 1)) { cries[slot === 4 ? 'dead' : 'hurt']++; cries.last = f; ring(f, ...at); } };
   const ring = async (f, x, y, rx, ry) => {
     if (!prefs.volume) return; const now = performance.now(); if (now - (last.get(f) ?? -1e9) < 90) return; last.set(f, now); cli.info.sounds = (cli.info.sounds ?? 0) + 1;
     audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {}); const w = await wave(f); if (!w || performance.now() - now > 400) return;

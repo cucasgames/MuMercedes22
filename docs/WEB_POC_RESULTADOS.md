@@ -1789,3 +1789,27 @@ O dono avisou que o botão teletransportava em vez de andar. O nosso passava sem
 - **Outra falha corrigida:** a busca de caminho parava em 20 mil casas; nos lugares longe do portão, a pessoa chegava ao mapa e ficava parada. Agora usa o mapa inteiro (média de 1,4 ms, pior caso medido 7,4 ms).
 - **NOSSO:** a frase "Você já está no lugar da missão.". O cliente original, em cima do ponto, envia BF:51 com valor 0 fora de certas condições (parece ligar o MU Helper); não foi copiado, porque a condição não foi confirmada.
 - Medido com 152 lugares de missão, a partir do portão e da cidade: nenhum caminho cruza um portal.
+
+## 74. Gritos do personagem e conta do dano (28/12/2026)
+
+**Gritos (observado em `unpacked_main.exe`).** Só os monstros tinham voz. Agora, como no cliente:
+
+| Quando | Som |
+|---|---|
+| Apanhar (`0x01170FFF`) | homens `pMaleScream1` a `3`; mulheres `pFemaleScream1` e `2`; Dark Lord `pDarkPain`, menos em 1 a cada 5 |
+| Morrer (`0x011757C8`) | homens `pMaleDie`; mulheres `pFemaleScream2`; Dark Lord `pDarkDeath` |
+| No Fenrir | apanhar: `pWpain1` ou `2`, 1 a cada 3; morrer: o da pessoa e `pWdeath` |
+| Morrer no Chaos Castle | `eMonsterBoom1` ou `2` |
+
+Classes que o cliente trata como mulher (`0x008F432F`): 2, 5, 7, 8, 9, 12 e 14. Teste: `tests/combat.mjs`.
+
+**Dano.** O dono achou baixo. O personagem tem nível 4, 45 de energia e está sem cajado: a Energy Ball dá de 8 a 15, menos a defesa do monstro. A conta foi comparada de novo com `GetAttackDamageWizard` (`ObjAttack.cpp`) e `WizardMagicDamageCalc` (energia/9 a energia/4), e é igual. O Legendary Staff +9 pede 137 de força e, com 18, não soma nada. Nada foi mudado.
+
+## 75. As 25 missões do passe, uma a uma (28/12/2026)
+
+**Defeito corrigido:** Varca (Fortaleza Imperial), Chaos Castle, Blood Castle e Devil Square nunca contavam. Em `server/events.mjs`, a conta de entradas do dia tinha o mesmo nome (`tally`) da função do passe e era chamada no lugar dela.
+
+- `tests/season-missions.test.mjs` faz onze missões pela ação do jogo: MU Helper, matar, Mago Branco, nível, poção, Three Vacancy Box, desmontar, Guardião, MUUN, Poção de Soul e picareta.
+- `tests/events.test.mjs` prova as quatro corrigidas. As outras dez foram vistas contando nos testes de helper, cash, daily, bosses e crywolf, sem conferência própria ali.
+- **Diferença conhecida:** na Fortaleza Imperial, o original credita só uma pessoa por zona (`ImperialGuardian.cpp:607`); aqui contam todas as presentes (NOSSO).
+- `tests/bosses.test.mjs` procurava a caixa do Evolution Monster na mochila; ela vai para a bolsa de eventos. O teste estava velho, e não o jogo.

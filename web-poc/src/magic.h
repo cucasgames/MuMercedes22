@@ -8,7 +8,7 @@ using Find = Where (*)(uint32_t id);
 struct Motion { int action; float keys, more; bool blade; float base = 0; }; // base: quadros por segundo na gravação
 Motion MotionOf(int skill);
 // Começa junto com o movimento. keys: quadros por segundo do golpe, para a espera antes do efeito acompanhar a velocidade.
-void Voice(int mob, int slot, float x, float y); // som de um monstro, tocado pela página
+void Voice(int mob, int slot, float x, float y, uint32_t who = 0); // som de um monstro, ou grito de uma pessoa (-1 menos a classe), tocado pela página
 void Cast(int skill, uint32_t from, uint32_t to, const float* at, float keys);
 void Blade(uint32_t id, const float* inner, const float* outer); // rastro da arma neste quadro
 void Leave(uint32_t id); // o personagem saiu da tela: somem as ajudas presas a ele; 0 vale para todos

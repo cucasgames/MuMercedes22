@@ -213,5 +213,5 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   if (cast.length) await loadCast(cast); if (world) await loadWorld(world);
   const now = performance.now() - t0;
   const info = { modelReady: now, texturesReady: now, wasmInit: tInit - t0, missing, get hits() { return hits; }, get files() { return files; } };
-  return Object.assign(cli, { m, info, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, siegeScene, warm, type, bust, banner, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
+  return Object.assign(cli, { m, info, steedOf: actor => parseInt(led.get(actor)) || 0, load, texture, withBytes, loadCast, look, dressed, dress, mount, strip, worn, good, icon, step, loadWorld, enterWorld, siegeScene, warm, type, bust, banner, busy: () => { const b = m._world_busy(); return [b % 16 * 16 + 8, (b >> 4) * 16 + 8]; } });
 }
