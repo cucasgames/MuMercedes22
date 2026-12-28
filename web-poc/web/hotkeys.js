@@ -6,6 +6,9 @@ import { isBag } from './rules.js';
 const CODES = [81, 87, 69, 82], START = [3, 4, 5, 6], id = (g, i) => g * 512 + i; // grupo de cada posição enquanto nada foi registrado
 const GROUPS = new Map(Object.entries({ 3: [[0, 3]], 4: [[4, 6]], 5: [[8, 8]], 6: [[35, 37]], 7: [[38, 40]], 2: [[7, 7], [10, 10], [20, 20]], 1: [[9, 9], [46, 50], [70, 71], [78, 79]] }).flatMap(([g, l]) => l.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => [id(14, a + i), +g]))));
 export const groupOf = i => GROUPS.get(i) ?? 0;
+// O que se usa com o botão direito na mochila. São os itens que o servidor atende em drink(): magias (ka 10), bichos (46, 79), estatuetas (47), convites (53), bilhetes (54), pergaminhos e expansões (55), caixas (71, 72), cerejeiras (74) e os avulsos.
+const KINDS = new Set([46, 47, 53, 54, 55, 71, 72, 74, 79]), ALONE = new Set([id(13, 54), id(13, 55), id(13, 56), id(13, 57), id(13, 58), id(13, 69), id(13, 70), id(14, 133), id(14, 244), ...[7628, 7629, 7630, 7631, 7632]]);
+export const usable = it => !!groupOf(it.id) || it.ka === 10 || KINDS.has(it.kb) || ALONE.has(it.id);
 
 export function hotkeys({ cli, S, bag, page, use, system }) {
   let keys = [], cells = null; const drawn = [];

@@ -1833,3 +1833,9 @@ ESTIMADO: monstros do nível do personagem até o 150, sozinho, sem bônus.
 | 200 | 26.645 | 632 |
 | 300 | 57.719 | 1.301 |
 | 400 | 419.902 | 8.591 |
+
+## 77. Botão direito nos itens da mochila (28/12/2026)
+
+**Defeito corrigido:** com o botão direito, a página só pedia ao servidor o uso de poções e caixas. Pergaminhos e orbes de magia, montarias, estatuetas, bilhetes da sorte, convites, frutas, pergaminhos de Oblivion, itens das cerejeiras e a expansão do inventário não respondiam. O servidor já atendia todos.
+
+A lista está em `usable` (`web/hotkeys.js`). Ela saiu de um teste com os 1.741 itens que o clique não enviava: foi incluído o que o servidor não recusa como "ainda não pode ser usado". Joias continuam sendo arrastadas. Teste: `node tests/use.mjs`, com cliques de verdade.

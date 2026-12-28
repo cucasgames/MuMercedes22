@@ -3,7 +3,7 @@
 import { call, get, lift, path } from './avm1.js';
 import { isCore, isWing5 } from './wing.js';
 import { font } from './gfx.js';
-import { groupOf } from './hotkeys.js';
+import { usable } from './hotkeys.js';
 import { tga } from './images.js';
 import { BAG, BAG_END, bagEnd, band, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal, ROWS, rowsOf, typeOf } from './rules.js';
 import { question, screen } from './screen.js';
@@ -141,7 +141,7 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   // Botão direito: veste o que está na mochila ou guarda o que está no corpo.
   function quick(p) {
     if (mode) return void setMode(0);
-    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && (groupOf(bag[a].id) || (bag[a].id >= 7628 && bag[a].id <= 7632) || bag[a].kb === 71 || bag[a].kb === 72)) return use(a); light(null); if (isBag(a) && (bag[a].pent || isWing5(bag[a]))) return inspect(a); // pentagrama: abre a janela dele; arrastar é que veste
+    if (held) return void release(); const a = under(p); if (a === null || waiting || lent.has(a)) return; if (store()?.grab) { if (isBag(a)) store().grab(a); return; } if (isBag(a) && usable(bag[a])) return use(a); light(null); if (isBag(a) && (bag[a].pent || isWing5(bag[a]))) return inspect(a); // pentagrama: abre a janela dele; arrastar é que veste
     const list = isBag(a) ? [...BODY] : Array.from({ length: bagEnd(who) - BAG }, (_, i) => BAG + i), to = list.find(b => !refusal(bag, a, b, who)); if (to !== undefined) { put(a, to); return sync(); }
     if (isBag(a) && bag[a].part >= 0) { const why = list.map(b => refusal(bag, a, b, who)).find(w => WHY[w]); system(WHY[why] ?? 'O lugar deste item já está ocupado.'); }
   }
