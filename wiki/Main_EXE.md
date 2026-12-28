@@ -624,6 +624,7 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **Botões da montaria no HUD**: `0x009DA6C0` (comum) e `0x009DA900` (Giant). Estado em `0x00E13560` e `0x00E13707`: 0 `main` (Guardião), 1 a 3 `sub`, 4 `out`, −1 `non`.
 - **Ajudantes**: `Data/Local/pet.bmd`, 8 registros de 416 bytes, XOR `FC CF AB`. Movimentos: PetActionStand `0x01076B37`, Round `0x0107641A`, Collecter `0x0106F7E3`, CollecterAdd `0x010719B0`, Skeleton `0x01073592`, Demon `0x0107575A`.
 - **Corvo** `CSPetDarkSpirit` (vtable `0x01D55ADC`, movimento `0x0072F56C`) e `CSPetDivineSpirit` (`0x01D55AFC`): pousa no osso 35 + (0, 20, 20) + 30 de altura. Criação `0x0072E61D`, tamanho 0,7 (`0x01D548E0`); modelo `0x411`, ou `0x74A` (`Dark_Soul`, tamanho 0,3 em `0x01D546A4`) quando `0x0069C3ED` devolve 1.
+- **Luz do objeto** `0x015F93CF`: luz do chão + cor própria (objeto `+0xEC`, vec3); com `+0x05` ou `+0x06` ligado a luz do chão vale inteira se `+0x06` = 1 e um décimo se 0. Tipo do objeto em `+0x3B`, copiado para o modelo `+0xCB` (`0x01141D38`, `0x01579329`), que escolhe a luz por direção. Construtor `0x0106CB71`: tipo 0, cor 0, `+0x06` = 1. Cor própria: montaria 0 (`0x00DDBCFB` não muda), `CMuunRide` 1 (`0x006FF7A0`), MUUN 1 (`0x006E7D6D`), ajudante 3 (`0x0106018A`, constante `0x01D5482C`), corvo 0,5 e tipo `0x40` (`0x0072E9F9`, `0x0072E8A4`), Demon `sen((t mod 10000) × 0,000314)` (`0x010756A5`, vtable `0x01DA19FC`).
 
 ### MUUN (S22 Part 1-1, leitura estática de `unpacked_main.exe`)
 

@@ -1361,7 +1361,7 @@ Fontes: `MuHelperPlus.cpp`, `HuntAreas` do `MuHelper.xml` e a tela `AutomaticMac
 
 **NOSSO:** como os companheiros andam da entrada até o ponto de caça. "Esperar grupo" espera quem entrar pelo grupo comum; não há a fila automática do original.
 
-**Ainda não conferido:** o convite digitado na tela. O grupo foi testado só no servidor, com duas pessoas.
+O convite digitado foi conferido na tela, com duas pessoas (seção 82).
 
 Testes das seções 48 a 53: `tests/hunt.test.mjs` e `node tests/hunt.mjs` (aceita o nome da parte; fotos `registro-*`, `pontos-de-caca`, `banco-*`, `recompra` e `helper-plus`).
 
@@ -1731,7 +1731,7 @@ Quatro reclamações do dono jogando.
 | Corpo de jogador e de NPC (tipo 1 ou 4) | cor x (0,4 + 0,8 x N·(1,3; -0,5; 1,8), mínimo 0,2) + 0,2 | `0x010854D7` e `0x0108897D` |
 | Monstros e o resto | cor x (0,4 + 0,8 x N·(1,3; 0; 2), mínimo 0,2) | `0x01085439` e `0x01088B38` |
 
-Quais números são NPC saiu da própria rotina do cliente (`0x0119BC33`), executada para cada número de 0 a 1099. Montarias, ajudantes e MUUNs seguem com a luz dos monstros: o tipo deles não foi conferido. Foto: `asa-luz.png`.
+Quais números são NPC saiu da própria rotina do cliente (`0x0119BC33`), executada para cada número de 0 a 1099. Montarias, ajudantes e MUUNs usam a luz por direção dos monstros, conferida na seção 82. Foto: `asa-luz.png`.
 
 **Ponteiros.** Consertar, Desmontar e Dividir trocam o ponteiro do mouse pelos desenhos do cliente: `CursorRepair`, `CursorDisassemble` e `CursorDivide`. Em cima de um item que não se desmonta aparece `CursorNoDisassemble` (`0x014B1634`). Quem diz se o item se desmonta é o servidor, com as mesmas regras da desmontagem. Em tela de toque não há ponteiro; vale o botão aceso e o aviso no chat.
 
@@ -1874,3 +1874,31 @@ Os personagens novos das 16 classes começam com asas +9, que pedem mais 185 ní
 - O nível 400 continua sendo a parada antes do mestre: o que passa dele não vira experiência de mestre. A 3ª classe segue parando no mestre 400 e o máximo total segue em 1800.
 - O registro de caça anota a experiência inteira, não só a que faltava para o nível.
 - Prêmio de missão pode levar a pessoa além da faixa de nível de uma missão repetível. Dando o prêmio no nível mínimo, isso acontece em 17 das 134 missões principais com experiência e nível mínimo abaixo de 400, e em nenhuma das 185 do guia. O maior salto medido foi de 34 níveis.
+
+## 82. Convite do Helper Plus, luz das montarias e muita gente na tela
+
+**Convite digitado.** `node tests/helperplus.mjs`, com duas pessoas em duas abas, cliques e teclas de verdade: escolher "Convidar", escrever o nome, conferir, começar, aceitar na outra tela e viajar para o campo. Nome que não está no jogo limpa o campo e deixa escrever de novo. Nada precisou de conserto. Fotos `convite-*`.
+
+**Luz de montarias, ajudantes, MUUNs e corvo.** O tipo deles é 0 (o do corvo é `0x40`), então a luz por direção dos monstros estava certa. O que faltava era a cor própria de cada objeto, somada à luz do chão. Antes usávamos 0,3, a do personagem, para todos:
+
+| Quem | Cor própria | Onde |
+| :--- | :--- | :--- |
+| Montaria comum | 0 | construtor; `0x00DDBCFB` não muda |
+| Montaria de MUUN | 1 | `0x006FF7A0` |
+| MUUN | 1 | `0x006E7D6D` |
+| Ajudante | 3 (sempre claro) | `0x0106018A` |
+| Demon | vai de 0 a 1 e volta em 10 s | `0x010756A5` |
+| Corvo | 0,5 | `0x0072E9F9` |
+
+Lido do `unpacked_main.exe`; não comparado com o cliente original rodando. A cor própria dos itens caídos no chão não foi conferida.
+
+**Muita gente.** Servidor (`node tests/load.mjs`, 10 s, neste computador), sem quedas nem erros:
+
+| Pessoas | Onde | Ida e volta (99%) | Uso de um núcleo |
+| :--- | :--- | :--- | :--- |
+| 300 | juntas em Lorencia | 162 ms | 67% |
+| 300 | espalhadas em 10 mapas | 65 ms | 59% |
+
+Os números são maiores que os da seção 34; a causa não foi investigada. Na VPS, com outro processador, não foi medido.
+
+Tela de quem joga (`node tests/many.mjs <quantos>`), com robôs de todas as classes e o equipamento inicial em volta da pessoa: 57 quadros por segundo sozinho, com 100 e com 250 pessoas, paradas ou andando (pior quadro: 20,2 ms). Medido em uma placa dedicada (Radeon RX 6750 XT), que chega ao limite da tela; placas fracas e celulares não foram medidos. Ninguém lutava nem usava magia nessa medição. Foto `muita-gente.png`.
