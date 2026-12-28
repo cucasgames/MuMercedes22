@@ -23,13 +23,13 @@ try {
   const h = await hero('Novato', 1, 4), { p, c } = h; assert.deepEqual(Object.keys(c.mq ?? {}), []); assert.equal(c.gq.i, 11); c.level = 5; M.pulse(p); assert.equal(c.mq, undefined); c.level = 50; M.pulse(p); assert.equal(c.mq[18].s, 1); assert.ok(h.said(/Nova missão/) || await wait(60) || h.said(/Nova missão/));
   // Chegar ao ponto exato cumpre as duas.
   s.travel(p, { map: 0, x: 166, y: 129, dir: 1 }); await until(() => !p.travel, 'viagem'); const b = Buffer.from([1, 167, 129]); h.ws.send(b); await until(() => c.mq[18].n === 1, 'chegar'); assert.equal(c.gq.s, 2);
-  M.claim(p); assert.equal(c.gq.i, 14); assert.equal(c.zen, 100); assert.equal(M.finish(p, 18), true); assert.equal(c.mq[18].s, 2); c.level = 5;
+  M.claim(p); assert.equal(c.gq.i, 14); assert.equal(c.zen, 100 * 50); /* missoes do precos.json */ for (const l of [M.main, M.guide]) assert.ok(Math.max(...[...l.values()].map(q => q.zen)) < 2e9, 'prêmio não cabe no limite de zen'); assert.equal(M.finish(p, 18), true); assert.equal(c.mq[18].s, 2); c.level = 5;
   // Conversa: só uma por capítulo, e a de falar com o soldado se cumpre falando de novo.
   face(h, 257); assert.deepEqual(M.offers(c, 257).map(l => l[0]), [2, 440]); assert.equal(M.accept(p, 3), true, 'o original aceita fora da ordem'); assert.equal(M.accept(p, 2), false); face(h, 257); assert.equal(c.mq[3].n, 1); assert.equal(M.offers(c, 257)[0][1], 2); assert.equal(M.finish(p, 3), true); assert.deepEqual(M.offers(c, 257)[0], [2, 0]);
   // Itens: contados na mochila e entregues.
   assert.equal(M.accept(p, 5), true); s.items.put(c, { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 3 }); assert.equal(M.finish(p, 5), false); s.items.put(c, { id: id(14, 0), lv: 0, skill: 0, luck: 0, opt: 0, dur: 4 }); const apples = () => Object.values(c.items).filter(i => i.id === id(14, 0)).reduce((n, i) => n + i.dur, 0), had = apples(); assert.equal(M.finish(p, 5), true); assert.equal(apples(), had - 5);
   // Repetível: some ao concluir e volta a ser oferecida.
-  c.level = 10; assert.equal(M.accept(p, 440), true); for (let i = 0; i < 12; i++) kill(p, 3); assert.equal(c.mq[440].n, 10); assert.equal(c.gq.n, 3); assert.equal(c.gq.s, 2); assert.equal(M.finish(p, 440), true); assert.equal(c.mq[440], undefined); assert.ok(M.offers(c, 257).some(l => l[0] === 440));
+  c.level = 10; assert.equal(M.accept(p, 440), true); for (let i = 0; i < 12; i++) kill(p, 3); assert.equal(c.mq[440].n, 10); assert.equal(c.gq.n, 3); assert.equal(c.gq.s, 2); assert.equal(M.finish(p, 440), true); assert.equal(c.mq[440], undefined); assert.ok(c.level > 11); c.level = 10; c.exp = s.hud.exp(9); assert.ok(M.offers(c, 257).some(l => l[0] === 440));
   // Desistir marca e não volta; a repetível volta.
   M.accept(p, 440); M.quit(p, 440); assert.equal(c.mq[440], undefined); assert.equal(M.accept(p, 2), true); M.quit(p, 2); assert.equal(c.mq[2].s, 3); assert.ok(!M.offers(c, 257).some(l => l[0] === 2));
   // Longe do NPC não aceita.

@@ -1839,3 +1839,35 @@ ESTIMADO: monstros do nível do personagem até o 150, sozinho, sem bônus.
 **Defeito corrigido:** com o botão direito, a página só pedia ao servidor o uso de poções e caixas. Pergaminhos e orbes de magia, montarias, estatuetas, bilhetes da sorte, convites, frutas, pergaminhos de Oblivion, itens das cerejeiras e a expansão do inventário não respondiam. O servidor já atendia todos.
 
 A lista está em `usable` (`web/hotkeys.js`). Ela saiu de um teste com os 1.741 itens que o clique não enviava: foi incluído o que o servidor não recusa como "ainda não pode ser usado". Joias continuam sendo arrastadas. Teste: `node tests/use.mjs`, com cliques de verdade.
+
+## 78. Equipamento sem exigir atributos
+
+**NOSSO, escolhido pelo dono em 28/12/2026.** Armas, escudos, armaduras e montarias valem mesmo sem a força, a agilidade, a vitalidade, a energia ou o comando pedidos. Vale para todos os personagens.
+
+- Continuam valendo o **nível**, a **classe** e a energia para **aprender** magias.
+- A dica do item ainda mostra o que o original pede, sem o aviso de quanto falta.
+- O personagem novo nasce com os mesmos itens de antes.
+- A chave é `FREE_STATS`, em `web/rules.js`; com `false`, volta a regra original. `MuServer` não foi alterado.
+
+Medido com uma cópia do Cucas (nível 14, 80 de energia, Legendary Staff +9): a Lightning passa de 27 a 48 para 62 a 96, antes da defesa do monstro.
+
+## 79. Zen dos monstros 50 vezes maior
+
+**NOSSO, escolhido pelo dono em 28/12/2026.** O multiplicador da seção 71 passou de 10 para 50 vezes o valor original (`zen`, em `web-poc/server/precos.json`). A chance de cair e o resto da regra não mudaram: cada queda e a média por morte são 5 vezes as da tabela da seção 71.
+
+## 80. Zen e experiência das missões 50 vezes maiores
+
+**NOSSO, escolhido pelo dono em 28/12/2026.** O zen e a experiência dados de prêmio pelas 484 missões (`MuQuest.xml`) e pelas 186 do guia (`GuideQuest.xml`) valem 50 vezes o original. O número fica em `missoes`, no `web-poc/server/precos.json`; os textos da tela já mostram o valor novo.
+
+- Os itens, a contribuição da Gens e o zen cobrado para aceitar uma missão não mudaram.
+- O maior prêmio de zen passou de 2 para 100 milhões. O limite do personagem segue em 2 bilhões: quem não tem espaço precisa gastar antes de receber.
+- Um prêmio pode subir vários níveis de uma vez (seção 81).
+
+## 81. Vários níveis de uma vez
+
+**NOSSO, escolhido pelo dono em 28/12/2026.** A experiência que sobra ao passar de nível conta para os próximos, vinda de monstro, missão ou evento, no nível normal e no mestre. No original (`gObjLevelUp`) sobe um nível por vez e o excesso se perde, o que ficou muito visível com a experiência 50 vezes maior: a tabela de mortes da seção 76 deixa de valer.
+
+- Cada nível dá os pontos, a vida e a mana de sempre, e conta uma vez na missão de nível do Passe.
+- O nível 400 continua sendo a parada antes do mestre: o que passa dele não vira experiência de mestre. A 3ª classe segue parando no mestre 400 e o máximo total segue em 1800.
+- O registro de caça anota a experiência inteira, não só a que faltava para o nível.
+- Prêmio de missão pode levar a pessoa além da faixa de nível de uma missão repetível. Dando o prêmio no nível mínimo, isso acontece em 17 das 134 missões principais com experiência e nível mínimo abaixo de 400, e em nenhuma das 185 do guia. O maior salto medido foi de 34 níveis.

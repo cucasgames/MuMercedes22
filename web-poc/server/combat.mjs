@@ -128,14 +128,19 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const common = k => +new RegExp('^\\s*' + k + '\\s*=\\s*(\\d+)', 'm').exec(read('Common.ini'))[1], MASTER = { third: common('MaxMasterLevelFor3rdClass'), top: common('MaxMasterLevel'), points: common('MaxMasterLevelFor4thClassPoint'), low: common('MonsterMinLevelFor3rdClassMLExp'), high: common('MonsterMinLevelFor4thClassMLExp') }, masterNext = masterTable(dataDir);
   const isMaster = c => evoOf(c) >= 3 && c.level >= maxLevel, isGrand = c => evoOf(c) >= 4 && c.level >= maxLevel && (c.ml ?? 0) >= MASTER.third;
   const worthy = (c, level) => isMaster(c) ? level >= (isGrand(c) ? MASTER.high : MASTER.low) : c.level < maxLevel; // CheckMLGetExp
-  // Soma a experiência (gObjLevelUp): passa no máximo um nível por vez e o excesso se perde. next(L): total que o nível L pede.
+  // Soma a experiência e devolve quantos níveis subiu. next(L): total que o nível L pede.
+  // NOSSO, escolhido pelo dono em 28/12/2026: o que sobra conta para os próximos níveis. No original (gObjLevelUp) sobe um por vez e o excesso se perde.
   function gain(c, exp, next) {
+    let up = 0; const grow = () => { c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; up++; };
     if (isMaster(c)) {
-      const top = isGrand(c) ? MASTER.top : MASTER.third, ml = c.ml ?? 0; if (ml >= top) { c.mexp = 0; return false; } c.mexp = (c.mexp ?? 0) + exp; if (c.mexp < masterNext(ml)) return false;
-      c.mexp = 0; c.ml = ml + 1; if (!isGrand(c)) c.tree3 = (c.tree3 ?? 0) + 1; else if (c.ml <= MASTER.points) c.tree4 = (c.tree4 ?? 0) + 1; c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
+      c.mexp = (c.mexp ?? 0) + exp; for (;;) {
+        const top = isGrand(c) ? MASTER.top : MASTER.third, ml = c.ml ?? 0; if (ml >= top) { c.mexp = 0; return up; } if (c.mexp < masterNext(ml)) return up;
+        c.mexp -= masterNext(ml); c.ml = ml + 1; if (!isGrand(c)) c.tree3 = (c.tree3 ?? 0) + 1; else if (c.ml <= MASTER.points) c.tree4 = (c.tree4 ?? 0) + 1; grow();
+      }
     }
-    if (c.level >= maxLevel) return false; c.exp = (c.exp ?? 0) + exp; if (c.exp < next(c.level)) return false;
-    c.exp = next(c.level); c.level++; c.points = (c.points ?? 0) + points[c.cls] + (c.plus ? 1 : 0); c.life += growth[c.cls].life; c.mana += growth[c.cls].mana; return true;
+    if (c.level >= maxLevel) return up; c.exp = (c.exp ?? 0) + exp;
+    while (c.level < maxLevel && c.exp >= next(c.level)) { c.level++; c.points = (c.points ?? 0) + points[c.cls] + (c.plus ? 1 : 0); grow(); }
+    if (c.level >= maxLevel) c.exp = next(maxLevel - 1); return up;
   }
   // Morrer, a partir do nível 11: parte da experiência do nível, maior para quem é fora da lei, e do zen (só se foi um monstro que matou).
   function lose(c, next, level = 3, player = false) {

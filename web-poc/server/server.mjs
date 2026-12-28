@@ -407,9 +407,9 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Ajudantes que aumentam a experiência.
   const blessed = (p, exp) => { const t = tree.sum(p.char) ?? {}; return t.expNone ? 0 : Math.trunc(Math.trunc(exp * (100 + (vipOf(p.account)?.xp ?? 0) + bonus.xp + acheron.more(p) + season.more(p)) / 100) * (100 + (t.expMore ?? 0)) / 100); }; // o VIP e o bônus por horário somam à taxa do servidor, e os selos por cima (user.cpp:11363)
   function learn(p, exp, base = exp) {
-    { const c = p.char, next = combat.isMaster(c) ? combat.masterNext(c.ml ?? 0) - (c.mexp ?? 0) : hud.exp(c.level) - c.exp; hunting.gained(p, next > 0 ? Math.min(exp, next) : exp, Math.min(base, exp)); } // quem sobe de nível anota só o que faltava para o próximo
+    hunting.gained(p, exp, Math.min(base, exp));
     const rose = steeds.feed(p.char, exp); for (const [it, n] of rose) tell(p, n > 0 ? `${items.defs.get(it.id).name} subiu para o nível ${steeds.lvl(it)}.` : `${items.defs.get(it.id).name} não sobe de nível: você não cumpre os requisitos do próximo.`); if (rose.length) purse(p);
-    if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) { Object.assign(p, full(p)); tally(p, PASSE.level); for (const o of players.values()) if (o.seen.has(p.id)) send24(o, { k: 'rise', id: p.id, high: evoOf(p.char) >= 3 }); } vital(p, { gain: exp, up }); accounts.save();
+    if (p.char.level >= combat.maxLevel && !combat.isMaster(p.char)) return; const up = combat.gain(p.char, exp, hud.exp); if (up) { Object.assign(p, full(p)); tally(p, PASSE.level, up); for (const o of players.values()) if (o.seen.has(p.id)) send24(o, { k: 'rise', id: p.id, high: evoOf(p.char) >= 3 }); } vital(p, { gain: exp, up: up > 0 }); accounts.save();
   }
   // ---- itens no chão. Mensagens: 17 aparece, 18 some (o último byte diz se foi para a mochila de quem recebe).
   function toss(z, x, y, { it, zen }, owner = null) {

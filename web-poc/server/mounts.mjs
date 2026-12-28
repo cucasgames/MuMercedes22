@@ -3,7 +3,7 @@
 // No item: on 1 = em uso; pl e px, nível e experiência do bicho; din, opções do Dinorant (1 absorve mais, 2 AG, 4 velocidade); fen, cor do Fenrir (0 vermelho, 1 preto, 2 azul, 4 dourado); gua { o: opções, e: conjunto elite }.
 import fs from 'node:fs';
 import path from 'node:path';
-import { evoOf, fitsClass, isBag, lacks, total } from '../web/rules.js';
+import { evoOf, fitsClass, FREE_STATS, isBag, lacks, total } from '../web/rules.js';
 import { lua } from './lua.mjs';
 const id = (g, i) => g * 512 + i, int = Math.trunc;
 export const UNIRIA = id(13, 2), DINORANT = id(13, 3), HORSE = id(13, 4), RAVEN = id(13, 5), FENRIR = id(13, 37), DIVINE = id(20, 247), SPIRITS = [id(20, 248), id(20, 249), id(20, 250), id(20, 256)];
@@ -30,7 +30,7 @@ export function loadMounts(dataDir, { items, formula, tree, roll = n => Math.flo
 
   // ---- nível dos bichos. Cavalo e corvo: CPetItemExp; divinos: fórmulas 1 e 8, porque a tabela do servidor sai de código que não dá para ler.
   const topOf = i => divine(i) ? pet(i === DIVINE ? 0 : 7) : MAX_PET, need = (i, L) => L < 2 ? 0 : divine(i) ? int(pet(i === DIVINE ? 1 : 8, L, L, L, L, L)) : 100 * (L + 10) * L ** 3;
-  const fits = (it, c) => { const v = items.base(it), g = tree.grown(c), r = v.req; return fitsClass(def(it.id), c) && total(c) >= r.level && (g.str ?? 0) >= r.str && (g.agi ?? 0) >= r.agi && (g.cmd ?? 0) >= r.cmd; };
+  const fits = (it, c) => { const v = items.base(it), g = tree.grown(c), r = v.req; return fitsClass(def(it.id), c) && total(c) >= r.level && (FREE_STATS || (g.str ?? 0) >= r.str && (g.agi ?? 0) >= r.agi && (g.cmd ?? 0) >= r.cmd); };
   // Dá experiência ao bicho. Se o nível novo pede mais do que a pessoa tem, ele volta: user.cpp:27592.
   function grow(it, exp, c) {
     if (!(it.dur > 0) || exp <= 0 || lvl(it) >= topOf(it.id)) return 0; it.px = Math.max(it.px ?? 0, need(it.id, lvl(it))) + int(exp); const was = lvl(it); while (lvl(it) < topOf(it.id) && it.px >= need(it.id, lvl(it) + 1)) it.pl = lvl(it) + 1; if (lvl(it) === was) return 0;

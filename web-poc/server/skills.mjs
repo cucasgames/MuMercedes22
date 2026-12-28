@@ -95,7 +95,7 @@ export function loadSkills(dataDir, items) {
   // Aprender: CGUseItemRecv e gObjMagicAdd. Cavaleiro tem 10 de energia de desconto; elfa e Dark Lord, 5.
   function learn(c, it) {
     const n = BOOK.get(it.id) + (it.id === id(12, 11) ? Math.min(6, it.lv) : 0) || undefined, d = defs.get(n), book = items.defs.get(it.id); if (n === undefined) return null; if (!d) return 'Esta magia ainda não existe na versão web.';
-    if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
+    if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c, true), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
   const scroll = i => BOOK.has(i); items.teaches = scroll;

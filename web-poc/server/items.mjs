@@ -90,7 +90,7 @@ export function loadItems(dataDir, clientData) {
       const to = (p < 2 && d.part >= 0 && d.part < 2) || (p === 11 && d.part === 10) ? p : d.part; // o arquivo troca luvas e botas do Crusader de coluna: vale o lugar do item
       if (to >= 0 && !char.items[to]) char.items[to] = it;
     }
-    if (plain) return; const usable = it => fitsClass(defs.get(it.id), char) && !Object.keys(lacks(view(it), char)).length;
+    if (plain) return; const usable = it => fitsClass(defs.get(it.id), char) && !Object.keys(lacks(view(it), char, true)).length; // o personagem novo nasce com o que o original dá
     const bare = arms.map(i => ({ ...i, opt: 0 })); // sem a opção, que pede 5 de força por ponto
     for (const it of [bare.find(i => i.id >> 9 < 6 && usable(i)), bare.find(i => i.id >> 9 === 6 && usable(i)), ...potions.filter((i, k) => potions.findIndex(o => o.id === i.id) === k)]) if (it) put(char, it);
   }

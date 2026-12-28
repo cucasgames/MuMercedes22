@@ -25,9 +25,12 @@ export const typeOf = c => c.cls | evoOf(c) - 1 << 4;
 // Nível que vale para requisitos: o comum mais o mestre (NotAddMasterLevelToLevel=0).
 export const total = c => c.level + (c.ml ?? 0);
 export const fitsClass = (it, who) => { const c = it.classes[who.cls]; return c === 1 || c > 5 || c > 1 && evoOf(who) >= c; };
+// NOSSO, escolhido pelo dono em 28/12/2026: equipamento vale sem os atributos pedidos (força, agilidade, vitalidade, energia e comando). Nível e classe continuam valendo. false volta à regra original.
+export const FREE_STATS = true;
+// all: cobra tudo, como nos pergaminhos de magia.
 // Atributo que falta para vestir: { str: 10 } quer dizer que faltam 10 de força. Vazio se nada falta.
-export function lacks(it, who) {
-  const o = {}; for (const k of ['str', 'agi', 'vit', 'ene', 'cmd', 'level']) { const has = k === 'level' ? total(who) : who[k]; if ((it.req[k] ?? 0) > has) o[k] = it.req[k] - has; }
+export function lacks(it, who, all = !FREE_STATS) {
+  const o = {}; for (const k of all ? ['str', 'agi', 'vit', 'ene', 'cmd', 'level'] : ['level']) { const has = k === 'level' ? total(who) : who[k]; if ((it.req[k] ?? 0) > has) o[k] = it.req[k] - has; }
   const either = (it.ka === 14 && it.kb === 1) || ((it.ka === 18 || it.ka === 47) && it.kb === 15); // força OU energia
   if (either && (!o.str || !o.ene)) { delete o.str; delete o.ene; } return o;
 }

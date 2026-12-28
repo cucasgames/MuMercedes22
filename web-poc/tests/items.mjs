@@ -23,13 +23,13 @@ const code = await withChrome(async open => {
     await wait(3000); await a.shot('itens-equipado.png');
     // A tecla I abre e fecha; o clique na janela não faz andar.
     await key(a, 'i', 73); await wait(2500); assert.equal(await a.ev('H.bag.open'), true); await move([5, 5]); await wait(300); await a.shot('itens-inventario.png'); const steps = await a.ev('cli.m._poc_stat(12)');
-    await move(await at(0)); await wait(600); await a.shot('itens-dica.png'); const tip = await said(); for (const x of ['Lighting Sword +9', '86 ~ 94', '(faltam 190)']) assert.ok(tip.includes(x), 'falta na dica: ' + x);
+    await move(await at(0)); await wait(600); await a.shot('itens-dica.png'); const tip = await said(); for (const x of ['Lighting Sword +9', '86 ~ 94']) assert.ok(tip.includes(x), 'falta na dica: ' + x); assert.ok(!tip.includes('(faltam'));
     // Pegar, levar, ver as casas pintadas e soltar. O outro jogador vê a armadura sair e voltar.
     const armor = mine[3]; assert.match(await kind(b), new RegExp(',' + armor.id + ',')); await click(3); assert.ok(await a.ev('!!H.bag.held')); await move(await at(13)); await wait(300); await a.shot('itens-nao-cabe.png'); await move(await at(53)); await wait(300); await a.shot('itens-levando.png');
     await click(53); assert.equal(await a.ev('H.bag.held'), null); const spot = Object.keys(mine).find(k => mine[k] === armor); assert.ok(+spot >= 12); await wait(600); assert.doesNotMatch(await kind(b), new RegExp(',' + armor.id + ',')); await wait(600); await a.shot('itens-sem-armadura.png');
     await click(+spot, 2); await wait(500); assert.equal(mine[3], armor); assert.match(await kind(b), new RegExp(',' + armor.id + ',')); // botão direito veste
-    // Espada que pede força demais: sai do corpo, mas não volta.
-    await click(0, 2); const sword = Object.keys(mine).find(k => mine[k].id === 14); assert.ok(+sword >= 12); await click(+sword, 2); await wait(300); assert.equal(mine[0], undefined); assert.ok((await said()).includes('não atende aos requisitos'));
+    // Espada que pede mais força do que a pessoa tem: sai do corpo e volta (FREE_STATS).
+    await click(0, 2); const sword = Object.keys(mine).find(k => mine[k].id === 14); assert.ok(+sword >= 12); await click(+sword, 2); await wait(300); assert.equal(mine[0]?.id, 14); await click(0, 2); await wait(300);
     await click(12, 2); assert.equal(mine[0]?.id, 1); assert.ok(await has(0)); // a espada curta da loja serve
     // Arrastar sem soltar o botão, largar fora da janela e fechar com Esc.
     const small = +Object.keys(mine).find(k => mine[k].id === 14 * 512); await fire(['pointermove', 'pointerdown'], await at(small)); await move(await at(75)); await fire(['pointerup'], await at(75)); await wait(400); assert.equal(mine[75]?.id, 14 * 512);
