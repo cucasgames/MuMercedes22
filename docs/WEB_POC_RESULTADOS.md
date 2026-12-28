@@ -1759,3 +1759,14 @@ Exemplos: Fire Ball 10 mil, Lightning 30 mil, Poison 150 mil, Flame 400 mil, Tel
 | 100 / 75 | 23.100 | 2.099 |
 
 `tests/tormented.test.mjs` falha se rodar entre 22:25 e 22:30 ou entre 6:09 e 6:14, porque o evento está mesmo aberto nesses minutos.
+
+## 72. Publicação na VPS
+
+Feita em 28/12/2026, com autorização do dono, em um endereço grátis do sslip.io. A VPS é dividida com outro site, que não foi alterado: só ganhou um bloco a mais no Caddy, com cópia da configuração anterior.
+
+- **Pacote:** 48.218 arquivos, 3,9 GB, contados dos dois lados. A trava achou senha em `CustomRank.xml` e `ItemBank.xml`; `tools/pacote.mjs` agora envia o campo em branco.
+- **Serviço:** `mu-web`, com usuário próprio, Node 26.15 próprio, até 2,2 GB de memória e início automático. Em repouso usa cerca de 380 MB.
+- **Contas:** foram levadas as do dono e as duas de personagens de magia. A conta de teste vazia ficou de fora. O cadastro começa fechado.
+- **Conferido pela internet:** certificado, página em Chrome sem erros, cadastro recusado, arquivos do servidor fora de alcance, portas 8090 e 8091 fechadas, entrada falsa no mundo recusada, os outros endereços da VPS iguais antes e depois.
+- **Conferido em uma cópia temporária na VPS, já apagada:** criar conta e personagem, entrar, conversar, andar, abrir a mochila.
+- **Não conferido:** entrar com uma conta no endereço publicado, comprar e lutar na VPS, e muitas pessoas ao mesmo tempo.

@@ -1,6 +1,6 @@
 # Publicar a versão web
 
-**Ainda não foi feito em nenhum servidor.** O pacote foi testado neste computador (Windows). O Caddy, o serviço do Linux e a VPS precisam ser conferidos no dia da publicação.
+**Publicado em 28/12/2026** em uma VPS Ubuntu 22.04 (2 núcleos, 4 GB) que já tinha outro site, com o Caddy na frente dos dois.
 
 ## O que é preciso
 
@@ -11,9 +11,9 @@
 ## Passos
 
 1. Neste computador, monte o pacote em uma pasta nova: `node tools/pacote.mjs C:\pacote-mu --com-cliente` (uns 4 GB). Ele leva só o que o jogo lê, sem senhas do servidor original.
-2. Envie a pasta para `/opt/mu` na VPS e, em `/opt/mu/web-poc`, rode `npm ci --omit=dev`.
+2. Envie a pasta para `/opt/mu` na VPS (`tar -cf - . | gzip -1 | ssh servidor 'tar -xzf - --no-same-owner -C /opt/mu'` levou 3 minutos) e, em `/opt/mu/web-poc`, rode `npm ci --omit=dev`. O Node fica em `/opt/mu-node`, só para o jogo: outros sites continuam com o deles.
 3. Crie a pessoa de serviço e a pasta dos dados: `useradd --system mu` e `install -d -o mu -m 700 /var/lib/mu`.
-4. Troque `jogo.exemplo.com` pelo seu endereço em `Caddyfile` e em `mu-web.service`. Copie o primeiro para `/etc/caddy/Caddyfile` e o segundo para `/etc/systemd/system/`.
+4. Troque `jogo.exemplo.com` pelo seu endereço em `Caddyfile` e em `mu-web.service`. Copie o primeiro para `/etc/caddy/Caddyfile` (se já houver outros sites, **acrescente o bloco ao fim**, guarde uma cópia antes e rode `caddy validate`) e o segundo para `/etc/systemd/system/`.
 5. Ligue: `systemctl enable --now mu-web` e `systemctl reload caddy`.
 
 ## Administração

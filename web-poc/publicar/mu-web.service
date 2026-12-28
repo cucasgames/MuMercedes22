@@ -1,6 +1,7 @@
 [Unit]
-Description=Jogo web
+Description=Mu Mercedes, jogo web
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 User=mu
@@ -10,13 +11,18 @@ Environment=TZ=America/Sao_Paulo
 Environment=MU_SITE=https://jogo.exemplo.com
 Environment=MAX_PLAYERS=300
 Environment=POC_ACCOUNTS=/var/lib/mu/contas.json
-ExecStart=/usr/bin/node server/server.mjs
+ExecStart=/opt/mu-node/bin/node server/server.mjs
 Restart=always
 RestartSec=3
 TimeoutStopSec=15
 LimitNOFILE=8192
+# Em VPS dividida com outros sites, o jogo não passa daqui
+MemoryHigh=1900M
+MemoryMax=2200M
+CPUWeight=80
 NoNewPrivileges=true
 ProtectSystem=strict
+ProtectHome=true
 ReadWritePaths=/var/lib/mu
 PrivateTmp=true
 

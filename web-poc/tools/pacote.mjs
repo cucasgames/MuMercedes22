@@ -15,9 +15,11 @@ if (process.send) {
   const real = got.files.filter(f => fs.existsSync(f) && fs.realpathSync.native(f) !== f).map(f => `${path.relative(REPO, f)} (o nome é ${path.basename(fs.realpathSync.native(f))})`);
   // Do config.ini do DataServer, que tem senhas, vão só as regras que o jogo lê.
   const strip = t => t.split(/\r?\n/).filter(l => /^\s*(\w+CreateMinLevel|CharacterCreateLimitPerDay|CharacterDeleteMaxLevel|GensRankingUpdateTimeHour)\s*=/.test(l)).join('\n') + '\n', hot = [];
+  // CustomRank.xml e ItemBank.xml trazem a senha do arquivo do cliente: o jogo não a usa, e ela vai em branco.
+  const blank = t => t.replace(/\bPassword="[^"]*"/g, 'Password=""');
   for (const f of got.files) {
     const rel = path.relative(REPO, f); if (/^web-poc[\\/]/.test(rel) || !fs.existsSync(f)) continue; if (fs.statSync(f).isDirectory()) { if (!rel.startsWith('MuClient')) for (const n of fs.readdirSync(f)) { const g = path.join(f, n); if (fs.statSync(g).isFile()) put(g, path.join(rel, n)); } continue; }
-    if (/1\. DataServer[\\/]config\.ini$/i.test(rel)) put(f, rel, Buffer.from(strip(fs.readFileSync(f, 'latin1')), 'latin1')); else put(f, rel); if (/\.(ini|xml)$/i.test(rel) && /(password|scriptkey|\bpwd)\s*=\s*"?[^\s"]/i.test(fs.readFileSync(path.join(out, rel), 'latin1'))) hot.push(rel);
+    if (/1\. DataServer[\\/]config\.ini$/i.test(rel)) put(f, rel, Buffer.from(strip(fs.readFileSync(f, 'latin1')), 'latin1')); else if (/Plugins[\\/](CustomRank|ItemBank)\.xml$/i.test(rel)) put(f, rel, Buffer.from(blank(fs.readFileSync(f, 'latin1')), 'latin1')); else put(f, rel); if (/\.(ini|xml)$/i.test(rel) && /(password|scriptkey|\bpwd)\s*=\s*"?[^\s"]/i.test(fs.readFileSync(path.join(out, rel), 'latin1'))) hot.push(rel);
   }
   if (flags.includes('--com-cliente')) { const OK = /\.(ozj|ozt|ozd|ozg|ozp|ozb|bmd|map|att|obj|wav|mp3)$/i, D = path.join(REPO, 'MuClient/Data'); for (const f of fs.readdirSync(D, { recursive: true })) if (OK.test(f)) put(path.join(D, f), path.join('MuClient/Data', f)); }
   if (real.length) console.log(`Pedidos com outra grafia, já acertados no pacote: ${real.length}\n  ${real.slice(0, 5).join('\n  ')}`);
