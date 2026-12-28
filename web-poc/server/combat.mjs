@@ -31,7 +31,8 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const formulas = /<Exp>([\s\S]*?)<\/Exp>/.exec(read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], base = [0, 1, 5].map(n => {
     const f = new RegExp(`ID="${n}" Data="([^"]*)"`).exec(formulas)?.[1]; if (!f || /[^\d+\-*/().%d]/.test(f)) throw new Error('Fórmula de experiência não entendida: ' + n); let i = 0; return new Function('a', `return ${f.replace(/%d/g, () => `a[${i++}]`)};`);
   });
-  const rate = +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
+  const XP = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).xp; if (!(XP >= 1 && XP <= 1000)) throw new Error('precos.json: xp vai de 1 a 1000'); // NOSSO: multiplica o StaticExp do ExpSystem.xml
+  const rate = XP * +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
   const pk = read('PlayerKillSystem.xml').replace(/<!--[\s\S]*?-->/g, ''), zenLoss = (n, k) => +new RegExp(`<PK Level="${n}"[^>]*ZenDeductionRateOn${k}Kill="(\\d+)"`).exec(pk)[1], losses = [3, 4, 5, 6].map(n => ({ zen: [zenLoss(n, 'Monster'), zenLoss(n, 'Player')], ranges: [...new RegExp(`<PK Level="${n}">([\\s\\S]*?)</PK>`).exec(pk)[1].matchAll(/Start="(\d+)" End="(\w+)" DeductionRate="(\d+)"/g)].map(m => [+m[1], m[2] === 'MAX' ? Infinity : +m[2], +m[3]]) }));
 
   // Fórmulas numeradas do FormulaData.xml: bloco, número e valores.

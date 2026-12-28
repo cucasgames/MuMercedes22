@@ -1813,3 +1813,23 @@ Classes que o cliente trata como mulher (`0x008F432F`): 2, 5, 7, 8, 9, 12 e 14. 
 - `tests/events.test.mjs` prova as quatro corrigidas. As outras dez foram vistas contando nos testes de helper, cash, daily, bosses e crywolf, sem conferência própria ali.
 - **Diferença conhecida:** na Fortaleza Imperial, o original credita só uma pessoa por zona (`ImperialGuardian.cpp:607`); aqui contam todas as presentes (NOSSO).
 - `tests/bosses.test.mjs` procurava a caixa do Evolution Monster na mochila; ela vai para a bolsa de eventos. O teste estava velho, e não o jogo.
+
+## 76. Experiência dos monstros 50 vezes maior
+
+**NOSSO, escolhido pelo dono em 28/12/2026.** As fórmulas do original seguem iguais; só a taxa mudou, de 1 para 50. O valor fica em `web-poc/server/precos.json` (`xp`) e multiplica o `StaticExp` do `ExpSystem.xml`, que continua em 1.0 em `MuServer`.
+
+- Vale em todos os níveis, também no mestre, sozinho ou em grupo, e para os monstros dos eventos. Os prêmios fixos de missões e do fim dos eventos não mudaram.
+- VIP, bônus por horário e selos continuam proporcionais à taxa.
+- A montaria e o corvo do Dark Lord crescem com a mesma experiência e também aceleram.
+- Como no original (`gObjLevelUp`), cada morte sobe no máximo um nível, e o que sobra se perde. No começo, então, é um nível por monstro.
+
+ESTIMADO: monstros do nível do personagem até o 150, sozinho, sem bônus.
+
+| Do nível 1 até o | 1 vez | 50 vezes |
+|---|---|---|
+| 20 | 555 | 19 |
+| 50 | 2.838 | 80 |
+| 100 | 10.141 | 253 |
+| 200 | 26.645 | 632 |
+| 300 | 57.719 | 1.301 |
+| 400 | 419.902 | 8.591 |
