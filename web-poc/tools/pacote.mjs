@@ -17,7 +17,9 @@ if (process.send) {
   const strip = t => t.split(/\r?\n/).filter(l => /^\s*(\w+CreateMinLevel|CharacterCreateLimitPerDay|CharacterDeleteMaxLevel|GensRankingUpdateTimeHour)\s*=/.test(l)).join('\n') + '\n', hot = [];
   // CustomRank.xml e ItemBank.xml trazem a senha do arquivo do cliente: o jogo não a usa, e ela vai em branco.
   const blank = t => t.replace(/\bPassword="[^"]*"/g, 'Password=""');
-  for (const f of got.files) {
+  // Há listas que o jogo só lê quando precisa delas (as quedas de cada mapa, na primeira morte): estas pastas vão inteiras, mesmo o que não foi aberto ao ligar.
+  const asked = new Set(got.files.map(f => f.toLowerCase())), more = ['Items', 'Events', 'Monsters', 'Map', 'Skills', 'ItemBags', 'Shops', 'ChaosCards', 'CashShop'].flatMap(d => fs.readdirSync(path.join(REPO, 'MuServer/Data', d), { recursive: true }).map(f => path.join(REPO, 'MuServer/Data', d, f))).filter(f => fs.statSync(f).isFile() && !asked.has(f.toLowerCase()));
+  for (const f of [...got.files, ...more]) {
     const rel = path.relative(REPO, f); if (/^web-poc[\\/]/.test(rel) || !fs.existsSync(f)) continue; if (fs.statSync(f).isDirectory()) { if (!rel.startsWith('MuClient')) for (const n of fs.readdirSync(f)) { const g = path.join(f, n); if (fs.statSync(g).isFile()) put(g, path.join(rel, n)); } continue; }
     if (/1\. DataServer[\\/]config\.ini$/i.test(rel)) put(f, rel, Buffer.from(strip(fs.readFileSync(f, 'latin1')), 'latin1')); else if (/Plugins[\\/](CustomRank|ItemBank)\.xml$/i.test(rel)) put(f, rel, Buffer.from(blank(fs.readFileSync(f, 'latin1')), 'latin1')); else put(f, rel); if (/\.(ini|xml)$/i.test(rel) && /(password|scriptkey|\bpwd)\s*=\s*"?[^\s"]/i.test(fs.readFileSync(path.join(out, rel), 'latin1'))) hot.push(rel);
   }

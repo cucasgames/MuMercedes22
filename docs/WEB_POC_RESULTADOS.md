@@ -1770,3 +1770,11 @@ Feita em 28/12/2026, com autorização do dono, em um endereço grátis do sslip
 - **Conferido pela internet:** certificado, página em Chrome sem erros, cadastro recusado, arquivos do servidor fora de alcance, portas 8090 e 8091 fechadas, entrada falsa no mundo recusada, os outros endereços da VPS iguais antes e depois.
 - **Conferido em uma cópia temporária na VPS, já apagada:** criar conta e personagem, entrar, conversar, andar, abrir a mochila.
 - **Não conferido:** entrar com uma conta no endereço publicado, comprar e lutar na VPS, e muitas pessoas ao mesmo tempo.
+
+### Queda do servidor no primeiro dia (28/12/2026, 02:32)
+
+O servidor publicado caiu quando o dono matou o primeiro monstro e voltou sozinho em 3 segundos. **Causa:** `tools/pacote.mjs` só levava os arquivos abertos ao ligar, e as listas de queda de cada mapa (`EachMonsterMapDrop`) são lidas na primeira morte. O teste de publicação não tinha matado monstros.
+
+- As pastas de regras de `MuServer/Data` agora vão inteiras. A VPS foi comparada com o pacote corrigido: 842 arquivos iguais (SHA-256).
+- Testes de regras rodados na própria VPS, em pasta temporária: 48 de 50 passam. `admin` espera arquivos do cliente que não são publicados de propósito; `bosses` falha igual fora da VPS.
+- O cadastro foi aberto a pedido do dono.

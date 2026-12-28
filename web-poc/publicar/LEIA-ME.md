@@ -32,6 +32,10 @@ Tudo que é das pessoas fica em `/var/lib/mu`: `contas.db`, `guildas.json`, `gen
 
 Para voltar uma cópia: pare o serviço, guarde os arquivos atuais em outra pasta (inclusive `contas.db-wal` e `contas.db-shm`), coloque os da cópia no lugar e ligue de novo.
 
+## Conferir depois de publicar
+
+Entre no jogo, saia da cidade e **mate um monstro**: há listas que só são lidas nessa hora. Veja também `journalctl -u mu-web`.
+
 ## Atualizar
 
 Ligue a manutenção na administração, faça uma cópia, troque as pastas do pacote e rode `systemctl restart mu-web`. Ao desligar, o servidor guarda lugar, vida e itens de quem está dentro.
