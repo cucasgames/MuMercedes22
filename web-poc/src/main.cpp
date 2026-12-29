@@ -31,8 +31,8 @@ constexpr float TILE = 100.0f;       // TERRAIN_SCALE, zSources/ClientDLL/MainGa
 constexpr int MAX_INSTANCES = 1024;
 constexpr float IDLE_KEYS = 7.0f;    // PlaySpeed 0,28 das ações do jogador (0x01641BCA) a 25 quadros por segundo; a base 25 é ESTIMADA
 
-struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; bool cell = false, held = false; }; // mode: 0 opaca, 1 recorte, 2 luz somada; held: presa a um osso (asa, arma, escudo)
-struct Layer { int mesh, wave; float rgb[3]; GLuint tex = 0; float alpha = -1, lo = 1, hi = 1, speed = 0; int frames = 0; bool lum = false; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
+struct GpuMesh { std::string texture; GLuint vao = 0, vbo = 0, tex = 0; int kind = 0, count = 0, mode = 0, tint = 0; bool cell = false, held = false; float slide[2] = {}; }; // mode: 0 opaca, 1 recorte, 2 luz somada; held: presa a um osso (asa, arma, escudo)
+struct Layer { int mesh, wave; float rgb[3]; GLuint tex = 0; float alpha = -1, lo = 1, hi = 1, speed = 0; int frames = 0; bool lum = false; float slide[2] = {}; }; std::vector<Layer> layers; GLuint waveTex[9] = {}; // brilho por nível: 1 CHROME, 2 METAL, 3 CHROME2, 4 CHROME4; 5 CHROME3 dos itens de conjunto; 6 a própria textura, dos excelentes; 7 e 8 as peças do +15
 struct Skeleton { Model model; };
 // Um tipo de personagem: um esqueleto, as ações de parado e andar e as peças que usam os ossos dele.
 // Arma ou asa: modelo próprio preso a um osso; os ossos dela vêm depois dos do corpo.
@@ -236,6 +236,8 @@ void Sparks(uint32_t id, const Actor& a) {
 // Fio da arma na mão direita, de 20 a 120 do punho; o comprimento é ESTIMADO.
 void Edges(uint32_t id) { const auto& m = scratch[33]; float p[2][3]; for (int k = 0; k < 2; k++) for (int i = 0; i < 3; i++) p[k][i] = m[i][3] - m[i][1] * (k ? 120 : 20); magic::Blade(id, p[0], p[1]); }
 void Shape(const GpuMesh& g, int count) { glBindVertexArray(g.vao); glDrawArraysInstanced(GL_TRIANGLES, 0, g.count, count); statDraws++; statTris += g.count / 3 * count; }
+// Imagem que desliza sobre a malha, em voltas por segundo.
+bool Slide(const float* s) { if (!s[0] && !s[1]) return false; glUniform2f(uCell, (float)std::fmod(clock_ * s[0], 1.), (float)std::fmod(clock_ * s[1], 1.)); return true; }
 // Desenha as malhas: primeiro o que é sólido, depois as que são luz e por último o brilho dos itens. range(tipo) diz a linha de ossos e quantos são.
 template <class R> void DrawParts(R range, bool icon = false) {
     glUniform1i(uWave, 0); glUniform1f(uTime, (float)std::fmod(clock_, 6283.185307)); glDepthFunc(GL_LEQUAL);
@@ -245,7 +247,7 @@ template <class R> void DrawParts(R range, bool icon = false) {
         for (auto& g : gpu) {
             if (!g.tex || g.mode == 3 || (g.mode == 2) != (pass == 1)) continue; // malhas "hide" ficam sem textura
             auto [base, count] = range(g.kind); if (!count) continue;
-            glUniform1i(uBase, base); glUniform1i(uHeld, g.held); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); if (g.cell) glUniform2fv(uCell, 1, cellAt); glBindTexture(GL_TEXTURE_2D, g.cell && cellTex ? cellTex : g.tex); Shape(g, count); if (g.cell) glUniform2f(uCell, 0, 0);
+            glUniform1i(uBase, base); glUniform1i(uHeld, g.held); Tint(g.tint); glUniform1f(uCut, g.mode == 1 ? .25f : 0.f); const bool moves = Slide(g.slide); if (g.cell) glUniform2fv(uCell, 1, cellAt); glBindTexture(GL_TEXTURE_2D, g.cell && cellTex ? cellTex : g.tex); Shape(g, count); if (g.cell || moves) glUniform2f(uCell, 0, 0);
         }
     }
     glUniform1f(uCut, 0); glUniform1i(uLit, 0);
@@ -254,7 +256,7 @@ template <class R> void DrawParts(R range, bool icon = false) {
         // Malhas dos MUUNs (0x01605D30): alpha de 0 a 1 mistura com o fundo; frames, folha de 4 x 4 com 20 ms por quadro.
         if (l.alpha >= 0) { if (icon) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE); else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glUniform1f(uCut, .01f); glDepthMask(l.alpha >= .99f); }
         if (l.frames) { const int f = (int)(clock_ * 50) % l.frames; glUniform2f(uCell, f % 4 * .25f, f / 4 * .25f); }
-        Shape(g, count); if (l.frames) glUniform2f(uCell, 0, 0); if (l.alpha >= 0) { add(); glUniform1f(uCut, 0); } }
+        const bool moves = Slide(l.slide); Shape(g, count); if (l.frames || moves) glUniform2f(uCell, 0, 0); if (l.alpha >= 0) { add(); glUniform1f(uCut, 0); } }
     glUniform1i(uMine, 0); glUniform1f(uMist, -1);
     glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDepthFunc(GL_LESS);
 }
@@ -578,6 +580,8 @@ API void poc_mesh_coat(int mesh, int wave, float r, float g, float b, int textur
 // Malha de MUUN (muunmeshinfo.bmd). v: cor, alpha (-1 soma), brilho mínimo e máximo, ritmo, quadros e se a luz do lugar entra na cor.
 API void poc_mesh_glow(int mesh, int wave, int texture, const float* v) { Layer l{mesh, wave, {v[0], v[1], v[2]}, texture < 0 ? 0 : textures[texture]}; l.alpha = v[3]; l.lo = v[4]; l.hi = v[5]; l.speed = v[6]; l.frames = (int)v[7]; l.lum = v[8] > 0; layers.push_back(l); }
 API void poc_mesh_mode(int mesh, int mode) { gpu[mesh].mode = mode; }
+API void poc_mesh_slide(int mesh, float u, float v) { gpu[mesh].slide[0] = u; gpu[mesh].slide[1] = v; }
+API void poc_layer_slide(float u, float v) { layers.back().slide[0] = u; layers.back().slide[1] = v; } // a última camada posta
 API void poc_waves(int chrome, int metal, int chrome2, int mix) { waveTex[1] = textures[chrome]; waveTex[2] = textures[metal]; waveTex[3] = waveTex[4] = waveTex[5] = textures[chrome2]; waveTex[8] = textures[mix]; }
 API void poc_mesh_cell(int mesh) { gpu[mesh].cell = true; }
 API void poc_cell(float u, float v, int texture) { cellAt[0] = u; cellAt[1] = v; cellTex = texture < 0 ? 0 : textures[texture]; }

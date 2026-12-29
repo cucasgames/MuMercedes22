@@ -1,6 +1,8 @@
 // Labirinto das Dimensões no servidor, sem navegador. Uso: node tests/labyrinth.test.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
 import { start } from '../server/server.mjs';
+// A liga fecha em alguns dias do mês: o relógio do teste vai para o dia 10, sempre aberto.
+{ const real = Date.now, d = new Date(), shift = new Date(d.getFullYear(), d.getMonth(), 10, 12) - d; Date.now = () => real() + shift; }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-lab-')), s = await start({ port: 0, accountsFile: path.join(tmp, 'contas.json') }), PASS = 'senha-do-teste', wait = ms => new Promise(r => setTimeout(r, ms)), id = (g, i) => g * 512 + i;
 const until = async (f, what, ms = 8000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('tempo esgotado: ' + what); await wait(15); } };
 async function hero(name, cls, level) {

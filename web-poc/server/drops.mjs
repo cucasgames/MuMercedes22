@@ -6,7 +6,7 @@ const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= 
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
 
-const ZEN = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).zen; if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
+const { zen: ZEN, joias: GEMS } = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')), GEM = new Set([id(14, 13), id(14, 14), id(12, 15)]); if (!(GEMS >= 1 && GEMS <= 1000)) throw new Error('precos.json: joias vai de 1 a 1000'); if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
 export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n), season = () => false) { // season: chave do festival no painel
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; if (/^\d+;\d+$/.test(a.SocketCount)) { const [lo, hi] = a.SocketCount.split(';'); a.SocketCount = +lo > 0 ? +hi : 0; } return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
@@ -32,6 +32,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     const d = items.defs.get(id(e.Cat, e.Index)), best = e.Exc === -10 ? masterly(d) : null; if (best) { const it = { id: d.id, lv: grade(e), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0, ...best }; it.dur = e.Durability || items.durability(d, it.lv, it); return it; } const lot = /^-3;(\d+)/.exec(e.Exc), marks = e.Exc === -2 || e.Exc === -10 || lot ? gear.excellent(d, roll, lot ? +lot[1] : undefined) : {}, exc = marks.exc || marks.ext, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
     const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option === -2 && (exc || d.ka === 2 || d.ka === 4) ? official() : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); gear.mark?.(it, d, lot ? +lot[1] : e.Exc === -2 || e.Exc === -10 ? undefined : 0); it.dur = e.Durability || items.durability(d, it.lv, it); return it;
   }
+  // NOSSO: Bless, Soul e Chaos caem GEMS vezes mais. O que falta para isso é sorteado à parte, joia por joia, com a chance que cada lista já dá: os outros itens não perdem o lugar.
+  function gems(list, share, out) { let left = 1e6; for (const e of list) { const n = Math.min(e.Rate, left); left -= n; if (n > 0 && GEM.has(id(e.Cat, e.Index)) && roll(1e9) < n / 1e6 * share * (GEMS - 1) * 1e9) out.push({ it: forge(e) }); if (left <= 0) break; } }
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   // plus: % a mais de itens de quem mais bateu (selos e amuletos): GetItemDropBonusRate. As faixas do zen e do resto andam junto.
   // again: % do VIP. Cada 100 é mais um sorteio de item, sem zen. NOSSO: na conta do servidor o total do sorteio cresce junto com o bônus, e +200% só levaria os itens de 7,5% para 8%.
@@ -46,6 +48,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     else if (r < b + 213 && exp > 1) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
     if (e) out.push({ it: forge(e) });
     for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each(at, m, p) : [], o = pick(l); if (o) out.push({ it: forge(o) }); }
+    if (GEMS > 1) { const R = Math.max(2396, b + 213), v = again / 100 / 2396; gems(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)), a / R + 180 * v, out); gems(each(at, m, p), (b - a) / R + 2000 * v, out); }
     return out;
   }
 

@@ -1920,3 +1920,50 @@ Tela de quem joga (`node tests/many.mjs <quantos>`), com robôs de todas as clas
 Na casa, a cúpula com o telescópio gira: é a animação do próprio modelo.
 
 Conferido em `node tests/relatos.mjs` (duas páginas, só teclas e cliques de verdade) e por fotos da casa, da besta e da Chaos Machine. As cachoeiras foram conferidas pelo valor de deslize que chega ao desenho nos mapas 37, 51 e 91, não por foto. Não comparado com o cliente original rodando. Fotos: `comando-pessoa.png`, `comando-pedido.png`, `comando-troca.png`, `comando-longe.png`, `unicornio-parado.png`, `casa-telescopio.png`, `besta-elfa.png` e `maquina-chaos.png`.
+
+## 84. Desenho próprio de monstros e NPCs
+
+Relato: a espada da NPC Cent (764, Lorencia 131,147) aparecia com fundo preto. No original essa parte é somada como luz.
+
+**Causa.** O cliente tem uma rotina de desenho própria para 216 modelos de monstro e NPC (tabela `0x020CD768`). A página desenhava todas as malhas do mesmo jeito.
+
+**Correção.** `tools/corpos.mjs` executa `RenderObject` (`0x015FB0AA`) do `unpacked_main.exe` com cada modelo, em 16 instantes, e grava em `web/corpos.json` o que ele manda desenhar: malha, camada, cor, imagem trocada, pulso, deslize e opacidade. A página segue essa lista. São 343 números com desenho diferente do comum.
+
+**Fora da lista, desenhados como antes (22).** 49 e 716 usam imagem cujo número não foi achado. 132, 133, 134, 205 a 209, 275, 278, 283, 285, 507, 533, 821, 822, 890, 919, 962 e 982 não desenham nada no estado executado.
+
+**Limites.**
+- CHROME6, CHROME7 e as marcas 0x4 e 0x1000 sem soma não são reproduzidas: falta uma camada em 367, 368, 412, 450, 455, 456, 511, 542, 562, 563, 748, 863, 983, 984, 986 e 987.
+- A onda (0x400) é desenhada sem o movimento.
+- Só o estado parado foi lido. Algumas rotinas mudam o desenho na morte (exemplo: 991, ação 6).
+- Cor e luz que variam entram pela média dos 16 instantes; só o pulso de `0x0166DD9E` é animado.
+- Em 942 a 947, 991 e 994 a rotina do original não manda desenhar algumas malhas do corpo. A página faz igual.
+
+**Conferência.** Cent fotografada no lugar do relato. Folhas de antes e depois dos 343 números, olhadas a olho. Não comparado com o cliente original rodando.
+
+## 85. Bless, Soul e Chaos 50 vezes
+
+Pedido do dono em 29/12/2026. NOSSO: a chave `joias` de `server/precos.json` diz quantas vezes a chance original de Bless, Soul e Chaos caírem dos monstros. Os arquivos do servidor original não mudaram.
+
+O que falta para as 50 vezes é sorteado à parte, com a chance que o `AllMonsterBag.xml` e as listas de cada mapa já dão. Assim os outros itens não perdem lugar. Onde a joia não cai no original (Bless e Soul nos monstros de nível baixo, Chaos nos de nível alto), continua sem cair. Life, Creation, bolsas e caixas não mudaram.
+
+Medido em 300 mil abates por linha, com uma pessoa de nível 100, sem VIP nem selo:
+
+| Nível do monstro | Mapa | Bless | Soul | Chaos |
+|---|---|---|---|---|
+| 14 | Lorencia | não cai | não cai | 1 em 35 |
+| 36 | Devias | 1 em 252 | 1 em 248 | 1 em 44 |
+| 43 | Elbeland | 1 em 121 | 1 em 122 | 1 em 25 |
+| 48 | Elbeland | 1 em 158 | 1 em 152 | 1 em 29 |
+| 90 | Lorencia | 1 em 84 | 1 em 84 | não cai |
+
+## 86. MU Helper: atacar com as magias escolhidas
+
+Relato: um mago escolheu as magias e o Helper só batia com o cajado. Três causas, todas corrigidas com regra NOSSA:
+
+- **Casas de ativação.** No original, a segunda e a terceira casas só lançam com tempo ou condição marcados. Sem nada marcado, agora elas revezam com a básica. Com tempo ou condição, continuam como antes.
+- **Escolha perdida.** A magia escolhida só era guardada no botão Salvar. Agora vale na hora.
+- **Golpe comum.** Ele vem marcado e entrava sempre que a magia não podia sair, inclusive no tempo de espera, e impedia de beber a poção de mana. Agora o Helper espera a magia e bebe a poção. O golpe comum só entra quando não há como lançar, por exemplo sem mana e sem poção. Desmarcado, não entra nunca.
+
+Conferido em `tests/helper.test.mjs` (nenhum golpe de cajado com as magias nas casas 2 e 3) e `tests/helper.mjs` (página).
+
+O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante). O relógio dele agora fica no dia 10; o jogo não mudou.

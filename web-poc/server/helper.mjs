@@ -24,7 +24,7 @@ export function loadHelper(dataDir, h) {
   // anywhere: o Helper Plus também começa na cidade.
   function refuse(p, anywhere) {
     const c = p.char, s = set(c); if (!rules.on) return 'O MU Helper está desligado.'; if (total(c) < rules.min) return `O MU Helper funciona a partir do nível ${rules.min}.`; if (p.dead) return 'Você está fora de combate.'; if (p.duel || !maps.get(p.zone.n)) return 'O MU Helper não funciona aqui.';
-    if (!anywhere && p.zone.world.attr(p.x, p.y) & 1) return 'O MU Helper só funciona fora da área segura.'; if (p.trade || p.vault || p.stall || p.shop) return 'Feche a troca, o baú ou a loja primeiro.'; if (!known(p, s.skills[0]) && !s.main[M.punch] && c.cls !== 2) return 'Escolha uma magia ou marque o golpe comum.'; return '';
+    if (!anywhere && p.zone.world.attr(p.x, p.y) & 1) return 'O MU Helper só funciona fora da área segura.'; if (p.trade || p.vault || p.stall || p.shop) return 'Feche a troca, o baú ou a loja primeiro.'; if (!s.skills.some(n => known(p, n)) && !s.main[M.punch] && c.cls !== 2) return 'Escolha uma magia ou marque o golpe comum.'; return '';
   }
   function start(p) { if (p.bot) return; const why = refuse(p); if (why) { h.tell(p, why); return state(p); } const now = Date.now(); p.bot = { x: p.x, y: p.y, min: 0, paid: now, next: 0, acted: now, turn: 0, cast: [now, now, now], buffed: 0, healed: 0, second: 0, skip: new Map(), rolls: new Map(), aim: null }; h.began?.(p); h.tell(p, 'MU Helper ligado. Um pouco de zen é gasto a cada 5 minutos.'); state(p); }
   function stop(p, why = 'MU Helper desligado.') { if (!p.bot) return; h.ended?.(p); p.bot = null; p.prey = p.spell = null; if (p.goal?.loot) p.goal = null; h.tell(p, why); state(p); }
@@ -80,20 +80,23 @@ export function loadHelper(dataDir, h) {
   }
   const near = p => (a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y);
   function choose(p, s, b, now, list) {
-    const ds = s.skills.map(n => known(p, n)), hit = (d, m) => !h.check(p, d, m); // a magia da vez e o alvo dela
+    // NOSSO: a 2ª e a 3ª casas sem tempo nem condição marcados revezam com a básica. No original elas nunca saem.
+    const loose = i => !s.sub[SUB[i - 1].late] && !s.sub[SUB[i - 1].cond], ds = s.skills.map(n => known(p, n)), hit = (d, m) => !h.check(p, d, m); // a magia da vez e o alvo dela
     if (s.main[M.combo] && p.char.cls === 1 && ds.every(Boolean)) { const d = ds[b.turn % 3]; return canCast(p, d, now) && hit(d, list[0]) ? { d, i: b.turn++ % 3, m: list[0] } : null; }
     for (const i of [1, 2]) {
       const d = ds[i], q = SUB[i - 1]; if (!canCast(p, d, now)) continue; const bomb = BOMBS.includes(d.id);
-      if (bomb) { if (!s.sub[q.now] && now - b.cast[i] < Math.max(1, s.sub[q.fuse]) * 1000) continue; const m = list.find(m => hit(d, m)); if (m) return { d, i, m }; continue; }
+      if (bomb) { if (!s.sub[q.now] && now - b.cast[i] < Math.max(1, s.sub[q.fuse]) * 1000) continue; const m = list.find(m => hit(d, m)); if (m) return { d, i, m }; continue; } if (loose(i)) continue;
       const many = s.sub[q.cond] ? list.filter(m => s.sub[q.who] ? m.prey === p : true).length >= s.sub[q.many] + 2 : false, due = s.sub[q.late] ? now - b.cast[i] >= Math.max(1, s.sub[q.delay]) * 1000 : false; if ((many || due) && hit(d, list[0])) return { d, i, m: list[0] };
     }
-    if (ds[0]) { if (p.char.cls === 9 && s.main[M.bats] && s.sub && known(p, 293) && !list[0].buffs?.[315] && canCast(p, known(p, 293), now)) return { d: known(p, 293), i: 0, m: list[0] }; if (canCast(p, ds[0], now) && hit(ds[0], list[0])) return { d: ds[0], i: 0, m: list[0] }; } return s.main[M.punch] ? { d: null, i: 0, m: list[0] } : null;
+    if (ds[0]) { if (p.char.cls === 9 && s.main[M.bats] && s.sub && known(p, 293) && !list[0].buffs?.[315] && canCast(p, known(p, 293), now)) return { d: known(p, 293), i: 0, m: list[0] }; } const base = [0, 1, 2].filter(i => ds[i] && (!i || loose(i) && !BOMBS.includes(ds[i].id))); for (let k = 0; k < base.length; k++) { const i = base[(b.turn + k) % base.length]; if (canCast(p, ds[i], now) && hit(ds[i], list[0])) { b.turn = (b.turn + k + 1) % base.length; return { d: ds[i], i, m: list[0] }; } }
+    // NOSSO: havendo magia que só espera o próprio tempo, espera também, em vez de bater com a arma. Sem mana, bebe; o golpe comum fica para quando não há como lançar.
+    if (base.some(i => !h.affords(p, ds[i]))) drinkMana(p, s); if (base.some(i => now < (p.wait[ds[i].id] ?? 0) && !h.skills.short(ds[i], p.char) && h.affords(p, ds[i]) && hit(ds[i], list[0]))) return null; return s.main[M.punch] ? { d: null, i: 0, m: list[0] } : null;
   }
   function fight(p, s, b, now) {
     if (p.prey) { if (p.prey.ws || within(b, p.prey, (s.main[M.hunt] || 1) + 1) || p.prey.prey === p) return true; p.prey = p.spell = null; p.path = []; } if (now < p.ready) return true; const list = foes(p, s, b).sort(near(p)); if (!list.length) return false;
     if (b.aim && b.aim.m && !b.aim.m.dead && p.fought < b.aim.at) { b.skip.set(b.aim.m.id, now + FRUSTRATED); b.aim = null; return true; } // não houve golpe: sem caminho até ele
     if (s.main[M.dense]) { const crowd = m => list.filter(o => within(o, m, 2)).length; list.sort((x, y) => crowd(y) - crowd(x) || near(p)(x, y)); }
-    const g = choose(p, s, b, now, list); if (!g) { const d = known(p, s.skills[0]); if (d && !h.affords(p, d)) drinkMana(p, s); return false; } b.acted = now; b.close = !!s.main[M.approach]; /* chega a uma casa antes de lançar */ b.aim = { m: g.m, at: now }; if (g.d) { b.cast[g.i] = now; h.want(p, known(p, s.skills[g.i])?.id === g.d.id ? s.skills[g.i] : g.d.id, g.m.id, g.m.x, g.m.y); if (['self', 'spot'].includes(g.d.shape.kind)) b.aim = null; } else h.hit(p, g.m); return true;
+    const g = choose(p, s, b, now, list); if (!g) return false; b.acted = now; b.close = !!s.main[M.approach]; /* chega a uma casa antes de lançar */ b.aim = { m: g.m, at: now }; if (g.d) { b.cast[g.i] = now; h.want(p, known(p, s.skills[g.i])?.id === g.d.id ? s.skills[g.i] : g.d.id, g.m.id, g.m.x, g.m.y); if (['self', 'spot'].includes(g.d.shape.kind)) b.aim = null; } else h.hit(p, g.m); return true;
   }
   function tick(p, now) {
     const b = p.bot; if (!b || now < b.next) return; b.next = now + (p.offline?.hit ?? BEAT); const s = set(p.char); if (p.dead || p.travel || p.duel || p.zone.world.attr(p.x, p.y) & 1 && !b.walk) return stop(p); pay(p, now); if (!p.bot) return; if (p.trade || p.vault || p.stall || p.shop || h.held(p)) return;

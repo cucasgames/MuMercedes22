@@ -462,7 +462,7 @@ Alguns modelos de efeito não passam pelo desenho comum: cada um tem função pr
 | Registro função → tipo de modelo | `0x00754E4A` (chama `0x0075A1D2`) | pares empilhados: tipo e função |
 | Funções próprias de desenho | `0x007534A3`–`0x007B1DA5` | uma por modelo |
 | Consulta à tabela | `0x015FB348` | sem registro, segue para `RenderBody(2)` em `0x015FB3FE` |
-| Tabela (mapa tipo → função) | `0x020CD768` | montada em `0x0075A101`, com 1267 registros |
+| Tabela (mapa tipo → função) | `0x020CD768` | montada em `0x0075A101`, com 1267 registros; 216 modelos de monstro e NPC. Executadas por `web-poc/tools/corpos.mjs` a partir de `RenderObject` (`0x015FB0AA`); exemplo: Cent, tipo 2702, `0x007AD627` |
 | Objetos de mapa na tabela | tipos 3, 4, 19, 23, 28, 29, 32, 39, 61, 62 e 64, entre outros até 499 | cada função confere o mapa atual e devolve 0 quando não é o dela |
 | Chaos Machine (Noria, tipo 39) | `0x00753640` | malhas 0 e 5 comuns; 2 e 1 como luz (BlendMesh próprio); 3 e 4 marcadas em `+0x94`, com U = ∓(tempo mod 500) × 0,002; malha 1 com U e V = (tempo mod 2000) × 0,0005 |
 | Liga/desliga `GL_CULL_FACE` | `0x0165B80C` | malha opaca desenha só a frente |

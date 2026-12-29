@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { loadItems } from '../server/items.mjs';
-import { openLang } from './lang.mjs';
+import { openLang } from './lang.mjs'; import { bitmaps } from './imagens.mjs';
 const { Emu, F, I } = createRequire(import.meta.url)('./x86.cjs'), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), CLIENT = path.resolve(ROOT, '../MuClient');
 const items = loadItems(path.resolve(ROOT, '../MuServer/Data'), path.join(CLIENT, 'Data')), ench = new Map(); // cor de cada item: RenderingData\\EnchantEffect.txt
 for (const l of openLang(CLIENT).read('renderingdata\\enchanteffect.txt').toString('latin1').split(/\r?\n/)) { const v = l.replace(/\/\/.*/, '').trim().split(/\s+/).map(Number); if (v.length < 6 || v.some(isNaN)) continue; const k = v[0] * 512 + v[1]; if (!ench.has(k)) ench.set(k, []); ench.get(k).push([v[5], v[2] / 255, v[3] / 255, v[4] / 255, (v[6] ?? 100) / 100]); }
@@ -27,13 +27,6 @@ function layers(id,lv,meshes,set=0,whole=false,time=0){const e=new Emu(),d=items
   0x6a3b34:pop(8,(E)=>{out.push(['mesh',E.arg(0),(E.arg(1)>>>0).toString(16),fa(2),light(),E.arg(7)]);return 0}),0x6a3ad9:pop(8,E=>{out.push(['body',(E.arg(0)>>>0).toString(16),fa(1),light(),E.arg(7)]);return 0})});
  const a=[OBJ,type,LIGHT,I(1),lv<<3,0,set,0,2,0,0,0,0,0,0,0];if(whole){a[9]=a[10]=-1;e.w32(0x7488a10,I(time));e.hooks[0x166dd9e]='run';let word='';e.hooks[0x6854af]=pop(1,E=>{word='';for(let p=E.arg(0),c;c=E.r8(p);p++)word+=String.fromCharCode(c);return E.r[1]});e.hooks[0x108ccda]=pop(1,()=>{const n=word.toLowerCase().replace(/\.[^.]+$/,'');if(!NAMED.includes(n))NAMED.push(n);return 1000+NAMED.indexOf(n)});e.hooks[0x623430]=()=>0;e.hooks[0x14e2d7c]='run';const own=(E,o,k)=>{out.push([o,E.arg(k)>>>0,fa2(E,k+1),light(),E.arg(k+2),fa2(E,k+3),E.arg(k+6)]);return 0};e.hooks[0x6a3b34]=pop(8,E=>own(E,E.arg(0),1));e.hooks[0x6a3ad9]=pop(8,E=>own(E,-1,0))}if(whole){/* malha de luz (+0x74, -2 = todas), força (+0xA8) e malha escondida (+0x68): ItemObjectAttribute, 0x014DC9CB */const o=0x38000000;e.hooks[0x1bd9cc1]=()=>5;e.w32(o+0x5c,type);e.push(o);e.run(0x14dc9cb);delete e.hooks[0x1bd9cc1];for(const k of [0x74,0xa8,0x68])e.w32(OBJ+k,e.r32(o+k))}for(let i=a.length;i--;)e.push(a[i]);e.run(0x15791e8);
  return out}
-
-// Número da imagem -> arquivo: cada carga no main.exe é push número, push nome.
-function bitmaps() {
-  const b = fs.readFileSync(path.join(CLIENT, 'unpacked_main.exe')), pe = b.readUInt32LE(60), o = pe + 24 + b.readUInt16LE(pe + 20), S = Array.from({ length: b.readUInt16LE(pe + 6) }, (_, i) => [12, 16, 20].map(k => b.readUInt32LE(o + 40 * i + k))), out = new Map(), [, size, raw] = S[0];
-  const name = v => { v -= 0x400000; const s = S.find(([a, z]) => v >= a && v < a + z); if (!s) return null; const k = v - s[0] + s[2]; let e = k; while (b[e] >= 32 && b[e] < 127 && e - k < 120) e++; const t = b.toString('latin1', k, e); return b[e] === 0 && /\.(jpg|tga|bmp)$/i.test(t) ? t.replace(/\\/g, '/') : null; };
-  for (let i = raw; i < raw + size - 30; i++) { if (b[i] !== 0x68) continue; const n = b.readUInt32LE(i + 1); if (n < 32000 || n > 36000) continue; for (let j = i + 5; j < i + 24; j++) { const t = b[j] === 0x68 && name(b.readUInt32LE(j + 1)); if (t) { if (!out.has(n)) out.set(n, t); break; } } } return out;
-}
 
 const WAVE = { 44: 1, 48: 2, 240: 3, 1040: 4 }, TINT = { '1,1,1': 0, '0.6,0.36,0.36': 1, '0.3,0.42,0.6': 2, '0.8,0.8,0.8': 3, '0.9,0.9,0.9': 4 }, MESHES = 5;
 const sets = [], index = new Map(), rows = {}, add = o => { const k = JSON.stringify(o); if (!index.has(k)) { index.set(k, sets.length); sets.push(o); } return index.get(k); };
