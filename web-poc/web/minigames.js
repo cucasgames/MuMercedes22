@@ -102,7 +102,7 @@ export function minigames({ cli, S, system, bag, popup, hud, play }) {
     packet(d) {
       if (d.k !== 'mini') return false; if (d.g === 'banner') signs = d.l;
      
-      else if (d.g === 'pocket') { list = d.l; if (held !== null && !list[held]) drop(); hint(null); paint(); } else { if (d.open) pocketOpen().catch(fail('do inventário de evento')); draw[d.g]?.(d); } return true;
+      else if (d.g === 'pocket') { if (d.open) pocketOpen().catch(fail('do inventário de evento')); list = d.l; if (held !== null && !list[held]) drop(); hint(null); paint(); } else { if (d.open) pocketOpen().catch(fail('do inventário de evento')); draw[d.g]?.(d); } return true;
     },
     external(name, ...a) {
       if (name === 'alarmframe') { const t = Number(get(a[1], 'type')); if (a[0] === 'onClickBanner') { if (NAMES[t]) open(t); } else if (a[0] === 'onBannerTooltip') { if (NAMES[t]) bag.tip(`<FONT color='#ffaa00'>${NAMES[t]}</FONT><BR>Evento em andamento.<BR>Clique para abrir a janela.`, ['x', 'y', 'w', 'h'].map(k => Number(get(a[1], k)) || 0), S.root); } else if (a[0] === 'offBannerTooltip') bag.tip(null); else return false; return true; }

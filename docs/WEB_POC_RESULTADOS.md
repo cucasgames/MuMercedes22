@@ -1950,7 +1950,7 @@ O que falta para as 50 vezes é sorteado à parte, nas mesmas listas: a geral (`
 
 **Fora dos 50.** Maçã de nível baixo, itens de missão, bolsas de chefes e de eventos, caixas e o sorteio dos símbolos elementais.
 
-**Kundun Box.** Abrir dá sempre um item, como no original. Os dourados largam no máximo uma por vez: no original, Golden Dragon (79) e Golden Great Dragon (501) largam cinco.
+**Kundun Box.** Abrir dá sempre um item, como no original. Os dourados largam o mesmo que no original, sem as 50 vezes: uma caixa, ou cinco no Golden Dragon (79) e no Golden Great Dragon (501).
 
 Conferido em `tests/rare.test.mjs`: 50 vezes a lista de Devias, item por item, sem o teto; o teto; o Chaos no nível 48; e as cinco Kundun Box.
 
@@ -1965,3 +1965,11 @@ Relato: um mago escolheu as magias e o Helper só batia com o cajado. Três caus
 Conferido em `tests/helper.test.mjs` (nenhum golpe de cajado com as magias nas casas 2 e 3) e `tests/helper.mjs` (página).
 
 O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante). O relógio dele agora fica no dia 10; o jogo não mudou.
+
+## 87. Caixa do Evolution Monster e Inventário de evento
+
+- Relato de quem está jogando: o prêmio das cinco cartas sumia. Ele ia para o Inventário de evento, sem aviso, e a caixa (14,248 a 14,253) só se abre no chão; a tela não tinha como largar itens desse inventário.
+- NOSSO: o botão direito no Inventário de evento abre também as caixas que o original abre no chão.
+- NOSSO: ao ganhar a caixa ou pegar um item de evento, a mensagem diz onde ele está.
+- NOSSO: o ícone Event fica à vista mesmo com os minigames desligados; nesse caso, abre só o inventário.
+- Testes: `node tests/bosses.test.mjs evo` e `node tests/minigames.test.mjs`.

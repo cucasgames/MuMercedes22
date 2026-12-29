@@ -1,5 +1,5 @@
 // Evolution Monster: vencido, volta mais forte no mesmo lugar, até falhar. Regras de EvoMon.cpp; números de Events/EvolutionMonsterEvent.xml (tipo 0, o das cartas).
-import fs from 'node:fs'; import path from 'node:path';
+import { POCKET } from './minigames.mjs'; import fs from 'node:fs'; import path from 'node:path';
 const rand = n => Math.floor(Math.random() * n), int = Math.trunc, SEC = 1000, id = (g, i) => g * 512 + i, attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2] === '' ? '' : +m[2]]));
 export const EVO = 681, GOLD = 690, BOOK = id(14, 244); const TOP = 255, REACH = 10, MOVES = [101, 102, 103], SUMMON_OFF = new Set([10, 30, 31, 34, 35, 39, 41, 42, 58, 63, 92, 96, 97, 102]); // CheckAvailableUsingSummonBookRegion
 export function loadEvo(dataDir, h) {
@@ -34,7 +34,7 @@ export function loadEvo(dataDir, h) {
   const box = lv => { const c = Math.min(COLS - 1, int(lv / 10)) + 1; let r = rand(10000) + 1; return boxes.find(b => (r -= b['RewardProb' + c]) <= 0) ?? null; };
   function choose(p, i) {
     const w = owed.get(p.id); if (!w?.until) return; owed.delete(p.id); const b = box(w.lv); if (!b) return h.send(p, { k: 'cardsbye' }); i = i >= 0 && i < 5 ? i : 0; const it = { id: id(b.ItemCat, b.ItemIndex), lv: 0, skill: 0, luck: 0, opt: 0, dur: 1 }, name = h.items.defs.get(it.id).name;
-    h.send(p, { k: 'card', i, l: Array.from({ length: 5 }, (_, j) => j === i ? b.Index : boxes[rand(boxes.length)].Index) }); if (h.items.put(p.char, it) < 0) h.toss(p.zone, p.x, p.y, { it }, p.char); h.purse(p); h.save(); for (const o of kin(p)) if (o.zone === p.zone) h.tell(o, `${p.name} ganhou ${name}.`);
+    h.send(p, { k: 'card', i, l: Array.from({ length: 5 }, (_, j) => j === i ? b.Index : boxes[rand(boxes.length)].Index) }); if (h.items.put(p.char, it) < 0) h.toss(p.zone, p.x, p.y, { it }, p.char); else h.tell(p, `${name}: ${POCKET} O botão direito abre a caixa.`); h.purse(p); h.save(); for (const o of kin(p)) if (o.zone === p.zone) h.tell(o, `${p.name} ganhou ${name}.`);
   }
   let last = 0;
   function tick(now) {

@@ -2,6 +2,8 @@
 // Fontes: MuRummyMng.cpp, JewelBingoMng.cpp, BombGameMng.cpp, BaseBallMng.cpp e CGEventItemGetRequest (protocol.cpp). Números: Events/MiniGames.
 import fs from 'node:fs'; import path from 'node:path';
 const id = (g, i) => g * 512 + i, attrs = s => Object.fromEntries([...s.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+// NOSSO: diz onde achar o que não vai para a mochila comum.
+export const POCKET = 'Está no Inventário de evento: clique em Event, no alto à esquerda.';
 export const PIECE = id(14, 215), DECK = id(14, 216), SPECIAL = id(14, 277), HAND = 250; // HAND: casa de passagem de quem usa um item de evento
 export const RUMMY = 7, BOMB = 8, BINGO = 9, BALL = 11; // tipos do aviso (AlarmFrame)
 const EVENT = 11, WIDE = 8, TALL = 4, SLOTS = WIDE * TALL, NONE = 255, GC = 17;
@@ -128,13 +130,13 @@ export function loadMinigames(dataDir, h) {
   const off = () => h.live?.('minigames') === false;
   function message(p, d) {
     if (d.k !== 'mini') return false; if (p.dead) return true; if (d.g === 'pocket') { const l = pocket.of(p.char), i = Number.isInteger(d.i) ? d.i : -1; if (d.op === 'move') { pocket.move(p.char, i, d.b); h.save(); pack(p); } else if ((d.op === 'use' || d.op === 'drop') && l[i]) { // o item passa pela casa HAND: usar e largar são os mesmos da mochila
-      const c = p.char; c.items[HAND] = l[i]; try { if (d.op === 'use') h.use(p, HAND); else { const why = h.lose(p, HAND); if (why) h.tell(p, why); } } finally { if (!c.items[HAND]) delete l[i]; delete c.items[HAND]; } h.save(); h.purse(p); } else pack(p); return true; }
-    if (d.op === 'enter') { enter(p); return true; } if (off()) { h.tell(p, 'Os minigames estão desligados no momento.'); return true; }
+      const c = p.char; c.items[HAND] = l[i]; try { if (d.op === 'use' && !h.box?.(c.items[HAND])) h.use(p, HAND); /* NOSSO: caixa que se abre no chão também abre com o botão direito, sem arrastar */ else { const why = h.lose(p, HAND); if (why) h.tell(p, why); } } finally { if (!c.items[HAND]) delete l[i]; delete c.items[HAND]; } h.save(); h.purse(p); } else pack(p); return true; }
+    if (d.op === 'enter') { enter(p); return true; } if (off()) { h.tell(p, 'Os minigames estão desligados no momento.'); if (d.op === 'window') send(p, { g: 'pocket', open: true, l: pocket.view(p.char) }); return true; } // o ícone Event ainda abre o inventário de evento
     if (h.busy(p)) { h.tell(p, 'Não dá para abrir a janela do evento. Feche a outra janela.'); return true; } // texto 4189
     if (d.op === 'window') { if (open.includes(d.t)) { pack(p); SHOWN[d.t](p, { open: true }); } return true; } const t = { rummy: RUMMY, bomb: BOMB, bingo: BINGO, ball: BALL }[d.g]; if (on[t]) GAMES[d.g](p, d); return true;
   }
   // Depois de cada mudança na mochila: só manda se o inventário de evento mudou.
-  const enter = p => { send(p, { g: 'banner', l: off() ? [] : open }); pack(p); }; // na entrada e quando a página fica pronta
+  const enter = p => { send(p, { g: 'banner', l: off() ? open.slice(0, 1) : open }); pack(p); }; // na entrada e quando a página fica pronta
   const sync = p => { const k = JSON.stringify(p.char.pocket ?? {}); if (p.pocketed !== k) { p.pocketed = k; pack(p); } };
   return { message, pack, sync, open, points, game, enter, rows: ROWS, cols: COLS, bombs: BOMBS, lines };
 }

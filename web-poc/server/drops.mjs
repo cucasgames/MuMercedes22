@@ -84,8 +84,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     for (const s of sections) { const a = s.find(a => a[SHORT[p.cls]] === 1 && total(p) >= a.PlayerMinLevel && (a.PlayerMaxLevel === 'MAX' || total(p) <= a.PlayerMaxLevel) && (a.MapNumber === -1 || a.MapNumber === map)); if (!a?.drops.length) continue;
       let n = roll(a.drops.reduce((t, d) => t + d.Rate, 0)); const d = a.drops.find(d => (n -= d.Rate) < 0); if (!d) continue;
       for (const e of d.Type === 1 ? d.items : Array.from({ length: d.Count }, () => d.items[roll(d.items.length)])) { if (!e) continue; if (e.Cat === 14 && e.Index === 15) { if (conf.MoneyDrop > 0) out.push({ zen: conf.MoneyDrop }); continue; } if (!items.defs.has(id(e.Cat, e.Index))) continue; const it = forge({ ...e, MinLevel: e.ItemMinLevel, MaxLevel: e.ItemMaxLevel }); if (e.MuunEvolutionItemIndex > 0) it.evo = id(e.MuunEvolutionItemCat, e.MuunEvolutionItemIndex); out.push({ it }); } }
-    // NOSSO, a pedido do dono: no máximo uma Kundun Box por monstro. No original, alguns dourados largam várias.
-    let boxes = 0; return out.filter(o => !(o.it?.id === id(14, 11) && o.it.lv >= 8 && o.it.lv <= 12) || !boxes++);
+    return out;
   }
 
   // Largar no chão: devolve o motivo da recusa ou ''.
