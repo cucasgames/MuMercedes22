@@ -1940,21 +1940,19 @@ Relato: a espada da NPC Cent (764, Lorencia 131,147) aparecia com fundo preto. N
 
 **Conferência.** Cent fotografada no lugar do relato. Folhas de antes e depois dos 343 números, olhadas a olho. Não comparado com o cliente original rodando.
 
-## 85. Bless, Soul e Chaos 50 vezes
+## 85. Itens dos monstros 50 vezes
 
-Pedido do dono em 29/12/2026. NOSSO: a chave `joias` de `server/precos.json` diz quantas vezes a chance original de Bless, Soul e Chaos caírem dos monstros. Os arquivos do servidor original não mudaram.
+Pedido do dono em 29/12/2026, primeiro para Bless, Soul e Chaos e depois para tudo. NOSSO: a chave `itens` de `server/precos.json` diz quantas vezes a chance original de um monstro largar cada item. Os arquivos do servidor original não mudaram.
 
-O que falta para as 50 vezes é sorteado à parte, com a chance que o `AllMonsterBag.xml` e as listas de cada mapa já dão. Assim os outros itens não perdem lugar. Onde a joia não cai no original (Bless e Soul nos monstros de nível baixo, Chaos nos de nível alto), continua sem cair. Life, Creation, bolsas e caixas não mudaram.
+O que falta para as 50 vezes é sorteado à parte, nas mesmas listas: a geral (`AllMonsterBag.xml`), a do mapa, a de conjuntos e a de itens de evento ligados. Onde o item não cai no original, continua sem cair.
 
-Medido em 300 mil abates por linha, com uma pessoa de nível 100, sem VIP nem selo:
+**Teto.** Nos primeiros mapas a lista do mapa já dá cerca de 1 item a cada 2 monstros. Com 50 vezes seriam uns 25 por monstro, e o chão do servidor inteiro guarda 1000 (tabela do cliente, `0x0B932840`). Por isso cada monstro larga no máximo 5 (chave `maximo`), e o teto cresce com o bônus de itens do VIP. Joias entram primeiro, depois conjuntos, lista geral e lista do mapa. Com o teto, itens comuns do mapa ficam abaixo das 50 vezes.
 
-| Nível do monstro | Mapa | Bless | Soul | Chaos |
-|---|---|---|---|---|
-| 14 | Lorencia | não cai | não cai | 1 em 35 |
-| 36 | Devias | 1 em 252 | 1 em 248 | 1 em 44 |
-| 43 | Elbeland | 1 em 121 | 1 em 122 | 1 em 25 |
-| 48 | Elbeland | 1 em 158 | 1 em 152 | 1 em 29 |
-| 90 | Lorencia | 1 em 84 | 1 em 84 | não cai |
+**Fora dos 50.** Maçã de nível baixo, itens de missão, bolsas de chefes e de eventos, caixas e o sorteio dos símbolos elementais.
+
+**Kundun Box.** Abrir dá sempre um item, como no original. Os dourados largam no máximo uma por vez: no original, Golden Dragon (79) e Golden Great Dragon (501) largam cinco.
+
+Conferido em `tests/rare.test.mjs`: 50 vezes a lista de Devias, item por item, sem o teto; o teto; o Chaos no nível 48; e as cinco Kundun Box.
 
 ## 86. MU Helper: atacar com as magias escolhidas
 

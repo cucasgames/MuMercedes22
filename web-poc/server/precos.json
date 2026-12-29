@@ -7,6 +7,8 @@
   "xp": 50,
   "nota4": "missoes: quantas vezes o zen e a experiência que as missões dão de prêmio. Escolhido pelo dono em 28/12/2026. Os itens do prêmio não mudam, e os arquivos do servidor original não foram alterados.",
   "missoes": 50,
-  "nota5": "joias: quantas vezes a chance original de Bless, Soul e Chaos caírem dos monstros. Escolhido pelo dono em 29/12/2026. Onde a joia não cai no original, continua sem cair. As listas de drop do servidor original não foram alteradas.",
-  "joias": 50
+  "nota5": "itens: quantas vezes a chance original de um monstro largar cada item. Escolhido pelo dono em 29/12/2026. Onde o item não cai no original, continua sem cair. Bolsas, caixas (Kundun Box) e prêmios de evento não mudam. As listas de drop do servidor original não foram alteradas.",
+  "itens": 50,
+  "nota6": "maximo: quantos itens, no máximo, um monstro larga de uma vez. Escolha nossa: o chão do servidor inteiro guarda 1000 itens, e sem teto cairiam uns 25 por monstro nos primeiros mapas. Joias e itens da lista geral têm preferência.",
+  "maximo": 5
 }

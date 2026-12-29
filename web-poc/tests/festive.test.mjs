@@ -5,7 +5,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-festa-')), s = await start
 await s.accounts.add('festa', randomBytes(6).toString('hex')); s.accounts.create(s.accounts.data.festa, 'Convidado', 1); const c = s.accounts.data.festa.chars[0]; Object.assign(c, { items: {}, zen: 0, level: 100 });
 const it = (i, dur = 1, lv = 0) => ({ id: i, lv, skill: 0, luck: 0, opt: 0, dur }); for (const k of ['cereja', 'bordo', 'natal']) assert.equal(s.switches.live(k), false, k + ' nasce desligado');
 // Caixas dos festivais: só caem com a chave ligada (casa 2180 do sorteio).
-let on = false, script = []; const d = loadDrops(data, s.items, s.tree.gear, 0, n => script.length ? Math.min(n - 1, script.shift()) : 0, () => on), mob = { type: 256 + 1, level: 5 }, fall = r => { script = [2180, r]; return d.fall(c, mob, 0).filter(o => o.it).map(o => o.it.id); };
+let on = false, script = []; const d = loadDrops(data, s.items, s.tree.gear, 0, n => script.length ? Math.min(n - 1, script.shift()) : 0, () => on, 1), mob = { type: 256 + 1, level: 5 }, fall = r => { script = [2180, r]; return d.fall(c, mob, 0).filter(o => o.it).map(o => o.it.id); };
 { const got = v => { on = v; const l = new Set(); for (let r = 0; r < 1000000; r += 5000) for (const i of fall(r)) l.add(i); return l; }, no = got(false), yes = got(true); for (const i of [84, 503]) { assert.ok(!no.has(id(14, i)), 'desligado'); assert.ok(yes.has(id(14, i)), 'ligado ' + i); } }
 const out = [], zone = { n: 3 }, npc = n => ({ type: 256 + n, x: 5, y: 5, zone }), p = { id: 1, char: c, account: s.accounts.data.festa, zone, x: 5, y: 5, ws: { send: m => out.push(m), readyState: 1 }, buffs: {}, sum: {} };
 // Trocas com o espírito: do inventário de evento, somando as pilhas, e a sobra fica.
