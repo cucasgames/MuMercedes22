@@ -161,6 +161,7 @@ export async function hud(cli, canvas) {
   { const n = [...S.live].find(c => c.o === mc.popup)?.parent, from = n?.parent; if (from && from !== S.root) { from.kids.delete(n.depth); from.list = null; n.parent = S.root; n.depth = 1200; S.root.put(n); } }
 
   send('main', 'InitMenuInfo', MENU); send('main.mcExpBar', 'InitExpText', { titleText: '' }); send('main', 'setStamina', { show: false, rate: 0 }); send('main', 'setQuestAlarm', false);
+  S.left = () => send('chat', 'CloseEditText'); // clique fora do campo: sem isto a tela segue achando que se digita, e o Enter fica trocado
   send('chat', 'InitData', CHAT); send('hudMap', 'InitData', MAP); send('topmenu', 'useSubMenu', 0);
   send('topmenu', 'InitTooltipText', { MacroStop: 'Parar o MU Helper (Home)', MacroStart: 'Ligar o MU Helper (Home)', AutomaticMacroStop: 'Parar o Helper Plus', AutomaticMacroStart: 'Ligar o Helper Plus', MacroRecord: 'Registro de caça (End)', MacroOption: 'Opções do MU Helper (Z)', MacroGauge: '', DisabledAutomaticMacroStart: 'Helper Plus indisponível' });
   // Sem montaria, os dois botões dela somem: 0x009DA6C0 e 0x009DA900.

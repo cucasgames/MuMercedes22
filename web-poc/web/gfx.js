@@ -318,7 +318,7 @@ export class Stage {
     this.tell('Mouse', 'onMouseMove', 0, x, y); this.each('onMouseMove'); this.flush(); return !!this.solid;
   }
   down(x, y, button = 0) {
-    this.move(x, y); const h = this.hit(), t = h?.solid.o ?? h?.solid.parent?.o; if (h?.button instanceof Text) this.focusOn(h.button.o); else if (this.focus instanceof Text) this.focusOn(null);
+    this.move(x, y); const h = this.hit(), t = h?.solid.o ?? h?.solid.parent?.o; if (h?.button instanceof Text) this.focusOn(h.button.o); else if (this.focus instanceof Text) { this.focusOn(null); this.left?.(); }
     this.tell('Mouse', 'onMouseDown', button, t, 0, x, y); this.each('onMouseDown', button, t);
     if (this.over && !this.over.dead) { this.pressed = this.over; call(this.over.o[button ? 'onPressAux' : 'onPress'], this.over.o, 0, 0, button); } this.flush(); return !!h;
   }

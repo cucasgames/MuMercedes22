@@ -296,6 +296,10 @@ Leitura estática por desmontagem; ids de modelo = id do item (grupo * 512 + ín
 | `0x00A440DF`–`0x00A4443D` | troca de `skin_`, `level`, `HQskin`, `hair_` e `HQhair_` pela textura da classe (em `Player/`) |
 | `0x00A44965` | testa o KindB de um item |
 | `0x014DC9CB` | `ItemObjectAttribute`: malha de luz do item em `+0x74` (BlendMesh; -2 = todas) |
+| `0x014DC9CB` (campos) | `+0x74` malha de luz, `+0x68` malha que o corpo não desenha, `+0xA8` força, `+0xAC/+0xB0` deslize. -2 em 4:6, 4:13, 4:14, 4:16, 5:6, 5:8 e 5:48 |
+| `0x010888E0`–`0x01088917` | `RenderMesh`: o deslize da textura só vale na malha de luz (argumento `+0x20`) ou na marcada no modelo em `+0x94`; sinal `S` no nome da imagem também marca |
+| `0x0108ABAE` | `RenderBody`: malha cuja imagem tem `_R` vira a própria malha de luz, então desliza |
+| `0x01653C35`–`0x01653CB5` | Tarkan (8): marca `+0x94` = 0 nos objetos 11, 12, 13, 73, 75 e 79 na carga |
 | `0x01637F3F` | carga de modelo de item: malhas em `Data\Item\`, texturas em `Item\texture\` |
 | `0x00AAA797`, `0x00AAA816`, `0x00AAA914` | desenho próprio das luvas do Rage Fighter (não portado) |
 
@@ -458,6 +462,9 @@ Alguns modelos de efeito não passam pelo desenho comum: cada um tem função pr
 | Registro função → tipo de modelo | `0x00754E4A` (chama `0x0075A1D2`) | pares empilhados: tipo e função |
 | Funções próprias de desenho | `0x007534A3`–`0x007B1DA5` | uma por modelo |
 | Consulta à tabela | `0x015FB348` | sem registro, segue para `RenderBody(2)` em `0x015FB3FE` |
+| Tabela (mapa tipo → função) | `0x020CD768` | montada em `0x0075A101`, com 1267 registros |
+| Objetos de mapa na tabela | tipos 3, 4, 19, 23, 28, 29, 32, 39, 61, 62 e 64, entre outros até 499 | cada função confere o mapa atual e devolve 0 quando não é o dela |
+| Chaos Machine (Noria, tipo 39) | `0x00753640` | malhas 0 e 5 comuns; 2 e 1 como luz (BlendMesh próprio); 3 e 4 marcadas em `+0x94`, com U = ∓(tempo mod 500) × 0,002; malha 1 com U e V = (tempo mod 2000) × 0,0005 |
 | Liga/desliga `GL_CULL_FACE` | `0x0165B80C` | malha opaca desenha só a frente |
 | Máscara de profundidade | `0x0165B852` | |
 | Marcas no nome da textura | `0x00F3D71F` | sufixo depois do último `_`: `R H S N DC DT`; `master10_center`, `lightning_4sq`, `fire_sq` e `s195` ficam ocultos, `mu_rgb_lights` é brilhante |
@@ -623,6 +630,8 @@ Campos do atributo de item usados aqui: `+0x251` KindB e `+0x252` Type. Número 
 - **Ataque montado**: `0x01173ED0` grava personagem `+0x31F0 = 1` e o tempo em `+0x31F4`; `0x00E154CE` limpa depois de 3000 ms.
 - **Botões da montaria no HUD**: `0x009DA6C0` (comum) e `0x009DA900` (Giant). Estado em `0x00E13560` e `0x00E13707`: 0 `main` (Guardião), 1 a 3 `sub`, 4 `out`, −1 `non`.
 - **Ajudantes**: `Data/Local/pet.bmd`, 8 registros de 416 bytes, XOR `FC CF AB`. Movimentos: PetActionStand `0x01076B37`, Round `0x0107641A`, Collecter `0x0106F7E3`, CollecterAdd `0x010719B0`, Skeleton `0x01073592`, Demon `0x0107575A`.
+- **`pet.bmd`, campos**: `+12` item, `+20` escala, `+24` número de estados (5), `+28` tipo de movimento por estado, `+228` ritmo por estado. Registro dos movimentos `0x01077FB0`: 1 Stand, 2 Round, 3 Demon, 4 Collecter, 5 CollecterAdd, 7 Skeleton. O tipo 6 (unicórnio) não é registrado e a busca falha (`0x01060770`): ele não anda nem anima. As 5 ações de `pet_unicorn.bmd` são o mesmo galope.
+- **Collecter/CollecterAdd**: alvo gira a 50 da pessoa em 4 s; no estado 0 anda a partir de 80 (`0x01D55724`) e vira sempre 8° por passo (`0x0107DA56`); estados 1 e 3 viram 20°; reposiciona a 900.
 - **Corvo** `CSPetDarkSpirit` (vtable `0x01D55ADC`, movimento `0x0072F56C`) e `CSPetDivineSpirit` (`0x01D55AFC`): pousa no osso 35 + (0, 20, 20) + 30 de altura. Criação `0x0072E61D`, tamanho 0,7 (`0x01D548E0`); modelo `0x411`, ou `0x74A` (`Dark_Soul`, tamanho 0,3 em `0x01D546A4`) quando `0x0069C3ED` devolve 1.
 - **Luz do objeto** `0x015F93CF`: luz do chão + cor própria (objeto `+0xEC`, vec3); com `+0x05` ou `+0x06` ligado a luz do chão vale inteira se `+0x06` = 1 e um décimo se 0. Tipo do objeto em `+0x3B`, copiado para o modelo `+0xCB` (`0x01141D38`, `0x01579329`), que escolhe a luz por direção. Construtor `0x0106CB71`: tipo 0, cor 0, `+0x06` = 1. Cor própria: montaria 0 (`0x00DDBCFB` não muda), `CMuunRide` 1 (`0x006FF7A0`), MUUN 1 (`0x006E7D6D`), ajudante 3 (`0x0106018A`, constante `0x01D5482C`), corvo 0,5 e tipo `0x40` (`0x0072E9F9`, `0x0072E8A4`), Demon `sen((t mod 10000) × 0,000314)` (`0x010756A5`, vtable `0x01DA19FC`).
 
@@ -917,6 +926,9 @@ Listas de JewelBingo.ozg, sem elemento inicial de sobra: `SetTile` [resultado, 2
 | `0x00A00A70` | Envio das ordens do corvo, magias `0x96` a `0x99` |
 | `0x00A00D0C` | Descrição das ordens, textos `0x4C3` a `0x4CA` |
 | `0x008A2D78`, `0x008A2AA8` | Janela de comandos: Seguir é a ação 9 |
+| `0x008A271B` | Escolha de pessoa: outro jogador (`+0x3297` = 1) a até 2 casas em X e em Y (`0x008A2808`, `0x008A280E`); não vale para as classes `0x3EA`–`0x3EC`. Objeto: `+0x78` ação, `+0x7C` ponteiro (9), `+0x80` pessoa sob o ponteiro, `+0x81` ao alcance |
+| `0x008A2E6D`, `0x008A29FA` | Qualquer clique devolve o ponteiro e encerra a escolha |
+| `0x008A2EDF` | Placa 128x32 (imagem `0x7D63`, `newui_cursorid_wnd.jpg`) no ponteiro +5, nome centrado em +69, +12: branco ao alcance, vermelho fora. `CursorID.tga` carregado em `0x01630C26` |
 
 Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido de `0x0115F7EF` por `web-poc/tools/monstros.cjs`.
 

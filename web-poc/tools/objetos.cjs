@@ -17,6 +17,8 @@ const CLASS = { 57: 0x1d8561c, 58: 0x1d8561c, 62: 0x1d8300c, 63: 0x1d85284, 64: 
 const ask = (list, slot, args) => pop(args, E => { const a = Array.from({ length: args }, (_, i) => E.arg(i)), keep = E.r.slice(); let r = 0; for (const v of list) { r = E.run(w32(v + slot), a, FAKE) & 255; E.r.set(keep); if (r) break; } return r; });
 // Rotina curta que compara o mapa atual com números ("estou no mapa tal?"): sempre executada, por mais usada que seja.
 const asked = new Map(), asksMap = to => { if (!asked.has(to)) { const i = at(to), n = body(to); let r = false; if (i >= 0 && n < 160) for (let k = i; k < i + n && !r; k++) r = image.readUInt32LE(k) === WORLD; asked.set(to, r); } return asked.get(to); };
+// Desenhos especiais: tabela tipo -> rotina em 0x020CD768, montada em 0x0075A101 (push rotina, push tipo, call 0x0075A1D2) e consultada em 0x015FB342 antes do desenho comum. Os tipos dos objetos de mapa vão até 499.
+const SPECIAL = new Map(); for (let v = 0x754e50; v < 0x75a1c2; v++) { const i = at(v); if (image[i] !== 0xe8 || (v + 5 + image.readInt32LE(i + 1)) >>> 0 !== 0x75a1d2) continue; const near = image[i - 2] === 0x6a, t = near ? image[i - 1] : image.readUInt32LE(i - 4); if (t < 500) SPECIAL.set(t, image.readUInt32LE(near ? i - 6 : i - 9)); }
 const COUNT = 40, TIMES = Array.from({ length: 16 }, (_, i) => 1000 + i * 250); // malhas de faz de conta; quatro segundos amostrados
 // a mesma preparação de look, para quem executa os objetos noutro emulador (tools/magias/cenario.cjs)
 const own = to => { const n = uses.get(to) || 0; return (to >= 0x6a0000 && to < 0xc40000 && (n <= 30 || body(to) < 60)) || (to >= 0x14d0000 && to < 0x1660000 && n <= 12); };
@@ -31,14 +33,14 @@ function look(map, type, seen, siege = 0, watch = 0) { // siege: o cliente troca
   H[0x6a39a3] = () => 0x3f000000; H[0xc425fd] = H[0xc427ae] = H[0xc4277d] = pop(1, () => MODEL); H[0x172daad] = () => OBJ; H[0x106c76c] = E => E.r[1]; H[0x106cb71] = 'run'; H[0x10639d5] = E => E.r[1]; H[0x106d495] = pop(1, () => 0);
   H[0x69c442] = 'run'; // "é o mapa do castelo?", que recebe o mapa por parâmetro
   H[0xa6c87e] = H[0xa6c8a6] = 'run'; H[0x1bd9cc1] = watch ? (s => () => (s = Math.imul(s, 214013) + 2531011 >>> 0) >>> 16 & 0x7fff)(7) : () => 0x2000; H[0x172e900] = E => { E.r[4] -= E.r[0]; return E.r[0]; }; H[0x172e1a6] = () => undefined; H[0x172daf4] = () => 0;
-  H[0x6a3ad9] = pop(8, E => { draws.push(['body', E.arg(0), E.fa(1), E.arg(2), E.fa(3), E.fa(4), E.fa(5), E.arg(6), E.arg(7)]); return 0; });
-  H[0x6a3b34] = pop(8, E => { draws.push([E.arg(0), E.arg(1), E.fa(2), E.arg(3), E.fa(4), E.fa(5), E.fa(6), E.arg(7)]); return 0; });
+  H[0x6a3ad9] = pop(8, E => { draws.push(['body', E.arg(0), E.fa(1), E.arg(2), E.fa(3), E.fa(4), E.fa(5), E.arg(6), E.arg(7), E.r8(MODEL + 0x94)]); return 0; });
+  H[0x6a3b34] = pop(8, E => { draws.push([E.arg(0), E.arg(1), E.fa(2), E.arg(3), E.fa(4), E.fa(5), E.fa(6), E.arg(7), E.r8(MODEL + 0x94)]); return 0; });
   for (const a of [0x14915c7, 0x14ccb85, 0x148e133, 0x11a46c8, 0x1413272, 0x130ad32, 0x130c30d, 0x15f98a1, 0x15f93cf, 0x1083dbc]) H[a] = E => { made.push(a.toString(16) + (a === 0x148e133 || a === 0x11a46c8 ? `:${E.arg(0)}/${E.arg(4)}` : a === 0x1413272 || a === 0x14915c7 ? ':' + E.arg(0) : '')); return a === 0x1083dbc ? 1 : 0; }; H[0x1083dbc] = Object.assign(H[0x1083dbc], { pop: undefined }); delete H[0x1083dbc];
-  H[0x107e304] = () => 0; H[0x75b093] = pop(2, E => E.arg(0)); H[0x75b0bd] = pop(1, E => E.arg(0)); H[0x1616410] = pop(1, () => 0); const thing = v => { if (!v) return 0; const p = FAKE + (v & 0xffff) * 16; E0.w32(p, v); return p; }, E0 = e; H[0x698dd5] = H[0xbc32ea] = H[0x119c505] = E => thing(CLASS[E.arg(0)]); H[0xb42962] = () => thing(CURSED);
+  H[0x107e304] = () => 0; H[0x75b093] = pop(2, E => E.arg(0)); H[0x75b0bd] = pop(1, E => E.arg(0)); H[0x1616410] = pop(1, () => +SPECIAL.has(type)); H[0x75ab61] = pop(1, E => { E.w32(FAKE, SPECIAL.get(type)); return FAKE; }); const thing = v => { if (!v) return 0; const p = FAKE + (v & 0xffff) * 16; E0.w32(p, v); return p; }, E0 = e; H[0x698dd5] = H[0xbc32ea] = H[0x119c505] = E => thing(CLASS[E.arg(0)]); H[0xb42962] = () => thing(CURSED);
   for (const [slot, n, via] of [[0x2c, 1, 0xc3a43e], [0x30, 1, 0xc3a59e], [0x34, 2, 0xc3a73f], [0x38, 3, 0xc3a890], [0x3c, 3, 0xc3aa00]]) H[via] = CLASS[map] ? ask([CLASS[map]], slot, n) : pop(n, () => 0);
   H[0x7e53e8] = ask(OLD, 0x18, 3); H[0x7e543f] = ask(OLD, 0x1c, 3); H[0x7e5394] = ask(OLD, 0x14, 2);
   e.native = to => { return asksMap(to) || own(to); };
-  e.w32(WORLD, map); e.w8(0x2278777, siege); e.w32(0xb904220, 0); e.limit = 2e5; e.wf(0x7488a10, time); e.w16(MODEL + 0x24, COUNT); e.w16(MODEL + 0x26, COUNT); e.w16(MODEL + 0x28, 1);
+  e.w32(WORLD, map); e.w8(0x2278777, siege); e.w32(0xb904220, 0); e.limit = 2e5; e.wf(0x7488a10, time); e.w16(MODEL + 0x24, COUNT); e.w16(MODEL + 0x26, COUNT); e.w16(MODEL + 0x28, 1); e.w8(MODEL + 0x94, map === 8 && [11, 12, 13, 73, 75, 79].includes(type) ? 0 : 255); /* marcadas na carga do Tarkan: 0x01653C35 */
   for (let i = 0; i < 0x40; i += 4) e.w32(INIT + i, 0); e.w16(INIT, type); for (const i of [4, 8]) e.wf(INIT + i, 1000); e.wf(INIT + 0x28, 1); e.w8(INIT + 0x2d, 1); e.w8(INIT + 0x2e, 1);
   e.run(0x14dad70, [INIT]); const o = OBJ, st = () => ({ hide: e.r32(o + 0x68), blend: e.r32(o + 0x74), lum: +e.rf(o + 0xa8).toFixed(3), u: +e.rf(o + 0xac).toFixed(4), v: +e.rf(o + 0xb0).toFixed(4), speed: +e.rf(o + 0xbc).toFixed(4), z: +e.rf(o + 0x158 + 8).toFixed(2) });
   if (watch) { for (const t of TIMES) { e.wf(CLOCK, t); for (const [f, a] of [[0x160dad7, [o]], [0x15fb0aa, [o, 0, 0, 0, -1, -1]], [0x14d8e52, [o, 0, 0]], [0x1607c79, [o]]]) { e.w8(o, 1); e.run(f, a); } } return made; }
@@ -46,15 +48,16 @@ function look(map, type, seen, siege = 0, watch = 0) { // siege: o cliente troca
   for (const [k, v] of e.unknown) seen.set(k, (seen.get(k) || 0) + v);
   return rule(born, frames); }
 // Resume o que foi pedido em cada instante. Por malha: [modo, brilhos, deslize U, deslize V por segundo, opacidade]; modo 1 comum, 2 somada com a luz do lugar vezes o brilho, 4 somada com a luz do vértice; somam-se. '*' vale para as demais.
+// A textura só desliza na malha de luz e na que o modelo marca em +0x94 (0x010888E0); o sinal S no nome da imagem faria o mesmo, mas nenhuma das que recebem deslize o tem. Desenhada com o corpo, a malha cuja imagem tem _R vira a própria malha de luz (0x0108ABAE): o deslize dela vai no 6º e no 7º número.
 // Reflexos de cromo (4, 0x200 a 0x1000), sombras (0x80) e ondas (0x20000 e 0x800000) por cima da malha não são reproduzidos.
 function rule(born, frames) {
   const read = f => { const m = new Map();
-    for (const [who, flag, a, blend, lum, u, v, hide] of f.draws) for (const i of who === 'body' ? Array.from({ length: COUNT }, (_, i) => i).filter(i => i !== hide) : [who]) {
-      const add = blend === i || blend === -2 ? 2 : flag & 0x40 ? 4 : 0, q = m.get(i); if (flag & 0x80 || (q && flag & (0x4 | 0x1e00 | 0x20000 | 0x800000))) continue;
-      m.set(i, !q ? { mode: add || 1, lum: add === 2 ? lum : 1, u, v, a } : add ? { mode: q.mode | add, lum: add === 2 ? lum : q.lum, u, v, a: q.a } : { ...q, mode: q.mode | 1 }); }
+    for (const [who, flag, a, blend, lum, U, V, hide, stream] of f.draws) for (const i of who === 'body' ? Array.from({ length: COUNT }, (_, i) => i).filter(i => i !== hide) : [who]) {
+      const flows = blend === i || stream === i, u = flows ? U : 0, v = flows ? V : 0, ru = who === 'body' && !flows ? U : 0, rv = who === 'body' && !flows ? V : 0, add = blend === i || blend === -2 ? 2 : flag & 0x40 ? 4 : 0, q = m.get(i); if (flag & 0x80 || (q && flag & (0x4 | 0x1e00 | 0x20000 | 0x800000))) continue;
+      m.set(i, !q ? { mode: add || 1, lum: add === 2 ? lum : 1, u, v, a, ru, rv } : add ? { mode: q.mode | add, lum: add === 2 ? lum : q.lum, u, v, a: q.a, ru: q.ru, rv: q.rv } : { ...q, mode: q.mode | 1 }); }
     return m; };
   const s = frames.map(read), all = new Map(), rate = l => { let r = []; for (let k = 1; k < l.length; k++) { let d = l[k] - l[k - 1]; if (Math.abs(d) > .5) d -= Math.sign(d); r.push(d); } r.sort((a, b) => a - b); const m = r[r.length >> 1] * 4; return Math.abs(m) < 1e-4 ? 0 : +m.toFixed(4); };
-  for (let i = 0; i < COUNT; i++) { const l = s.map(m => m.get(i)); if (!l.some(Boolean)) { all.set(i, 0); continue; } const q = l.find(Boolean), lum = l.map(x => x ? +x.lum.toFixed(3) : 0); all.set(i, [q.mode, new Set(lum).size > 1 ? lum : lum[0], rate(l.map(x => x?.u ?? 0)), rate(l.map(x => x?.v ?? 0)), +q.a.toFixed(3)]); }
+  for (let i = 0; i < COUNT; i++) { const l = s.map(m => m.get(i)); if (!l.some(Boolean)) { all.set(i, 0); continue; } const q = l.find(Boolean), lum = l.map(x => x ? +x.lum.toFixed(3) : 0); all.set(i, [q.mode, new Set(lum).size > 1 ? lum : lum[0], rate(l.map(x => x?.u ?? 0)), rate(l.map(x => x?.v ?? 0)), +q.a.toFixed(3), ...(R => R[0] || R[1] ? R : [])([rate(l.map(x => x?.ru ?? 0)), rate(l.map(x => x?.rv ?? 0))])]); }
   const n = new Map(); for (const v of all.values()) { const k = JSON.stringify(v); n.set(k, (n.get(k) || 0) + 1); } const base = [...n].sort((a, b) => b[1] - a[1])[0][0], out = {}; if (born.speed !== .16) out.speed = born.speed; if (base !== '[1,1,0,0,1]') out['*'] = JSON.parse(base); for (const [i, v] of all) if (JSON.stringify(v) !== base) out[i] = v; return out;
 }
 // O cliente só registra a classe do Doppelganger no 82 (0x00C3C486), mas ela mesma diz valer de 82 a 90 (0x00BBF57D) e os nove usam o mesmo cenário.

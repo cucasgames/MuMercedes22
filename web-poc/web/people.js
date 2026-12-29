@@ -4,10 +4,12 @@ import { prefs } from './prefs.js';
 import { call, get, lift, path } from './avm1.js';
 import { loadEffects } from './skills.js';
 import { field } from './field.js';
+import { tga } from './images.js';
 const IDS = { party: 'g_mcPartyFrame', command: 'g_mcCommandWindow', duel: 'g_mcDuel', create: 'g_mcGuildCreate', guild: 'g_mcGuildInfo', rank: 'g_mcGuildPosition' }, FILES = { party: 'PartyFrame', command: 'CommandWindow', duel: 'Duel', create: 'GuildCreateFrame', guild: 'GuildInfoFrame', rank: 'GuildPosition' };
 const NONE = 9; // alinhamento da janela: 9 no main.exe para estas telas; a posição vem do próprio filme
 export const PK = ['#96FFF0', '#568CEE', '#8CB1EE', '#FFDC00', '#FF9600', '#FF4400', '#FF0000']; // cor do nome por situação: 0x009EF325
 const GUILD = '#C8FF00', GREEN = '#32e286', WHISPER = 2, PARTY = 5, CLAN = 6, UNION = 7, GENS = 9, HTML = 101, KINDS = { whisper: WHISPER, party: PARTY, guild: CLAN, union: UNION, gens: GENS }, RANKS = { 128: 'Mestre', 64: 'Assistente', 32: 'M. de batalha', 0: 'Membro' };
+const REACH = 2; // casas: 0x008A2808
 const ACTIONS = { Trade: ['trade', 'Clique na pessoa com quem você quer trocar.'], Party: ['party', 'Clique na pessoa que você quer convidar para o grupo.'], Guild: ['join', 'Clique em quem lidera a guilda em que você quer entrar.'], Duel: ['duel', 'Clique na pessoa que você quer desafiar.'], GuildUnion: ['union', 'Clique em quem lidera a aliança em que a sua guilda quer entrar.'], RivalOn: ['rival', 'Clique em quem lidera a guilda que será rival da sua.'], RivalOff: ['truce', 'Clique em quem lidera a guilda rival, para encerrar a rivalidade.'], AddFriend: ['fadd', 'Clique na pessoa que você quer na sua lista de amigos.'], Whisper: ['whisper', 'Clique na pessoa com quem você quer falar em particular.'], Purchase: ['sview', 'Clique na pessoa com a loja aberta.'], Follow: ['tail', 'Clique na pessoa que você quer seguir.'] };
 // Na tela o quadro 1 da paleta é o quadrado vazio; guardado, o vazio é 0.
 const BATTLE = 63; // Vulcanus: o mapa de batalha dos Gens ligado no GensSystem.xml; lá o nome do outro Gens não aparece
@@ -23,6 +25,15 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
   // Pergunta na caixa original de sim ou não.
   function question(title, msg, done) { const n = ++asking; call(get(popup(), 'addPopup'), popup(), lift({ type: 'YesNo', datas: { title, msg }, callbackFunName: 'answer', callbackMovie: { answer: d => { if (n === asking) done(get(d, 'result') === 'Yes'); } } })); }
   function withdraw() { asking++; const p = popup(), box = get(p, '_curPopup'); if (box) { box._visible = false; call(get(p, 'clearPopup'), p); } show('duel', false); }
+  // O ponteiro de pessoa e a placa com o nome: 0x008A2EDF. Branco, ao alcance; vermelho, longe demais.
+  let art = null, plate = null, spot = null; addEventListener('pointermove', e => { spot = [e.clientX, e.clientY]; }, true);
+  const url = async (w, h, px) => { const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0); return URL.createObjectURL(await c.convertToBlob()); };
+  function aim() {
+    document.body.classList.toggle('alvo', !!chosen); if (!chosen) { if (plate) plate.hidden = true; return; }
+    art ??= Promise.all([cli.load('/assets/Interface/Cursorid.OZT').then(r => tga(new Uint8Array(r.bytes, 4))).then(t => url(t.w, t.h, t.o)), cli.load('/assets/Interface/newui_Cursorid_wnd.OZJ', true).then(r => url(r.w, r.h, r.bytes))]).then(([hand, board]) => { document.body.style.setProperty('--alvo', `url(${hand}) 4 4, crosshair`); plate = document.createElement('div'); plate.id = 'placa'; plate.style.backgroundImage = `url(${board})`; document.body.append(plate); }).catch(e => { art = null; console.warn('ponteiro de pessoa', e); });
+    if (!plate) return; const c = document.getElementById('tela'), id = spot && !S.over ? cli.m._poc_pick(spot[0] / c.clientWidth, spot[1] / c.clientHeight) : 0, person = id && cli.m._poc_type_of(id) < 256 && names.has(id); plate.hidden = !person; if (!person) return;
+    plate.textContent = names.get(id); plate.style.color = cli.m._poc_gap(id) <= REACH ? '#fff' : '#f00'; plate.style.left = spot[0] + 5 + 'px'; plate.style.top = spot[1] + 5 + 'px';
+  }
   // Senha da conta: um campo do navegador, que esconde o que se digita. No original é uma tela própria.
   function secret(title, done) {
     field({ title, label: 'Senha da conta', type: 'password' }, done);
@@ -78,8 +89,8 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
     // CTRL automático: F12 no original.
     lock() { always = !always; system(always ? 'Ataque a jogadores ligado: não é preciso segurar CTRL.' : 'Ataque a jogadores desligado: segure CTRL para atacar.'); }, hostile: (id, ctrl) => ctrl || always || id === foe || !!war && marks.get(id)?.guild === war.foe || side(marks.get(me())?.guild) >= 0 && side(marks.get(id)?.guild) === 1 - side(marks.get(me()).guild) || map()?.map >= 18 && map()?.map <= 23 || map()?.map === 53, // Chaos Castle
    
-    // Clique em outra pessoa: cumpre a ação escolhida na janela de comandos.
-    choose(id) { if (!chosen) return false; const name = names.get(id) ?? ''; if (chosen === 'whisper') hud('chat', 'SetWhisper', name); else if (chosen === 'sview') visit(name); else ask(chosen === 'fadd' ? { k: chosen, name } : { k: chosen, id }); chosen = null; send('command', 'ResetButton'); return true; },
+    // Com um comando escolhido, qualquer clique encerra a escolha; só vale para quem está a até 2 casas (0x008A271B).
+    choose(id) { if (!chosen) return false; const gap = id ? cli.m._poc_gap(id) : -1, person = id && cli.m._poc_type_of(id) < 256; if (!person || gap > REACH) { chosen = null; send('command', 'ResetButton'); if (person) system('Longe demais: chegue a até 2 casas da pessoa e escolha o comando de novo.'); else system('Comando cancelado: é preciso clicar em uma pessoa.'); return !!person; } const name = names.get(id) ?? ''; if (chosen === 'whisper') hud('chat', 'SetWhisper', name); else if (chosen === 'sview') visit(name); else ask(chosen === 'fadd' ? { k: chosen, name } : { k: chosen, id }); chosen = null; send('command', 'ResetButton'); return true; },
     async start() {
       for (const k of Object.keys(IDS)) { await S.load(FILES[k], win[k], null); await born[k]; const o = path(IDS[k], win[k].o); if (!o) throw new Error('tela sem ' + IDS[k]); frame[k] = [...S.live].find(c => c.o === o); S.root.o[IDS[k]] = o; win[k].o._visible = false; send(k, 'SetAlign', NONE); send(k, 'SetVisible', false); }
       send('party', 'InitText', { Title: 'Grupo', PartyMemberMove: 'Ir até a pessoa', CancelMandate: 'Cancelar', Mandate: 'Passar liderança' }); send('command', 'InitTitle', 'Comandos'); send('command', 'InitBtnText', 'Trocar', 'Comprar', 'Grupo', 'Sussurrar', 'Guilda', 'Aliança', 'Rivalizar', 'Fim da rivalidade', 'Amigo', 'Seguir', 'Duelo');
@@ -101,6 +112,6 @@ export async function people({ cli, S, system, hud, play, popup, notes, tag, me,
       if (name === 'onClickbtnUnionDisbandGuild') { const n = a[1]; if (n) question('Aliança', n === clan?.name ? 'Sair da aliança?' : `Retirar ${n} da aliança?`, ok => ok && ask(n === clan?.name ? { k: 'unionout' } : { k: 'unionfire', name: n })); return true; } if (name === 'onClickbtnUnionDisbandUnion') { question('Aliança', 'Sair da aliança?', ok => ok && ask({ k: 'unionout' })); return true; }
       if (name === 'CloseWindow') for (const k of ['rank', 'create', 'guild', 'command']) if (open[k] && S.inside(win[k], win[k].world(), ...S.mouse)) { show(k, false); if (k === 'command') chosen = null; return true; } return false;
     },
-    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war || match) board(''); war = match = null; always = false; }, tick() { if (match) capes(); if (Object.values(open).some(Boolean)) fit(); if (pinned && area()?.on === false) pin(pinned); }, get area() { return area(); }, // a janela de eventos limpa a mesma área ao trocar de mapa
+    hide() { document.getElementById('senha')?.remove(); withdraw(); for (const k of Object.keys(IDS)) show(k, false); marks.clear(); group = { me: -1, l: [] }; clan = null; rank = null; chosen = null; if (foe) board(''); foe = 0; if (war || match) board(''); war = match = null; always = false; aim(); }, tick() { aim(); if (match) capes(); if (Object.values(open).some(Boolean)) fit(); if (pinned && area()?.on === false) pin(pinned); }, get area() { return area(); }, // a janela de eventos limpa a mesma área ao trocar de mapa
   };
 }

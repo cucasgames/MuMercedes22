@@ -1902,3 +1902,21 @@ Lido do `unpacked_main.exe`; não comparado com o cliente original rodando. A co
 Os números são maiores que os da seção 34; a causa não foi investigada. Na VPS, com outro processador, não foi medido.
 
 Tela de quem joga (`node tests/many.mjs <quantos>`), com robôs de todas as classes e o equipamento inicial em volta da pessoa: 57 quadros por segundo sozinho, com 100 e com 250 pessoas, paradas ou andando (pior quadro: 20,2 ms). Medido em uma placa dedicada (Radeon RX 6750 XT), que chega ao limite da tela; placas fracas e celulares não foram medidos. Ninguém lutava nem usava magia nessa medição. Foto `muita-gente.png`.
+
+## 83. Relatos de quem jogou: chat, comandos, unicórnio, casa e armas sem transparência
+
+| Relato | Causa | Correção |
+| :--- | :--- | :--- |
+| Depois de uma mensagem, Enter não abria o chat de novo | Clicar no mundo com o chat aberto tirava o cursor do campo, mas a tela do chat continuava achando que havia escrita | O clique fecha o campo na tela do chat também |
+| Tecla D: escolher troca, grupo etc. e clicar na pessoa | O pedido saía, mas sem o ponteiro, sem o nome e sem aviso de distância | Ponteiro e placa com o nome, como no original: branco até 2 casas, vermelho além disso. Qualquer clique encerra a escolha |
+| Unicórnio corria sem parar | O modelo dele só tem o galope. No original, o movimento dele não é registrado e ele nem anda | NOSSO: segue a pessoa e fica parado na primeira pose quando chega |
+| Panda, cervo e esqueleto davam voltas sem fim | Nós só virávamos o ajudante enquanto ele andava | Na ronda ele se vira sempre, como no original |
+| Casa do telescópio com a textura correndo | O deslize valia para o objeto inteiro | Só desliza a malha de luz, a marcada pelo cliente e a que tem `_R` no nome da imagem. Vale para 86 regras de objetos em vários mapas |
+| Arma da elfa opaca e preta (Bluewing Crossbow) | O original a desenha inteira como luz | Sete armas e 155 outros itens corrigidos |
+| Chaos Machine com um anel preto e azul | Ela tem desenho próprio (`0x00753640`), numa tabela que `tools/objetos.cjs` não consultava | O anel e as pedras são somados como luz, e o preto some. As esteiras deslizam em sentidos opostos. Outros 10 objetos mudaram: um em Lorencia, um em Tarkan e oito no Illusion Temple |
+
+**Itens.** `tools/shine.mjs` agora executa antes o `ItemObjectAttribute` de cada item. Dele saem a malha de luz (-2 quando é o item inteiro) e a malha que o corpo não desenha. Inteiros como luz: 4:6, 4:13, 4:14, 4:16, 5:6, 5:8 e 5:48. Entre os 155 com malha escondida estão Sword Dancer, Elemental Mace, Dragon Spear, Albatross Bow, Platina Staff, Salamander Shield, as Seed Spheres e os pergaminhos de Oblivion.
+
+Na casa, a cúpula com o telescópio gira: é a animação do próprio modelo.
+
+Conferido em `node tests/relatos.mjs` (duas páginas, só teclas e cliques de verdade) e por fotos da casa, da besta e da Chaos Machine. As cachoeiras foram conferidas pelo valor de deslize que chega ao desenho nos mapas 37, 51 e 91, não por foto. Não comparado com o cliente original rodando. Fotos: `comando-pessoa.png`, `comando-pedido.png`, `comando-troca.png`, `comando-longe.png`, `unicornio-parado.png`, `casa-telescopio.png`, `besta-elfa.png` e `maquina-chaos.png`.
