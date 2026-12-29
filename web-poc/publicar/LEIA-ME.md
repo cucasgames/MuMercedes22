@@ -24,6 +24,8 @@ A página só atende dentro da própria VPS. Do seu computador, abra um túnel e
 
 Depois abra `http://localhost:8091`. A primeira senha está em `/var/lib/mu/senha-da-administracao.txt`; troque-a em Ajustes. Para refazer uma senha perdida, apague `admin.json` nessa pasta e reinicie o serviço.
 
+Para abrir de qualquer lugar, use o segundo endereço do `Caddyfile`. São cinco tentativas de senha por minuto para cada endereço de internet, e quem errar aparece no registro. Recarregar o Caddy derruba as conexões de quem está jogando.
+
 Publicado, o cadastro começa **fechado**: abra-o em Ajustes quando quiser receber gente.
 
 ## Dados e cópias

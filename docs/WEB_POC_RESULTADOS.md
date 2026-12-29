@@ -1973,3 +1973,10 @@ O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante)
 - NOSSO: ao ganhar a caixa ou pegar um item de evento, a mensagem diz onde ele está.
 - NOSSO: o ícone Event fica à vista mesmo com os minigames desligados; nesse caso, abre só o inventário.
 - Testes: `node tests/bosses.test.mjs evo` e `node tests/minigames.test.mjs`.
+
+## 88. Administração em um endereço próprio
+
+- A pedido de quem é dono: a página de administração pode ficar na internet, em um endereço separado do jogo, atrás do Caddy (`publicar/Caddyfile`). O programa continua atendendo só dentro da máquina.
+- Passam a página e os pedidos feitos por ela mesma; outra origem recebe 403. O cookie só viaja por HTTPS.
+- As cinco tentativas por minuto agora são contadas por endereço de internet: quem erra de fora não tranca a entrada de quem administra.
+- Ensaiado na VPS em uma porta interna, sem mexer no que estava no ar. Testes: `node tests/admin.test.mjs`, `node tests/admin.mjs`, `node tests/minigames.test.mjs` e `node tests/minigames.mjs`.

@@ -136,7 +136,7 @@ export function loadMinigames(dataDir, h) {
     if (d.op === 'window') { if (open.includes(d.t)) { pack(p); SHOWN[d.t](p, { open: true }); } return true; } const t = { rummy: RUMMY, bomb: BOMB, bingo: BINGO, ball: BALL }[d.g]; if (on[t]) GAMES[d.g](p, d); return true;
   }
   // Depois de cada mudança na mochila: só manda se o inventário de evento mudou.
-  const enter = p => { send(p, { g: 'banner', l: off() ? open.slice(0, 1) : open }); pack(p); }; // na entrada e quando a página fica pronta
+  const enter = p => { send(p, { g: 'banner', l: off() ? open.slice(0, 1) : open, off: off() }); pack(p); }; // na entrada e quando a página fica pronta
   const sync = p => { const k = JSON.stringify(p.char.pocket ?? {}); if (p.pocketed !== k) { p.pocketed = k; pack(p); } };
   return { message, pack, sync, open, points, game, enter, rows: ROWS, cols: COLS, bombs: BOMBS, lines };
 }

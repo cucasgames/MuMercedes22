@@ -18,7 +18,7 @@ const PLACES = [...Array(5).fill([1, 0, 3, 0, 0, 0, 0, 0]), ...Array(3).fill([1,
 
 export function minigames({ cli, S, system, bag, popup, hud, play }) {
   const ask = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify({ k: 'mini', ...o })), (p, n) => cli.m._poc_send(p, n)), fail = what => e => { console.error(e); system(`A tela ${what} não abriu.`); };
-  let known = false, signs = null, state = { rummy: null, bomb: null, bingo: null, ball: null }, list = {}, tip = null, goods = null, held = null, hand = null; const icons = new Map(), timers = new Map();
+  let closed = false, known = false, signs = null, state = { rummy: null, bomb: null, bingo: null, ball: null }, list = {}, tip = null, goods = null, held = null, hand = null; const icons = new Map(), timers = new Map();
   const later = (k, ms, f) => { clearTimeout(timers.get(k)); timers.set(k, setTimeout(f, ms)); };
 
   // ---- inventário de evento
@@ -100,12 +100,12 @@ export function minigames({ cli, S, system, bag, popup, hud, play }) {
     pocket, rummy, bomb, bingo, help, open, area, get ball() { return ball; }, get ballOn() { return ballOn; }, get state() { return state; }, get list() { return list; }, get held() { return held; },
     close: () => help.on ? (help.show(false), true) : shutGame() || pocketShut(), hide() { known = false; shutGame(); pocketShut(); list = {}; state = {}; hud('alarmframe', 'ClearBannerAll'); },
     packet(d) {
-      if (d.k !== 'mini') return false; if (d.g === 'banner') signs = d.l;
+      if (d.k !== 'mini') return false; if (d.g === 'banner') { signs = d.l; closed = !!d.off; }
      
       else if (d.g === 'pocket') { if (d.open) pocketOpen().catch(fail('do inventário de evento')); list = d.l; if (held !== null && !list[held]) drop(); hint(null); paint(); } else { if (d.open) pocketOpen().catch(fail('do inventário de evento')); draw[d.g]?.(d); } return true;
     },
     external(name, ...a) {
-      if (name === 'alarmframe') { const t = Number(get(a[1], 'type')); if (a[0] === 'onClickBanner') { if (NAMES[t]) open(t); } else if (a[0] === 'onBannerTooltip') { if (NAMES[t]) bag.tip(`<FONT color='#ffaa00'>${NAMES[t]}</FONT><BR>Evento em andamento.<BR>Clique para abrir a janela.`, ['x', 'y', 'w', 'h'].map(k => Number(get(a[1], k)) || 0), S.root); } else if (a[0] === 'offBannerTooltip') bag.tip(null); else return false; return true; }
+      if (name === 'alarmframe') { const t = Number(get(a[1], 'type')); if (a[0] === 'onClickBanner') { if (NAMES[t]) open(t); } else if (a[0] === 'onBannerTooltip') { if (NAMES[t]) bag.tip(`<FONT color='#ffaa00'>${closed ? 'Inventário de evento' : NAMES[t]}</FONT><BR>${closed ? 'Aqui ficam os itens de evento.' : 'Evento em andamento.'}<BR>Clique para abrir a janela.`, ['x', 'y', 'w', 'h'].map(k => Number(get(a[1], k)) || 0), S.root); } else if (a[0] === 'offBannerTooltip') bag.tip(null); else return false; return true; }
       if (name === 'NumberBaseball') { if (a[0] === 'AbleStart') ask({ g: 'ball', op: 'start' }); else if (a[0] === 'onSelectedNumber') { if (state.ball?.state === 1) ask({ g: 'ball', op: 'pick', n: Number(get(a[1], 'BallNumer')) }); } else if (/^close/i.test(a[0])) shutGame(); return true; }
       if (name === 'UIInit') return [pocket, rummy, help, bomb, bingo].some(w => w.born(a[0]));
       if (name === 'CheckMatchCardSlot') { if (!still) ask({ g: 'rummy', op: 'match', t: Number(a[0]) }); return true; }

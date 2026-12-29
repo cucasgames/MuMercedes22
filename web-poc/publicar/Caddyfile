@@ -4,3 +4,30 @@ jogo.exemplo.com {
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy 127.0.0.1:8090
 }
+
+# Opcional: a administração em um endereço só dela. Só passa pedido feito pela própria página; a senha é a da administração.
+admin.jogo.exemplo.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
+	@meu {
+		method POST
+		header Origin https://admin.jogo.exemplo.com
+	}
+	handle @meu {
+		reverse_proxy 127.0.0.1:8091 {
+			header_up Host "localhost:8091"
+			header_up Origin "http://localhost:8091"
+			header_down Set-Cookie "Path=/$" "Path=/; Secure"
+		}
+	}
+	@ler method GET
+	handle @ler {
+		reverse_proxy 127.0.0.1:8091 {
+			header_up Host "localhost:8091"
+		}
+	}
+	handle {
+		respond 403
+	}
+}
