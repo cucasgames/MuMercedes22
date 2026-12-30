@@ -50,6 +50,8 @@ function record(skill, dist, opt = {}) {
   for (let s = 0; s < MAX && quiet < 12; s++) { const before = made.length; p.step(act, s * sp, keys - 1.01); if (!hit && s > 3 && (made.length > before + 1 || cap.size())) hit = s; p.draw(); const now = cap.take(); steps.push(now); quiet = now.prims.length || now.lights.length || now.sounds.length || s * sp < 7 ? 0 : quiet + 1; }
   steps.length -= quiet; if (skill === 59) steps.forEach((s, i) => { if (i) s.sounds = []; }); /* o som do golpe é de quem bate */ return { skill, cls, dist, act, speed: sp, hit: hit || 13, steps, made, blurs: cap.blurs, warn: p.warn };
 }
+// Opacidade de RenderSprite (0x0165DAE7): imagem com canal alfa usa o vermelho da cor também como opacidade, menos o sangue e o Hit.
+const fade = q => /\.tga$/i.test(images.get(q.tex) ?? '') && ![0x7f49, 0x7df3].includes(q.tex) ? q.rgb[0] : 1;
 const nameOf = t => models.get(t) ?? images.get(t) ?? '?' + (t >>> 0).toString(16);
 function resume(r) {
   const n = new Map(), snd = [], add = (k, v = 1) => n.set(k, (n.get(k) ?? 0) + v); r.steps.forEach((s, i) => { for (const q of s.prims) add(`${q.k}${q.k === 'm' ? '' : q.mix} ${nameOf(q.model ?? q.tex)}`); for (const x of s.sounds) snd.push(`${i}:${(sounds.get(x) ?? x).toString().split('/').pop()}`); });
@@ -70,8 +72,9 @@ function pack(skill, takes, own) { // own: cabeçalho próprio, dos cenários
     for (const s of t.steps) s.prims = s.prims.filter(seen); t.steps.forEach((s, i) => link(s.prims, (t.steps[i + 1] ?? (own ? t.steps[0] : null))?.prims ?? []));
     for (const s of t.steps) {
       u16(s.prims.length); for (const q of s.prims) {
-        u8('sqdm'.indexOf(q.k)); u8(q.mix ?? 0); u16(q.k === 'm' ? idx(mods, nameOf(q.model)) : idx(imgs, nameOf(q.tex))); u16(q.next); const turn = q.turn === undefined ? 0 : ((q.turn % 360) + 360) % 360 * 64;
-        if (q.k === 's') { q.pos.forEach(x => i16(x * 4)); q.size.forEach(x => i16(x * 4)); u16(turn); q.uv.forEach(x => i16(x * 8192)); [...q.rgb, 1].forEach(x => u8(x * 255)); }
+        u8('sqdmb'.indexOf(q.k)); u8(q.mix ?? 0); u16(q.k === 'm' ? idx(mods, nameOf(q.model)) : idx(imgs, nameOf(q.tex))); u16(q.next); const turn = q.turn === undefined ? 0 : ((q.turn % 360) + 360) % 360 * 64;
+        if (q.k === 's') { q.pos.forEach(x => i16(x * 4)); q.size.forEach(x => i16(x * 4)); u16(turn); q.uv.forEach(x => i16(x * 8192)); [...q.rgb, fade(q)].forEach(x => u8(x * 255)); }
+        if (q.k === 'b') { q.local.forEach(x => i16(x * 16)); q.size.forEach(x => i16(x * 4)); u16(turn); q.uv.forEach(x => i16(x * 8192)); [...q.rgb, fade(q)].forEach(x => u8(x * 255)); u8(q.mesh); } // brilho preso ao osso, na medida dele
         if (q.k === 'd') { q.pos.forEach(x => i16(x * 4)); q.size.forEach(x => i16(x * 4)); u16(turn); [...q.rgb, q.alpha].forEach(x => u8(x * 255)); }
         if (q.k === 'q') for (const v of q.v) { for (let i = 0; i < 3; i++) i16(v[i] * 4); i16(v[3] * 4096); i16(v[4] * 4096); for (let i = 5; i < 9; i++) u8(v[i] * 255); }
         if (q.k === 'm') { i16(q.mesh); i16(q.mb); i16(q.hide); u16(q.over === -1 ? 65535 : idx(imgs, nameOf(q.over))); u16(q.act); u16(q.lit); f32(q.flags); [q.alpha, q.ml, q.u, q.v, q.key, q.scale, ...q.rgb, ...q.pos, ...q.angle].forEach(f32); }

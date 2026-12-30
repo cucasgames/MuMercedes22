@@ -43,18 +43,22 @@ export const loadEffects = cli => (effects ??= (async () => {
   // O desenho das magias dos monstros: web/magias/m<monstro>-<magia> (tools/magias/chefes.cjs). Vem quando o monstro aparece; quem chegou tarde não vê o primeiro.
   const FOES = 1e6, feats = await fetch('/magias/chefes.json').then(r => r.json()).catch(() => ({})), feat = (n, s) => film(FOES + n * 1000 + s, `magias/m${n}-${s}`);
   m.chefe = n => { for (const s of feats[n] ?? []) feat(n, s); };
+  // O que o corpo de cada monstro solta o tempo todo: web/magias/v<n> (tools/magias/corpo.cjs). kind: o tipo carregado.
+  const LIVE = 2e6, alive = await fetch('/magias/vivos.json').then(r => r.json()).catch(() => ({})); m.vivo = async (n, kind) => { const v = alive[n]; if (v !== undefined && await film(LIVE + v, 'magias/v' + v) !== -1) m._magic_body(kind, LIVE + v); };
+  for (const [n, k] of m.vivos ?? []) m.vivo(n, k);
   m.golpe = async (id, n, s) => { if (!feats[n]?.includes(s)) return; const t = performance.now(); if (await feat(n, s) !== -1 && performance.now() - t < 1000) m._magic_follow(id, FOES + n * 1000 + s); };
   m.pedra = async (t, x, y, tx, ty) => { const f = 'pedra-' + t, n = number(f); if (await film(n, 'minas/' + f) !== -1) m._magic_throw(n, x, y, tx, ty); };
   m.subiu = async (id, high) => { const k = high ? 1 : 0; if (await film(rise[k], 'magias/nivel' + (k ? 2 : '')) !== -1) m._magic_follow(id, rise[k]); }; film(rise[0], 'magias/nivel');
   m.toque = (f, x, y) => ring(f, x, y, 0, 0);
   m.magia = n => { need(n); };
   m.som = async (n, i, ...at) => { const f = (await clips.get(n))?.sounds?.[i]; if (f) ring(f, ...at); };
-  m.voz = (n, slot, ...at) => { const l = MOBS[n]?.cries, f = l?.[slot === 4 ? 4 : slot + Math.floor(Math.random() * 2)]; if (f) { cli.info.cries = (cli.info.cries ?? 0) + 1; ring(f, ...at); } };
+  m.voz = (n, slot, ...at) => { const who = MOBS[n], hurt = slot === 9; if (hurt) slot = 2; if (who?.person !== undefined) return void ((hurt || slot === 4) && m.grito(0, who.person, slot, ...at)); const l = who?.cries, castle = slot === 4 && BLAST(cli.world - 1), f = castle ? `Sound/eMonsterBoom${1 + dice(2)}.wav` : l?.[slot === 4 ? 4 : slot + Math.floor(Math.random() * 2)]; if (f) { cli.info.cries = (cli.info.cries ?? 0) + 1; ring(f, ...at); } };
   // Grito da pessoa: 0x01170FFF ao levar dano e 0x011757C8 ao morrer. No Chaos Castle a morte é uma explosão (0x011756FC); no Fenrir, o som é o dele (0x01170DFD e 0x01175834).
+  const BLAST = map => map >= 18 && map <= 23 || map === 53 || map === 97; // Chaos Castle: quem morre explode, monstro ou pessoa
   const WOMEN = new Set([2, 5, 7, 8, 9, 12, 14]), FENRIR = 13 * 512 + 37, dice = n => Math.floor(Math.random() * n), cries = { hurt: 0, dead: 0, last: '' };
   function cry(cls, slot, fenrir, map) {
     const say = f => 'Sound/' + f + '.wav', her = WOMEN.has(cls); if (slot !== 4) return fenrir ? dice(3) ? [] : [say('pWpain' + (1 + dice(2)))] : [say(her ? 'pFemaleScream' + (1 + dice(2)) : cls === 4 && dice(5) ? 'pDarkPain' : 'pMaleScream' + (1 + dice(3)))];
-    if (map >= 18 && map <= 23 || map === 53 || map === 97) return [say('eMonsterBoom' + (1 + dice(2)))]; return [say(her ? 'pFemaleScream2' : cls === 4 ? 'pDarkDeath' : 'pMaleDie'), ...(fenrir ? [say('pWdeath')] : [])];
+    if (BLAST(map)) return [say('eMonsterBoom' + (1 + dice(2)))]; return [say(her ? 'pFemaleScream2' : cls === 4 ? 'pDarkDeath' : 'pMaleDie'), ...(fenrir ? [say('pWdeath')] : [])];
   }
   cli.info.shouts = cries; m.grito = (id, cls, slot, ...at) => { for (const f of cry(cls, slot, cli.steedOf(id >>> 0) === FENRIR, cli.world - 1)) { cries[slot === 4 ? 'dead' : 'hurt']++; cries.last = f; ring(f, ...at); } };
   const ring = async (f, x, y, rx, ry) => {

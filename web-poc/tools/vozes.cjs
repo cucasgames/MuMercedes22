@@ -1,0 +1,33 @@
+// Vozes dos monstros que não estão na tabela geral (0x01643449): cada mapa tem rotinas próprias que tocam o som conforme a ação do bicho.
+// Acha no unpacked_main.exe todas as rotinas de mapa que chamam o tocador (0x007B2019), executa cada uma com cada modelo, ação e quadro e anota o que toca.
+// Uso: node tools/vozes.cjs [monstro ...]   -> web/vozes.json: { monstro: [parado, parado, golpe, golpe, morte] }; com corpo de personagem, a classe, que dá o grito de homem ou de mulher (0x011757C8). Precisa de dist/monstros-bruto.json. V=1 mostra de onde vem cada som.
+const fs = require('fs'), path = require('path'), { fork } = require('child_process'), { Emu, pop, image, sections } = require('./emu.cjs'), { sounds } = require('./sons.cjs'), ROOT = path.join(__dirname, '..'), DATA = path.join(ROOT, '../MuClient/Data');
+const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/monstros-bruto.json'))), cards = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/monstros.json'))), WORLD = 0x209a5cc, HERO = 0xa857cd4, C = 0x32000000, O = C + 0x325c, B = 0x35000000, H0 = 0x32020000, PLAY = 0x7b2019;
+const [[V0, SIZE, RAW]] = sections, FNS = []; { const start = a => { for (let i = a - V0 + RAW; i > RAW; i--) if (image[i] === 0x55 && image[i + 1] === 0x8b && image[i + 2] === 0xec && [0xc3, 0xcc, 0x90, 0, 4, 8].includes(image[i - 1])) return V0 + i - RAW; return 0; }, seen = new Set(); for (let i = RAW; i < RAW + SIZE - 5; i++) if (image[i] === 0xe8) { const a = V0 + i - RAW; if ((a >= 0xad0000 && a < 0xc40000 || a >= 0x7de000 && a < 0x7e8000) && a + 5 + image.readInt32LE(i + 1) === PLAY) seen.add(start(a)); } FNS.push(...seen); }
+const WAYS = [[O, C, B], [C, O, B]]; // a ordem dos parâmetros muda de rotina para rotina; com a errada o modelo não bate e nada toca
+function hear(fn, args, n, t, map, act, frame, rand) {
+  const e = new Emu(), got = [], known = { [PLAY]: E => { got.push(E.arg(0)); return 0; }, 0x1bd9cc1: () => rand, 0x1bd5c90: E => { E.st.push(Math.sqrt(E.rd(E.r[4]))); }, 0x172e1a6: () => undefined }; known[0x1bd9cc1] = () => rand; known[0x172e1a6] = () => undefined; known[0] = pop(1, () => 0); known[0xa6c87e] = pop(1, E => E.r[1] + E.arg(0) * 4); known[0x69e4fc] = E => { E.st.push(Math.sqrt(E.fa(0))); }; e.limit = 3000;
+  e.hooks = new Proxy(known, { get: (q, k) => q[k] ?? (/^\d+$/.test(String(k)) ? () => 1 : undefined), has: () => true }); // "este é o meu mapa?" recebe sempre sim: quem decide é o número do modelo
+  e.w32(WORLD, map); e.w32(HERO, H0); e.w16(C + 0x14e, n); e.w8(O, 1); e.w8(O + 4, 1); e.w32(O + 0x5c, t); e.w8(O + 0x2a, act); e.wf(O + 0xd0, frame); e.w16(C + 0x48, 1); e.w8(C + 0x29, 1); e.w32(B + 0x30, B + 0x400); e.w32(C + 0x30, B + 0x400); for (let i = 0; i < 16; i++) e.wf(B + 0x404 + i * 16, .3); try { e.run(fn, args, 0x9800000); } catch { /* rotina de outro modelo */ } return got;
+}
+const real = f => { let d = DATA; const out = []; for (const p of f.replace(/^data\//i, '').split('/')) { const q = fs.existsSync(d) && fs.readdirSync(d).find(x => x.toLowerCase() === p.toLowerCase()); if (!q) return ''; out.push(q); d = path.join(d, q); } return out.join('/'); };
+const NOBODY = 0x7ffffff0; let always = null; // o que toca mesmo com um modelo que não existe é som do lugar, não do bicho
+function voices(n, t, map) {
+  if (!always && t !== NOBODY) { always = new Set(); always = new Set(voices(n, NOBODY, map).flat()); }
+  const v = [new Set(), new Set(), new Set()]; for (const fn of FNS) for (const way of WAYS) for (const act of [0, 2, 3, 4, 6, 7, 8]) for (const fr of [0, .3, .6, 1.3, 2.3, 3.3, 4.3, 5.3, 6.3, 8.3, 10.3]) for (const r of [0, 1]) for (const s of hear(fn, way, n, t, map, act, fr, r)) { v[act < 3 ? 0 : act === 6 ? 2 : 1].add(s); if (process.env.V) console.log(n, fn.toString(16), 'ação', act, 'quadro', fr, sounds.get(s) ?? s); }
+  return v.map(s => [...s].map(x => real(sounds.get(x) ?? '')).filter(f => f && !(t !== NOBODY && always.has(f))));
+}
+// Sons da rotina central (0x01195037) e da do Kundun (0x00B80D4C), lidos no desmonte: elas dependem de muito estado para rodar aqui. Só preenchem o que as outras deixam vazio.
+const CENTRAL = { 275: ['', '', '', '', 478], 655: ['', '', '', '', 528], 656: [605, 606, '', '', 610], 757: ['', '', '', '', 1103] }; // 0x00B8152A, 0x0119AC1C, 0x0119A828 e 0x0119A84D, 0x0119AC75
+const todo = list => list.filter(n => cards[n] && !cards[n].cries?.[4] && !/player\/player/i.test(cards[n].skeleton)).flatMap(n => { const l = Object.keys(raw).filter(k => k.startsWith(n + '@') && ![undefined, 0x7a9, 2710].includes(raw[k].t)), k = l.find(k => cards[n].skeleton.toLowerCase().startsWith((raw[k].file ?? '?').toLowerCase() + '.')) ?? l[0]; return k ? [[+n, raw[k].t, +k.split('@')[1]]] : []; });
+if (process.send) process.on('message', q => q ? process.send([q[1], voices(...q)]) : process.exit(0));
+else if (process.argv[2] === 'juntar') join(todo(Object.keys(cards)), new Map(JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/vozes-bruto.json'))))); // refaz web/vozes.json a partir da última extração
+else if (process.argv[2]) for (const q of todo(process.argv.slice(2))) console.log(q.join(' '), JSON.stringify(voices(...q)));
+else {
+  const all = todo(Object.keys(cards)), by = new Map(all.map(q => [q[1], q])), list = [...by.values()], got = new Map(), N = 8; let left = N;
+  for (let i = 0; i < N; i++) { const c = fork(__filename), next = () => c.send(list.shift() ?? null); c.on('message', ([t, v]) => { got.set(t, v); next(); }); c.on('exit', () => { if (--left) return; fs.writeFileSync(path.join(ROOT, 'dist/vozes-bruto.json'), JSON.stringify([...got])); join(all, got); }); next(); }
+}
+function join(all, got) {
+  const out = {}; for (const [n, t] of all) { const v = got.get(t); if (!v?.some(l => l.length)) continue; const two = l => { const own = l.filter(f => !/^Sound\/e/.test(f)); l = own.length ? own : l; return [l[0] ?? '', l[1] ?? l[0] ?? '']; }; /* os que começam por e são de efeitos */ out[n] = [...two(v[0]), ...two(v[1]), two(v[2])[0]]; } for (const n in CENTRAL) { const l = CENTRAL[n].map(x => x && real(sounds.get(x))); out[n] = l.map((f, i) => out[n]?.[i] || f); }
+  for (const n in cards) if (/player\/player/i.test(cards[n].skeleton)) out[n] = raw[Object.keys(raw).find(k => k.startsWith(n + '@'))]?.cls ?? 0; fs.writeFileSync(path.join(ROOT, 'web/vozes.json'), JSON.stringify(out)); console.log(FNS.length, 'rotinas;', Object.keys(out).length, 'monstros com voz;', Object.values(out).filter(l => l[4]).length, 'com som de morte; mais de dois sons por tipo:', [...got].filter(([, v]) => v.some(l => l.length > 2)).map(([t, v]) => all.find(q => q[1] === t)[0] + ':' + v.map(l => l.length).join('/')).join(' '));
+}

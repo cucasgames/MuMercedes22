@@ -20,8 +20,10 @@ struct Clip { int skill = 0; bool target = false, world = false; std::vector<Tak
 // Convenção de TextureScript no fim do nome da imagem: _R luz, _H escondida, _S deslize, _N sem luz.
 struct Skin { Image image; bool ready = false, bright = false, hidden = false, plain = false; };
 struct Effigy { mu::Model model; std::vector<Skin> skins; };
-struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; bool scene = false, air = false; float grow = 1, spread = 1; uint32_t with = 0; }; // with: acompanha este personagem
+struct Play { const Clip* clip; const Take* take; float t = 0, rate = 1, origin[3], yaw, dist; int step = -1; bool scene = false, air = false; float grow = 1, spread = 1; uint32_t with = 0; const float (*bones)[3][4] = nullptr; int joints = 0; }; // with: acompanha este personagem
 struct Halo { uint32_t id; int number; Play play; }; std::vector<Halo> halos; // ajudas e males ativos, em laço sobre quem os tem
+// O que o corpo de um monstro solta o tempo todo: a gravação do tipo dele e a pose deste quadro.
+struct Live { Play play; std::vector<float> pose; }; std::vector<Live> lives; size_t alive = 0; std::map<int, int> bodies; double bodyClock = 0;
 struct Edge { float a[3], b[3], age; };
 struct Vert { float p[3], uv[2]; uint8_t rgba[4]; };
 struct Batch { GLuint tex; int mix; std::vector<Vert> v; };
@@ -29,7 +31,7 @@ struct Batch { GLuint tex; int mix; std::vector<Vert> v; };
 struct Prop { int clip; Play play; float phase; int spot = 0; }; // spot: número do buraco da mina, posto e tirado pela página
 std::vector<Prop> props; Play sky; int skyClip = 0; float skyBox[4], skyAt[2] = {0, 0}, skyShift[2] = {0, 0}; /* clima: uma gravação em volta do herói */ double sceneClock = 0; std::map<int, Clip> clips; std::map<int, Motion> motions; std::vector<Effigy> effigies; std::vector<Play> plays; std::map<uint32_t, std::vector<Edge>> blades;
 std::vector<Batch> solid, over; std::map<GLuint, std::vector<Vert>> glow; GLuint prog = 0, vao = 0, vbo = 0, blur = 0; int drawn = 0; float side[2] = {1, 0}; /* direita da câmera, para o lado do som */ Find place = nullptr;
-constexpr int SIZE[4] = {30, 62, 22, 82}; // bytes de cada desenho: placa, fita, chão e modelo
+constexpr int SIZE[5] = {30, 62, 22, 82, 31}; // bytes de cada desenho: placa, fita, chão, modelo e placa presa a um osso
 
 const uint8_t* U16(const uint8_t* p, int& v) { v = p[0] | p[1] << 8; return p + 2; }
 float I16(const uint8_t* p) { int16_t v; std::memcpy(&v, p, 2); return v; }
@@ -81,10 +83,10 @@ void DrawStep(const Play& p, const float* right, const float* up) {
             for (int k = 0; k < 4; k++) { const int o = k * 14; const float at[] = {both(o, .25f), both(o + 2, .25f), both(o + 4, .25f)}; Place(p, at, c[k].p); c[k].uv[0] = I16(q + o + 6) / 4096; c[k].uv[1] = I16(q + o + 8) / 4096; for (int j = 0; j < 4; j++) c[k].rgba[j] = r ? (uint8_t)Mix(q[o + 10 + j], r[o + 10 + j], f) : q[o + 10 + j]; }
             Quad(bin, c); continue;
         }
-        const float at[] = {both(0, .25f), both(2, .25f), both(4, .25f)}, w = both(6, .25f) * p.grow, h = both(8, .25f) * p.grow; int t0, t1; U16(q + 10, t0); t1 = t0; if (r) U16(r + 10, t1); const float turn = Turn(t0 / 64.f, t1 / 64.f, f) * .0174532925f, sn = std::sin(turn), cs = std::cos(turn); const uint8_t *col = q + (kind ? 12 : 20), *cor = r ? r + (kind ? 12 : 20) : col;
+        const float at[] = {both(0, .25f), both(2, .25f), both(4, .25f)}, w = both(6, .25f) * p.grow, h = both(8, .25f) * p.grow; int t0, t1; U16(q + 10, t0); t1 = t0; if (r) U16(r + 10, t1); const float turn = Turn(t0 / 64.f, t1 / 64.f, f) * .0174532925f, sn = std::sin(turn), cs = std::cos(turn); const uint8_t *col = q + (kind == 2 ? 12 : 20), *cor = r ? r + (kind == 2 ? 12 : 20) : col;
         for (auto& k : c) for (int j = 0; j < 4; j++) k.rgba[j] = (uint8_t)Mix(col[j], cor[j], f);
-        if (kind == 0) { // RenderSprite, 0x0165D50F: sempre de frente para a câmera
-            float o[3]; Place(p, at, o); const float uv[] = {I16(q + 12) / 8192, I16(q + 14) / 8192, I16(q + 16) / 8192, I16(q + 18) / 8192};
+        if (kind == 0 || kind == 4) { // RenderSprite, 0x0165D50F: sempre de frente para a câmera
+            float o[3]; if (kind == 0) Place(p, at, o); else { if (!p.bones || q[24] >= p.joints) continue; const auto& t = p.bones[q[24]]; for (int j = 0; j < 3; j++) o[j] = (t[j][0] * at[0] + t[j][1] * at[1] + t[j][2] * at[2]) * .25f + t[j][3]; } const float uv[] = {I16(q + 12) / 8192, I16(q + 14) / 8192, I16(q + 16) / 8192, I16(q + 18) / 8192};
             for (int k = 0; k < 4; k++) { const float x = (k == 1 || k == 2 ? w : -w) / 2, y = (k > 1 ? h : -h) / 2, X = x * cs - y * sn, Y = x * sn + y * cs; for (int j = 0; j < 3; j++) c[k].p[j] = o[j] + right[j] * X + up[j] * Y; c[k].uv[0] = uv[0] + (k == 1 || k == 2 ? uv[2] : 0); c[k].uv[1] = uv[1] + (k > 1 ? 0 : uv[3]); }
             Quad(bin, c);
         } else { // 0x014CFE13: placa que acompanha o chão, em pedaços de até meia casa
@@ -136,6 +138,12 @@ void Step(float dt, Find find) {
         p.t += dt * 25 * (p.t < p.take->hit ? p.rate : 1); const int end = (int)p.take->at.size(); while (p.step < (int)p.t && p.step + 1 < end) { p.step++; Enter(p); } return p.t >= end; });
 }
 void Leave(uint32_t id) { std::erase_if(halos, [&](Halo& h) { return !id || h.id == id; }); }
+void Bodies(double now) { alive = 0; bodyClock = now * .025; }
+void Body(int kind, uint32_t id, const float (*bones)[3][4], int joints, const float* at, float angle) {
+    auto b = bodies.find(kind); if (b == bodies.end()) return; auto c = clips.find(b->second); if (c == clips.end() || c->second.takes.empty() || c->second.takes[0].at.empty()) return;
+    if (alive == lives.size()) lives.emplace_back(); Live& l = lives[alive++]; l.pose.assign(&bones[0][0][0], &bones[0][0][0] + joints * 12); Play& p = l.play; p = Play{}; p.clip = &c->second; p.take = &c->second.takes[0]; p.dist = 1; p.scene = true; p.yaw = angle; std::memcpy(p.origin, at, 12); p.joints = joints;
+    const int n = (int)p.take->at.size(); p.t = (float)std::fmod(bodyClock + id * 17 % 97, n); p.step = std::min((int)p.t, n - 1); // cada um em um ponto da volta
+}
 constexpr float SCENE_REACH = 2800; // além disso o objeto já está fora da tela. ESTIMADO
 void Scenery(float dt, const float* hero) {
     sceneClock += dt * 25; std::vector<std::pair<float, Prop*>> near;
@@ -145,6 +153,7 @@ void Scenery(float dt, const float* hero) {
     for (auto& [d, q] : near) { if (!q->play.clip) { auto c = clips.find(q->clip); if (c == clips.end()) continue; q->play.clip = &c->second; q->play.take = &c->second.takes[0]; } const int n = (int)q->play.take->at.size(); if (!n) continue; q->play.t = (float)std::fmod(sceneClock + q->phase, n); q->play.step = std::min((int)q->play.t, n - 1); if (lights.size() < 64) Glow(q->play, lights); }
     for (auto& h : halos) { Play& p = h.play; p.step = -1; const Where w = place ? place(h.id) : Where{}; if (!w.ok || std::hypot(w.pos[0] - hero[0], w.pos[1] - hero[1]) > SCENE_REACH) continue; const int n = (int)p.take->at.size(); if (!n) continue;
         std::memcpy(p.origin, w.pos, 12); p.yaw = w.angle; p.t = std::fmod(p.t + dt * 25, (float)n); p.step = (int)p.t; Glow(p, lights); }
+    for (size_t i = 0; i < alive && lights.size() < 64; i++) Glow(lives[i].play, lights); // as poses do quadro anterior bastam para a luz do chão
     fx::SceneLights(std::move(lights));
     sky.step = -1; if (auto c = clips.find(skyClip); skyClip && c != clips.end()) { sky.clip = &c->second; sky.take = &c->second.takes[0]; sky.air = true; sky.dist = 1; skyAt[0] = hero[0]; skyAt[1] = hero[1]; const int n = (int)sky.take->at.size(); if (n) { sky.t = (float)std::fmod(sceneClock, n); sky.step = std::min((int)sky.t, n - 1); } }
 }
@@ -156,6 +165,7 @@ void Draw(const float* pv, const float* right, const float* up) {
     if (sky.step >= 0) DrawStep(sky, right, up);
     for (auto& p : plays) if (p.step >= 0) DrawStep(p, right, up);
     for (auto& h : halos) if (h.play.step >= 0) DrawStep(h.play, right, up);
+    for (size_t i = 0; i < alive; i++) { Play& p = lives[i].play; p.bones = (const float(*)[3][4])lives[i].pose.data(); DrawStep(p, right, up); }
     for (auto& m : marks) DrawMark(m);
     // Rastro da arma: uma tira entre os dois pontos da lâmina. ESTIMADO: é nosso, não vem da gravação.
     if (blur) for (auto& [id, l] : blades) for (size_t j = 0; j + 1 < l.size(); j++) { const float f = 1 - l[j].age / .22f, g = 1 - l[j + 1].age / .22f; const Edge &a = l[j], &b = l[j + 1]; Vert c[4]; const float* at[] = {a.b, b.b, b.a, a.a};
@@ -201,6 +211,8 @@ API void magic_halo(uint32_t id, int number) {
     if (!number) return Leave(id); auto i = clips.find(number); if (i == clips.end() || i->second.takes.empty() || halos.size() > 400) return;
     Halo h{id, number, {}}; h.play.clip = &i->second; h.play.take = &i->second.takes[0]; h.play.dist = 1; h.play.scene = true; h.play.yaw = 0; halos.push_back(h);
 }
+API void magic_body(int kind, int number) { bodies[kind] = number; } // a gravação do corpo deste tipo
+API int magic_bodies() { return (int)alive; }
 API int magic_halos(uint32_t id) { int n = 0; for (auto& h : halos) n += h.id == id; return n; }
 API void magic_follow(uint32_t id, int number) {
     auto i = clips.find(number); const Where w = place ? place(id) : Where{}; if (!w.ok || i == clips.end() || i->second.takes.empty() || plays.size() > 60) return;

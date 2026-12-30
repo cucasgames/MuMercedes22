@@ -267,7 +267,7 @@ void Begin(Actor& a, int act) { Keep(a); a.action = act; a.anim = 0; }
 // Voz do monstro: 0 ao andar ou parar, uma vez em cada 16 (0x011713BA e 0x011711F9); 2 no golpe e no choque; 4 na morte. A página escolhe entre os dois sons.
 void Voice(const Actor& a, int slot) { if (a.type >= 256 && a.type < 65535 && (slot || !(std::rand() % 16))) magic::Voice(a.type - 256, slot, a.x, a.y); }
 // Grito da pessoa ao levar dano (2) e ao morrer (4): fim de SetPlayerShock (0x01170FFF) e de SetPlayerDie (0x011757C8).
-void Cry(const Actor& a, int slot, uint32_t id) { if (a.type < 256) magic::Voice(-1 - (a.type & 15), slot, a.x, a.y, id); else Voice(a, slot); }
+void Cry(const Actor& a, int slot, uint32_t id) { if (a.type < 256) magic::Voice(-1 - (a.type & 15), slot, a.x, a.y, id); else if (a.type < 65535) magic::Voice(a.type - 256, slot == 2 ? 9 : slot, a.x, a.y); } // 9: levou o golpe; quem tem corpo de gente só grita aí e na morte
 // Começa um golpe: SetPlayerAttack, 0x01173FB1. O de número n escolhe a ação; a velocidade de ataque acelera a do jogador (0x0116E98B).
 void Swing(Actor& a, int speed) {
     a.mount.off = 3;
@@ -650,11 +650,12 @@ API void poc_frame(float dt, int w, int h) {
     auto store = [&](int kind, float x, float y, float own = .3f) { float* row = &boneData[(size_t)n++ * stride]; std::memcpy(row, scratch, kinds[kind].bones * 48); float* l = row + stride - 4; world::terrain.LightAt(x, y, l); for (int i = 0; i < 3; i++) l[i] += own; l[3] = 0; };
     // Montarias, ajudantes e MUUNs têm tipo 0 e o corvo 0x40, não 1 nem 4: seguem com a luz por direção dos monstros.
     auto pose = [&](const Actor& a) { if (n < MAX_INSTANCES) { PoseActor(a, scratch); store(a.kind, a.x, a.y); float* l = &boneData[(size_t)n * stride - 4]; l[3] = Person(a.type); if (a.tint[0] >= 0) std::memcpy(l, a.tint, 12); } }; // BodyLight, 0x015F93CF: o terreno, sem as lâmpadas, mais os 0,3 do personagem (0x0115F314)
+    magic::Bodies(now); auto glow = [&](const Actor& a, size_t k, uint32_t id) { const float at[3] = {a.x, a.y, world::terrain.HeightAt(a.x, a.y)}; magic::Body((int)k, id, scratch, (int)ModelOf(a).bones.size(), at, a.angle); };
     for (size_t k = 0; k < kinds.size(); k++) {
         first[k] = n;
-        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); if (const auto& own = kinds[k].capes; a.side >= 0 && a.side < (int)banners.size() && kinds[k].bones > 19) cloth::Pose(id, {banners[a.side]}, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); else if (!own.empty()) cloth::Pose(id, own, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
+        for (auto& [id, a] : actors) if (a.kind == (int)k) { if (auto r = rests.find(id); r != rests.end() && r->second == -2) continue; if (n < MAX_INSTANCES) { pose(a); Sparks(id, a); glow(a, k, id); if (const auto& own = kinds[k].capes; a.side >= 0 && a.side < (int)banners.size() && kinds[k].bones > 19) cloth::Pose(id, {banners[a.side]}, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); else if (!own.empty()) cloth::Pose(id, own, scratch, a.angle, &boneData[(size_t)n * stride - 4], dt); if (a.blade && a.state == Actor::SWING) Edges(id); } const float ground = world::terrain.HeightAt(a.x, a.y); for (size_t b = 0; b < ModelOf(a).bones.size(); b++) a.top = std::max(a.top, scratch[b][2][3] - ground); }
         for (auto& [id, a] : actors) if (a.kind >= 0) { if (a.mount.kind == (int)k && a.mount.on() && n < MAX_INSTANCES) { PoseMount(a, scratch); store((int)k, a.x, a.y, a.mount.own); if (a.mount.shine.on) { const float root[3] = {scratch[0][0][3], scratch[0][1][3], scratch[0][2][3]}; a.mount.shine.Draw(root, dt); } } for (const Pet& p : a.pets) if (p.kind == (int)k && p.set && (!p.shy || p.act == 3) && n < MAX_INSTANCES) { PosePet(p, scratch); store((int)k, p.pos[0], p.pos[1], p.own < 0 ? (float)std::sin(std::fmod(now, 1e4) * .000314) : p.own); p.motes.Draw(p.pos, p.angle, kinds[k].box); } }
-        for (auto& a : crowd) if (a.kind == (int)k) pose(a);
+        for (auto& a : crowd) if (a.kind == (int)k) { pose(a); glow(a, k, 1); }
         for (auto& a : animals) if (a.kind == (int)k) pose(a);
         for (auto& [id, l] : loots) if (l.kind == (int)k) EachPiece(id, l, [&](const Body& b) { if (n < MAX_INSTANCES) { skeletons[kinds[k].skeleton].model.Animate(0, 0, 0, 0, b, scratch); store((int)k, l.x, l.y); } });
     }

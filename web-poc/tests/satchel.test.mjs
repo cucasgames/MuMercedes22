@@ -21,6 +21,16 @@ try {
   for (let k = BAG; k < BAG_END; k++) c.items[k] = it(14, 13); assert.equal(items.put(c, it(14, 14)), BAG_END); assert.equal(items.put(who().char, it(14, 14)), BAG);
   for (const k of Object.keys(c.items)) delete c.items[k];
 
+  // ---- poções: pilha de até 255 (NOSSO, a pedido do dono); joias e o resto seguem o original
+  assert.deepEqual([[14, 0], [14, 3], [14, 6], [14, 8], [14, 40], [14, 94], [14, 133], [14, 7], [14, 13]].map(([g, i]) => items.defs.get(id(g, i)).stack), [255, 255, 255, 255, 255, 255, 255, 250, items.defs.get(id(14, 14)).stack]);
+  for (let k = 0; k < 6; k++) items.put(c, it(14, 3, 50)); satchel.bundle(p); assert.deepEqual(Object.values(c.items).map(o => o.dur).sort((a, b) => b - a), [255, 45]);
+  for (const k of Object.keys(c.items)) delete c.items[k];
+
+  // ---- joias caídas de monstro valiam 0 e sumiam ao juntar
+  for (let k = 0; k < 4; k++) c.items[12 + k] = it(14, 13 + k % 2, 0); satchel.bundle(p); assert.deepEqual([count(c, id(14, 13)), count(c, id(14, 14))], [2, 2]); for (const k of Object.keys(c.items)) delete c.items[k];
+  items.put(c, it(14, 13, 0)); assert.equal(c.items[12].dur, 1); assert.equal(items.make({ Cat: 14, Index: 13 }).dur, 1); assert.equal(items.make({ Cat: 14, Index: 14, Durability: 5 }).dur, 5); delete c.items[12];
+  { const box = { items: { 1: it(14, 14, 0), 2: it(0, 0, 0) } }; assert.equal(items.heal(box), 1); assert.deepEqual([box.items[1].dur, box.items[2].dur], [1, 0]); }
+
   // ---- dividir: de 1 até a quantidade menos 1, numa área livre
   c.items[12] = it(14, 290, 50); satchel.split(p, 12, 20); assert.equal(c.items[12].dur, 30); assert.equal(c.items[13].dur, 20);
   got.length = 0; satchel.split(p, 12, 30); assert.ok(said(/mais itens do que/)); assert.equal(c.items[12].dur, 30); satchel.split(p, 12, 0); assert.equal(c.items[12].dur, 30);

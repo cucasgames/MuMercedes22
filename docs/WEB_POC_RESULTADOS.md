@@ -2147,3 +2147,41 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Não tinha efeito na versão web; agora tem. Soma com os selos de experiência, como no original (`BuffEffectSlot.cpp:1352`).
 - Um troca o outro e o tempo não acumula. Acaba ao morrer ou sair do jogo (`BlessOfLightBuffMode = 0` do `Common.ini`).
 - Teste: `tests/cash.test.mjs`.
+
+## 108. Descrição completa dos itens e item na mão no baú (30/12/2026)
+
+**Descrições.** O cliente guarda quais linhas cada item mostra em `Data/Local/itemtooltip.bmd` e os textos, em coreano, em `itemtooltiptext.bmd`. Os textos foram traduzidos em `web-poc/tools/descricao.txt`; `node tools/descricao.mjs` gera `web/descricao.json` (1.425 itens, 657 textos).
+
+| Agora aparece | De onde vem o número |
+|---|---|
+| Cajados e afins: dano mágico em %; livros: maldição; cetros: dano do Dark Spirit | metade do poder + 2 por nível (o cetro não soma o nível), `0x00A3CCA2` a `0x00A3CFD9` |
+| Poder de combate, taxa de acerto, defesa elemental do escudo | as contas do combate |
+| Asas: dano a mais, quanto absorvem, ataque da 4ª e da 5ª geração | `Wings_CalcIncAttack` e `Wings_CalcAbsorb` |
+| Escudos Bloodangel em diante | fórmulas 17, 52 e 53 do `FormulaData.xml` |
+| Pergaminhos: dano da magia; anéis e colares: resistência | `SkillList.xml`; nível + 1 |
+| Poções, selos e pergaminhos de ajuda: o que dão | `ItemOptionManager.xml` |
+| Para que serve cada joia, ingrediente, bilhete e caixa; o que não pode ser vendido, trocado, guardado ou largado | texto do cliente; regras do servidor |
+
+- Fora, de propósito: avisos de datas antigas, salas de jogos da Coreia, chances publicadas no site, contagem de cristais, velocidade das botas.
+- Regras em `server/facts.mjs`; teste `tests/dicas.mjs`; foto `dica-cajado`.
+
+**Baú.** Clicar no item o tira do lugar e a imagem segue o ponteiro. Ficam marcadas as casas em que ele cairia, no baú, na segunda página e na mochila: verde cabe, outra cor não cabe. O caminho contrário, da mochila para o baú e para a troca, também marca. O botão direito devolve. Trocar de aba com o item na mão continua valendo. Teste: `tests/satchel.mjs`; fotos `bau-levantar` e `bau-para-mochila`.
+
+## 109. Efeitos no corpo e vozes dos monstros
+
+**O que faltava.** No original, muitos monstros e NPCs soltam algo o tempo todo: névoa, olhos acesos, faíscas, chamas. Nós só desenhávamos o modelo. No Poison e no Shadow de Lost Tower (39 e 36) a névoa é o próprio corpo, por isso apareciam só os espinhos.
+
+**Como foi feito.** `tools/magias/corpo.cjs` põe cada um dos 767 modelos parado no palco, roda as rotinas do `main.exe` e grava o que elas desenham. Ganharam efeito 225 deles, em 141 arquivos (2,9 MB no total; cada um só é baixado quando o monstro aparece). O brilho preso a um osso acompanha a animação; o que voa solto repete em laço de 2 a 5 segundos. O laço é adaptação nossa: o original sorteia sem parar. A gravação é do monstro parado.
+
+**Opacidade corrigida.** Quando a imagem tem canal alfa, `RenderSprite` usa o vermelho da cor também como opacidade (`0x0165DAE7`), menos no sangue e no Hit. Nossas gravações usavam sempre 1. Foram corrigidas 34, entre magias, chuva, fumaça e cenários, e o gravador passou a fazer certo.
+
+**Vozes.** `tools/vozes.cjs` acha todas as rotinas de mapa que tocam som e as executa com cada monstro, ação e quadro.
+
+- A tabela geral de sons, que já usávamos, só cobre os monstros antigos. Os de Aida, Crywolf, Barracks, Kanturu, Raklion e mapas seguintes têm rotinas próprias.
+- Quem tem corpo de personagem, como o Cursed Wizard (34), grita como gente ao apanhar e ao morrer; homem ou mulher conforme a classe que o cliente dá a ele.
+- No Chaos Castle o som da morte é a explosão, para monstros e pessoas.
+- Resultado em `web/vozes.json`. Teste: `tests/vivos.mjs`; foto `monstros-vivos`.
+
+**Pilha de poções.** A pedido do dono, as 14 poções que empilhavam 50 (maçã, vida, mana, antídoto, compostas e Elite) empilham 255. A regra fica em `server/items.mjs`, marcada como NOSSO; o `ItemList.xml` original não mudou. Siege Potion (250) e as SD comuns, que no original não empilham, ficaram como estavam.
+
+**Joias que sumiam ao juntar.** Defeito nosso, relatado em 30/12/2026: a queda gravava Bless, Soul e outras pilhas com quantidade 0, o Juntar somava 0 e apagava tudo. Agora a queda, a entrada na mochila e a criação de itens valem ao menos 1; o Juntar conta 0 como 1 e, se algo não couber, devolve a mochila como estava. Ao ligar, o jogo acerta as pilhas com 0 que já existem em mochilas e baús. Teste: `tests/satchel.test.mjs`.

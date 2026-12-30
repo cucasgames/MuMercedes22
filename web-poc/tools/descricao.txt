@@ -1,0 +1,664 @@
+# Textos do itemtooltiptext.bmd em português. número(s)|texto. "/" separa linhas e %d é a quantidade do item. Os números que mudam com o item saem do servidor (server/facts.mjs).
+# Ficam de fora: o que a dica já mostra (0 a 38), avisos de lan house coreana, de site e de datas vencidas, e números que o servidor calcula.
+39|Usada nas combinações da Chaos Machine
+40,215|Jogue no chão para ganhar zen ou itens
+41|Elemento: fogo
+42|Elemento: água
+43|Elemento: gelo
+44|Elemento: vento
+45|Elemento: raio
+46|Elemento: terra
+54|Absorve 20% do dano
+55,110|Vida máxima +50
+57|Dano e dano mágico +30%
+58|Dano +15%
+59|Absorve 10% do dano
+60,76|Não se usa junto com outro anel de transformação
+62|Material para combinar a Invisibility Cloak
+63|Dá entrada no Blood Castle
+65|Combine a Bless of Guardian com a Splinter of Armor para fazer um Fragment of Horn
+66|Combine a Claw of Beast com o Fragment of Horn para fazer um Broken Horn
+67|Combine para fazer a corneta do Fenrir
+68|Não pode ser consertado
+69|Passe dos pesquisadores-chefes de Kanturu
+70|Dá entrada na Refinery Tower
+71|%d de 20
+72|%d de 10
+73|Defesa +10%
+75|Feliz Halloween!
+77|Dano +20
+78|Dano mágico +20
+80|Dano das magias de gelo, veneno, raio, fogo, terra, vento e água +255
+81,139|Aumenta a experiência ganha
+82,141|Aumenta a experiência ganha e a chance de itens
+83|Impede de ganhar experiência
+84|Dá entrada na Devil Square, no lugar do convite, tantas vezes quanto indicado
+85|Leva para a sala certa para o seu nível
+86|Pode ser usado %d vezes
+87|Dá entrada no Blood Castle, no lugar da Invisibility Cloak, tantas vezes quanto indicado
+89|Combine com o Illusion Sorcerer Covenant para fazer o Scroll of Blood
+90|Combine com o Old Scroll para fazer o Scroll of Blood
+91|Prova de que você faz parte da Illusion Sorcery
+92|Necessário para entrar no templo
+93|Material para as asas da 3ª classe
+95|Devolve pontos de atributo para você distribuir de novo
+96|Só pode ser usado sem nada equipado
+97|Permite viajar livremente
+98|Só o Dark Lord pode usar
+99|Diminui a contagem de assassinatos
+100|Dá entrada no Illusion Temple, no lugar do Scroll of Blood, tantas vezes quanto indicado
+103|Aumenta a experiência e a recuperação de vida
+106|Aumenta a chance de itens e a recuperação de mana
+107|Dano, dano mágico e maldição +40%
+108|Velocidade de ataque +10
+109|Absorve 30% do dano dos monstros
+111|Clique com o botão direito para ir à Santa Village
+112|Pega sozinho o zen por perto
+113|Guarda o lugar em que você morreu
+114|Clique com o botão direito para voltar lá
+116|A arma, a habilidade, a sorte e a opção são sorteadas
+117|Transforma você em panda
+118|Zen ganho +50%
+119|Dano, dano mágico e maldição +30
+120|Experiência +50%
+121|Defesa +50
+122|Você não perde experiência nem itens ao morrer
+124,549,1078,1259|Use com o botão direito
+125|Os itens não gastam durabilidade por um tempo
+126|Conserva a durabilidade dos itens
+127|Só vale para itens equipados, menos animais
+140|Libera a janela de viagem entre mapas
+143|Experiência +30%, e mais 10% por membro do grupo
+146|Recuperação de vida +3%
+147|Mana máxima +4%
+148|Vida máxima +4%
+149|Zen dos monstros +30%
+150|Dano recebido -4%
+151|Chance de dano excelente +10%
+152|Velocidade de ataque +7
+153|Recupera 1/8 da mana ao matar um monstro
+154|Aumenta a chance de itens
+155|A estamina não diminui por um tempo
+156|Duração: 6 horas
+157|Duração: 24 horas
+158|Duração: 7 dias
+159|Duração: 30 dias
+160|Dá entrada no Chaos Castle, no lugar do conjunto de guarda, tantas vezes quanto indicado
+161|Transforma você em guerreiro esqueleto
+162|Dano, dano mágico e maldição +40
+164|Dano, dano mágico e maldição +20%
+165|Experiência +30%
+166|Com um anel de transformação: +50% de experiência
+175|Estatueta
+176|Dano crítico +10%
+177|Na mochila, ligue com o botão direito
+178|Amuleto
+179|Vida máxima +50
+180|Mana máxima +50
+181|Vida máxima +100
+182|SD máximo +500
+183|Mana máxima +150
+184|AG máximo +50
+185|Relíquia
+186|Chance de itens +20%
+187|Combine para ganhar um item especial
+189|Aumenta o nível do item até +6
+190|Aumenta o nível do item para +7, +8 e +9
+191|Aumenta a opção adicional do item em um passo
+192|Material para o convite da Devil Square
+194|Usada para fazer as frutas de atributo
+195|Item de missão
+198|%d de 5
+201|Usada para criar e reforçar as defesas do cerco
+202|Joia impura, que ainda não mostra sua força
+203|Usada para pôr a opção de harmonia nos itens
+204|Reforça a opção de harmonia ou serve para tirá-la
+205|Jogue no chão para ganhar um presente
+211|Jogue no chão para soltar fogos
+212|Caixa especial, presente da administração
+213|Aumenta a chance da combinação, até o limite dela
+217|Você anda mais devagar enquanto carrega
+218|Recupera 100% da vida
+219|Recupera 100% da mana
+236|Junte e leve ao Cherry Blossom Spirit para trocar por itens
+239|Um prêmio a cada 50
+240|Um prêmio a cada 255
+246|Protege o item de sumir ao subir acima de +9
+247|Coloque na janela de combinação
+248|Dano crítico +20%
+249|Dano excelente +20%
+250|Reforça suas habilidades
+251|Troque por itens com o Delgado, em Devias
+252|Item antigo, sem uso. Pode ser vendido a um NPC
+253|Traz o plano de Gaion contra o império e as ordens da guarda
+254|Entrada a partir do nível 1000
+255|Material para o Secromicon completo
+256|Secromicon, o metal imortal
+257|Guarda as pesquisas do grande mago Etramu Lenos
+258|Sinal com vestígios de outra dimensão
+259|Ao juntar 5, viram o Mirror of Dimensions
+261|A única chave para a área do Doppelganger
+262|Combine com uma caixa prateada selada para abri-la
+263|Combine com uma caixa dourada selada para abri-la
+264|Dá Goblin Points quando usada no baú da loja
+265|Combine com a Gold Key para fazer a Golden Box
+266|Combine com a Silver Key para fazer a Silver Box
+267|Jogue no chão: pode sair um item raro
+268|Recupera 65% do SD
+269|Caixa com vários produtos
+270|Vida máxima +100
+271|Clique para ler a missão
+272|Níveis 350 a 400
+273|Leve à Tercia para receber o depósito de volta
+274|Pó deixado pela Queen Rainier
+275|Joia rara da Blood Witch Queen
+276|Armadura que Tantalos usava
+277|Clava que o Burnt Murderer carregava
+278|Jogue no chão para ganhar zen ou uma arma
+279|Jogue no chão para ganhar zen ou uma armadura
+280|Jogue no chão para ganhar zen, joias ou entradas
+281|Conserta a durabilidade dos itens da sorte
+282|Usada para subir o nível dos itens da sorte
+283|Aumenta o espaço da mochila ou do baú
+345|Dano excelente +10%
+351|Cinco fragmentos do mesmo elemento viram um Mithril
+352|Material para fazer um Errtel
+355|Material para subir o nível de um Errtel
+356|Material para pôr mais uma opção em um Errtel
+361|Entrada de Acheron: junte 5 para fazer o Spirit Map
+362|Entrada de Acheron: fale com o Captain Slough
+363|Prêmio da Arca War: troque com o Lesnar
+364,384|A partir do nível de mestre 1
+365|Material para o Scroll of Green Oblivion
+366|Material para o Scroll of Blue Oblivion
+367|Material para o Scroll of Red Oblivion
+368|Material para os Scrolls of Oblivion
+369|Zera o primeiro ramo da árvore de mestre
+370|Zera o segundo ramo da árvore de mestre
+371|Zera o terceiro ramo da árvore de mestre
+372|Zera todos os ramos da árvore de mestre
+373|Use com o botão direito
+381|Alt + botão direito abre a janela de elementos
+382|Chance de subir pentagramas e Errtels +10%
+383|Protege o pentagrama ou o Errtel de sumir quando a combinação falha
+389|Osso deixado pelo Death King
+390|Couro deixado pelo Hell Maine
+391|Pena deixada pela Dark Phoenix
+392|Poder deixado pelo Death Beam Knight
+395|Para combinar: %d de 5
+396|%d de 5: ao completar, viram o Spirit Map
+415|Não funciona para quem está fora da lei
+416|Serve para minerar nas áreas seguras de Lost Tower, Tarkan, Aida, Swamp of Calmness e Raklion
+417|Há áreas azuis, roxas e douradas: quanto melhor, mais gasta. Acertos seguidos acumulam joias
+418|Ao sair do lugar você recebe o acumulado. Só a Jewel of Bless conserta
+419|Aumenta quantas vezes um pentagrama pode ser trocado. Arraste sobre ele
+420|Transforma você em cavaleiro robô
+421|Com um esqueleto ou panda de estimação: +50% de experiência
+422|Defesa +10
+423|Transforma você em minirrobô
+424|Transforma você no Great Heavenly Mage
+427|Experiência +20%
+428|Jogue no chão para chamar o monstro de Ano-Novo. Ele deixa itens especiais
+429|Reforçado na Chaos Machine, dá prêmios melhores
+430|Coloca um enfeite de Ano-Novo no corpo
+440|%d de 24
+441|Serve para começar o minijogo
+442|É gasto quando o minijogo começa
+443|Dano e dano mágico +10%
+444|Dano e dano mágico +15%
+447|24 pedaços viram um baralho
+448|Chama o Golden Titan
+450|Chama o Golden Tantalos
+452|Chama o Golden Erohim
+454|Chama o Golden Hell Maine
+456|Chama a Golden Illusion of Kundun e seus servos
+449,451,453,455,457|Ele vai embora depois de 30 minutos
+458|Experiência normal +50%
+459|Experiência normal +100%
+460|Experiência normal +200%
+464|Evolui um Muun no nível máximo. Arraste sobre o Muun indicado no nome
+476|Chama o monstro que carrega um ovo. Derrote-o para ganhar o ovo
+479|Pote de prêmios de evento
+480|Item de evento, só para combinações
+485|Item de evento
+490|Arraste Muuns ou Evolution Stones para encher a energia. Com 120, vira uma Wizardry Stone
+491|Fica na mochila de Muuns
+492|Pedra feita da energia dos Muuns
+493|Troque por itens especiais com a Monica
+495|Montaria
+500|Transforma você na demônia Lilith
+501|Dano, dano mágico e maldição +70
+502|Material para as Wings of Conqueror
+503|Material para o Dark Transformation Ring
+504|Prêmio dos torneios do Battle Core
+505|Prêmio do torneio de Chaos Castle
+506|Prêmio do torneio de Tormented Square
+507|Prêmio do Chaos Castle do Battle Core
+508|Prêmio do campeão do Chaos Castle do Battle Core
+513|Guarda os tesouros do Chaos Goblin
+514|Use com o botão direito para receber a experiência guardada
+515|Libera a rodada especial do Mu Rummy
+516|Com a carta especial dá para fazer mais pontos
+521,1083|%d de 100
+522|Guarda 3.000.000 de experiência
+523|Guarda 5.000.000 de experiência
+524|Guarda 8.000.000 de experiência
+525,526|Guarda 10.000.000 de experiência
+527|Guarda 20.000.000 de experiência
+528|Guarda 30.000.000 de experiência
+529|Guarda 40.000.000 de experiência
+530|Guarda 50.000.000 de experiência
+531|Guarda 100.000.000 de experiência
+533|%d de 25
+534|25 pedaços viram um Evomon Summoning Scroll
+535|Jogue no chão para chamar um Evomon. Ele é só seu
+536|Só para níveis normais
+537|Só para níveis de mestre
+538,539,540,541,542,543,544,545,570,744,1135,1166,1186,1217,1224,1279,1515,1598|Conjunto Blood Angel selado. Para tirar o selo é preciso um Blood Angel Soul
+546|Material para conjuntos de maestria
+556|Jogue no chão para ganhar um pentagrama
+562|Só para Blade Master
+563|Só para Grand Master
+564|Só para High Elf
+565|Só para Lord Emperor
+566|Só para Duel Master
+567|Só para Dimension Master
+568|Só para Fist Master
+569|Só para Mirage Lancer
+578|Às vezes dá Ruud, a moeda da loja do Priest James
+579|Dá entrada na Devil Square
+580|Dá Ruud, a moeda da loja do Priest James
+581|Item de evento: não pode ser melhorado nem trocado
+583|Dá mais uma entrada no Chaos Castle, no Blood Castle ou na Devil Square. É usado sozinho ao entrar
+584|Caixa com vários presentes
+586|%d de 50
+587|Material para a cápsula elemental comum
+592|Junte os 4 pedaços diferentes para fazer o livro que abre a casa de Radiance
+596|Abre a casa de Radiance
+598|Tira o Errtel do pentagrama sem risco de ele sumir
+599|Você escolhe se quer usar na hora de tirar
+600|O item elemental que sair será de fogo
+601|O item elemental que sair será de terra
+602|O item elemental que sair será de água
+603|O item elemental que sair será de vento
+604|O item elemental que sair será de trevas
+605|Item sem uso. Venda a um NPC
+606|Jogue no chão para ganhar a arma do Arcanjo da sua classe
+660|Aço celestial: junte 10 para fazer o Archangel's Hammer
+661|O martelo serve para melhorar a arma do Arcanjo
+662|Material para melhorar a arma do Arcanjo
+663|A melhoria é feita com o Chaos Goblin, em Noria
+684|Muda as opções de um item de maestria ou lendário
+685|Atenção: a opção nova pode ser pior que a atual
+686|Símbolo de um elemento
+687|Junte um símbolo de cada elemento e leve ao Cerbis, em Elbeland
+688|Pode ser trocado entre jogadores
+690|Caixa de presente. Jogue no chão para abrir
+691|O efeito acaba ao morrer ou trocar de servidor
+695|Material para transformar itens com encaixes de nível 380 nos de nível 400
+696|Não funciona em eventos, na Arca War nem no Battle Core
+697|Dá uma peça de maestria da sua classe, um Bless of Light ou um pentagrama. Jogue no chão
+698|Não há peça para o Magic Gladiator
+699|Não há peça para Dark Knight, Rage Fighter e Gun Crusher
+700|Só há peça para Dark Knight, Magic Gladiator, Rage Fighter e Gun Crusher
+701|Dá um item usável desde o nível 1. Use com o botão direito
+702|Dá um item usável desde o nível 150. Use com o botão direito
+703|Material para melhorar Seed Spheres
+704|Dá pedaços de carta ou um baralho
+705|Dá pedaços de carta ou um baralho, e mais 1 carta especial
+706|Dá pedaços de carta ou um baralho, e mais 3 cartas especiais
+707|Elemento e opção ainda não definidos
+708|São sorteados quando a combinação dá certo
+709|Junte com uma Seed para fazer a Seed Sphere, que vai nos encaixes dos itens
+711|Dá uma Seed Sphere de fogo, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+712|Dá uma Seed Sphere de água, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+713|Dá uma Seed Sphere de gelo, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+714|Dá uma Seed Sphere de vento, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+715|Dá uma Seed Sphere de raio, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+716|Dá uma Seed Sphere de terra, uma Sphere Upgrade Rune ou um item 380 +9 com encaixes
+717|Dá de 1 a 3 Sphere Upgrade Runes
+718,1020,1102,1146,1204,1243,1275,1471,1478|Feita por James, um dos doze sacerdotes da luz
+719|Material para transformar armas Blood Angel em Dark Angel
+726|Dá uma Mysterious Stone ou Ruud
+727|Dá entrada no refúgio da chefe Nix
+728|Leve com você e fale com a Nixie, no Nixies Lake
+729|Precisa de 4 por 4 casas livres
+730|Material para transformar armaduras de elfa de apoio em armaduras de ataque
+731|Material para transformar armaduras de elfa de ataque em armaduras de apoio
+732|Material para transformar armaduras de Magic Gladiator mago em guerreiro
+733|Material para transformar armaduras de Magic Gladiator guerreiro em mago
+734|Quebre o ovo com o botão direito para ganhar um item. Às vezes sai um Muun
+735|Muuns especiais e Tempest com o tempo de bônus valendo não se usam juntos
+736|Tira o selo das peças Blood Angel
+737|Material para o conjunto Blood Angel
+738|Transforma peças Blood Angel em Dark Angel
+739|Material para o conjunto Dark Angel
+740|Transforma peças Dark Angel em Holy Angel
+741|Material para o conjunto Holy Angel
+742|Tira o selo das peças Blood Angel, que saem em +11
+743|Material para o conjunto Blood Angel +11
+746|Em grupo, todos precisam ter um
+755|Precisa de 4 por 4 casas livres na mochila e 1 na de eventos
+756|Só se usa pela mochila de eventos
+758|Dá uma arma de maestria com prazo, da sua classe. Jogue no chão
+1000|Dá equipamentos +15 da sua classe. Jogue no chão
+1001|Atenção: caem vários itens. Deixe espaço
+1002|Junto com armaduras de evento +11, +13 ou +15, vira um Blood Angel Soul
+1003|Zera toda a árvore de magias da 4ª classe
+1004|Dá um conjunto de maestria com prazo, da sua classe. Jogue no chão
+1005|Deixe espaço na mochila antes de usar
+1006|Moeda da loja milagrosa: procure o mercador Moss, em Elbeland
+1007|Não se junta em pilha. Deixe espaço na mochila
+1008|Prêmio por chegar ao nível máximo
+1009|Material de combinação
+1011|Com 100%, vira material para asas
+1012|Encha com a gota mágica de mesmo nome
+1013|Material para asas
+1018|Transforma peças Holy Angel em Awakening Soul
+1019|Material para o conjunto Awakening Soul
+1021|Material para transformar armas Dark Angel em Holy Angel
+1036|Coloque no frasco mágico de mesmo nome para enchê-lo
+1037|Material para as asas da 4ª classe
+1038|Dá asas da 2ª classe, presas ao personagem. Jogue no chão
+1039|Dá asas da 3ª classe, presas ao personagem. Jogue no chão
+1040|Muun de herói
+1071|Carta de Elena, criadora do Labyrinth of Dimensions, pedindo ajuda para explorá-lo
+1073|Você só pode carregar 10
+1074|Não soma com outro item de aumento do mesmo tipo
+1075|Não soma com outro item de reforço do mesmo tipo
+1079|Dá um acessório de maestria, uma pedra de lapidar ou outro item
+1080|Dá um brinco esquerdo. A opção é sorteada
+1081|Dá um brinco direito. A opção é sorteada
+1082|Defesa +20
+1084|100 viram a caixa de verão
+1086|Dá uma Pandora Pick com durabilidade sorteada
+1087|Dá Gold Key, poções Elite, Bless of Light, Jewel of Extension, Tradeable Seal ou um talismã
+1088|Dá Gold Key, Silver Key, poções Elite, Bless of Light, itens de cerejeira ou talismãs da sorte
+1089|Dá um Muun especial do evento do mês
+1090|Só para Grand Rune Master
+1096|Dá Gold Key, poções Elite, Bless of Light, Jewel of Extension, Tradeable Seal ou um talismã elemental
+1097|Dá um Earring of Rage esquerdo +11 por 14 dias
+1098|Libera o modo de troca de equipamentos
+1099|Dá um item sorteado
+1100|Transforma peças Awakening Soul em Blue Eye
+1101|Material para o conjunto Blue Eye
+1103|Material para transformar armas Holy Angel em Soul
+1112|Moldura para o Earring of Ancestors
+1113|Transforma o Earring of Rage em Earring of Ancestors
+1114|Guarda 50 Jewels of Bless. Abra com o botão direito
+1115|Vale um baú do tesouro do Moss, trocado no fim do evento
+1117|Item de guardião
+1119|Dá materiais para criar e melhorar guardiões
+1120|Material para criar guardiões: são precisos 10
+1121|Pedra para melhorar guardiões até +10
+1122|Pedra para melhorar guardiões a partir de +11
+1123|Junte 50 para fazer a pedra que muda a opção de elite do guardião
+1124|Material para mudar a opção de elite do guardião
+1125|Junte 50 para fazer uma armadura Blood Angel selada e riscada
+1126|Pode virar um elmo Blood Angel de classe sorteada. Se falhar, some
+1127|Pode virar uma armadura Blood Angel de classe sorteada. Se falhar, some
+1128|Pode virar uma calça Blood Angel de classe sorteada. Se falhar, some
+1129|Pode virar luvas Blood Angel de classe sorteada. Se falhar, somem
+1130|Pode virar botas Blood Angel de classe sorteada. Se falhar, somem
+1131|Com 10 pedaços de renascimento, cria o guardião Ghost Horse
+1132|Dá um guardião. Use com o botão direito
+1136|Só para Master Slayer
+1137|Dá asas com prazo para o seu nível e a sua classe. Jogue no chão
+1143|Um Muun especial dorme neste ovo. Quebre com o botão direito
+1144|Transforma peças Blue Eye em Silver Heart
+1145|Material para o conjunto Silver Heart
+1147|Material para transformar armas Soul em Blue Eye
+1161|Moldura para o Earring of Honor
+1162|Transforma o Earring of Ancestors em Earring of Honor
+1163|Material para transformar o Ghost Horse em Ice Dragon
+1164|Precisa de um Ghost Horse de +11 a +15 e de joias
+1167|Material para transformar armaduras de cavaleiro de defesa em ataque
+1168|Material para transformar armaduras de cavaleiro de ataque em defesa
+1178|Cinco fragmentos viram o talismã de mesmo nome
+1187|Só para Master Gun Breaker
+1200,1215|Material para melhorar pentagramas
+1201,1216|Material para melhorar Errtels
+1202|Transforma peças Silver Heart em Manticore
+1203|Material para o conjunto Manticore
+1205|Material para transformar armas Blue Eye em Silver Heart
+1206|Dá o bônus de harmonia
+1207|O item precisa estar em +9 ou mais e ter 3 opções de harmonia altas
+1209|Junte e leve ao Maple Spirit para trocar por itens
+1210|Dá um Errtel de maestria de fogo. A opção é sorteada
+1211|Dá um Errtel de maestria de água. A opção é sorteada
+1212|Dá um Errtel de maestria de terra. A opção é sorteada
+1213|Dá um Errtel de maestria de vento. A opção é sorteada
+1214|Dá um Errtel de maestria de trevas. A opção é sorteada
+1218|Só para Shine Wizard
+1225|Só para Arch Mage
+1232|Moldura para o Earring of Blood
+1233|Transforma o Earring of Honor em Earring of Blood
+1234|Material para transformar o Ice Dragon em Pierce Lion
+1235|Precisa de um Ice Dragon de +11 a +15 e de joias
+1241|Transforma peças Manticore em Brilliant
+1242|Material para o conjunto Brilliant
+1244|Material para transformar armas Silver Heart em Manticore
+1245|Use com o botão direito. Precisa de 4 por 4 casas livres
+1250|Dá asas com prazo para o seu nível
+1251|Dá um Earring of Rage esquerdo
+1252|Dá um Earring of Rage direito
+1253|Dá um Ghost Horse
+1254|Dá um elmo Blood Angel, ou luvas para o Magic Gladiator
+1255|Dá uma armadura Blood Angel
+1256|Dá uma calça Blood Angel
+1257|Dá botas ou luvas Blood Angel
+1258|Dá uma arma Blood Angel
+1260|As asas caem no chão
+1261|Moldura para o Earring of Daze
+1262|Transforma o Earring of Blood em Earring of Daze
+1263|Material para transformar o Pierce Lion em Shining Tail
+1264|Precisa de um Pierce Lion de +11 a +15 e de joias
+1265|Dá um Earring of Rage direito +11 por 14 dias
+1273|Transforma peças Brilliant em Apocalypse
+1274|Material para o conjunto Apocalypse
+1276|Material para transformar armas Manticore em Brilliant
+1280|Só para Illusion Master
+1286|Material para reforçar artefatos
+1287|Com a Jewel of Creation, vira um artefato
+1288|Dá um artefato ou uma pedra de reforço. Use com o botão direito
+1289|Prêmio da batalha de chefe em conjunto
+1290|Dá um artefato do tipo 6 ou 7. Use com o botão direito
+1291|Dá pedras de reforço de artefato. Use com o botão direito
+1292|Dá entrada na batalha de chefe em conjunto
+1293|É gasto ao entrar
+1294|Moldura para o Earring of Binding
+1295|Transforma o Earring of Daze em Earring of Binding
+1298|Vale asas da 4ª classe +11 com sorte. A opção adicional é sorteada
+1299|O botão direito abre a troca
+1300|Material principal das asas da 1ª classe, feitas com o Chaos Goblin
+1301|Material principal das asas da 2ª classe, feitas com o Chaos Goblin
+1302|Material principal das asas da 3ª classe, feitas com o Chaos Goblin
+1303|Material principal das asas da 4ª classe, feitas com o Chaos Goblin
+1304|Material principal das asas da 5ª classe, feitas com o Chaos Goblin
+1305|Item para fazer asas
+1306|Prêmio do passe de temporada
+1307|Dá um pacote de elixires
+1308|Dá um talismã
+1309|Bilhete do passe
+1310|Libera o passe Gold
+1311|Libera o passe Premium
+1312|Dá 10.000 Ruud
+1322|Junte os cristais para fazer o Dark Angel Soul preso ao personagem
+1323|Junte os cristais para fazer o Holy Angel Soul preso ao personagem
+1324|Junte os cristais para fazer o Awakening Soul preso ao personagem
+1325|Junte os cristais para fazer o Blue Eye Soul preso ao personagem
+1326|Junte os cristais para fazer o Silver Heart Soul preso ao personagem
+1327|Junte os cristais para fazer o Manticore Soul preso ao personagem
+1328|Junte os cristais para fazer o Brilliant Soul preso ao personagem
+1329|Junte os cristais para fazer o Apocalypse Soul preso ao personagem
+1338,1609|Cristal de alma
+1339|%d de 8
+1340|Oito fatias viram uma pizza inteira
+1341|Experiência +50% e velocidade de ataque +10 por pouco tempo
+1343|Evolui um Muun Tempest no nível máximo. Arraste sobre o Muun indicado no nome
+1344|Dá um Muun Tempest de dano de magia, do evento do mês
+1345|Dá a pedra de evolução de um Muun Tempest de dano de magia, por 30 dias
+1346|Dá um Muun Tempest de dano, do evento do mês
+1347|Dá a pedra de evolução de um Muun Tempest de dano, por 30 dias
+1348|Material para transformar o Shining Tail em Ur
+1349|Precisa de um Shining Tail de +11 a +15 e de joias
+1356|Pedra de habilidade: 5 cristais
+1369|Usado para fazer as asas de monstro com o Chaos Goblin
+1370|Protege asas da 1ª classe de sumir ao subir acima de +9
+1371|Protege asas da 2ª classe de sumir ao subir acima de +9
+1372|Protege asas da 3ª classe de sumir ao subir acima de +9
+1373|Protege asas da 4ª classe de sumir ao subir acima de +9
+1374|Protege asas de monstro de sumir ao subir acima de +9
+1375|Protege as Wings of Conqueror de sumir ao subir acima de +9
+1376|Protege asas da 2ª classe presas ao personagem de sumir ao subir acima de +9
+1377|Protege asas da 3ª classe presas ao personagem de sumir ao subir acima de +9
+1378|Protege asas de monstro presas ao personagem de sumir ao subir acima de +9
+1380|Material para a relíquia e o núcleo das asas da 5ª classe
+1381|Material para um núcleo de asas do tipo 1. O núcleo é sorteado
+1383|Material para melhorar o núcleo das asas
+1388|Alt + botão direito abre a janela das asas da 5ª classe
+1405|Com os cristais dá para fazer cartas de habilidade
+1406|São feitas com o Chaos Goblin
+1407|Preso ao personagem: não serve para a pedra de habilidade
+1408|Carta de opção: 5 cristais
+1409|Carta de elite: 25 cristais
+1410|Carta de magia: 50 cristais
+1469|Transforma peças Apocalypse em Lightning
+1470|Material para o conjunto Lightning
+1472|Material para transformar armas Brilliant em Apocalypse
+1475|Dá um conjunto Dark Angel com prazo, da sua classe. Jogue no chão
+1476|Junte os cristais para fazer o Lightning Soul preso ao personagem
+1479|Material para transformar armas Apocalypse em Lightning
+1480|Material para transformar armas e escudos Lightning em Temple Guard
+1481|Material para as armas e os escudos Temple Guard
+1483|Com o núcleo de habilidade: dano extra Nuke nas magias da 4ª e da 5ª classe
+1484|Com o núcleo de habilidade: dano extra Bolt nas magias da 4ª e da 5ª classe
+1485|Com o núcleo de habilidade: dano extra de área nas magias da 4ª e da 5ª classe
+1486,1487|Material para subir o nível das cartas de habilidade
+1488|Cabe nas Wings of Integrity
+1489|Cabe nas Wings of Destruction
+1490|Cabe nas Wings of Fantasy
+1491|Cabe nas Wings of Punishment
+1493|Cabe nas Wings of Barrier
+1503|Material para transformar o Ur em Leviathan
+1504|Precisa de um Ur de +11 a +15 e de joias
+1509|Espírito invocado
+1516|Só para Alchemic Master
+1524|Moldura para o Earring of Verdure
+1525|Transforma o Earring of Binding em Earring of Verdure
+1528|A entrada custa 10.000.000 de zen
+1529|Se a melhoria do pentagrama falhar, ele fica no nível em que está e não some
+1546|Transforma peças Lightning em Temple Guard
+1547|Material para o conjunto Temple Guard
+1555|Pedra para melhorar itens Temple Guard
+1556|Pedra brilhante para melhorar itens Temple Guard
+1557|Usada na melhoria de equipamentos do Chaos Goblin, em Noria
+1558|Usada na melhoria de elite do Chaos Goblin, em Noria
+1559|Material para transformar a espada Lightning na Temple Guard do cavaleiro da ira
+1560,1562|Material para a espada Temple Guard
+1561|Material para transformar a espada Lightning na Temple Guard do cavaleiro da fé
+1563|Material para transformar o cajado Lightning no Temple Guard do Dark Wizard
+1564,1566,1568|Material para o cajado Temple Guard
+1565|Material para transformar o cajado Lightning no Temple Guard do Magic Gladiator
+1567|Material para transformar o cajado Lightning no Temple Guard do Light Wizard
+1569|Não serve para espadas nem cajados, menos o Magic Staff
+1570|Material para transformar o Leviathan em Tauros
+1571|Precisa de um Leviathan de +11 a +15 e de joias
+1574|Moldura para o Earring of Cold
+1575|Transforma o Earring of Verdure em Earring of Cold
+1578|Recupera a experiência perdida ao morrer
+1579|Dá um conjunto de crescimento com prazo, da sua classe. Jogue no chão
+1580|Dá o pentagrama Antonias' Sword, preso ao personagem. Jogue no chão
+1581|Dá um conjunto de maestria com prazo, da sua classe. Jogue no chão
+1582|Não funciona para quem está fora da lei
+1583|Dá asas da 5ª classe. Jogue no chão
+1584|Transforma peças Temple Guard em Imperial
+1585|Material para o conjunto Imperial
+1586|Pedra para melhorar itens Imperial
+1587|Pedra brilhante para melhorar itens Imperial
+1588|Material para transformar armas e escudos Temple Guard em Imperial
+1589|Material para as armas e os escudos Imperial
+1599|Só para Master Paladin
+1607|Junte os cristais para fazer o Temple Guard Soul preso ao personagem
+1610|Leva o personagem ao nível 400, com a 3ª classe
+1611|Os pontos de atributo e de frutas voltam para você distribuir
+1612|Dá um talismã de asas da 4ª classe, da sua classe
+1613|Ao fazer asas da 4ª classe com a relíquia, garante as da classe do nome
+1614|Dá uma arma da 1ª maestria, da sua classe. Jogue no chão
+1615|Dá um conjunto da 1ª maestria, da sua classe. Jogue no chão
+1621|Não passa da velocidade máxima
+1622|Dá um pacote de contratos
+1639|Dá um item raro
+1640|Combine com a Gold Key para fazer a Golden Box of Glory
+1641|Combine com a Silver Key para fazer a Silver Box of Glory
+1642|Dá a arma principal Blood Angel da sua classe. Cai no chão com o botão direito
+1643|Dá a arma secundária Blood Angel da sua classe. Cai no chão com o botão direito
+1644|Dá um Earring of Honor esquerdo +11 por 14 dias
+1645|Dá um Earring of Honor direito +11 por 14 dias
+1646|Dá um Earring of Honor esquerdo +11 por 7 dias
+1647|Dá um Earring of Honor direito +11 por 7 dias
+1649|Moldura para o Earring of Benevolence
+1650|Transforma o Earring of Cold em Earring of Benevolence
+1651|Material para transformar o Tauros em Rhino
+1652|Precisa de um Tauros de +11 a +15 e de joias
+1657|Material para transformar armas e escudos Imperial em Dominion
+1658|Material para as armas e os escudos Dominion
+1659|Transforma peças Imperial em Dominion
+1660|Material para o conjunto Dominion
+1661|Pedra para melhorar itens Dominion
+1662|Pedra brilhante para melhorar itens Dominion
+1663|Junte os cristais para fazer o Imperial Soul preso ao personagem
+1179|Protege armas e armaduras Blood Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1180|Protege armas e armaduras Dark Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1181|Protege armas e armaduras Holy Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1182|Protege armas e armaduras Soul de sumir ao subir acima de +9/A chance da combinação cai 5%
+1183|Protege armas e armaduras Blue Eye de sumir ao subir acima de +9/A chance da combinação cai 5%
+1184|Protege armas e armaduras Silver Heart de sumir ao subir acima de +9/A chance da combinação cai 5%
+1185|Protege armas e armaduras Manticore de sumir ao subir acima de +9/A chance da combinação cai 5%
+1277|Protege armas e armaduras Brilliant de sumir ao subir acima de +9/A chance da combinação cai 5%
+1278|Protege armas e armaduras Apocalypse de sumir ao subir acima de +9/A chance da combinação cai 5%
+1473|Protege armas e armaduras Lightning de sumir ao subir acima de +9/A chance da combinação cai 5%
+1624|Protege armaduras Blood Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1625|Protege armaduras Dark Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1626|Protege armaduras Holy Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1627|Protege armaduras Soul de sumir ao subir acima de +9/A chance da combinação cai 5%
+1628|Protege armaduras Blue Eye de sumir ao subir acima de +9/A chance da combinação cai 5%
+1629|Protege armaduras Silver Heart de sumir ao subir acima de +9/A chance da combinação cai 5%
+1630|Protege armas Blood Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1631|Protege armas Dark Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1632|Protege armas Holy Angel de sumir ao subir acima de +9/A chance da combinação cai 5%
+1633|Protege armas Soul de sumir ao subir acima de +9/A chance da combinação cai 5%
+1634|Protege armas Blue Eye de sumir ao subir acima de +9/A chance da combinação cai 5%
+1635|Protege armas Silver Heart de sumir ao subir acima de +9/A chance da combinação cai 5%
+1411,1442|Esta magia ganha o efeito da Evil Spirit: velocidade de ataque +15
+1414|Esta magia ganha o efeito da Rageful Blow: alcance +1
+1417|Esta magia ganha o efeito da Rageful Blow: velocidade de ataque +15
+1418|Esta magia ganha o efeito da Multi-Shot: alcance +1
+1421|Esta magia ganha o efeito da Multi-Shot: velocidade de ataque +15
+1423|Esta magia ganha o efeito da Fire Blood: alcance +1
+1425|Esta magia ganha o efeito da Gigantic Storm: dano em volta +1
+1428|Esta magia ganha o efeito da Chaotic Diseier: alcance +1
+1432|Esta magia ganha o efeito da Lightning Shock: alcance +1
+1434|Esta magia ganha o efeito da Lightning Shock: dano em volta +1
+1435,1437|Esta magia ganha o efeito da Dragon Roar: alcance +1
+1439|Esta magia ganha o efeito da Breche: alcance +1
+1445|Esta magia ganha o efeito da Bat Flock: alcance +1
+1447|Esta magia ganha o efeito da Ice Blast: velocidade de ataque +15
+1450|Esta magia ganha o efeito da Marvel Burst: alcance +1
+1454|Esta magia ganha o efeito da Shining Bird: alcance +1
+1456|Esta magia ganha o efeito da Charge Slash: alcance +1
+1459|Esta magia ganha o efeito da Breche: velocidade de ataque +15
+1511|Esta magia ganha o efeito da Wind Soul: dano em volta +1
+1530|Esta magia ganha o efeito da Ignition Bomber: alcance +1
+1573|Esta magia ganha o efeito da Lightning Storm: dano em volta +1
+1604|Esta magia ganha o efeito da Holy Sweep: velocidade de ataque +15
+1492|Cabe na Cloak of Yeongdo
+1494|Cabe na Cloak of Oath
+1495|Cabe na Cloak of Discipline
+1496|Cabe nas Wings of Inevitability
+1497|Cabe nas Wings of Eyes
+1499|Cabe na Cloak of Movie
+1500|Cabe nas Wings of Eternity
+1501|Cabe na Cloak of Innocence
+1550|Cabe nas Wings of Wisdom
+1648|Cabe na Cloak of Radiance

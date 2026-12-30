@@ -103,7 +103,7 @@ export function loadSkills(dataDir, items) {
     if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
-  const scroll = i => BOOK.has(i); items.teaches = scroll; items.lesson = it => defs.get(taught(it))?.name ?? '';
+  const scroll = i => BOOK.has(i); items.teaches = scroll; items.lesson = it => defs.get(taught(it))?.name ?? ''; items.spellPower = it => scroll(it.id) && it.id >> 9 === 15 ? defs.get(taught(it))?.damage ?? 0 : 0;
   // O nome do item muitas vezes não é o da magia: a busca do painel vale pelos dois.
   items.named = (d, q) => d.name.toLowerCase().includes(q) || scroll(d.id) && Array.from({ length: d.id === id(12, 11) ? 7 : 1 }, (_, lv) => items.lesson({ id: d.id, lv })).some(n => n.toLowerCase().includes(q));
   // Aumento do dano mágico dado pela arma, em %: GetWizardWeaponMagicRate.

@@ -46,12 +46,12 @@ export function loadSatchel(dataDir, { items, tell, purse, save, roll = n => Mat
 
   // Juntar: cada pilha recebe as outras iguais (item, nível e elemento) que não estão cheias. Passando do limite, vira pacote quando há um.
   function bundle(p) {
-    const c = p.char; if (busy(p)) return done(p, 'Feche as outras janelas antes.'); let joined = 0;
+    const c = p.char; if (busy(p)) return done(p, 'Feche as outras janelas antes.'); let joined = 0; const before = structuredClone(c.items);
     for (const k of Object.keys(c.items).map(Number).filter(isBag).sort((a, b) => a - b)) {
       const it = c.items[k]; if (!it || period(it)) continue; const max = def(it.id).stack; if (!(max > 0) || it.dur >= max) continue;
       const same = Object.entries(c.items).filter(([q, o]) => +q !== k && isBag(+q) && !period(o) && o.id === it.id && o.lv === it.lv && (o.el ?? null) === (it.el ?? null) && o.dur < max); if (!same.length) continue;
-      let total = it.dur; for (const [q, o] of same) { total += o.dur; delete c.items[q]; } delete c.items[k]; joined++;
-      for (; total > 0; total -= max) { const pack = total > max && BUNDLE.get(it.id), o = pack ? fresh(pack, it.id === id(12, 144) || it.id === id(12, 146) ? 0 : it.lv, 1, it.id === id(12, 144) ? it.el : undefined) : { ...it, dur: Math.min(total, max) }; if (items.put(c, o) < 0) c.items[k] ??= o; }
+      let total = Math.max(1, it.dur || 0); for (const [q, o] of same) { total += Math.max(1, o.dur || 0); delete c.items[q]; } delete c.items[k]; joined++;
+      for (; total > 0; total -= max) { const pack = total > max && BUNDLE.get(it.id), o = pack ? fresh(pack, it.id === id(12, 144) || it.id === id(12, 146) ? 0 : it.lv, 1, it.id === id(12, 144) ? it.el : undefined) : { ...it, dur: Math.min(total, max) }; if (items.put(c, o) < 0) { c.items = before; return done(p, 'Não há espaço para juntar. Nada mudou.'); } }
     }
     return done(p, joined ? '' : 'Não há pilhas para juntar.');
   }

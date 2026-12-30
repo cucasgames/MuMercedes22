@@ -18,6 +18,7 @@ import { isLegend, loadGear, wingOption } from './gear.mjs';
 import { loadCores } from './cores.mjs';
 import { loadMounts } from './mounts.mjs';
 import { loadMuuns } from './muun.mjs';
+import { loadFacts } from './facts.mjs';
 import { loadTree } from './tree.mjs';
 export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.random() * n)) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'latin1'), ini = read('CalcCharacter.ini');
@@ -44,6 +45,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const push = (T, kind, lo, hi) => { for (const [to, o] of T.boosts ?? []) if (to === kind) { const up = v => v + (o.pct ? int(v * o.pct / 100) : o.add); if (o.end !== 1) lo = up(lo); if (o.end !== 0) hi = up(hi); } return [lo, hi]; }; // aumentos dos itens, na ordem
   // O que as asas da 4ª e da 5ª classe e duas especiais somam a todo dano.
   const wingPower = (w, cls) => !w ? 0 : w.id === id(12, 268) ? 100 + w.lv * 5 : w.id === id(12, 480) ? 300 : w.kb === 76 ? int(formula('Wing4thDamage', cls, w.lv)) : w.kb === 106 ? int(formula('Wing5thDamage', w.id === id(12, 185) ? 1 : 0, w.lv)) : 0;
+  const facts = loadFacts({ items, formula, wings: W, wingPower, might: v => might(items.view(v)), worldly: it => items.spellPower?.(it) }); { const old = items.tips; items.tips = (it, c) => [...facts(it, c), ...old(it, c) ?? []]; }
   // Bônus por classe quando um atributo cresce: StatSpecialize.xml e StatSpecialize.cpp. Devolve { número da opção: [valor, valor máximo] }.
   const spec = read('StatSpecialize.xml').replace(/<!--[\s\S]*?-->/g, ''), topRate = +/MaxStatValue="([\d.]+)"/.exec(spec)[1] / 100, STAT = ['str', 'agi', 'vit', 'ene', 'cmd'], SPECIAL = Array.from({ length: 16 }, () => []);
   for (const m of spec.matchAll(/<Class ID="(\d+)">([\s\S]*?)<\/Class>/g)) for (const o of m[2].matchAll(/<Option ([^>]*)\/>/g)) {

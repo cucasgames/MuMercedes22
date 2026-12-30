@@ -112,7 +112,7 @@ export async function boot(canvas, cast = CAST, world = 1, onprogress = null) {
   // Um tipo (classe ou 256 + número do monstro) é carregado uma vez, quando aparece ou quando o mapa pede antes.
   const types = new Map();
   const type = t => {
-    if (!types.has(t)) { const k = t < 256 ? body(t) : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), t > 255 && m.chefe?.(t - 256), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
+    if (!types.has(t)) { const k = t < 256 ? body(t) : MOBS[t - 256]; if (!k) { missing.push('tipo ' + t); m._poc_type(t, -1); types.set(t, Promise.resolve(-1)); } else types.set(t, loadCast([k]).then(([id]) => (m._poc_type(t, id), t > 255 && (m.chefe?.(t - 256), m.vivo ? m.vivo(t - 256, id) : (m.vivos ??= []).push([t - 256, id])), id), e => { missing.push('tipo ' + t); m._poc_type(t, -1); types.delete(t); throw e; })); }
     return types.get(t);
   };
   setInterval(() => { const t = m._poc_need(); if (t >= 0) type(t).catch(() => {}); }, 100);

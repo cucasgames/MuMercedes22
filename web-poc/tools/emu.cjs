@@ -3,9 +3,11 @@ const { execFileSync } = require('node:child_process'), fs = require('node:fs'),
 const ROOT = path.resolve(__dirname, '..'), OD = path.join(ROOT, '.toolchain/emsdk/upstream/bin/llvm-objdump' + (process.platform === 'win32' ? '.exe' : '')), EXE = path.resolve(ROOT, '../MuClient/unpacked_main.exe');
 const image = fs.readFileSync(EXE), pe = image.readUInt32LE(60), BASE = 0x400000, sections = Array.from({ length: image.readUInt16LE(pe + 6) }, (_, i) => { const s = pe + 24 + image.readUInt16LE(pe + 20) + i * 40; return [BASE + image.readUInt32LE(s + 12), Math.min(image.readUInt32LE(s + 16)), image.readUInt32LE(s + 20)]; });
 const code = new Map(), hx = s => { s = s.trim(); const n = s[0] === '-'; if (n) s = s.slice(1); const v = parseInt(s); return n ? -v : v; };
+// O desmonte de cada trecho fica guardado em dist/desmonte, para as próximas execuções.
+const KEPT = path.join(ROOT, 'dist/desmonte/'), kept = (name, make) => { const f = KEPT + name; try { return fs.readFileSync(f, 'latin1'); } catch { /* primeira vez */ } const t = make(); fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(f + '.' + process.pid, t, 'latin1'); try { fs.renameSync(f + '.' + process.pid, f); } catch { fs.rmSync(f + '.' + process.pid, { force: true }); } return t; };
 function fetch(a) {
   let i = code.get(a); if (i) return i;
-  const t = execFileSync(OD, ['-d', '--no-show-raw-insn', '--x86-asm-syntax=intel', '--start-address=0x' + a.toString(16), '--stop-address=0x' + (a + 0x4000).toString(16), EXE], { maxBuffer: 1 << 26 }).toString(), l = [];
+  const t = kept(a.toString(16) + '-' + image.length + '.txt', () => execFileSync(OD, ['-d', '--no-show-raw-insn', '--x86-asm-syntax=intel', '--start-address=0x' + a.toString(16), '--stop-address=0x' + (a + 0x4000).toString(16), EXE], { maxBuffer: 1 << 26 }).toString()), l = [];
   for (const x of t.split('\n')) { const m = /^\s*([0-9a-f]+):\s+(.*)$/.exec(x); if (m) l.push([parseInt(m[1], 16), m[2].replace(/<.*?>/, '').trim()]); }
   for (let k = 0; k < l.length - 1; k++) { if (code.has(l[k][0])) continue; const op = l[k][1].split(/\s+/)[0], r = l[k][1].slice(op.length).trim(); code.set(l[k][0], [op, r ? r.split(/,\s*(?![^\[]*\])/) : [], l[k + 1][0]]); }
   return code.get(a);
@@ -94,4 +96,4 @@ class Emu {
   run(ip, args = [], self) { const sp = this.r[4], bp = this.r[5]; for (let i = args.length; i--;) this.push(args[i]); if (self !== undefined) this.r[1] = self; this.push(0xdead0); let n = 0; for (; ip !== 0xdead0;) { if (++n > this.limit) throw Error('laço em ' + ip.toString(16)); this.at = ip; ip = (blocks.get(ip) ?? block(ip))(this, F, I); } this.steps += n; this.r[4] = sp; this.r[5] = bp; return this.r[0]; }
 }
 const pop = (n, f) => Object.assign(f, { pop: n });
-module.exports = { Emu, F, I, pop, image, sections };
+module.exports = { kept, Emu, F, I, pop, image, sections };

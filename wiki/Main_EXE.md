@@ -1025,3 +1025,29 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | `0x01088D9A`, `0x01088DBA` | cromo pula malhas com `N` na marca e texturas `0x7724` a `0x7909` |
 | camada `0x80000` | cromo com a normal direta na imagem (`0x01089700`); sem imagem usa `0x800B` = `Effect\2.jpg` (`0x01089CF4`); corre `(t % 10000) × 0,0003` (`0x01500D80`) |
 | `0x016184CF` | Papais Noéis 468 a 475: textura `xmassanta` + (modelo − `0xA59`) |
+
+### Dica dos itens: linhas e números (Observado: arquivos do cliente e disassembly de `unpacked_main.exe`)
+
+| Endereço / arquivo | O que é |
+| :--- | :--- |
+| `Data/Local/itemtooltip.bmd` | 11264 registros de 136 bytes + 4 de CRC; XOR `FC CF AB` recomeça a cada registro; grupo u16, índice u16, nome de 64 bytes (EUC-KR); do byte 76 ao 135, 15 pares i16 (número do texto, cor), -1 = nada |
+| `Data/Local/itemtooltiptext.bmd` | contagem u32 e registros de 260 bytes; XOR `FC CF AB` e `F1`; número u16, texto de 256 bytes, código do valor u16 (65535 = sem valor) |
+| `0x00CAA5C0` (tabela `0x00CAD288`), `0x00CAA5EF` (bytes `0x00CAD41C`, tabela `0x00CAD2E0`) | escolha do valor pelo código: 0 a 21 e de 102 em diante |
+| códigos 11, 12, 19, 20, 21, 122 | poder mágico (`item+0x28`), dano da magia (a até 1,5a), dano mágico da arma, defesa elemental do escudo, taxa de acerto (`item+0x30`), poder de combate (`item+0x2C`) |
+| códigos 114, 123, 124 | fórmulas 17, 52 e 53 do bloco `Character` do `FormulaData.xml` |
+| `0x00A3CCA2`–`0x00A3CFD9` | poder mágico: metade do poder + 2 × nível; cetro (KindB 6) só a metade |
+
+### Efeitos do corpo e vozes dos monstros
+
+| Endereço | O que faz |
+| :--- | :--- |
+| `0x01195037` | rotina central por modelo (tipo em `obj+0x5C`), chamada a cada passo; tabelas em `0x0119B4B7` e `0x0119B4E7` |
+| `0x01490F8C`, `0x01490E13` (lista em `0x0A8947C8`) | brilhos refeitos a cada quadro, presos aos ossos |
+| funções virtuais 19, 20 e 21 dos mapas | movimento, efeito e desenho do corpo por mapa |
+| tipo `0x7C5` (Poison 39, Shadow 36) | 42 `Effect/Shiny02` de 80 × 160, mistura 4 (escurece), um por osso |
+| `0x0165DAE7`-`0x0165DBBC` | `RenderSprite`: imagem de 3 canais usa `glColor3fv`; de 4, opacidade = vermelho, menos `0x7F49` (sangue) e `0x7DF3` (Hit) |
+| `0x011756FC`-`0x01175841` | som da morte: Chaos Castle explode (94 e 95); modelo próprio usa `modelo+0xBE`; corpo de personagem usa 108, 110 (mulher, `0x008F432F`) ou 455 (Dark Lord) |
+| `0x01180F87` | corpo de personagem que mesmo assim usa o som do modelo: `obj+0x60` em `0x422`, `0x423`, `0x424`, `0x426`, `0x427`, `0x428` |
+| função virtual 28 dos mapas; `0x00AE80E6`, `0x00B3F74F`, `0x00B8BD97`, `0x00C125CC`, `0x00C18814`, `0x00BFC943` | sons por ação dos monstros de cada mapa |
+| `0x00B8152A`, `0x00B80ED4` | morte do Kundun: `mKundunDestory` (478), depois `mKundunShudder` (477) |
+| `0x0119AC1C`, `0x0119A84D`, `0x0119AC75` | morte do Golden Erohim (528), do Golden Hell Maine (610) e do Goblin do Labirinto (1103) |

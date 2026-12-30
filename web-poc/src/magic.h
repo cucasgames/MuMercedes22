@@ -12,6 +12,8 @@ void Voice(int mob, int slot, float x, float y, uint32_t who = 0); // som de um 
 void Cast(int skill, uint32_t from, uint32_t to, const float* at, float keys);
 void Blade(uint32_t id, const float* inner, const float* outer); // rastro da arma neste quadro
 void Leave(uint32_t id); // o personagem saiu da tela: somem as ajudas presas a ele; 0 vale para todos
+void Bodies(double now); // começa a lista deste quadro
+void Body(int kind, uint32_t id, const float (*bones)[3][4], int joints, const float* at, float angle); // monstro na tela, já com a pose
 void Step(float dt, Find find);
 void Scenery(float dt, const float* hero); // efeitos presos aos objetos do mapa, que se repetem
 void Draw(const float* pv, const float* right, const float* up); // depois dos personagens

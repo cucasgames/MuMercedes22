@@ -26,7 +26,7 @@ function make(f, n, map) {
   e.native = asks; e.w32(WORLD, map); e.limit = 3e5; const r = e.run(f, [n, 50, 50, 1], 0x33000000); if (r !== C || made === null) return null;
   const parts = Array.from({ length: 8 }, (_, k) => { const a = C + 0x1cc + k * 0x3fc, t = e.r16(a); return t === 0xffff || (t === 0 && k < 6) ? 0 : [t, e.r8(a + 2), e.r8(a + 5)]; }), speed = {}; for (let i = 0; i < 40; i++) { const v = e.rf(M(made) + 0x400 + i * 16 + 4); if (v) speed[i] = +v.toFixed(4); }
   const wing = e.r16(C + 0x21ac);
-  return { t: made, sub: e.r32(C + 0x32bc), scale: +e.rf(C + 0x32fc).toFixed(4), blend: e.r32(C + 0x32d0), alpha: +e.rf(C + 0x3304).toFixed(3), kind: e.r32(C + 0x32c4), file: files.get(made), files: [...files], parts, wing: wing === 0xffff ? 0 : wing, speed, sounds: Array.from({ length: 5 }, (_, i) => { const v = own.get(made)?.[i + (e.r32(C + 0x32bc) === 9 ? 5 : 0)] ?? -1; return v < 0 ? '' : wave(v + 210); }), by: f.toString(16) };
+  return { cls: e.r8(C + 0x14), t: made, sub: e.r32(C + 0x32bc), scale: +e.rf(C + 0x32fc).toFixed(4), blend: e.r32(C + 0x32d0), alpha: +e.rf(C + 0x3304).toFixed(3), kind: e.r32(C + 0x32c4), file: files.get(made), files: [...files], parts, wing: wing === 0xffff ? 0 : wing, speed, sounds: Array.from({ length: 5 }, (_, i) => { const v = own.get(made)?.[i + (e.r32(C + 0x32bc) === 9 ? 5 : 0)] ?? -1; return v < 0 ? '' : wave(v + 210); }), by: f.toString(16) };
 }
 // Tabela de NPCs que o próprio programa traz pronta (0x00A75B3F); o arquivo dela, Data/meta/Npc.mpr, não vem neste cliente.
 function builtin() {

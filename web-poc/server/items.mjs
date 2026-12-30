@@ -10,6 +10,7 @@ const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m 
 const text = s => s.replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[e]);
 const ONE = new Set([id(14, 29), id(14, 100), id(12, 144), id(12, 146), id(14, 51), id(14, 63), id(13, 51), id(14, 216), id(14, 244), id(14, 290)]);
 
+const POTION = 51, PILE_MAX = 255; // NOSSO: a pilha de poções vai a 255, a pedido do dono; no ItemList.xml é 50
 const CHAOS = { [id(2, 6)]: 15, [id(5, 7)]: 25, [id(4, 6)]: 30 }, WING3 = n => n >= id(12, 36) && n <= id(12, 40) || [id(12, 43), id(12, 50), id(12, 268)].includes(n), WING2 = n => n >= id(12, 3) && n <= id(12, 6) || n === id(13, 30) || n === id(13, 4), LEGEND_SHIELD = [47, 48, 49, 56];
 const PART = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).magias; if (!Number.isInteger(PART) || PART < 1 || PART > 100) throw new Error('precos.json: magias vai de 1 a 100');
 export function loadItems(dataDir, clientData) {
@@ -18,7 +19,7 @@ export function loadItems(dataDir, clientData) {
     const g = +attrs(s.slice(0, s.indexOf('>'))).Index;
     for (const m of s.matchAll(/<Item ([^>]*)\/>/g)) {
       const a = attrs(m[1]); defs.set(id(g, +a.Index), {
-        id: id(g, +a.Index), name: text(a.Name), part: +a.Slot, w: +a.Width, h: +a.Height, two: a.TwoHand === '1', ka: n(a.KindA), kb: n(a.KindB), stack: n(a.Overlap), classes: CLASSES.map(c => n(a[c])), model: a.ModelFile?.replace(/\.+$/, ""), /* "HelmMale162.bmd.": o ponto sobrando só o Windows ignora */
+        id: id(g, +a.Index), name: text(a.Name), part: +a.Slot, w: +a.Width, h: +a.Height, two: a.TwoHand === '1', ka: n(a.KindA), kb: n(a.KindB), stack: +a.KindB === POTION && n(a.Overlap) === 50 ? PILE_MAX : n(a.Overlap), classes: CLASSES.map(c => n(a[c])), model: a.ModelFile?.replace(/\.+$/, ""), /* "HelmMale162.bmd.": o ponto sobrando só o Windows ignora */
         dmg: [n(a.DamageMin), n(a.DamageMax)], speed: n(a.AttackSpeed), dump: a.Dump === '1', costly: a.ExpensiveItem === '1', drop: n(a.DropLevel), pow: n(a.MagicPower), might: n(a.CombatPower), value: g === 14 || (g === 12 && +a.KindB === 56) ? n(a.Money) : 0, buyMoney: (g === 12 && +a.KindB !== 56) || g === 15 ? n(a.Money) : 0, type: n(a.Type), gives: n(a.SetAttrib), rate: n(a.AttackRate), mdef: n(a.MagicDefense), grade: n(a.LegendaryGrade), edmg: n(a.ElementalDamage), edef: n(a.ElementalDefense), mastery: n(a.MasteryPentagram), skill: n(a.SkillIndex), noSell: a.SellToNPC !== '1', fix: a.Repair === '1', swap: a.Transaction === '1', keep: a.StoreWarehouse === '1', stall: a.PersonalStore === '1', noValue: a.NonValue === '1', def: n(a.Defense), block: n(a.SuccessfulBlocking), dur: n(a.Durability) + (g < 6 ? n(a.MagicDurability) : 0),
         req: { level: n(a.ReqLevel), str: n(a.ReqStrength), agi: n(a.ReqDexterity), vit: n(a.ReqVitality), ene: n(a.ReqEnergy), cmd: n(a.ReqCommand) },
       });
@@ -56,7 +57,7 @@ export function loadItems(dataDir, clientData) {
   // O que a página precisa saber de um item, já com os números do nível dele.
   const view = it => {
     const d = defs.get(it.id), b = base(it), form = it.id === id(13, 19) ? [id(5, 10), id(0, 19), id(4, 18)][it.lv] : undefined; // arma do Arcanjo: o nível diz se é cajado, espada ou besta (0x014DD9B7)
-    const lesson = api.lesson?.(it); return { ...it, name: d.name, ...(lesson && { lesson }), part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
+    const lesson = api.lesson?.(it); return { ...it, name: d.name, ...(lesson && { lesson }), part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, no: (d.noSell ? 1 : 0) | (d.swap ? 0 : 2) | (d.keep ? 0 : 4) | (d.dump ? 0 : 8) || undefined, max: durability(d, it.lv, it),
       dmg: b.dmg, block: b.block, def: b.def, pow: b.pow || b.curse, req: b.req, ...(it.pent && { pent: it.pent.map(e => typeof e === 'object' && e ? { ...e, view: face(e) } : e) }), ...(it.core && { core: { ...it.core, lines: api.coreLines?.(it.core) ?? [], view: view({ skill: 0, luck: 0, opt: 0, dur: 1, ...it.core }) } }) };
   };
   const power = it => { const b = base(it); return b.pow || b.curse; };
@@ -66,7 +67,7 @@ export function loadItems(dataDir, clientData) {
   const face = (it, who) => { const v = view(it), t = api.tips?.(it, who), s = api.title?.(it); if (t?.length) v.tips = t; if (s) v.name = `${s} ${v.name}`; return v; };
   const seen = char => Object.fromEntries(Object.entries(char.items).map(([p, it]) => [p, view(it)])); // sem as dicas, para conferir lugar e requisitos
   const bag = char => Object.fromEntries(Object.entries(char.items).map(([p, it]) => [p, face(it, char)]));
-  const make = a => { const d = defs.get(id(+(a.Cat ?? 0), +a.Index)); if (!d) return null; const lv = n(a.Level); return { id: d.id, lv, skill: n(a.Skill), luck: n(a.Luck), opt: n(a.Option), dur: n(a.Durability) || durability(d, lv) }; };
+  const make = a => { const d = defs.get(id(+(a.Cat ?? 0), +a.Index)); if (!d) return null; const lv = n(a.Level); return whole({ id: d.id, lv, skill: n(a.Skill), luck: n(a.Luck), opt: n(a.Option), dur: n(a.Durability) || durability(d, lv) }); };
 
   // ---- conjunto de TESTE: no corpo, o StarterInventory.xml (desligado no servidor de verdade); na mochila, o que há nas lojas de Lorencia.
   const starter = xml('Plugins/StarterInventory.xml'), stock = new Map([...starter.matchAll(/<Item ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); return [a.ID, a]; }));
@@ -96,7 +97,10 @@ export function loadItems(dataDir, clientData) {
     for (const it of [bare.find(i => i.id >> 9 < 6 && usable(i)), bare.find(i => i.id >> 9 === 6 && usable(i)), ...potions.filter((i, k) => potions.findIndex(o => o.id === i.id) === k)]) if (it) put(char, it);
   }
   // Primeira área livre da mochila, da esquerda para a direita e de cima para baixo.
-  function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < bagEnd(char); p++) if (!refusal(b, -1, p, char)) { char.items[p] = { ...it }; return p; } return -1; }
+  // O que empilha vale ao menos 1: a queda gravava joias com quantidade 0, que sumiam ao juntar. heal acerta as que já estão em mochilas e baús.
+  function whole(it) { if (defs.get(it.id)?.stack > 0 && !(it.dur >= 1)) it.dur = 1; return it; }
+  function heal(o) { let n = 0; if (!o || typeof o !== 'object') return n; if (Number.isInteger(o.id) && 'lv' in o && 'dur' in o) { const was = o.dur; whole(o); return +(o.dur !== was); } for (const k in o) n += heal(o[k]); return n; }
+  function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < bagEnd(char); p++) if (!refusal(b, -1, p, char)) { char.items[p] = whole({ ...it }); return p; } return -1; }
   // Devolve '' e muda de lugar, ou o motivo da recusa.
   function move(char, from, to) { const why = refusal(seen(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);
@@ -117,5 +121,5 @@ export function loadItems(dataDir, clientData) {
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
   const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; delete it.ext; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 5; it.dur = durability(defs.get(it.id), it.lv, it); } } };
-  return Object.assign(api, { defs, icons, base, make, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, move, look, polish, shops, counter, price, buy, sell });
+  return Object.assign(api, { defs, icons, base, make, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, whole, heal, move, look, polish, shops, counter, price, buy, sell });
 }
