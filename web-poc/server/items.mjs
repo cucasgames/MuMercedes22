@@ -56,7 +56,7 @@ export function loadItems(dataDir, clientData) {
   // O que a página precisa saber de um item, já com os números do nível dele.
   const view = it => {
     const d = defs.get(it.id), b = base(it), form = it.id === id(13, 19) ? [id(5, 10), id(0, 19), id(4, 18)][it.lv] : undefined; // arma do Arcanjo: o nível diz se é cajado, espada ou besta (0x014DD9B7)
-    return { ...it, name: d.name, part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
+    const lesson = api.lesson?.(it); return { ...it, name: d.name, ...(lesson && { lesson }), part: d.part, w: d.w, h: d.h, two: d.two, ka: d.ka, kb: d.kb, stack: d.stack, sell: d.noSell ? null : price(it)?.sell ?? null, classes: d.classes, model: defs.get(form)?.model ?? d.model, form, pose: pose.get(form ?? it.id) ?? null, speed: d.speed, max: durability(d, it.lv, it),
       dmg: b.dmg, block: b.block, def: b.def, pow: b.pow || b.curse, req: b.req, ...(it.pent && { pent: it.pent.map(e => typeof e === 'object' && e ? { ...e, view: face(e) } : e) }), ...(it.core && { core: { ...it.core, lines: api.coreLines?.(it.core) ?? [], view: view({ skill: 0, luck: 0, opt: 0, dur: 1, ...it.core }) } }) };
   };
   const power = it => { const b = base(it); return b.pow || b.curse; };

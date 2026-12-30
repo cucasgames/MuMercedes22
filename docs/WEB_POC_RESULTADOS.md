@@ -2064,3 +2064,10 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Com Bronze, Pad, Vine, Silk, Wind e Spirit Helm, entre outros, o personagem ficava sem cabeça: esses modelos só têm o capacete.
 - O cliente desenha a cabeça da classe por baixo de 17 elmos (`0x011766A0`): 0, 2, 10 a 13, 63, 65, 68, 70, 87 a 89, 186, 187, 335 e 377. A lista está em `FACE`, em `web/outfit.js`.
 - Conferido por foto nos 14 que existem no servidor e na Elf evoluída (`results/elmos-rosto.png`); não comparado com o cliente original aberto. Teste em `tests/wear.mjs`.
+
+## 100. Nome do item e nome da magia
+
+- Em 65 dos 147 itens que ensinam magia, o nome do item no `ItemList.xml` não é o da magia no `SkillList.xml` ("Healing Orb" ensina "Heal"; "Softness: Ignition Bomber Law Book" ensina "Alchemy: Ignition Bomber"). São os nomes originais, e ficaram como estão.
+- O editor de lojas, a busca do kit inicial e a descrição do item no jogo agora dizem qual magia ele ensina, e as buscas do painel acham pelos dois nomes (NOSSO).
+- O Orb of Summoning muda de magia conforme o nível; a descrição acompanha.
+- Testes em `tests/vendors.test.mjs` e `tests/vendors.mjs`; foto `results/lojas-magias.png`.

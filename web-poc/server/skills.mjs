@@ -93,12 +93,16 @@ export function loadSkills(dataDir, items) {
   const NAME = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia', cmd: 'Comando', level: 'Nível' };
   const short = (d, c) => { for (const k of ['str', 'agi', 'vit']) if ((c[k] ?? 0) < d.req[k]) return `${NAME[k]} insuficiente: a magia pede ${d.req[k]}.`; return ''; };
   // Aprender: CGUseItemRecv e gObjMagicAdd. Cavaleiro tem 10 de energia de desconto; elfa e Dark Lord, 5.
+  // Magia que o item ensina; o orbe de invocação muda com o nível.
+  const taught = it => BOOK.get(it.id) + (it.id === id(12, 11) ? Math.min(6, it.lv) : 0) || undefined;
   function learn(c, it) {
-    const n = BOOK.get(it.id) + (it.id === id(12, 11) ? Math.min(6, it.lv) : 0) || undefined, d = defs.get(n), book = items.defs.get(it.id); if (n === undefined) return null; if (!d) return 'Esta magia ainda não existe na versão web.';
+    const n = taught(it), d = defs.get(n), book = items.defs.get(it.id); if (n === undefined) return null; if (!d) return 'Esta magia ainda não existe na versão web.';
     if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
-  const scroll = i => BOOK.has(i); items.teaches = scroll;
+  const scroll = i => BOOK.has(i); items.teaches = scroll; items.lesson = it => defs.get(taught(it))?.name ?? '';
+  // O nome do item muitas vezes não é o da magia: a busca do painel vale pelos dois.
+  items.named = (d, q) => d.name.toLowerCase().includes(q) || scroll(d.id) && Array.from({ length: d.id === id(12, 11) ? 7 : 1 }, (_, lv) => items.lesson({ id: d.id, lv })).some(n => n.toLowerCase().includes(q));
   // Aumento do dano mágico dado pela arma, em %: GetWizardWeaponMagicRate.
   function rate(c) {
     const [r, l] = [worn(c, 0), worn(c, 1)], pow = v => { const m = items.power(v), n = int(m / 2) + v.lv * 2; return n - int(n * items.fade(v.dur, v.max)); }, staff = v => v && (v.kb === STAFF || v.kb === STAFF2);

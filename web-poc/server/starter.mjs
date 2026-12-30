@@ -7,10 +7,10 @@ export const MOST = 20, ANY = -1;
 const GOODS = new Set([...Array.from({ length: 11 }, (_, i) => id(14, i)), ...[13, 14, 16, 22, 31, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44].map(i => id(14, i)), id(12, 15)]), MOUNTS = new Set([0, 1, 2, 3].map(i => id(13, i)));
 export function loadStarter(site, items) {
   const { defs } = items, offered = d => !!d && (d.id < id(12, 0) ? d.part >= 0 && d.part <= 6 : d.part === 7 && d.id >> 9 === 12 || d.id >> 9 === 13 && [9, 10].includes(d.part) || MOUNTS.has(d.id) || GOODS.has(d.id) || !!items.teaches?.(d.id));
-  const conf = () => ({ on: false, zen: 0, lists: {}, ...site.set.kit }), about = d => ({ id: d.id, name: d.name, code: `${d.id >> 9},${d.id & 511}`, held: !d.keep && !d.dump, gear: d.part >= 0 && !MOUNTS.has(d.id), art: d.skill > 0 && d.id < id(12, 0), pile: d.stack });
+  const conf = () => ({ on: false, zen: 0, lists: {}, ...site.set.kit }), about = d => ({ id: d.id, name: d.name, lesson: items.lesson?.({ id: d.id, lv: 0 }) || undefined, code: `${d.id >> 9},${d.id & 511}`, held: !d.keep && !d.dump, gear: d.part >= 0 && !MOUNTS.has(d.id), art: d.skill > 0 && d.id < id(12, 0), pile: d.stack });
   const list = cls => (conf().lists[cls] ?? []).filter(o => offered(defs.get(o.id))).map(o => ({ ...o, ...about(defs.get(o.id)) }));
   // Procura pelo nome; com a classe escolhida, só o que ela pode usar.
-  function find(q, cls) { q = q.toLowerCase(); if (q.length < 2) return []; return [...defs.values()].filter(d => offered(d) && d.name.toLowerCase().includes(q) && (cls === ANY || !d.classes.some(c => c) || d.classes[cls] > 0)).sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || a.id - b.id).slice(0, 40).map(about); }
+  function find(q, cls) { q = q.toLowerCase(); const at = d => { const k = d.name.toLowerCase().indexOf(q); return k < 0 ? 99 : k; }; if (q.length < 2) return []; return [...defs.values()].filter(d => offered(d) && (items.named ? items.named(d, q) : d.name.toLowerCase().includes(q)) && (cls === ANY || !d.classes.some(c => c) || d.classes[cls] > 0)).sort((a, b) => at(a) - at(b) || a.id - b.id).slice(0, 40).map(about); }
   // Devolve a lista limpa, ou o motivo da recusa.
   function check(l) {
     if (!Array.isArray(l) || l.length > MOST) return `Até ${MOST} itens por lista.`; const out = [];

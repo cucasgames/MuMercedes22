@@ -38,7 +38,7 @@ function band(o) {
 }
 const bands = () => [...$('faixas').children].map(f => { const v = n => f.querySelector(`[name=${n}]`).value; return { days: [...f.querySelectorAll('.dias input:checked')].map(i => +i.value), from: v('from'), to: v('to'), xp: +v('xp'), drop: +v('drop') }; });
 // Kit do personagem novo: ligado ou não, o zen e uma lista de itens por classe.
-let found = [], wait = 0, dirty = false; const kitLabel = o => `${o.name} (${o.code})${o.held ? ' preso' : ''}`;
+let found = [], wait = 0, dirty = false; const kitLabel = o => `${o.name} (${o.code})${o.lesson ? ` ensina ${o.lesson}` : ''}${o.held ? ' preso' : ''}`;
 function kitRow(o) {
   const box = (name, on, use) => el('input', { type: 'checkbox', name, checked: !!on, disabled: !use, ariaLabel: `${o.name}: ${name}` }), n = (name, value, max, use) => el('input', { type: 'number', name, min: name === 'n' ? 1 : 0, max, value, disabled: !use, required: true, ariaLabel: `${o.name}: ${name}` });
   const opt = el('select', { name: 'opt', disabled: !o.gear, ariaLabel: `${o.name}: opção` }, ...Array.from({ length: 8 }, (_, i) => el('option', { value: i, textContent: i ? '+' + i * 4 : 'sem' }))); opt.value = o.opt; const r = cells(kitLabel(o), n('lv', o.lv, 15, o.gear), opt, box('luck', o.luck, o.gear), box('skill', o.skill, o.art), n('n', o.n, o.pile > 1 ? 255 : 10, true), button('Remover', () => { r.remove(); dirty = true; }, 'perigo')); r.dataset.id = o.id; return r;

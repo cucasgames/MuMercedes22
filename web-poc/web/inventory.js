@@ -26,6 +26,7 @@ const NEED = { str: 'Força', agi: 'Agilidade', vit: 'Vitalidade', ene: 'Energia
 const TIP = { a: BLUE, s: GREEN, o: '#8C8C8C', y: GOLD, r: '#CC7FFF' }; // cores das linhas que o servidor manda: opções, conjunto, encaixes e harmonia
 export function describe(it, who, classes, price = '') {
   const g = it.id >> 9, wing = [23, 24, 25, 26, 27, 28].includes(it.kb), gap = '<br>', full = it.exc ? 'Excellent ' + it.name : it.name, out = [line(it.lv ? `${full} +${it.lv}` : full, it.exc || it.set ? GREEN : it.lv >= 7 ? GOLD : it.luck || it.opt ? BLUE : WHITE, true), gap];
+  if (it.lesson) out.push(line(`Ensina a magia ${it.lesson}`, BLUE), gap);
   if (price) out.push(line(price, GOLD), gap);
   if (it.dmg[1] && it.ka !== 19) out.push(line(`${it.two ? 'Dano com duas mãos' : 'Dano com uma mão'}: ${it.dmg[0]} ~ ${it.dmg[1]}`)); if (it.def && it.ka !== 19) out.push(line(`Defesa: ${it.def}`)); if (it.block) out.push(line(`Taxa de defesa: ${it.block}`)); if (it.speed) out.push(line(`Velocidade de ataque: ${it.speed}`));
   if (it.stack > 0) out.push(line(`Quantidade: ${it.dur}`)); else if (it.max > 1) out.push(line(`Durabilidade: [${it.dur}/${it.max}]`));
