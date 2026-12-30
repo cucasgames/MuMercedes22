@@ -19,7 +19,7 @@ export function loadPvp(dataDir, h) {
   // ---- quem pode atacar quem. Devolve o motivo da recusa ou ''.
   const guarded = p => p.zone.world.attr(p.x, p.y) & 1;
   function refuse(p, t) {
-    if (p === t || t.dead || t.travel || p.zone !== t.zone) return 'Alvo inválido.'; if (p.duel || t.duel) return p.duel && p.duel === t.duel ? p.duel.state === 'fight' ? '' : 'Espere a rodada começar.' : 'Quem está em duelo só enfrenta o próprio adversário.';
+    if (crowd.has(p) || crowd.has(t)) return 'Quem assiste não luta.'; if (p === t || t.dead || t.travel || p.zone !== t.zone) return 'Alvo inválido.'; if (p.duel || t.duel) return p.duel && p.duel === t.duel ? p.duel.state === 'fight' ? '' : 'Espere a rodada começar.' : 'Quem está em duelo só enfrenta o próprio adversário.';
     const room = p.zone.event; if (room) return room.fight ? room.fight(p, t) : h.castle(p) ? room.phase === 'play' ? '' : 'Espere o evento começar.' : 'Neste evento não se ataca outro jogador.';
     const bar = h.arena?.(p, t) ?? null; if (bar !== null) return bar; if (maps.get(p.zone.n)?.safe) return 'Neste mapa não se ataca outro jogador.'; if (p.char.level < minimum || t.char.level < minimum) return `Só se luta com outro jogador a partir do nível ${minimum}.`; const f = h.foes?.(p, t) ?? 0; if (f < 0) return 'Vocês são do mesmo Gens.'; if (!f && h.ally(p, t)) return 'Vocês são da mesma guilda.'; if (guarded(p) || guarded(t)) return 'Não se ataca na área segura.'; return '';
   }
@@ -71,6 +71,13 @@ export function loadPvp(dataDir, h) {
     for (const o of [p, t]) { if (o.char.level < level) return `O duelo exige nível ${level}.`; if ((o.char.zen ?? 0) < price) return `O duelo custa ${price.toLocaleString('pt-BR')} de zen para cada um.`; if (pk(o).level >= 6) return `${o.name} é fora da lei e não pode duelar.`; if ([...o.guard?.values() ?? []].some(u => u > Date.now())) return 'Não se duela durante a legítima defesa.'; }
     return arenas.every(a => a.busy) ? 'Todas as arenas estão ocupadas.' : '';
   }
+  // Assistir: invisível, até dez por arena (CNewPVP::JoinChannel; portões 303 a 306). Devolve o motivo da recusa ou ''.
+  const SEATS = 10, WATCH = 303, crowd = new Map();
+  function watch(p, n) {
+    const d = arenas[n]?.busy; if (!d) return 'Não há duelo nesta arena agora.'; if (p.duel || p.asked || p.waiting) return 'Termine o que está fazendo primeiro.'; if ([...crowd.values()].filter(w => w.d === d).length >= SEATS) return 'Esta arena já está cheia.'; if (total(p.char) < h.gate(WATCH + n).level) return `Só a partir do nível ${h.gate(WATCH + n).level}.`;
+    if (p.party) h.quit(p); h.go(p, WATCH + n); crowd.set(p, { d, on: false }); return '';
+  }
+  function seats() { for (const [p, w] of crowd) { if (p.left || !p.travel && p.zone.n !== ARENA) { crowd.delete(p); if (!p.left) h.show(p); } else if (!p.travel && !w.on) { w.on = true; h.hide(p); } } }
   function challenge(p, t) { const why = check(p, t); if (why) return h.tell(p, why); h.ask(p, t, 'duel', 'Duelo', `${p.name} desafia você para um duelo.\nCusto: ${price.toLocaleString('pt-BR')} de zen.`, ASK_DUEL); h.tell(p, `Você desafiou ${t.name}.`); }
   function accept(p, t, ok) {
     if (!ok) return h.tell(p, `${t.name} recusou o duelo.`); const why = check(p, t), a = arenas.find(a => !a.busy); if (why || !a) return [p, t].forEach(o => h.tell(o, why || 'Todas as arenas estão ocupadas.'));
@@ -78,10 +85,10 @@ export function loadPvp(dataDir, h) {
   }
   const seat = d => d.who.forEach((o, i) => { if (!o.dead) h.go(o, d.a.gates[i]); }), board = d => d.who.forEach((o, i) => h.send(o, { k: 'duel', state: d.state, names: d.who.map(w => w.name), score: d.score, me: i, foe: d.who[1 - i].id }));
   function point(p, t) { const d = p.duel; if (!d || d !== t.duel || d.state !== 'fight') return; const i = d.who.indexOf(p); d.score[i]++; d.at = Date.now(); d.said = 99; if (d.score[i] >= WIN) { d.state = 'end'; h.all(`Duelo: ${p.name} venceu ${t.name}!`); h.glory(p); } else d.state = 'rest'; board(d); }
-  function finish(d, gone) { if (d.a.busy !== d) return; d.a.busy = null; for (const o of d.who) { o.duel = null; if (o === gone) continue; h.send(o, { k: 'duel', state: 'over' }); if (o.zone.n === ARENA) h.go(o, HOME); if (gone) h.tell(o, `${gone.name} abandonou o duelo.`); } }
+  function finish(d, gone) { if (d.a.busy !== d) return; d.a.busy = null; for (const [o, w] of [...crowd]) if (w.d === d) { crowd.delete(o); h.show(o); h.tell(o, 'O duelo acabou.'); h.go(o, HOME); } for (const o of d.who) { o.duel = null; if (o === gone) continue; h.send(o, { k: 'duel', state: 'over' }); if (o.zone.n === ARENA) h.go(o, HOME); if (gone) h.tell(o, `${gone.name} abandonou o duelo.`); } }
   function tick(now) {
-    for (const { busy: d } of arenas) if (d) { const t = now - d.at; if (d.state === 'count' || d.state === 'end') { const total = d.state === 'count' ? 6 : 10, left = total - int(t / 1000); if (left < 6 && left > 0 && left !== d.said) { d.said = left; for (const o of d.who) h.tell(o, d.state === 'count' ? `O duelo começa em ${left}…` : `Volta à cidade em ${left}…`); } if (t > total * 1000) { if (d.state === 'end') { finish(d); continue; } d.state = 'fight'; for (const o of d.who) { h.wipe(o); h.refill(o); h.tell(o, 'Duelo!'); } board(d); } }
+    seats(); for (const { busy: d } of arenas) if (d) { const t = now - d.at; if (d.state === 'count' || d.state === 'end') { const total = d.state === 'count' ? 6 : 10, left = total - int(t / 1000); if (left < 6 && left > 0 && left !== d.said) { d.said = left; for (const o of d.who) h.tell(o, d.state === 'count' ? `O duelo começa em ${left}…` : `Volta à cidade em ${left}…`); } if (t > total * 1000) { if (d.state === 'end') { finish(d); continue; } d.state = 'fight'; for (const o of d.who) { h.wipe(o); h.refill(o); h.tell(o, 'Duelo!'); } board(d); } }
       else if (d.state === 'rest' && t > 5000) { seat(d); for (const o of d.who) h.refill(o); d.state = 'fight'; d.at = now; board(d); } }
   }
-  return { pk, refuse, strike, defend, calm, killer, atone, pardon, spill, outlaw, fare, stuck, challenge, accept, point, finish, tick, arenas, NAMES, maps, minimum, levels };
+  return { watch, crowd, pk, refuse, strike, defend, calm, killer, atone, pardon, spill, outlaw, fare, stuck, challenge, accept, point, finish, tick, arenas, NAMES, maps, minimum, levels };
 }

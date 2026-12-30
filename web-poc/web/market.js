@@ -76,7 +76,7 @@ export async function market({ cli, S, system, bag, popup, whisper, letter }) {
     packet(d) {
       if (d.k === 'stall') { mine = d; if (!other) { if (d.open) title = null; draw(); if (at >= 0 && state === MODIFY && !d.offers[at]) done(); } return true; }
       if (d.k === 'sview') { if (!d.offers) { if (other?.name === d.name) shut(); return true; } if (other?.name !== d.name && asked !== d.name) return true; asked = ''; done(); other = d; list.open().then(draw).catch(fail); return true; }
-      if (d.k === 'shops') { shops = d.l; if (board.on) table(); return true; } if (d.k === 'swares') { wares = d.l; if (board.on) { table(); board.send('SetCompleteReceiveList', true); if (d.q && !d.l.length) system('Nenhuma loja aberta vende esse item.'); } return true; }
+      if (d.k === 'shops') { shops = d.l; if (d.open) { tab = 0; toggle(true); } if (board.on) table(); return true; } if (d.k === 'swares') { wares = d.l; if (board.on) { table(); board.send('SetCompleteReceiveList', true); if (d.q && !d.l.length) system('Nenhuma loja aberta vende esse item.'); } return true; }
       if (d.k === 'case') { goods = d.l; store(); return true; } return d.k === 'sold';
     },
     external(name, ...a) {

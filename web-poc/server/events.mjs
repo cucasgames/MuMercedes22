@@ -16,7 +16,7 @@ const attrs = t => { const o = Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)
 export const CC = 0, BC = 1, DS = 2, IG = 5; // posição de cada um na janela de eventos do cliente (0x00854C47)
 const NAMES = { [CC]: 'Chaos Castle', [BC]: 'Blood Castle', [DS]: 'Devil Square', [IG]: 'Fortaleza Imperial', [DG]: 'Doppelganger', [TEMPLE]: 'Illusion Temple', [TOGETHER]: 'Chefe em grupo' };
 const WEAPON = id(13, 19), STAFF = 132, GUARDIAN = 232, GATE = 131;
-export const HOSTS = new Map([[719, BC], [237, DS], [LUGARD, DG]]); // NPCs de entrada: NpcTalk.cpp
+export const HOSTS = new Map([[719, BC], [237, DS], [720, DS], [LUGARD, DG], [723, DG], [522, IG], [385, TEMPLE], [722, TEMPLE]]); // NPCs de entrada: NpcTalk.cpp. As Mirage (user.cpp:4112) não têm conversa no código que temos: ESTIMADO pelo evento delas
 
 // ---- tabelas do código do servidor
 const BC_EXP = [[20000, 20000, 5000, 160], [50000, 50000, 10000, 180], [80000, 80000, 15000, 200], [90000, 90000, 20000, 220], [100000, 100000, 25000, 240], [110000, 110000, 30000, 260], [120000, 120000, 35000, 280]];

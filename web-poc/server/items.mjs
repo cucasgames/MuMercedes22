@@ -71,9 +71,9 @@ export function loadItems(dataDir, clientData) {
   // ---- conjunto de TESTE: no corpo, o StarterInventory.xml (desligado no servidor de verdade); na mochila, o que há nas lojas de Lorencia.
   const starter = xml('Plugins/StarterInventory.xml'), stock = new Map([...starter.matchAll(/<Item ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); return [a.ID, a]; }));
   const kits = new Map(starter.split('<Character ').slice(1).map(c => { const h = attrs(c.slice(0, c.indexOf('>'))); return [+h.Class, { zen: n(h.Zen), ruud: n(h.Ruud), wear: attrs(/<Equipment ([^>]*)/.exec(c)?.[1] ?? '') }]; }));
-  // Lojas de Lorencia: npc -> abas com itens. Cada item vai para a primeira área livre da grade de 8 x 15, na ordem do arquivo (CShop::InsertItem). Aba vazia não aparece.
+  // Lojas de todos os mapas (o mesmo NPC tem sempre a mesma loja; as do Battle Core ficam de fora): npc -> abas com itens. Cada item vai para a primeira área livre da grade de 8 x 15, na ordem do arquivo (CShop::InsertItem). Aba vazia não aparece.
   const shops = new Map(); for (const m of xml('ShopList.xml').matchAll(/<Shop ([^>]*)\/>/g)) {
-    const a = attrs(m[1]); if (+a.MapNumber !== 0 || +a.NPCIndex < 0 || shops.has(+a.NPCIndex)) continue; const tabs = [];
+    const a = attrs(m[1]); if (+a.BattleCore === 1 || +a.NPCIndex < 0 || shops.has(+a.NPCIndex)) continue; const tabs = [];
     for (const body of xml('Shops/' + text(a.FileName)).split('<Tab ').slice(1)) {
       const used = new Uint8Array(120), tab = []; for (const i of body.matchAll(/<Item ([^>]*)\/>/g)) {
         const it = make(attrs(i[1])); if (!it) continue; const { w, h } = defs.get(it.id);

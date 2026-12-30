@@ -35,7 +35,7 @@ export function loadMobs(dataDir, world, map, away = new Set(), ease = () => 1) 
     if (kind === 0) { add(+s.Index, x, y, dir, dist, el); continue; }
     for (let i = 0; i < (kind === 1 ? +(s.Count ?? 1) : 1); i++) { const p = kind === 1 ? free(x, y, Math.max(1, s.EndX - x), Math.max(1, s.EndY - y)) : free(x - 3, y - 3, 7, 7); const q = p ?? ring(x, y); q ? add(+s.Index, ...q, dir, dist, el) : lost++; }
   }
-  for (const [tag] of read(dataDir, 'ShopList.xml').matchAll(/<Shop [^>]*>/g)) { const s = attrs(tag); if (+s.NPCIndex >= 0 && +s.MapNumber === map) add(+s.NPCIndex, +s.PosX, +s.PosY, +s.Dir, 0); }
+  for (const [tag] of read(dataDir, 'ShopList.xml').matchAll(/<Shop [^>]*>/g)) { const s = attrs(tag); if (+s.NPCIndex >= 0 && s.BattleCore !== '1' && +s.MapNumber === map) add(+s.NPCIndex, +s.PosX, +s.PosY, +s.Dir, 0); }
 
   const open = (x, y) => world.walkable(x, y) && !(world.attr(x, y) & 2); // zzzpath.h, CanWeMoveForward: o caminho todo evita a casa com atributo 2
   const claim = (m, x, y) => { taken[m.spot]--; taken[m.spot = y * 256 + x]++; };

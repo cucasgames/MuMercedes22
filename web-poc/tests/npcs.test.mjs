@@ -1,0 +1,38 @@
+// Conversa com todos os NPCs de todos os mapas: nenhum fica sem resposta, e toda loja abre. Também Lahap, Julia, Titus, o quadro de lojas e as flechas. Uso: node tests/npcs.test.mjs [parte/partes]
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { WebSocket } from 'ws';
+import { start } from '../server/server.mjs';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-zona-')), s = await start({ port: 0, accountsFile: path.join(tmp, 'contas.json') }), PASS = 'senha-do-teste', wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, what, ms = 8000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('tempo esgotado: ' + what); await wait(15); } };
+async function hero(name, cls, level) {
+  await s.accounts.add(name, PASS); const call = async (n, b, cookie = '') => { const r = await fetch(`http://127.0.0.1:${s.port}/api/${n}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(b) }); return { cookie: r.headers.get('set-cookie')?.split(';')[0] ?? cookie, ...await r.json() }; };
+  const C = (await call('login', { account: name, password: PASS, server: 0 })).cookie; await call('create', { name, cls }, C); const c = s.accounts.data[name.toLowerCase()].chars[0]; c.level = level;
+  const e = await call('enter', { name }, C), ws = new WebSocket(`ws://127.0.0.1:${s.port}/world?ticket=${e.ticket}`), got = []; ws.on('message', d => { got.push(d); if (d[0] === 22) ws.send(Buffer.from([18])); }); await until(() => got.some(d => d[0] === 3), 'entrar'); const p = [...s.players.values()].find(p => p.name === name);
+  return { p, c, ws, got, json: () => got.filter(d => d[0] === 24).map(d => JSON.parse(d.toString('utf8', 5))) };
+}
+const h = await hero('Cavaleiro', 1, 400), P = h.p, go = async (map, x, y) => { s.travel(P, { map, x, y, dir: 0 }); await until(() => P.zone.n === map && !P.travel, 'viajar ' + map); P.hp = 1e9; };
+
+  await go(57, 200, 150); const q = P.zone.mobs.free(190, 140, 20, 20); s.hop(P, ...q); const m = P.zone.mobs.spawn(458, q[0] + 1, q[1], 1, 0, { still: true, once: true }); Object.assign(m, { id: 6e5, zone: P.zone, next: Infinity }); s.hop(m, m.x, m.y); await wait(50); h.got.length = 0;
+import { isNpc } from '../server/mobs.mjs';
+P.char.zen = 1.5e9; const D='../MuServer/Data/', cut=f=>fs.readFileSync(D+f,'utf8').replace(/<!--[\s\S]*?-->/g,''), at=(t,k)=>+new RegExp('\\b'+k+'="(-?\\d+)"').exec(t)?.[1]; const where=new Map(), put=(m,n)=>{ if(isNpc(n)){ if(!where.has(m)) where.set(m,new Set()); where.get(m).add(n);} };
+for (const [,m,b] of cut('Monsters/MonsterSpawn.xml').matchAll(/<Map Number="(\d+)"[^>]*>([\s\S]*?)<\/Map>/g)) for (const [t] of b.matchAll(/<Spawn [^>]*>/g)) put(+m,at(t,'Index'));
+for (const [t] of cut('ShopList.xml').matchAll(/<Shop [^>]*>/g)) if (at(t,'NPCIndex')>0) put(at(t,'MapNumber'),at(t,'NPCIndex'));
+const names=new Map([...cut('Monsters/MonsterList.xml').matchAll(/<Monster [^>]*>/g)].map(([t])=>[at(t,'Index'),/Name="([^"]*)"/.exec(t)[1]])), [part,of]=(process.argv[2]??'0/1').split('/').map(Number);
+const QUIET = new Set([224, 233, 247, 249, 451, 748]), sells = new Set(), silent = []; let i=0, met=0; // calados: guardas e enfeites, sem conversa em NpcTalk.cpp
+ for (const [k,set] of [...where].sort((a,b)=>a[0]-b[0])) { if (i++%of!==part) continue;
+  try { for (const k of ['shop','vault','box']) P[k]=null; if (P.zone.n!==k) { s.travel(P,{map:k,x:128,y:128,dir:0}); await until(()=>P.zone.n===k&&!P.travel,'',3000); } } catch { if (k !== 92) silent.push('mapa ' + k); console.log('MAPA',k,'nao entrou:',[...set].map(n=>n+' '+names.get(n)).join(', ')); continue; }
+  for (const n of set) { P.hp=1e9; const l=P.zone.mobs.list.filter(m=>m.type===256+n), m=l[0]; if (!m) { console.log('SEM CORPO',k,n,names.get(n)); continue; } if (P.zone.n!==k) { console.log('saiu do mapa',k); break; }
+    let q=null; for (let r=1;r<=5&&!q;r++) for (let dx=-r;dx<=r&&!q;dx++) for (let dy=-r;dy<=r&&!q;dy++) if (Math.max(Math.abs(dx),Math.abs(dy))===r&&!(P.zone.world.attr(m.x+dx,m.y+dy)&12)) q=[m.x+dx,m.y+dy]; if(!q){console.log('SEM CHAO',k,n,names.get(n));continue;}
+    s.hop(P,...q); await wait(20); h.got.length=0; for (const k of ['shop','vault','box','trade','stall','giver','asked','desk','forge']) if (P[k]) P[k]=null; P.path=[]; P.goal=null; const b=Buffer.alloc(5); b[0]=5; b.writeUInt32LE(m.id,1); h.ws.send(b); await wait(140);
+    const r=h.got.filter(d=>[12,13,24].includes(d[0])).map(d=>d[0]===12?'LOJA':d[0]===13?'"'+d.toString('utf8',5).slice(0,90)+'"':'{'+JSON.parse(d.toString('utf8',5)).k+'}').slice(0,4).join(' '); met++; if (/LOJA/.test(r)) sells.add(n); if ((!r || /nada para tratar/.test(r)) && !QUIET.has(n)) silent.push(k + ':' + n + ' ' + names.get(n)); if (process.env.V) console.log((/nada para tratar/.test(r)||!r?'MUDO ':'ok   ')+k+' '+n+' '+names.get(n)+' x'+l.length+': '+r); } }
+assert.deepEqual(silent, []); console.log(met + ' NPCs responderam; lojas: ' + [...sells].join(' '));
+if (part === 0) {
+  const say = o => h.ws.send(Buffer.concat([Buffer.from([21]), Buffer.from(JSON.stringify(o))])), id = (g, n) => g * 512 + n, near = n => { const m = P.zone.mobs.list.find(m => m.type === 256 + n); for (let r = 1; r < 5; r++) for (const [a, b] of [[r, 0], [0, r], [-r, 0], [0, -r], [r, r], [-r, -r]]) if (!(P.zone.world.attr(m.x + a, m.y + b) & 12)) { s.hop(P, m.x + a, m.y + b); return m; } }, talk = async n => { const m = near(n); await wait(30); h.got.length = 0; const b = Buffer.alloc(5); b[0] = 5; b.writeUInt32LE(m.id, 1); h.ws.send(b); await until(() => h.json().length, 'conversa com ' + n); return h.json(); };
+  for (const k of ['shop', 'vault', 'box', 'asked', 'waiting']) P[k] = null; h.c.items = {}; await go(51, 45, 220); h.c.pocket = Object.fromEntries([346, 347, 348, 349, 350].map((n, i) => [i, { id: id(14, n), lv: 0, skill: 0, luck: 0, opt: 0, dur: 2 + i }])); await talk(256); say({ k: 'castle', o: 0 }); await until(() => Object.values(h.c.pocket).filter(it => it.id === id(14, 351)).length === 2, 'duas caixas'); assert.deepEqual(Object.values(h.c.pocket).filter(it => it.id !== id(14, 351)).map(it => it.dur), [1, 2, 3, 4]);
+  say({ k: 'castle', o: 0 }); await until(() => h.got.some(d => d[0] === 13 && /Falta pelo menos um/.test(d.toString('utf8', 5))), 'falta símbolo');
+  await go(0, 137, 138); const zen = h.c.zen; await talk(547); say({ k: 'castle', o: 0 }); await until(() => P.zone.n === 79 && !P.travel, 'Mercado'); assert.equal(h.c.zen, zen - 10000); await talk(651).then(l => assert.ok(l.some(j => j.k === 'shops' && j.open))); await talk(547); say({ k: 'castle', o: 0 }); await until(() => P.zone.n === 0 && !P.travel, 'volta'); assert.equal(h.c.zen, zen - 10000);
+  const A = await hero('DueloUm', 1, 400), B = await hero('DueloDois', 1, 400); for (const o of [A, B]) o.c.zen = 1e8; s.pvp.accept(A.p, B.p, true); await until(() => A.p.zone.n === 64 && B.p.zone.n === 64 && !A.p.travel && !B.p.travel, 'arena');
+  await go(63, 120, 133); await talk(479); say({ k: 'castle', o: 1 }); await until(() => h.got.some(d => d[0] === 13 && /Não há duelo/.test(d.toString('utf8', 5))), 'arena vazia'); say({ k: 'castle', o: 0 }); await until(() => P.zone.n === 64 && P.buffs[18], 'assistir'); assert.match(s.pvp.refuse(P, A.p), /assiste/); assert.ok(!A.p.seen.has(P.id), 'invisível');
+  s.pvp.finish(A.p.duel, null); await until(() => P.zone.n !== 64 && !P.travel && !P.buffs[18], 'fim do duelo'); assert.equal(s.pvp.crowd.size, 0);
+  console.log('Lahap, Julia, quadro de lojas e Titus: certo');
+}
+process.exit(0);

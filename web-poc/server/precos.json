@@ -10,5 +10,7 @@
   "nota5": "itens: quantas vezes a chance original de um monstro largar cada item. Escolhido pelo dono em 29/12/2026. Onde o item não cai no original, continua sem cair. Bolsas, caixas (Kundun Box) e prêmios de evento não mudam. As listas de drop do servidor original não foram alteradas.",
   "itens": 50,
   "nota6": "maximo: quantos itens, no máximo, um monstro larga de uma vez. Escolha nossa: o chão do servidor inteiro guarda 1000 itens, e sem teto cairiam uns 25 por monstro nos primeiros mapas. Joias e itens da lista geral têm preferência.",
-  "maximo": 5
+  "maximo": 5,
+  "nota7": "flechas: \"infinitas\" atira sem gastar e sem precisar ter flecha ou virote; \"gastam\" volta ao padrão. Escolhido pelo dono em 29/12/2026. É o papel do IsDecreaseArrow = 0 do servidor original.",
+  "flechas": "infinitas"
 }

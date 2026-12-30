@@ -57,7 +57,7 @@ export function loadMarket(dataDir, { items, players, tell, send, purse, save, m
   return {
     own, open, shut, show, prize, tax, faces, hold, title: p => p.stall?.title ?? '',
     ask(p, d) {
-      if (d.k === 'stall') return own(p); if (d.k === 'case') return show(p); if (d.k === 'cget') return take(p, d.i); if (d.k === 'sshut') return shut(p); if (d.k === 'shops') return send(p, { k: 'shops', l: stores(p).map(o => ({ name: o.name, title: o.stall.title })) }); if (d.k === 'swares') return search(p, typeof d.q === 'string' ? d.q.slice(0, 40) : ''); if (d.k === 'sview') return view(p, String(d.name ?? ''));
+      if (d.k === 'stall') return own(p); if (d.k === 'case') return show(p); if (d.k === 'cget') return take(p, d.i); if (d.k === 'sshut') return shut(p); if (d.k === 'shops') return send(p, { k: 'shops', open: d.open, l: stores(p).map(o => ({ name: o.name, title: o.stall.title })) }); if (d.k === 'swares') return search(p, typeof d.q === 'string' ? d.q.slice(0, 40) : ''); if (d.k === 'sview') return view(p, String(d.name ?? ''));
       if (p.trade) return tell(p, 'Termine a troca primeiro.'); if (d.k === 'sadd') add(p, d); else if (d.k === 'sedit') edit(p, d); else if (d.k === 'sback') back(p, d); else if (d.k === 'sopen') open(p, d); else if (d.k === 'sbuy') buy(p, d);
     },
   };

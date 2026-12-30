@@ -2,7 +2,7 @@
 // vila do Papai Noel (NpcTalk.cpp, Event.cpp e Common.ini) e anéis do guerreiro (CGItemDropRequest, protocol.cpp).
 import fs from 'node:fs'; import path from 'node:path';
 const id = (g, i) => g * 512 + i, attrs = s => Object.fromEntries([...s.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
-export const SPIRIT = 450, SANTA = 465, SNOWMAN = 467, VILLAGE = 62;
+export const SPIRIT = 450, FOLIAGE = 873 /* ESTIMADO: a mesma troca, que já inclui as folhas de bordo */, SANTA = 465, SNOWMAN = 467, VILLAGE = 62;
 const INVITE = id(13, 66), RING = id(13, 20), COIN = id(14, 100), LEAF = id(14, 504), HOME = 22, DOOR = { map: VILLAGE, x: 220, y: 20, dir: 1 }, LEAST = 15;
 export function loadFestive(dataDir, { items, drops, live, tell, send, room, ask, travel, spot, buffs, refresh, toss, purse, save, now = () => Date.now() }) {
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8'), common = (t => k => { const m = new RegExp(`^${k}\\s*=\\s*(\\d+)`, 'm').exec(t); if (!m) throw new Error('Falta em Common.ini: ' + k); return +m[1]; })(read('Common.ini'));
@@ -40,7 +40,7 @@ export function loadFestive(dataDir, { items, drops, live, tell, send, room, ask
     for (const g of drops.bag(file(n < FIRST ? 16 : n < SECOND ? 17 : 18), c, p.zone.n)) toss(p, g); save(); tell(p, 'Papai Noel: bem-vindo à vila! Seu presente está no chão, perto de você.');
   }
   function talk(p, npc) {
-    const n = npc.type - 256; if (n === SPIRIT) { page(p, npc); return true; } if (n === SANTA) { gift(p); return true; }
+    const n = npc.type - 256; if (n === SPIRIT || n === FOLIAGE) { page(p, npc); return true; } if (n === SANTA) { gift(p); return true; }
     if (n === SNOWMAN) { ask(p, p, 'noel', 'Boneco de Neve', 'Quer voltar para Devias?'); return true; }
     if (n === 470 || n === 471) { refresh(p, n === 470 ? 'hp' : 'mp'); tell(p, n === 470 ? 'Vida recuperada.' : 'Mana recuperada.'); return true; }
     const g = GIFTS[n]; if (!g) return false; const [v, secs] = value(g[1]), o = p.char.noel ??= {}; (o.buffs ??= {})[g[0]] = now() + secs * 1000; save(); wake(p); refresh(p); tell(p, `${g[3](v)} por ${secs / 60} minutos.`); return true;

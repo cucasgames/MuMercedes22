@@ -1980,3 +1980,15 @@ O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante)
 - Passam a página e os pedidos feitos por ela mesma; outra origem recebe 403. O cookie só viaja por HTTPS.
 - As cinco tentativas por minuto agora são contadas por endereço de internet: quem erra de fora não tranca a entrada de quem administra.
 - Ensaiado na VPS em uma porta interna, sem mexer no que estava no ar. Testes: `node tests/admin.test.mjs`, `node tests/admin.mjs`, `node tests/minigames.test.mjs` e `node tests/minigames.mjs`.
+
+## 89. NPCs de todos os mapas e flechas infinitas
+
+- **Erro nosso:** só as lojas de Lorencia eram carregadas. Agora as 28 lojas do `ShopList.xml` abrem, em todos os mapas. As marcadas `BattleCore` não valem no servidor comum, e os NPCs delas saíram do Mercado de Loren.
+- As esferas de magia da Elfa são vendidas por Pasi (118,113) e Gillard (119,111), em Lorencia. A Elf Lala, de Noria, vende asas, conjunto e arcos: é o que está no arquivo do servidor.
+- **Entradas de evento:** Charon (720), Rugard (723), Jerint (522) e Mirage (385 e 722, ESTIMADO).
+- **Lahap e Raul:** juntam os cinco símbolos em uma Element Box (`CGReqElementalBoxMix`).
+- **Julia:** leva ao Mercado de Loren pelo preço da janela de viagem e traz de volta de graça (NOSSO). **Quadro de lojas:** abre a lista de lojas.
+- **Titus:** assistir a duelos, invisível, até dez pessoas por arena (`CNewPVP::JoinChannel`).
+- **Sem conversa em `NpcTalk.cpp`:** guardas (224 fora do castelo, 247 e 249), Messenger of Archangel (233, só na missão), árvore (451) e Spirit Nixie (748). Respondem que não há nada para tratar.
+- **Flechas:** `"flechas": "infinitas"` em `server/precos.json`, o papel do `IsDecreaseArrow = 0` do original: não gastam nem são exigidas.
+- Teste: `node tests/npcs.test.mjs 0/3`, `1/3` e `2/3` conversam com todos os NPCs. Não alcançados a pé: Elpis (mapa 39) e uma Lumen (mapa 114); e a loja do mapa 92, que é da Arca Battle.
