@@ -1,7 +1,7 @@
 // Magias: dados do SkillList.xml, multiplicadores dos scripts Lua por classe e regras de ObjUseSkill.cpp, ObjAttack.cpp, MagicInf.cpp e protocol.cpp.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fitsClass, lacks, serves } from '../web/rules.js';
+import { NAMES, evoOf, fitsClass, lacks, serves } from '../web/rules.js';
 import { lua } from './lua.mjs';
 import { loadTree } from './tree.mjs';
 const int = Math.trunc, id = (g, i) => g * 512 + i;
@@ -98,9 +98,14 @@ export function loadSkills(dataDir, items) {
   // Aprender: CGUseItemRecv e gObjMagicAdd. Cavaleiro tem 10 de energia de desconto; elfa e Dark Lord, 5.
   // Magia que o item ensina; o orbe de invocação muda com o nível.
   const taught = it => BOOK.get(it.id) + (it.id === id(12, 11) ? Math.min(6, it.lv) : 0) || undefined;
+  // Por que a classe não aprende: falta a evolução (o número da coluna é a classe pedida) ou a magia é de outra classe.
+  function refuse(book, d, c) {
+    const own = book.classes[c.cls] && d.classes[c.cls], need = Math.max(own ? book.classes[c.cls] : 0, own ? d.classes[c.cls] : 0); if (need > 1 && need <= 5 && need > evoOf(c)) return `${d.name} é para ${NAMES[c.cls][need - 1]}. Faça antes a missão de evolução da ${need}ª classe.`;
+    const of = book.classes.flatMap((n, i) => n && d.classes[i] ? [NAMES[i][n > 1 && n <= 5 ? n - 1 : 0]] : []); return `Sua classe não pode aprender ${d.name}.${of.length ? ` Ela é de: ${of.join(', ')}.` : ''}`;
+  }
   function learn(c, it) {
     const n = taught(it), d = defs.get(n), book = items.defs.get(it.id); if (n === undefined) return null; if (!d) return 'Esta magia ainda não existe na versão web.';
-    if (!fitsClass(book, c) || !allowed(d, c)) return 'Sua classe não pode aprender esta magia.'; const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
+    if (!fitsClass(book, c) || !allowed(d, c)) return refuse(book, d, c); const miss = lacks(items.view(it), c), k = Object.keys(miss)[0]; if (k) return `${NAME[k] ?? 'Requisito'} insuficiente para aprender.`;
     if (c.ene < d.req.ene - (c.cls === 1 ? 10 : c.cls === 2 || c.cls === 4 ? 5 : 0)) return `Energia insuficiente: a magia pede ${d.req.ene}.`; if ((c.cmd ?? 0) < d.req.cmd) return `Comando insuficiente: a magia pede ${d.req.cmd}.`; if (known(c).includes(n)) return 'Você já conhece esta magia.'; (c.skills ??= []).push(n); return '';
   }
   const scroll = i => BOOK.has(i); items.teaches = scroll; items.lesson = it => defs.get(taught(it))?.name ?? ''; items.spellPower = it => scroll(it.id) && it.id >> 9 === 15 ? defs.get(taught(it))?.damage ?? 0 : 0;

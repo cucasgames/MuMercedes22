@@ -69,7 +69,7 @@ const all = {
   // Impale: o Orb of Impale ensina ao Cavaleiro e ao Gladiador Mágico; só sai de cima de uma montaria e com lança.
   async impale() {
     const orb = { id: id(12, 13), lv: 0, dur: 1, opt: 0 }, horse = { id: id(13, 2), lv: 0, dur: 200, opt: 0, pl: 1 }, D = K.defs.get(47); assert.deepEqual([s.items.lesson(orb), D.req.level, D.damage, D.mana, D.range, D.imprint], ['Impale', 28, 15, 8, 3, 170]);
-    for (let cls = 0; cls < 16; cls++) { const c = { cls, level: 400, ml: 0, evo: 1, str: 500, agi: 500, vit: 500, ene: 500, cmd: 500, items: {}, skills: [] }; assert.equal(K.learn(c, orb), [1, 3].includes(cls) ? '' : 'Sua classe não pode aprender esta magia.', 'classe ' + cls); }
+    for (let cls = 0; cls < 16; cls++) { const c = { cls, level: 400, ml: 0, evo: 1, str: 500, agi: 500, vit: 500, ene: 500, cmd: 500, items: {}, skills: [] }; const why = K.learn(c, orb); if ([1, 3].includes(cls)) assert.equal(why, '', 'classe ' + cls); else assert.match(why, /^Sua classe não pode aprender Impale/, 'classe ' + cls); }
     assert.match(K.learn({ cls: 1, level: 27, evo: 1, str: 500, agi: 500, vit: 500, ene: 50, items: {}, skills: [] }, orb), /Nível insuficiente/);
     for (const [name, cls] of [['Lanceiro', 1], ['Mistico', 3]]) {
       const h = await hero(name, cls), m = dummy(h, 2, 0), hit = () => h.got.some(d => d[0] === 14 && d.readUInt32LE(5) === m.id), go = async why => { h.got.length = 0; const mp = h.p.mp; h.cast(47, m); if (why) { await until(() => h.said().some(t => why.test(t)), String(why)); await wait(450); assert.ok(!hit()); assert.ok(h.p.mp >= mp, 'gastou mana'); } else await until(hit, 'golpe da Impale'); };

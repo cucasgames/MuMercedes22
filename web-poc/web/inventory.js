@@ -86,7 +86,7 @@ export async function inventory({ cli, S, system, play, artifact, store, stall, 
   // ---- cores das casas
   const painted = new Map();
   function states() {
-    if (!open) return; const grid = Array(COLS * rowsOf(who)).fill(VACANT); for (let i = 0; i < grid.length; i++) { const p = holder(i + BAG); if (p >= 0 && p !== held?.from) grid[i] = HELD; }
+    if (!open) return; foresee(); const grid = Array(COLS * rowsOf(who)).fill(VACANT); for (let i = 0; i < grid.length; i++) { const p = holder(i + BAG); if (p >= 0 && p !== held?.from) grid[i] = HELD; }
     const aim = held && over !== null ? aimed() : null, ok = aim !== null && (!refusal(bag, held.from, aim, who) || !!trades(aim));
     if (aim !== null && isBag(aim)) for (let y = 0; y < held.it.h; y++) for (let x = 0; x < held.it.w; x++) { const c = (aim - BAG) % COLS + x, r = Math.floor((aim - BAG) / COLS) + y; if (c < COLS && r < band(Math.floor((aim - BAG) / COLS))[1] && r < rowsOf(who)) grid[r * COLS + c] = ok || aim === held.from ? FITS : grid[r * COLS + c] === HELD ? UNDER : BLOCKED; }
     const land = guest && drift(guest.it); if (land !== null && land !== undefined && isBag(land)) { const at = land - BAG, l = []; for (let y = 0; y < guest.it.h; y++) for (let x = 0; x < guest.it.w; x++) l.push(at + y * COLS + x); const clear = l.every(i => i < grid.length && grid[i] === VACANT); for (const i of l) if (i < grid.length) grid[i] = clear ? FITS : grid[i] === HELD ? UNDER : BLOCKED; }
@@ -109,6 +109,16 @@ export async function inventory({ cli, S, system, play, artifact, store, stall, 
 
   // ---- pegar e soltar
   const hint = p => { const it = p === null ? null : bag[p]; if (!it || held || guest) return send(tip.o, 'SetInfoPopupClose'); const r = area(p, it), m = nodeOf(p).world(); send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], describe(it, who, classes, mending ? fee(it, !smith()) : !store()?.open || !isBag(p) ? '' : it.sell === null ? 'Este item não pode ser vendido aqui' : `Preço de venda: ${it.sell.toLocaleString('en-US')} zen`)); };
+  // Joia na mão em cima de um item: o servidor diz a chance que vai sortear e o que se perde se falhar.
+  let asked = '', seen = null; function foresee() {
+    const a = held?.from, p = held && over !== null && !waiting ? under(over) : null, it = p === null ? null : bag[p], key = it && p !== a && isBag(a) && JEWELS.includes(held.it.id) && it.id !== held.it.id && !lent.has(p) ? a + ':' + p : '';
+    if (key === asked) return; if (asked) send(tip.o, 'SetInfoPopupClose'); asked = key; seen = null; if (key) ask({ k: 'odds', from: a, to: p });
+  }
+  function odds(d) {
+    if (!held || asked !== d.from + ':' + d.to || !bag[d.to]) return; seen = d; const it = bag[d.to], r = area(d.to, it), m = nodeOf(d.to).world();
+    const l = d.why ? [line(d.why, RED)] : [line(`Chance de sucesso: ${d.rate}%`, d.rate >= 100 ? GREEN : GOLD, true), ...(d.luck ? [line(`Já com +${d.luck}% da sorte do item`, BLUE)] : []), line(`Se der certo: ${d.next}`, GREEN), ...(d.risk ? [line(`Se falhar: ${d.risk}`, RED)] : [])];
+    send(tip.o, 'SetInfoPopup', m[4] + r[0] * m[0], m[5] + r[1] * m[3], r[2] * m[0], r[3] * m[3], line(d.name, WHITE, true) + '<br>' + line(it.lv ? `${it.name} +${it.lv}` : it.name, SOFT) + '<br>' + l.join(''));
+  }
   const under = p => isBag(p) ? (h => h < 0 ? null : h)(holder(p)) : bag[p] ? p : null;
   let lit = null; const light = p => { if (p === lit) return; const e = icons.get(lit); if (e && e.kind >= 0 && e.turn !== null) paint(e); lit = p; if (mode === TAKE_APART) aim(p !== null && bag[p]?.whole ? 'nao' : mode); hint(p); };
   function lift_(p) { const it = bag[p], r = isBag(p) ? area(p, it) : [0, 0, it.w * CELL, it.h * CELL]; light(null); held = { from: p, it, icon: make(carry, 'item', 1, it, [0, 0, r[2], r[3]]) }; held.w = r[2]; held.h = r[3]; moved = false; from = [...S.mouse]; follow(); sync(); }
@@ -116,7 +126,7 @@ export async function inventory({ cli, S, system, play, artifact, store, stall, 
   function host(it) { guest?.icon.node.drop(); guest = null; if (it) { light(null); const w = it.w * CELL, h = it.h * CELL; guest = { it, icon: make(carry, 'hospede', 2, it, [0, 0, w, h]), w, h }; follow(guest); } states(); }
   const drift = it => { const at = locate(); return at === null || !isBag(at) ? null : target({ it }, at); };
   function follow(held_ = held) { const held = held_, k = home.world()[0], n = held.icon.node; n.sx = n.sy = k; n.x = S.mouse[0] - held.w * k / 2; n.y = S.mouse[1] - held.h * k / 2; n.fit(); }
-  function release() { if (!held) return false; held.icon.node.drop(); held = null; sync(); return true; }
+  function release() { if (!held) return false; held.icon.node.drop(); held = null; foresee(); sync(); return true; }
   // Casa ocupada por um só item: os dois trocam, e o que estava lá vem para a mão. Enquanto isso ele fica guardado numa casa: fechar a mochila não o perde.
   const trades = to => { const t = held && !waiting ? swap(bag, held.from, to, who) : null; return t && !lent.size ? t : null; };
   // Casa em que o item da mão cairia; em cima de outro item com que dá para trocar, exatamente o lugar dele.
@@ -182,7 +192,7 @@ export async function inventory({ cli, S, system, play, artifact, store, stall, 
     if (on === open || (on && !who)) return; if (!on) { setMode(0); extend(false); unpart(); light(null); release(); over = null; } open = on; win.o._visible = on; send(frame.o, 'SetVisible', on); painted.clear(); if (on) { size = ''; fit(); } sync(); S.move(...S.mouse);
   }
   return {
-    external, start, toggle, release, extend, get mode() { return mode; }, get extOpen() { return xopen; }, get open() { return open; }, get held() { return held; }, get lit() { return open && !held && !mode && lit !== null && bag[lit] ? lit : null; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = nodeOf(p).world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
+    external, start, toggle, release, extend, odds, get seen() { return seen; }, get mode() { return mode; }, get extOpen() { return xopen; }, get open() { return open; }, get held() { return held; }, get lit() { return open && !held && !mode && lit !== null && bag[lit] ? lit : null; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = nodeOf(p).world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
     mend, tellFix, get mending() { return mending; }, get total() { return Object.values(bag).reduce((t, it) => t + (it.mend?.[smith() ? 0 : 1] ?? 0), 0); },
     // Casa da mochila em que um item vindo de fora cairia, ou nulo fora dela.

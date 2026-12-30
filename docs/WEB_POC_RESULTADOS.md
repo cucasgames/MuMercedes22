@@ -2191,3 +2191,13 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 **Volta automática.** Quando o servidor reinicia (código 1001) ou a conexão cai (1006), a página mostra o aviso, espera o servidor responder, recarrega (já com os arquivos novos) e entra no mesmo personagem (`web/volta.js`). Em `/api/site`, `boot` muda a cada partida do servidor: a página só recarrega quando ele é outro. As sessões ficam em `sessoes.json`, ao lado das contas, só com o resumo SHA-256 do código do cookie. Quem estava com o MU Helper ligado ao desligar volta com ele ligado, se voltar em 10 minutos. Conexão antiga sem sinal há mais de 5 segundos dá lugar a quem volta. Não voltam sozinhos: quem foi desconectado pela administração, quem ligou o treino offline e quem caiu quatro vezes seguidas. O grupo se desfaz e o treino offline para no reinício, como antes. Teste: `tests/volta.mjs`.
 
 **Troca na mão.** O original recusa a casa ocupada. Aqui, soltar o item da mão em cima de um único outro troca os dois: o levado ocupa o lugar dele e o outro vem para a mão, com `pGetItem.wav`, o som do cliente. No servidor o segundo item já está guardado numa casa (a de onde saiu o primeiro ou a primeira livre), então fechar a tela não o perde; se não couber, nada muda. Vale na mochila, no corpo e dentro do baú; entre o baú e a mochila a casa precisa estar livre. Joia sobre item e pilha sobre pilha continuam como eram. Testes: `tests/satchel.test.mjs`, `tests/satchel.mjs`.
+
+## 111. Chance de sucesso à vista e aviso certo nas magias (NOSSO)
+
+**O número mostrado é o sorteado.** As taxas saem de `ChaosBox.ini`, `Common.ini` e dos XML do servidor; nenhuma foi alterada. A tela e o sorteio usam o mesmo valor. `tests/chances.test.mjs` pergunta a chance, combina 4.000 vezes por caso e compara (+10 a +15, sorte, talismãs, asas, caixa comum, Bless, Soul e Life).
+
+**Chaos Machine.** A página de cada combinação lista as chances antes de pôr o item (`ODDS`, em `server/chaos.mjs`). Com o item posto, a chance aparece em destaque, e a faixa de baixo, que é a do próprio cliente (`SetChanceInfo` de `MUMix.ozg`), mostra de onde ela vem e o que se perde se falhar. A caixa comum mostra o mesmo.
+
+**Joias.** Bless (100%), Soul (50%; 75% em item com sorte) e Life (50%) trazem a chance escrita na dica. Com a joia na mão em cima de um item, aparece a chance naquele item, o resultado e o que acontece se falhar (pedido `odds`, que não gasta nada). O texto é NOSSO; as regras são as de `polish`.
+
+**Magia recusada.** O aviso "Sua classe não pode aprender" não dizia o motivo. Agora diz a classe pedida e que falta a missão de evolução, ou de quais classes a magia é. `tests/aprender.test.mjs` confere que toda classe na 5ª evolução aprende todas as magias dela.

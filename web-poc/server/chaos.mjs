@@ -84,7 +84,18 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
   // O que a tela mostra para o item principal da casa at. n: quantos de cada material dosado; charm: talismãs da sorte; amulet: usa proteção.
   // Imposto do castelo: soma no preço de toda combinação e vai para o cofre da dona.
   const due = (p, q) => { const tax = q.zen ? levy?.(p, q.zen) ?? 0 : 0; return tax ? { ...q, tax, zen: q.zen + tax } : q; }, pay = (p, q) => { p.char.zen -= q.zen; if (q.tax) collect2(q.tax); };
-  const quote = (...a) => due(a[0], appraise(...a)), match = (p, at) => p.box?.type === 256 + CARD_MASTER ? lot(p, at) : due(p, spot(p, at)), lottery = loadLottery(dataDir, { forge: drops?.forge, roll });
+  // De onde vem a chance e o que acontece se falhar, para a tela.
+  const parts = (mix, q) => { const l = []; if (mix === 'nivel') { const k = graded(q.it); l.push(['base', plus[k][q.it.lv - 9]]); if (q.it.luck) l.push(['sorte', lucky[k]]); if (q.charm) l.push(['talismã', q.charm * (q.it.pent ? 10 : 1)]); } else if (q.charm && q.rate < 100) l.push(['base', q.rate - q.charm], ['talismã', q.charm]); return l; };
+  const risk = (mix, q) => q.rate >= 100 ? '' : mix === 'nivel' ? q.guard ? 'o item volta a +0' : 'o item é destruído' : ears?.is(q.it) && mix === 'mestre' ? 'o brinco volta a +0' : mix.startsWith('fase') ? 'a opção do item cai' : mix === 'artNivel' ? 'o artefato perde um nível' : mix === 'artGrau' ? 'o segundo artefato e as pedras são perdidos' : mix === 'nucleoNivel' || mix === 'brinco' ? q.it.lv >= (mix === 'brinco' ? 7 : 8) ? 'volta a +0' : 'perde um nível' : mix === 'arma' ? 'o item fica, mas pode perder nível, opção e habilidade' : 'o item principal e os materiais são perdidos';
+  // Chances de cada página, antes de pôr o item: [linha, ...]. Os números são os mesmos dos sorteios.
+  const steps = (l, first = 1) => l.reduce((o, r, i) => { const z = o.at(-1); if (z && z[2] === r) z[1] = first + i; else o.push([first + i, first + i, r]); return o; }, []).map(([a, b, r]) => (a === b ? `+${a}` : `+${a}\u00a0a\u00a0+${b}`) + `:\u00a0${r}%`).join('; ');
+  const stones = (mix, name) => { const at = n => Math.min(100, MIX[mix].rate(null, [n])); let n = 0; while (n < 255 && at(n + 1) > at(n)) n++; return `${at(0) ? `${at(0)}% sem pedra, ` : ''}+5% por ${name}, até ${at(n)}% (com ${n})`; }, more = `Cada talismã da sorte soma 1% (até ${CHARMS}).`;
+  const ODDS = { nivel: [`Comum e asa: ${steps(plus[0], 10)}`, `Excelente, de conjunto ou nível 380: ${steps(plus[1], 10)}`, `Com encaixes: ${steps(plus[2], 10)}`, `Pentagrama: ${steps(plus[3], 10)}`, `Item com sorte soma ${lucky[0]}%. ${more}`, `No pentagrama, ${def(LUCKY).name} soma 10%.`], alma: ['80%'], arma: ['Depende do preço do item e das joias que você puser.'],
+    asa1: [stones('asa1', 'pedra'), more], asa2: [stones('asa2', 'pedra'), more], asa3: [`Com a relíquia: ${stones('asa3', 'pedra')}`, `Com a pena: ${stones('asa3p', 'pedra')}`, more], asa4: [`Com a relíquia: ${stones('asa4', 'pedra')}`, `Com a pena: ${stones('asa4p', 'pedra')}`, more], asa5: [stones('asa5', 'pedra'), more],
+    ...(cores && { nucleo: [`${MIX.nucleo.rate()}%`], nucleoNivel: [steps(cores.steps.map(u => u.rate))] }), ...(ears && { brinco: [steps(ears.steps.map(u => u.rate))] }), ...(relics && { artNivel: [steps(relics.ENHANCE.map(r => r.rate / 10000))], artGrau: [relics.GRADE.map(r => `grau ${r.req}: ${r.rate / 10000}%`).join('  ')] }) };
+  if (mastery) for (const [k, i] of [['fase', 0], ['faseElite', 1]]) ODDS[k] = [`Subir a opção: ${mastery.CHANCE[0][i]}%`, `Subir o nível: ${mastery.CHANCE[1][i]}%`, `Item com sorte soma 10%. ${more}`]; ODDS.mestre = ['Muda conforme o item. Aparece ao colocá-lo.'];
+  for (const k of ['base1', 'base2', 'base3', 'base4', 'base5', 'cristal', 'magia', 'carta1', 'carta2', 'carta3', 'carta4', 'carta5', 'elite1', 'elite2', 'elite3']) ODDS[k] = ['100%'];
+  const quote = (...a) => { const q = due(a[0], appraise(...a)); return q.why ? q : { ...q, parts: parts(a[1], q), risk: risk(a[1], q) }; }, match = (p, at) => p.box?.type === 256 + CARD_MASTER ? lot(p, at) : due(p, spot(p, at)), lottery = loadLottery(dataDir, { forge: drops?.forge, roll });
   // Chaos Card Master: uma carta por vez, sem mais nada, sem custo e sem falha.
   function lot(p, at) {
     const list = [...new Set(at)].filter(isBag).map(k => p.char.items[k]).filter(Boolean), name = 'Carta do caos'; if (!list.length) return { why: 'Coloque a carta na caixa.' }; if (list.some(it => !lottery.cards.has(it.id))) return { name, why: 'Aqui só entram cartas do caos.' }; if (list.length > 1) return { name, why: 'Só uma carta por vez.' };
@@ -172,14 +183,23 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
     if (!room({ char: { ...p.char, items: left } }, out.id)) return tell(p, 'Não há espaço no inventário para o resultado.'); pay(p, q); p.char.items = left; if (!chance(q.rate)) return over(p, false, 'A combinação falhou.'); if (q.name === SOUL_POTION) tally(p, M.soul); const k = place(p, out); over(p, true, `Combinação bem-sucedida: ${def(out.id).name}.`, k);
   }
 
+  // O que uma joia faz neste item: a chance que a página mostra é a mesma que polish sorteia. null: não é joia; why: por que não serve.
+  function omen(a, b) {
+    if (![BLESS, SOUL, LIFE].includes(a?.id) || !b) return null; const no = 'Esta joia não pode ser usada neste item.', name = def(a.id).name, d = def(b.id), lv = b.lv ?? 0; if (!jewelable(b)) return { name, why: no };
+    if (a.id === BLESS) return lv >= 6 ? { name, why: 'Jewel of Bless só vai até +6.' } : { name, rate: 100, next: `+${lv + 1}` };
+    if (a.id === SOUL) { if (lv >= 9) return { name, why: 'Jewel of Soul só vai até +9.' }; const back = lv >= 7 ? 0 : Math.max(0, lv - 1); return { name, rate: b.luck ? SOUL_LUCK : SOUL_RATE, luck: b.luck ? SOUL_LUCK - SOUL_RATE : 0, next: `+${lv + 1}`, back, risk: back === lv ? 'o item fica em +0' : lv >= 7 ? 'o item volta a +0' : `o item cai para +${back}` }; }
+    if (d.kb === 80) return { name, why: no }; if ((b.opt ?? 0) >= TOP) return { name, why: 'Este item já tem a opção máxima.' }; return { name, rate: LIFE_RATE, next: 'opção adicional um passo maior', risk: b.opt ? 'o item perde toda a opção adicional' : 'o item fica sem opção' };
+  }
+  // Escrito na própria joia.
+  const NOTES = { [BLESS]: ['Chance de sucesso: 100%'], [SOUL]: [`Chance de sucesso: ${SOUL_RATE}%`, `Em item com sorte: ${SOUL_LUCK}%`, 'Se falhar até +6: cai um nível', 'Se falhar em +7 ou +8: volta a +0'], [LIFE]: [`Chance de sucesso: ${LIFE_RATE}%`, 'Se falhar: o item perde a opção adicional'] };
+  { const old = items.tips; items.tips = (it, c) => { const l = old?.(it, c) ?? []; return NOTES[it.id] ? [...l, ...NOTES[it.id].map(t => ['w', t])] : l; }; }
+
   // ---- joia largada em cima de um item, ou pilha em cima de pilha igual. null: não é o caso; '': feito; texto: recusa.
   function polish(p, from, to) {
     const a = p.char.items[from], b = p.char.items[to]; if (!isBag(from) || from === to || !a || !b) return null; const d = def(a.id);
     if (a.id === b.id && a.lv === b.lv && d.stack > 1 && isBag(to)) { const n = Math.min(d.stack - qty(b), qty(a)); if (n <= 0) return null; b.dur = qty(b) + n; if (n === qty(a)) delete p.char.items[from]; else a.dur = qty(a) - n; return ''; }
-    if (![BLESS, SOUL, LIFE].includes(a.id)) return null; const no = 'Esta joia não pode ser usada neste item.'; if (!jewelable(b)) return no;
-    if (a.id === BLESS) { if (b.lv >= 6) return 'Jewel of Bless só vai até +6.'; relevel(b, b.lv + 1); }
-    else if (a.id === SOUL) { if (b.lv >= 9) return 'Jewel of Soul só vai até +9.'; relevel(b, roll(100) < (b.luck ? SOUL_LUCK : SOUL_RATE) ? b.lv + 1 : b.lv >= 7 ? 0 : Math.max(0, b.lv - 1)); }
-    else { if (def(b.id).kb === 80) return no; if (b.opt >= TOP) return 'Este item já tem a opção máxima.'; if (!chance(LIFE_RATE)) b.opt = 0; else { if (def(b.id).ka === 6 && !b.opt) kindOf(b); b.opt++; } }
+    const f = omen(a, b); if (!f) return null; if (f.why) return f.why; const good = roll(100) < f.rate;
+    if (a.id === LIFE) { if (!good) b.opt = 0; else { if (def(b.id).ka === 6 && !b.opt) kindOf(b); b.opt++; } } else relevel(b, good ? b.lv + 1 : f.back);
     spendMain(p, from); return '';
   }
   // A primeira Jewel of Life numa asa sorteia o tipo da opção.
@@ -187,12 +207,14 @@ export function loadChaos(dataDir, { relics, ears, cards, cores, mastery, grades
 
   const list = v => Array.isArray(v) ? v.slice(0, 32).filter(Number.isInteger) : [];
   return {
-    MIX, REGULAR, quote, match, enchant, polish, jewelable, lottery, talk(p, npc) { p.box = npc; send(p, { k: 'goblin', card: npc.type === 256 + CARD_MASTER }); },
+    MIX, REGULAR, quote, match, enchant, polish, jewelable, ODDS,
+    // A página pergunta ao passar com a joia por cima de um item.
+    foretell(p, d) { const f = omen(p.char.items[d.from], p.char.items[d.to]); if (f) { const { back, ...r } = f; send(p, { k: 'odds', from: d.from, to: d.to, ...r }); } }, lottery, talk(p, npc) { p.box = npc; send(p, { k: 'goblin', card: npc.type === 256 + CARD_MASTER, odds: ODDS }); },
     // Pedidos da tela: mix (consulta ou combina) e box (caixa comum).
     ask(p, d) {
       if (!p.box || !near(p, p.box)) { p.box = null; send(p, { k: 'goblinbye' }); return tell(p, 'Fale com o Goblin do Chaos primeiro.'); }
       if (d.k === 'mix') { const mix = String(d.mix ?? ''), at = Number.isInteger(d.at) ? d.at : -1, charm = Number.isInteger(d.charm) ? d.charm : 0; if (d.go === true) return enchant(p, mix, at, list(d.n), charm, d.amulet === true); const { it, m, result, ...q } = quote(p, mix, at, list(d.n), charm, d.amulet === true); if (it && result && !result.dur) result.dur = 1; return send(p, { k: 'quote', mix, at, ...q, ...(q.sub && { sub: q.sub.map(r => ({ ...r, view: items.view({ id: r.id, lv: 0, dur: 1 }) })) }), ...(result && { result: items.view({ dur: 1, ...result }) }) }); }
-      if (d.go === true) return combine(p, list(d.at)); const { name, why, rate, zen } = match(p, list(d.at)); send(p, { k: 'boxed', name, why, rate, zen });
+      if (d.go === true) return combine(p, list(d.at)); const q = match(p, list(d.at)), { name, why, rate, zen } = q; send(p, { k: 'boxed', name, why, rate, zen, risk: why || rate >= 100 ? '' : q.it ? 'o item fica como está, mas as joias são perdidas' : 'os itens da caixa são perdidos' });
     },
   };
 }
