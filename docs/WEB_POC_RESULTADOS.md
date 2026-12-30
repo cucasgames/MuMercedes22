@@ -2011,3 +2011,11 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 
 - As classes que podem usar o item só apareciam nos itens de vestir. Agora aparecem também em pergaminhos, orbes e livros.
 - No toque, um toque num item da mochila mostra a descrição, que fica até o próximo toque. Antes ele já pegava o item e a descrição sumia. Dois toques vestem, usam ou guardam; para mudar de lugar, arrasta.
+
+## 94. Missões em português
+
+- Títulos, falas, capítulos e conversas das missões comuns, das missões guia e das evoluções aparecem em português. A tradução é NOSSA: o cliente só traz esses textos em inglês.
+- `server/missions-pt.json` guarda a tradução pelo resumo do texto original. Texto que mudar no cliente volta a aparecer em inglês, e `tests/missions-pt.test.mjs` acusa.
+- Nomes de monstros, itens, mapas e NPCs seguem em inglês, como no resto do jogo.
+- Títulos longos foram encurtados para caber na lista ao lado da tela.
+- As falas citam os prêmios em 1x e horários de eventos do texto original, que podem não bater com os do servidor (os prêmios estão em 50x). O que vale é o quadro Condição e Prêmio.

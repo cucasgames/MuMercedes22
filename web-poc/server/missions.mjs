@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { openLang } from '../tools/lang.mjs';
+import { pt } from './missions-pt.mjs';
 import { evoOf, isBag, total } from '../web/rules.js';
 
 export const ACTIVE = 1, DONE = 2, GIVEN_UP = 3, SOLDIER = 257;
@@ -18,16 +19,16 @@ export function loadMissions(dataDir, clientData, { items, maps, events, buffs, 
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const lang = openLang(path.dirname(clientData)), text = f => new TextDecoder('euc-kr').decode(lang.read(f)).split(/\r?\n/).map(l => l.split('\t'));
   // Falas: tipo 1 título, 2 conversa (várias páginas), 3 em andamento, 4 prêmio, 5 diário.
-  const KINDS = { 1: 'title', 3: 'wait', 4: 'prize', 5: 'diary' }, says = f => { const out = new Map(); for (const [, t, kind, i] of text(f)) if (+i > 0) { if (!out.has(+i)) out.set(+i, { title: '', talk: [], wait: '', prize: '', diary: '' }); const q = out.get(+i), k = KINDS[kind]; if (+kind === 2) q.talk.push(t.trim()); else if (k && !q[k]) q[k] = t.trim(); } return out; };
+  const KINDS = { 1: 'title', 3: 'wait', 4: 'prize', 5: 'diary' }, says = f => { const out = new Map(); for (const [, t, kind, i] of text(f)) if (+i > 0) { if (!out.has(+i)) out.set(+i, { title: '', talk: [], wait: '', prize: '', diary: '' }); const q = out.get(+i), k = KINDS[kind]; if (+kind === 2) q.talk.push(pt(t.trim())); else if (k && !q[k]) q[k] = pt(t.trim()); } return out; };
   function book(file) {
     const xml = read(file), l = new Map(); for (const [, a, j, r] of xml.matchAll(/<QuestInfo ([^>]*)>\s*<Job ([^>]*)>\s*<Reward ([^>]*)>/g)) {
       const q = attrs(a), J = attrs(j), R = attrs(r), gifts = [1, 2, 3].filter(n => R['RewardItemCat' + n] >= 0 && R['RewardItemCount' + n] > 0).map(n => ({ id: id(R['RewardItemCat' + n], R['RewardItemIndex' + n]), lv: R['RewardItemLevel' + n], n: R['RewardItemCount' + n] }));
-      l.set(q.Index, { i: q.Index, name: q.Name, day: q.Day ?? 0, ch: J.Chapter, start: J.StartType, from: J.StartSubType, min: J.MinLevel, max: J.MaxLevel ?? Infinity, cycle: J.RepeatCycle, prior: J.Priority, gens: J.GensCheck, fee: J.Zen ?? 0, fits: CLASSES.map(k => J[k] ?? 0),
+      l.set(q.Index, { i: q.Index, name: pt(String(q.Name)), day: q.Day ?? 0, ch: J.Chapter, start: J.StartType, from: J.StartSubType, min: J.MinLevel, max: J.MaxLevel ?? Infinity, cycle: J.RepeatCycle, prior: J.Priority, gens: J.GensCheck, fee: J.Zen ?? 0, fits: CLASSES.map(k => J[k] ?? 0),
         kind: R.QuestKind, a: R.QuestType, b: R.QuestSubType, need: R.TargetCount, mob: R.MonsterClass, rate: R.DropRate, gate: R.GateNumber, map: R.MapNumber, x: R.CoordinateX, y: R.CoordinateY, exp: R.RewardExp * PRIZE, zen: R.RewardZen * PRIZE, gensPoint: R.RewardGensPoint ?? 0, gifts });
     }
     if (l.size !== [...xml.matchAll(/<QuestInfo /g)].length) throw new Error(file + ' fora do esperado'); return new Map([...l].sort((a, b) => a[0] - b[0]));
   }
-  const main = book('Quests/MuQuest.xml'), guide = book('Quests/GuideQuest.xml'), talk = says('muqueststring(kor).txt'), chapters = text('guidequeststring(kor).txt').filter(r => +r[3] === -1).map(r => r[1]), quitting = f => /AllowGiveUp="1"/.test(read(f));
+  const main = book('Quests/MuQuest.xml'), guide = book('Quests/GuideQuest.xml'), talk = says('muqueststring(kor).txt'), chapters = text('guidequeststring(kor).txt').filter(r => +r[3] === -1).map(r => pt(r[1])), quitting = f => /AllowGiveUp="1"/.test(read(f));
   if (main.size !== 484 || guide.size !== 186 || !quitting('Quests/MuQuest.xml') || !quitting('Quests/GuideQuest.xml')) throw new Error('Missões fora do esperado');
   const seats = [...read('Quests/MuQuestNPCMove.xml').matchAll(/<NPC ([^>]*)>/g)].map(m => attrs(m[1])), givers = new Set([...main.values()].filter(q => q.start === 2).map(q => q.from));
   const nameOf = i => items.defs.get(i)?.name ?? '', prey = n => monsters.get(n) ?? '';
