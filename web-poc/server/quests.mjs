@@ -115,5 +115,7 @@ export function loadQuests(dataDir, clientData, { maps, items, events, players, 
     // Quem criou a sala saindo, ela fecha e os outros voltam à entrada.
     r.left = p => { if (p !== owner || r.phase === 'end') return; r.phase = 'end'; later(0, () => { events.evict(r, z.lobby); events.close(r); }); }; return r;
   }
-  return { list, lines, zones, state, jobs, have, ready, refuse, cost, offer, talk, answer, go, shut, show, accept, finish, clear, promote, drop, slain, wants, owned, monsters: Object.fromEntries(monsters) };
+  // Pontos que as missões concluídas deram (CResetSystem::GetQuestStatPoints): voltam quando o reset zera os atributos. A do Marlon (2) vale os níveis acima de 220.
+  const earned = (c, level) => list.filter(q => q.i <= 12 && q.i !== 3 && state(c, q.i) === DONE).reduce((n, q) => n + (q.i === 2 ? Math.max(0, level - 220) : jobs(c, q).reduce((n, j) => n + (j.prize === 200 || j.prize === 201 ? j.count : 0) + (j.more === 200 ? j.count : 0), 0)), 0);
+  return { earned, list, lines, zones, state, jobs, have, ready, refuse, cost, offer, talk, answer, go, shut, show, accept, finish, clear, promote, drop, slain, wants, owned, monsters: Object.fromEntries(monsters) };
 }

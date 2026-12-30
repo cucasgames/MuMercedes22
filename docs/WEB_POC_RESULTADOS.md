@@ -2204,13 +2204,20 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 
 ## 112. Reset de personagem, desligado e com chave no painel
 
-**Origem.** Regras de `ResetSystem.xml`, `VIPSystem.xml` e `CResetSystem` (`ResetSystem.cpp`), sem alterar os arquivos. No servidor original o sistema também está desligado (`Enable="0"`). Aqui a chave é "Reset de personagem", na lista de eventos do painel da administração, e nasce desligada; ligar ou desligar vale na hora. Código: `server/resets.mjs`.
+**Origem.** Regras de `ResetSystem.xml`, `VIPSystem.xml` e `CResetSystem` (`ResetSystem.cpp`), sem alterar os arquivos. No servidor original o sistema também está desligado (`Enable="0"`). Aqui ele nasce desligado; liga-se em "Reset de personagem", na aba Eventos do painel da administração, e vale na hora. Código: `server/resets.mjs`.
 
 **O que pede.** Nível 400; zen (5 milhões vezes o número do reset, no máximo 200 milhões); nenhum item no corpo; não estar em evento, guerra, área de chefe ou Kalima; um minuto sem ser atacado por outra pessoa. Limites: 10 por dia e 100 no total.
 
-**O que muda.** Volta ao nível 1, sem experiência, no lugar inicial da classe; sai do grupo e perde os efeitos ativos. Ficam atributos, pontos livres, classe, magias, itens guardados e nível master. O master só volta a subir quando o personagem chega de novo ao nível 400. Vida e mana são refeitas: classe + nível + master + pontos postos em Vitalidade e Energia.
+**O que muda.** Volta ao nível 1, sem experiência, no lugar inicial da classe; sai do grupo e perde os efeitos ativos. Ficam classe, magias, itens guardados e nível master. O master só volta a subir quando o personagem chega de novo ao nível 400. Vida e mana são refeitas: classe + nível + master + pontos postos em Vitalidade e Energia.
 
-**O que dá.** Pontos: valor da faixa (100 a 300) vezes o número do reset; com VIP, mais 200 por reset. WCoin, Goblin Points, zen, Ruud, contribuição no Gens e uma bolsa de item (`ResetSystem_Regular`), que vai para o baú de Gremory. No fim de cada faixa (10, 20, 30… 100) há um prêmio maior (`ResetSystem_Milestone`).
+**Atributos: a escolha é do painel** (pedido do dono em 30/12/2026).
+
+- **Por pontos** (o de início, com 100): atributos e pontos livres zeram, e a pessoa recebe o número do painel vezes o número do reset: 100, 200, 300… Não soma com os do reset anterior. Os pontos ganhos em missões voltam, como em `GetQuestStatPoints`. É o `ResetStats="1"` com `MultiplyPointByReset="1"` do original.
+- **Acumulativo:** atributos e pontos livres ficam, e o reset não dá pontos.
+
+NOSSO: o número vale para todos. No arquivo ele cresce de 100 a 300 por faixa e soma pontos de VIP (200) e de marco; aqui não.
+
+**O que dá, nos dois modos.** WCoin, Goblin Points, zen, Ruud, contribuição no Gens e uma bolsa de item (`ResetSystem_Regular`), que vai para o baú de Gremory. No fim de cada faixa (10, 20, 30… 100) há um prêmio maior (`ResetSystem_Milestone`).
 
 **NOSSO.** O comando `/reset` e o botão no painel F1 mostram o custo e perguntam antes; no original o comando reseta na hora. Com o baú de Gremory cheio, o item vai para a mochila ou para o chão.
 
