@@ -24,6 +24,8 @@ export const glow = n => GLOW[n] ?? -1;
 // ---- matrizes 3x4 por linhas
 const angle = (x, y, z, px = 0, py = 0, pz = 0) => { const r = Math.PI / 180, [sr, cr, sp, cp, sy, cy] = [Math.sin(x * r), Math.cos(x * r), Math.sin(y * r), Math.cos(y * r), Math.sin(z * r), Math.cos(z * r)]; return [cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy, px, cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy, py, -sp, sr * cp, cr * cp, pz]; };
 const times = (a, b) => Array.from({ length: 12 }, (_, i) => { const r = (i >> 2) * 4, c = i % 4; return a[r] * b[c] + a[r + 1] * b[c + 4] + a[r + 2] * b[c + 8] + (c === 3 ? a[r + 3] : 0); });
+// R_ConcatTransforms (0x00A6F8DE) com a saída por cima da primeira matriz, como o cliente faz com a segunda arma (0x0108FAC3): cada casa já usa as que acabou de gravar.
+const onto = (a, b) => { a = [...a]; for (let i = 0; i < 12; i++) { const r = (i >> 2) * 4, c = i % 4; a[i] = a[r] * b[c] + a[r + 1] * b[c + 4] + a[r + 2] * b[c + 8] + (c === 3 ? a[r + 3] : 0); } return a; };
 const ME = angle(0, 0, 0), grow = k => ME.map((v, i) => i % 5 ? v : v * k); // os três da diagonal são 0, 5 e 10
 
 // Arma guardada nas costas (osso 47), como na cidade.
@@ -31,11 +33,14 @@ const range = (g, a, b) => Array.from({ length: b - a + 1 }, (_, i) => id(g, a +
 const CROSS = new Set([...range(4, 8, 14), ...[16, 18, 19, 26, 30].map(i => id(4, i))]);
 const BACK = { [id(4, 20)]: [-60, 0, -80, -5, 20, 0], [id(4, 23)]: [-60, 0, -80, -5, 20, -5], [id(4, 24)]: [90, 0, -80, 10, 20, -5], [id(4, 68)]: [70, 0, 90, -10, 10.5, 10], [id(4, 73)]: [70, 0, 90, -10, 14, 10], [id(4, 74)]: [70, -10, 90, -10, 10, 10], [id(5, 9)]: [110, 180, 90, -10, 5, -10], [id(5, 8)]: [70, 0, 90, -10, 5, 10], [id(6, 6)]: [30, 0, 90, -15, 0, -25],
   ...Object.fromEntries([160, 165, 166].map(i => [id(5, i), [70, 0, 90, 0, 7, 0]])), ...Object.fromEntries([53, 74].map(i => [id(2, i), [70, 0, 90, -10, 15, 30]])), ...Object.fromEntries([35, 36, 37].map(i => [id(3, i), [70, 0, 90, -20, 20, 40]])) };
+// Espadas Temple Guard e Imperial: cada mão tem a sua posição (0x0108E255); as curtas ainda recebem o giro da segunda (0x0108E427).
+const PAIR = new Set([128, 129, 134, 135, 136, 141].map(i => id(0, i))), SHORT = new Set([131, 138].map(i => id(0, i)));
 export function onBack(item, kb, second) {
   if (kb === 84) return angle(...second ? [-90, 180, 90, -23, 5, -3] : [90, 180, 90, 23, 5, -28]);
-  const g = item >> 9, M = angle(...BACK[item] ?? (CROSS.has(item) ? [0, 20, 180, -10, 8, 40] : g === 4 ? [70, 0, 90, -10, 5, 10] : kb === 115 ? [-110, 0, 90, -5, 10, 0] : kb === 123 ? [50, -30, 95, -20, 5, 35] : SMALL.has(item) ? [70, 0, 90, -20, 15, 40]
+  if (PAIR.has(item)) return angle(...second ? [-115, -180, 90, 23, 15, 45] : [-65, -180, 90, -23, 17, 45]);
+  const g = item >> 9, M = SHORT.has(item) ? angle(...second ? [77, 0, 90, -10, 15, 40] : [65, 0, 90, -20, 17, 40]) : angle(...BACK[item] ?? (CROSS.has(item) ? [0, 20, 180, -10, 8, 40] : g === 4 ? [70, 0, 90, -10, 5, 10] : kb === 115 ? [-110, 0, 90, -5, 10, 0] : kb === 123 ? [50, -30, 95, -20, 5, 35] : SMALL.has(item) ? [70, 0, 90, -20, 15, 40]
     : SHIELD_A.has(item) ? [50, 0, 90, -28, 0, -25] : SHIELD_B.has(item) ? [30, 0, 90, -20, 0, -20] : g === 6 ? [70, 0, 90, -10, 0, 0] : [70, 0, 90, -20, 5, 40]));
-  if (!second || g === 6 || item === id(4, 20) || kb === 8) return M; return times(M, kb === 11 || kb === 75 ? angle(45, 0, 0) : angle(145, 0, 275, 0, 10, -30));
+  if (!second || g === 6 || item === id(4, 20) || kb === 8) return M; return kb === 11 || kb === 75 ? times(M, angle(45, 0, 0)) : onto(M, angle(145, 0, 275, 0, 10, -30));
 }
 
 // Capas: presas ao osso 19 e viradas (0x01180673 e 0x01092369); as demais asas ficam no osso 47. As de pano (12.49, 12.50, 12.135, 12.426, 12.428, 12.436 e 13.30) são simuladas em src/cloth.cpp.

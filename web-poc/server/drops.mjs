@@ -4,9 +4,10 @@ import path from 'node:path';
 import { total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= a && v <= b;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
-export const ZEN_TIME = 15000, ITEM_TIME = 20000, OWNER_TIME = 10000;
+export const OWNER_TIME = 10000;
 
-const { zen: ZEN, itens: TIMES, maximo: MOST } = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')); if (!(TIMES >= 1 && TIMES <= 1000 && Number.isInteger(MOST) && MOST >= 1 && MOST <= 50)) throw new Error('precos.json: itens vai de 1 a 1000 e maximo de 1 a 50'); if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
+const { zen: ZEN, itens: TIMES, maximo: MOST, chao: FLOOR } = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')); if (!(TIMES >= 1 && TIMES <= 1000 && Number.isInteger(MOST) && MOST >= 1 && MOST <= 50)) throw new Error('precos.json: itens vai de 1 a 1000 e maximo de 1 a 50'); if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
+if (!(FLOOR >= 5 && FLOOR <= 600)) throw new Error('precos.json: chao vai de 5 a 600 segundos'); export const ZEN_TIME = FLOOR * 1000, ITEM_TIME = FLOOR * 1000; // NOSSO: no original, 15 s para o zen e 20 s para os itens
 export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n), season = () => false, times = TIMES, most = MOST) { // season: chave do festival no painel
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; if (/^\d+;\d+$/.test(a.SocketCount)) { const [lo, hi] = a.SocketCount.split(';'); a.SocketCount = +lo > 0 ? +hi : 0; } return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
@@ -34,6 +35,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   }
   // NOSSO: cada item cai `times` vezes mais. O que falta para isso é sorteado à parte, na mesma lista, tantas vezes quanto a parte dela no sorteio pede: a chance de cada item cresce por igual.
   const extraOf = share => { const n = share * (times - 1), k = int(n); return k + (roll(1e6) < (n - k) * 1e6 ? 1 : 0); };
+  // Entre o que cairia, fica o mais raro: joias e itens excelentes, de conjunto ou com soquete na frente, e depois a menor chance na lista original daquele monstro.
   const GEM = new Set([id(14, 13), id(14, 14), id(14, 16), id(14, 22), id(12, 15)]);
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
   // plus: % a mais de itens de quem mais bateu (selos e amuletos): GetItemDropBonusRate. As faixas do zen e do resto andam junto.
@@ -47,15 +49,17 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     else if (r === b) { e = pick(festive.filter(e => (typeof lit[e.EventType] !== 'function' || lit[e.EventType]()) && (e.MonsterID === -1 || e.MonsterID === m.type - 256) && fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p) && (e.EventType !== 18 || m.el))); if (e?.EventType === 18) e = { ...e, Index: e.Index + m.el - 1 }; } // EventItemDrop, casa 2180
     else if (r <= b + 12 && suitsOf.has(at)) { const s = suitsOf.get(at); e = s.flag === 1 && !more.castle || s.flag === 2 && !more.arca ? null : pick(s.l.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); if (e) return [...out, { it: ancient(e) }]; }
     else if (r < b + 213 && exp > 1) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
-    if (e) out.push({ it: forge(e) });
-    for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each(at, m, p) : [], o = pick(l); if (o) out.push({ it: forge(o) }); }
+    const R = Math.max(2396, b + 213), odds = new Map(), made = (e, share, make = forge) => { const it = make(e); odds.set(it, share * e.Rate); return it; };
+    if (e) out.push({ it: made(e, r < a ? a / R : r < b ? (b - a) / R : 1 / R) });
+    for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each(at, m, p) : [], o = pick(l); if (o) out.push({ it: made(o, v < 180 ? a / R : (b - a) / R) }); }
     if (times > 1) {
-      const R = Math.max(2396, b + 213), v = again / 100 / 2396, ok = e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p), extra = [], add = (list, share, make = forge) => { if (list.length) for (let n = extraOf(share); n > 0; n--) { const e = pick(list); if (e) extra.push(make(e)); } };
+      if (exp > 1 && !out.some(o => o.zen)) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) out.push({ zen }); } // o dinheiro vem sempre, junto com o item: escolha do dono
+      const v = again / 100 / 2396, ok = e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p), extra = [], add = (list, share, make = forge) => { if (list.length) for (let n = extraOf(share); n > 0; n--) { const e = pick(list); if (e) extra.push(made(e, share, make)); } };
       const s = suitsOf.get(at); if (s && !(s.flag === 1 && !more.castle || s.flag === 2 && !more.arca)) add(s.l.filter(ok), 12 / R, ancient);
       add(all.filter(ok), a / R + 180 * v); add(each(at, m, p), (b - a) / R + 2000 * v); add(festive.filter(e => (typeof lit[e.EventType] !== 'function' || lit[e.EventType]()) && (e.MonsterID === -1 || e.MonsterID === m.type - 256) && ok(e) && e.EventType !== 18), 1 / R);
-      // As joias primeiro; o que passa do teto não cai. Cada um numa casa em volta, para dar para ver.
-      const top = most * (100 + again) / 100, cap = int(top) + (roll(100) < top % 1 * 100 ? 1 : 0); // o teto cresce com o bônus do VIP
-      extra.sort((x, y) => GEM.has(y.id) - GEM.has(x.id)); for (const it of extra.slice(0, Math.max(0, cap - out.filter(o => o.it).length))) out.push({ it, dx: roll(3) - 1, dy: roll(3) - 1 });
+      // O que passa do teto não cai. O VIP sorteia mais vezes, então escolhe entre mais itens, com o mesmo teto. Cada um numa casa em volta, para dar para ver.
+      const fine = it => GEM.has(it.id) || it.exc || it.ext || it.set || it.sock ? 0 : 1, rest = out.filter(o => !o.it), l = [...out.filter(o => o.it), ...extra.map(it => ({ it, dx: roll(3) - 1, dy: roll(3) - 1 }))];
+      l.sort((x, y) => fine(x.it) - fine(y.it) || (odds.get(x.it) ?? Infinity) - (odds.get(y.it) ?? Infinity)); return [...rest, ...l.slice(0, most)];
     }
     return out;
   }

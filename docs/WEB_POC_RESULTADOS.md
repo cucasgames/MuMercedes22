@@ -1992,3 +1992,13 @@ O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante)
 - **Sem conversa em `NpcTalk.cpp`:** guardas (224 fora do castelo, 247 e 249), Messenger of Archangel (233, só na missão), árvore (451) e Spirit Nixie (748). Respondem que não há nada para tratar.
 - **Flechas:** `"flechas": "infinitas"` em `server/precos.json`, não gastam, mas é preciso ter a flecha, o virote ou a aljava na mão (escolha do dono).
 - Teste: `node tests/npcs.test.mjs 0/3`, `1/3` e `2/3` conversam com todos os NPCs. Não alcançados a pé: Elpis (mapa 39) e uma Lumen (mapa 114); e a loja do mapa 92, que é da Arca Battle.
+
+## 90. Cada monstro larga 1 item, o mais raro, e dinheiro
+
+Pedido do dono em 29/12/2026. As chances continuam 50 vezes, mas do que cairia fica só um item (`"maximo": 1` em `server/precos.json`), o VIP incluído. A ordem: joias e itens excelentes, de conjunto ou com soquete; depois, a menor chance na lista original daquele monstro. O zen cai junto, sempre que a morte vale experiência; no original, em cerca de 8% das mortes. Bolsas, caixas e prêmios de evento não mudam.
+
+Tempo no chão: 60 segundos para itens e zen (`"chao"`). O original usa 20 e 15 (`ItemDropRateControl.ini`). Com 1000 coisas no chão, sai a mais antiga, zen primeiro; antes, a nova é que não caía.
+
+## 91. Duas espadas nas costas
+
+Na cidade, a segunda arma ficava solta ao lado do ombro. No `main.exe` (`0x0108FAC3`), a conta que gira a segunda arma grava por cima da matriz que ainda está lendo, e a posição final depende disso; nós fazíamos o produto comum. Agora a conta é a mesma. As espadas Temple Guard e Imperial (0,128 a 0,141) ganharam as posições próprias de cada mão. Foto: `web-poc/results/duas-espadas.jpg`, com 20 pares. Aljava e besta usam o produto comum e não mudaram.

@@ -22,7 +22,7 @@ try {
   s.items.put(c, item(id(14, 374))); { const k = Object.keys(c.pocket).find(k => c.pocket[k].id === id(14, 374)); say({ g: 'pocket', op: 'use', i: +k }); assert.ok(!c.pocket[k] || c.pocket[k].id !== id(14, 374), 'caixa aberta'); assert.equal(c.items[250], undefined); }
   c.pocket = {}; c.items = {};
   // Chance: só a casa 2180 de 2396, com 5% de carta. Aqui o sorteio é forçado.
-  { const real = Math.random; let calls = []; Math.random = () => calls.length ? calls.shift() : 0; calls = [2180.5 / 2396, .00001]; const o = s.drops.fall({ level: 300, cls: 1 }, { type: 258, level: 60 }, 40); Math.random = real; assert.equal(o[0]?.it.id, PIECE); }
+  { const real = Math.random; let calls = []; Math.random = () => calls.length ? calls.shift() : .999999; calls = [2180.5 / 2396, .00001]; const o = s.drops.fall({ level: 300, cls: 1 }, { type: 258, level: 60 }, 40); Math.random = real; assert.equal(o.find(e => e.it)?.it.id, PIECE); }
 
   // ---- Mu Rummy: pontos de cada combinação
   const P = (l, x) => G.points(l, x); assert.equal(P([[1, 3], [2, 1], [3, 2]]), 10); assert.equal(P([[1, 3], [1, 1], [1, 2]]), 50); assert.equal(P([[1, 6], [1, 8], [1, 7]]), 100); assert.equal(P([[1, 4], [2, 4], [3, 4]]), 50); assert.equal(P([[1, 1], [2, 3], [3, 4]]), 0);

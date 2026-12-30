@@ -415,7 +415,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   }
   // ---- itens no chão. Mensagens: 17 aparece, 18 some (o último byte diz se foi para a mochila de quem recebe).
   function toss(z, x, y, { it, zen }, owner = null) {
-    if (loots.size >= MAX_LOOT || x < 0 || y < 0 || x > 255 || y > 255 || z.world.attr(x, y) & 12) return null; const now = Date.now();
+    if (x < 0 || y < 0 || x > 255 || y > 255 || z.world.attr(x, y) & 12) return null; const now = Date.now(); if (loots.size >= MAX_LOOT) { const l = [...loots.values()]; clear(l.find(o => o.zen) ?? l[0]); } // chão cheio: sai o zen mais antigo, ou o item mais antigo
     const l = { loot: true, zone: z, id: nextId++, x, y, it, zen, owner, born: now, free: now + OWNER_TIME, until: now + (zen ? ZEN_TIME : ITEM_TIME) }; loots.set(l.id, l); for (const p of players.values()) sight(p, l); return l;
   }
   function clear(l, by) { loots.delete(l.id); for (const p of players.values()) if (p.seen.delete(l.id)) p.ws.send(msg(18, l.id, [p === by ? 1 : 0])); }

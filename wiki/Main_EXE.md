@@ -237,6 +237,7 @@ Análise estática do desmonte, base `0x400000`. Resultado conferido por fotos n
 | `0x01617468`, `0x01619DEC` | `OpenNpc` e `OpenMonsterModel` (`Monster%02d` = índice + 1) |
 | `0x01173A47`, `0x011726A5` | `SetPlayerStop` e `SetPlayerWalk`: ação por arma |
 | `0x0108D134`, `0x0117F7AB` | `RenderLinkObject`; asa no osso 47, deslocamento (0, 0, 15), velocidade 0,25 |
+| `0x0108FAC3` (dentro de `0x0108D134`) | Segunda arma nas costas: giro (145, 0, 275) e deslocamento (0, 10, -30) aplicados por `R_ConcatTransforms` (`0x00A6F8DE`) com a saída sobre a primeira matriz; o resultado depende dessa sobreposição. Espadas 0,128/129/134/135/136/141 têm posições próprias em `0x0108E28F` e 0,131/138 em `0x0108E43D`. |
 | `0x0164369A` | tipo 1058 = `Skill/Skeleton01.bmd` |
 
 Velocidade das ações: jogador 0,28; NPC 0,25; monstro parado 0,25 e 0,2, andando 0,34, ataque 0,33, dano 0,5, morte 0,55. `Data/Local/item.bmd`: 4 bytes de contagem e registros de 708 bytes com XOR `FC CF AB`; grupo u16 em 4 e índice u16 em 6. A tabela por número está em `web-poc/web/mobs.js`.
