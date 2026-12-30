@@ -1006,3 +1006,22 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | magia 59 | combo: cria o modelo `Skill/combo`, 60 fitas `Effect/flare01.jpg` no alvo e toca `eCombo.wav` |
 | `Local/skilltooltiptext.bmd` | 592 registros de 808 bytes a partir do byte 4, XOR `FC CF AB`, textos em EUC-KR |
 | `Local/skill.bmd` | 750 registros (0 a 749), arquivo antigo; byte 97 do registro: arma pedida (1 corpo a corpo, 2 espada, 4 lança, 5 arco, 7 punho) |
+
+### Itens fora do corpo e malhas ocultas (Observado: disassembly e emulação de `unpacked_main.exe`)
+
+| Endereço | O que é |
+|---|---|
+| `MODEL+0xA5` | 1 = fora do corpo; ligado em `0x015F2FCD` pelo 10º argumento de `0x015F2F08` (bolsa `0x014C46BD` e `0x014C4A21`, chão `0x015F6844`: 1; vestido `0x014D8980`: 0) |
+| `0x01088149`–`0x010887BA` | RenderMesh: com a marca, pula as texturas `0x7725` (skin, level), `0x77C7`, `0x7818`, `0x7869` (HQskin, 2, 3), `0x7776` (hair), `0x78BA` (HQhair) e `0x791C` (face); `0x791A` (hid) nunca é desenhada |
+| `MODEL+0x3C` | tipo da malha: 1 `nude_` (some fora do corpo), 2 `cotton_`, 3 `cotton2_` |
+| `0x00A43F60`–`0x00A445F6` | texturas dos itens: `%sTexture\%s`; prefixos `skin_`, `level`, `hid`, `hair_`, `HQskin`, `HQlevel`, `field_` (na bolsa entra `X.tga`) |
+| `0x00A031DB` | textura já carregada com o mesmo nome, usada quando falta na pasta |
+| `0x0162FC32`, `0x0162FF8C` | outro carregador: pasta, mesmo nome já carregado, `Data\Item\`, `Data\Item\Texture\`; regras de nome (`ski`, `hai`, `face_`...) |
+| `0x014C33B7` | modelo da bolsa: 8,59 e 8,83 → `Armor_inventory60`; 8,60 e 8,136 → `ArmorMale61_inventory`; 8,61 → `ArmorMale62_inventory`; 8,73 → `ArmorMale74_inven` |
+| `0x793F+i`, `0x7948+i` | `InvenArmorMale40+i` e `InvenPantsMale40+i` (i de 0 a 5); `0x7945`/`0x794E` e `0x7946`/`0x794F`: `LuckyItem/65` e `70`; `0x7950`/`0x7951`: succubus |
+| `0x0108CCDA` | índice da malha pelo nome da textura (exato, com maiúsculas; -1 se não há) |
+| `0x00A44B5F` | variante dos conjuntos novos pelo índice (0 a 5; tabelas `0x00A44BEF` e `0x00A44BD3`); escolhe as malhas de Imperial e Dominion em `0x01570297`–`0x015740AA` |
+| `0x0108AB80`, `0x0108B336` | RenderBody pula as malhas com marca de oculta (`0x0108CFEE`, `+1`) |
+| `0x01088D9A`, `0x01088DBA` | cromo pula malhas com `N` na marca e texturas `0x7724` a `0x7909` |
+| camada `0x80000` | cromo com a normal direta na imagem (`0x01089700`); sem imagem usa `0x800B` = `Effect\2.jpg` (`0x01089CF4`); corre `(t % 10000) × 0,0003` (`0x01500D80`) |
+| `0x016184CF` | Papais Noéis 468 a 475: textura `xmassanta` + (modelo − `0xA59`) |

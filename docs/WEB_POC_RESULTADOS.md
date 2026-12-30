@@ -2121,3 +2121,22 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Dinorant e Fenrir vêm com a magia deles, como na Chaos Machine. O Guardião sorteia as opções na compra, como ao criar no treinador.
 - Fora do editor: montarias e espíritos divinos (saem do treinador com opções próprias), frutas de atributo (sem uso ainda na versão web) e caixas.
 - Regras em `server/vendors.mjs`; testes `tests/vendors.test.mjs` e `tests/vendors.mjs`. Fotos `lojas-missao` e `lojas-montarias`.
+
+## 106. Itens fora do corpo, materiais e NPCs do Natal (30/12/2026)
+
+- Pedido do dono: na bolsa, nas lojas, no baú e no chão, a peça vem **sem a cabeça e sem a pele**; elas só existem na peça vestida. O cliente original faz assim, e agora a versão web também.
+- Quatro armaduras (Sacred Fire, Storm Jahad, Piercing Groove e Phoenix Soul) usam outro modelo fora do corpo; Violent Wind, Red Wing e outras calças e armaduras trocam só a imagem.
+
+| Erro | Causa | Correção |
+|---|---|---|
+| Malhas de brilho opacas, com fundo preto (Imperial, Dominion, Blade, Chaos Dragon Axe e outras) | A leitura das regras aceitava qualquer nome de malha e o mesmo conjunto para todas as classes | As regras saem com os nomes reais das malhas e a variante certa de cada classe |
+| Lightning e outras com placas pretas | Malhas que o cliente nunca desenha | `master10_center`, `lightning_4sq`, `fire_sq`, `s195` e as com `H` na marca ficam ocultas |
+| Conjuntos da sorte e reeditados (Violent Wind, Crusader...) claros demais | O reflexo dourado era desenhado como cópia da peça | Reflexo próprio, com `Effect/2.jpg` |
+| 24 armaduras não abriam (Manticore, Silver Heart, Lightning) | Ossos a mais no arquivo, sem uso | Só recusa a peça se algum ponto usa o osso que falta |
+| 4 elmos não abriam (7,291; 7,325; 7,362; 7,417) | Ponto sobrando no nome do modelo, no `ItemList.xml` | O servidor web tira o ponto; o arquivo original não mudou |
+| Papais Noéis do mapa 62, os dos buffs, só com o nome | A imagem muda pelo número do NPC (`xmassanta1` a `8`) | Troca pelo número; e a busca por imagem repetida em outra pasta, como no cliente |
+
+- Dos 767 tipos de monstro e NPC, 12 tinham imagem faltando; agora nenhum.
+- Cores e forças que pulsam usam a média de oito instantes.
+- `node tools/shine.mjs desenho` refaz só estas regras (precisa de `dist/names.cjs`, feito pelo `build.sh`).
+- Teste: `tests/loose.mjs`; fotos `itens-soltos`, `vestido-406`, `vestido-428` e `natal`. Não comparado lado a lado com o cliente original aberto.

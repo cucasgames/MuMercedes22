@@ -95,7 +95,7 @@ void main(){
   light=min(held>0?lum*tint:side*lum*tint+(person?.2:0.),1.);
   // Efeito de magia: own.w traz o brilho das malhas de luz (parte inteira, em 1/64, mais 2) e o deslize da imagem (fração).
   if(own.w>=2. && lit>0){ light=vec3(min((floor(own.w)-2.)/64.,1.)); uv.x+=fract(own.w); }
-  if(wave==9){} else if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
+  if(wave==11){ uv=vec2(N.x,N.y+mod(time*.3,3.)); light=min(tint,1.); } else if(wave==9){} else if(wave>5){ light=min(tint,1.); if(wave==8) uv.y+=abs(sin(time*.5)); }
   else if(wave==5){ float d=dot(vec3(0.,-.1,-.8),N); uv=vec2(d,1.-d); light=min(tint*lum,1.); }
   else if(wave>0){ // brilho dos itens: RenderMesh, 0x01087FDE. A imagem escorrega conforme a normal.
     float w=mod(time,10.)*.1, v=mod(time,4.)*.25-.4; vec3 L=vec3(cos(time),sin(time*2.),1.); light=min(wave>2?tint*lum:tint,1.);
@@ -517,7 +517,9 @@ API float poc_kind_stride(int k) { return kinds[k].unitsPerKey; }
 API int poc_part(int kind, const uint8_t* data, int size, int base) {
     Model part; if (!part.Load(data, size, lastError)) return -1;
     for (auto& m : part.meshes) if (base) for (auto& v : m.vertices) v.bone += base;
-    if (!base && part.bones.size() > skeletons[kinds[kind].skeleton].model.bones.size()) { lastError = "a peca tem mais ossos que o esqueleto"; return -1; }
+    // O arquivo pode trazer ossos a mais que nenhum vértice usa (Manticore, Lightning): só importa o osso usado.
+    float top = 0; for (auto& m : part.meshes) for (auto& v : m.vertices) top = std::max(top, v.bone);
+    if (!base && top >= (float)skeletons[kinds[kind].skeleton].model.bones.size()) { lastError = "a peca tem mais ossos que o esqueleto"; return -1; }
     if (!base) { // caixa do corpo na pose parada, para as partículas dos MUUNs (0x006E9BF0)
         Kind& k = kinds[kind]; static float pose[MAX_BONES][3][4]; Body b; b.scale = k.scale; skeletons[k.skeleton].model.Animate(k.idle, k.idle, 0, 0, b, pose); for (int i = 0; i < 3; i++) { k.box[0][i] = 9999; k.box[1][i] = -9999; }
         for (auto& m : part.meshes) for (auto& v : m.vertices) { const auto& t = pose[(int)v.bone]; for (int i = 0; i < 3; i++) { const float at = t[i][0] * v.pos[0] + t[i][1] * v.pos[1] + t[i][2] * v.pos[2] + t[i][3]; k.box[0][i] = std::min(k.box[0][i], at); k.box[1][i] = std::max(k.box[1][i], at); } }
