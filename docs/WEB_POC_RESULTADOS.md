@@ -2071,3 +2071,13 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - O editor de lojas, a busca do kit inicial e a descrição do item no jogo agora dizem qual magia ele ensina, e as buscas do painel acham pelos dois nomes (NOSSO).
 - O Orb of Summoning muda de magia conforme o nível; a descrição acompanha.
 - Testes em `tests/vendors.test.mjs` e `tests/vendors.mjs`; foto `results/lojas-magias.png`.
+
+## 101. Botões do editor de lojas
+
+- Pedido do dono em 30/12/2026 (NOSSO). Os três só mexem na tela; valem no jogo ao salvar, e **Desfazer mudanças** volta ao que estava salvo.
+- **Limpar a loja** esvazia as cinco abas, depois de confirmar.
+- **Tirar repetidos** olha todas as abas e deixa um de cada. Só conta como repetido o item igual em tudo: nível, opção, sorte, magia e quantidade.
+- **Colocar todas as magias** usa a classe escolhida no filtro, pula as que a loja já tem e passa para a próxima aba com espaço.
+- O Orb of Summoning entra uma vez por nível, de 0 a 6: cada nível ensina uma invocação da Elf.
+- O Orb of Impale saiu da busca: a magia dele (47) não existe no `SkillList.xml` do servidor e ninguém aprende.
+- Testes em `tests/vendors.test.mjs` e `tests/vendors.mjs`; foto `results/lojas-todas-magias.png`.

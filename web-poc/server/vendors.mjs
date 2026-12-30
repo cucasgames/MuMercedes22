@@ -7,7 +7,9 @@ export function loadVendors(dataDir, site, items, starter) {
   const { defs, shops } = items, first = new Map(shops), known = new Set(), where = new Map();
   for (const tabs of first.values()) for (const { it } of tabs.flat()) known.add(it.id + ':' + it.lv).add(it.id);
   for (const [t] of fs.readFileSync(path.join(dataDir, 'ShopList.xml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<Shop [^>]*>/g)) { const a = k => +new RegExp(`\\b${k}="([^"]*)"`).exec(t)?.[1], n = a('NPCIndex'); if (!first.has(n) || a('BattleCore') === 1) continue; if (!where.has(n)) where.set(n, new Set()); where.get(n).add(a('MapNumber')); }
-  const ammo = d => d.kb === 10 || d.kb === 11, gear = d => d.id >> 9 < 13 && d.part >= 0 && !ammo(d), plain = d => ({ gear: gear(d), art: d.skill > 0 && d.id >> 9 < 12, top: gear(d) ? 15 : ammo(d) ? 3 : 0, pile: d.stack > 1 ? d.stack : 0 });
+  const real = d => !items.teaches?.(d.id) || !!items.lesson({ id: d.id, lv: 0 }); // o Orb of Impale ensina a magia 47, que não existe no SkillList.xml: ninguém aprende
+  const ORB = 12 * 512 + 11; // cada nível do Orb of Summoning, de 0 a 6, ensina uma invocação
+  const ammo = d => d.kb === 10 || d.kb === 11, gear = d => d.id >> 9 < 13 && d.part >= 0 && !ammo(d), plain = d => ({ gear: gear(d), art: d.skill > 0 && d.id >> 9 < 12, top: gear(d) ? 15 : ammo(d) ? 3 : d.id === ORB ? 6 : 0, pile: d.stack > 1 ? d.stack : 0 });
   // Um item como o painel desenha. O preço é o que o jogo cobra; null: ainda sem preço na versão web.
   const face = it => { const d = defs.get(it.id), v = items.view(it), p = plain(d), lvs = [...known].filter(k => String(k).startsWith(it.id + ':')).map(k => +k.split(':')[1]); return { id: it.id, lv: it.lv, opt: it.opt, luck: it.luck, skill: it.skill, dur: it.dur, name: d.name, lesson: v.lesson, code: `${d.id >> 9},${d.id & 511}`, w: d.w, h: d.h, model: v.model, pose: v.pose, cls: Math.max(0, d.classes.findIndex(c => c > 0)), who: d.classes, ...p, top: Math.max(p.top, ...lvs), held: !d.keep && !d.dump, buy: items.price(it)?.buy ?? null }; };
   const fresh = (d, more = {}) => ({ id: d.id, lv: 0, opt: 0, luck: 0, skill: 0, dur: d.stack > 1 ? 1 : items.durability(d, more.lv ?? 0), ...more });
@@ -36,7 +38,9 @@ export function loadVendors(dataDir, site, items, starter) {
     set(npc, tabs) { put(npc, tabs); site.save({ shops: { ...saved(), [npc]: pack(tabs) } }); }, reset(npc) { const { [npc]: _, ...rest } = saved(); shops.set(npc, first.get(npc)); site.save({ shops: rest }); },
     look(o, npc) { const it = item(o, npc); return typeof it === 'string' ? it : face(it); },
     // Procura por nome, classe e tipo; do mais simples para o mais forte.
-    find(q, cls, kind) { q = q.toLowerCase(); if (q.length < 2 && !Object.hasOwn(KIND, kind)) return []; return [...defs.values()].filter(d => sellable(d) && (d.keep || d.dump) && items.named(d, q) && (!Object.hasOwn(KIND, kind) || KIND[kind](d.id >> 9, d, items)) && (cls < 0 || !d.classes.some(c => c) || d.classes[cls] > 0) && worth(fresh(d))).sort((a, b) => a.drop - b.drop || (a.id & 511) - (b.id & 511) || a.id - b.id).slice(0, 60).map(d => face(fresh(d))); },
+    find(q, cls, kind) { q = q.toLowerCase(); if (q.length < 2 && !Object.hasOwn(KIND, kind)) return []; return [...defs.values()].filter(d => sellable(d) && (d.keep || d.dump) && real(d) && items.named(d, q) && (!Object.hasOwn(KIND, kind) || KIND[kind](d.id >> 9, d, items)) && (cls < 0 || !d.classes.some(c => c) || d.classes[cls] > 0) && worth(fresh(d))).sort((a, b) => a.drop - b.drop || (a.id & 511) - (b.id & 511) || a.id - b.id).slice(0, 60).map(d => face(fresh(d))); },
+    // Todos os itens que ensinam magia à classe.
+    books(cls) { return [...defs.values()].filter(d => items.teaches?.(d.id) && real(d) && sellable(d) && (d.keep || d.dump) && d.classes[cls] > 0).sort((a, b) => a.drop - b.drop || a.id - b.id).flatMap(d => Array.from({ length: d.id === ORB ? 7 : 1 }, (_, lv) => fresh(d, { lv }))).filter(worth).map(face); },
     // As peças do mesmo conjunto que a classe veste.
     kit(i, cls) { return [7, 8, 9, 10, 11].map(g => defs.get(g * 512 + (i & 511))).filter(d => d && i >> 9 > 6 && i >> 9 < 12 && sellable(d) && (cls < 0 || d.classes[cls] > 0) && worth(fresh(d))).map(d => face(fresh(d))); },
   };

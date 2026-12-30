@@ -50,6 +50,7 @@ export function openAdmin(h, port) {
     shops: () => ({ classes: h.classes.map(c => c.name), l: h.vendors.ids().map(n => ({ id: n, name: h.npc(n), where: h.vendors.maps(n).map(m => h.maps.about(m).name).join(', '), n: h.vendors.count(n), changed: h.vendors.changed(n) })).sort((a, b) => a.where.localeCompare(b.where) || a.name.localeCompare(b.name)) }),
     shop: b => { if (!h.vendors.ids().includes(b.npc)) fail('NPC desconhecido.'); return { npc: b.npc, name: h.npc(b.npc), changed: h.vendors.changed(b.npc), tabs: h.vendors.tabs(b.npc) }; },
     shopfind: b => { const cls = Number.isInteger(b.cls) ? b.cls : -1; return { l: h.vendors.find(words(b.q, 40), cls, String(b.kind ?? '')) }; },
+    shopbooks: b => ({ l: h.vendors.books(Number(b.cls) | 0) }),
     shopkit: b => ({ l: h.vendors.kit(Number(b.id) | 0, Number.isInteger(b.cls) ? b.cls : -1) }),
     shopitem: b => { const o = Array.isArray(b.o) ? h.vendors.look(b.o, b.npc) : 'Item inválido.'; if (typeof o === 'string') fail(o); return o; },
     shopset: b => { const t = h.vendors.check(b.npc, b.tabs); if (typeof t === 'string') fail(t); h.vendors.set(b.npc, t); h.restock(b.npc); log('mudou a loja', h.npc(b.npc), b.npc, `${t.flat().length} itens`); return api.shop(b); },
