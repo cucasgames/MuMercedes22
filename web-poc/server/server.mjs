@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { openAdmin } from './admin.mjs';
+import { loadVendors } from './vendors.mjs';
 import { loadStarter } from './starter.mjs';
 import { loadSite } from './site.mjs';
 import path from 'node:path';
@@ -172,6 +173,10 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     if (url === '/api/muuns') return send(200, MUUNS, 'application/json; charset=utf-8');
     if (url === '/api/outfits') return send(200, OUTFITS, 'application/json; charset=utf-8');
     if (url === '/') url = '/index.html';
+    serve(url, req, res, send);
+  });
+  // Arquivos da página e do jogo; o painel da administração usa os mesmos para desenhar os itens.
+  function serve(url, req, res, send) {
     const [prefix, dir] = mounts.find(([p]) => url.startsWith(p));
     if (!dir) return send(404, 'nao encontrado');
     const known = prefix === '/assets/' && shelf ? shelf.get(url.slice(prefix.length).toLowerCase()) : url.slice(prefix.length); if (known === undefined) return send(404, 'nao encontrado'); const file = path.join(dir, known);
@@ -182,7 +187,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
       if (e || !st.isFile()) return send(404, 'nao encontrado'); const tag = `"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': prefix === '/assets/' && site.public ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: tag, ...ext === '.html' && { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' } };
       if (req.headers['if-none-match'] === tag) return res.writeHead(304, head).end(); const s = fs.createReadStream(file); s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.once('open', () => { res.writeHead(200, { ...head, 'Content-Length': st.size }); s.pipe(res); });
     });
-  });
+  }
 
   const wss = new WebSocketServer({
     server, path: '/world', maxPayload: 256,
@@ -691,7 +696,10 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Quem entra de novo recolhe o próprio personagem que ficou treinando.
   const recall = a => { for (const p of players.values()) if (p.account === a && p.offline && p.ws.readyState !== 1) depart(p); };
 
-  let peak = 0; const lobby = { starter, classes: rules.classes, prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'natal') hail(live(k)); if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
+  let peak = 0; const vendors = loadVendors(dataDir, site, items, starter);
+  // Loja mudada no painel: quem está com ela aberta fecha, para não comprar outra coisa no lugar.
+  const restock = npc => { for (const p of players.values()) if (p.shop?.type - 256 === npc) { p.shop = null; p.ws.send(text(12, p.id, 'null')); tell(p, 'A loja mudou. Fale com o vendedor de novo.'); } };
+  const lobby = { starter, vendors, restock, serve, npc: n => zones.get(0).mobs.nameOf(n), classes: rules.classes, prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'natal') hail(live(k)); if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
   const admin = adminPort === null ? null : openAdmin(lobby, adminPort);
   wss.on('connection', (ws, req) => {
     // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.
@@ -755,7 +763,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     ws.on('error', () => {});
     ws.on('close', () => { if (!offline.hold(p)) depart(p); });
   });
-  return new Promise(ok => server.on('connection', k => { if (!site.near(k.remoteAddress)) k.destroy(); }).listen(port, site.bind, () => ok({ born: host.born, vanish: host.vanish, festive, hail, tree, limits, tail, souls, moss, ladder, commands, mark, switches, scramble, soccer, minis, hunting, huntpoint, bank, rebuy, offline, plus, depart, sell, season, satchel, artifacts, mining, marriage, storage, cash, boxes, ruud, blessed, bonus, spells, siege, raids, bosses, wolf, acheron, lab, evo, chief, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, site, admin, port: server.address().port,
+  return new Promise(ok => server.on('connection', k => { if (!site.near(k.remoteAddress)) k.destroy(); }).listen(port, site.bind, () => ok({ vendors, site, born: host.born, vanish: host.vanish, festive, hail, tree, limits, tail, souls, moss, ladder, commands, mark, switches, scramble, soccer, minis, hunting, huntpoint, bank, rebuy, offline, plus, depart, sell, season, satchel, artifacts, mining, marriage, storage, cash, boxes, ruud, blessed, bonus, spells, siege, raids, bosses, wolf, acheron, lab, evo, chief, invasions, helper, redress: p => { show(p); book(p); }, muuns, talk, herd, hatch, follow, steeds, ravens, trainer, mount, learn, element, altar, mastery, soul, land, hud, tops, buffs, arts, show, able, hop, world: zone(0).world, friends, market, storage, upkeep, scrape, chaos, quests, drill, supply, events, party, pvp, guilds, gens, unions, vital, perish, wound, missions, zone, zones, maps, travel, purse, rovers, rove, items, skills, cast, combat, mobs: zone(0).mobs, drops, loots, toss: (...a) => toss(zone(0), ...a), players, accounts, rules, site, admin, port: server.address().port,
     // Desligar com gente dentro: todos saem com lugar e vida anotados antes de fechar o banco.
     stop: async () => { clearInterval(clock); ladder.flush(); server.close(); await admin?.close(); for (const p of players.values()) if (p.offline && p.ws.readyState !== 1) depart(p); else p.ws.close(1001, 'servidor desligando'); const end = Date.now() + 5000; while (players.size && Date.now() < end) { await new Promise(r => setTimeout(r, 50)); if (Date.now() > end - 3000) for (const p of players.values()) p.ws.terminate(); } wss.close(); accounts.close(); },
     close: () => { ladder.flush(); admin?.close(); accounts.close(); clearInterval(clock); for (const t of timers) clearTimeout(t); for (const p of players.values()) p.ws.terminate(); wss.close(); server.close(); } })));

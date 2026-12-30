@@ -25,5 +25,5 @@ export function loadStarter(site, items) {
       const at = d.part >= 0 && fitsClass(d, c) ? Array.from({ length: 12 }, (_, p) => p).find(p => !c.items[p] && !refusal(seen, -1, p, strong)) : undefined; if (at !== undefined) c.items[at] = it; else items.put(c, it);
     } }
   }
-  return { conf, list, find, check, dress };
+  return { offered, conf, list, find, check, dress };
 }

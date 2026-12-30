@@ -2029,3 +2029,15 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Personagens que já existem ficam com o que têm. As armaduras do kit antigo são versões próprias no `ItemList.xml`, com venda, baú, troca e chão bloqueados pelo original; no painel aparecem como “preso”.
 - Neste computador, o modo de teste continua dando o conjunto de teste enquanto o kit do painel estiver desligado.
 - Regras em `server/starter.mjs`; teste em `tests/starter.test.mjs`.
+
+## 96. Editor das lojas dos NPCs no painel
+
+- Aba **Lojas dos NPCs** (NOSSO), pedida pelo dono em 30/12/2026: escolhe-se um dos 28 NPCs com loja e a grade de 8 x 15 aparece com os itens desenhados pelo mesmo programa do jogo.
+- Arrasta-se da busca para a grade, dentro dela, entre as cinco abas e para fora da loja; com mouse ou dedo. A busca filtra por nome, classe e tipo, do mais simples para o mais forte, e **Conjunto** põe as peças todas de uma vez.
+- Dá para mudar nível, opção, sorte, magia e quantidade. O preço é o que o jogo calcula; item sem preço portado ou de graça é recusado, a não ser que já esteja na loja original.
+- **Salvar a loja** vale na hora, sem reiniciar. Quem está com aquela loja aberta tem a janela fechada, para não comprar outra coisa no mesmo lugar.
+- Os arquivos do servidor não mudam: as lojas mexidas ficam em `ajustes.json`, e **Voltar à original** relê a do `ShopList.xml`.
+- Fora do editor: opção excelente, conjunto antigo e encaixe (as lojas originais também não têm) e pôr loja em NPC que não tem.
+- O painel passou a servir os arquivos públicos do jogo que o desenhista usa (`/client.js`, `/dist/cliente.*`, `/assets/`).
+- Levantamento das lojas originais: só o Grow Lancer e o Crusader acham o primeiro conjunto completo à venda.
+- Regras em `server/vendors.mjs` e tela em `admin/lojas.js`; testes `tests/vendors.test.mjs` e `tests/vendors.mjs`.

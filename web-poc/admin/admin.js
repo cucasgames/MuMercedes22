@@ -1,6 +1,7 @@
 // Página de administração. Tudo que vem do servidor entra como texto, nunca como HTML.
+import { shops } from '/lojas.js';
 const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, num = n => n.toLocaleString('pt-BR'), when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const TABS = { geral: 'Geral', contas: 'Contas', eventos: 'Eventos', bonus: 'Bônus', kit: 'Kit inicial', ajustes: 'Ajustes', registro: 'Registro' }; let tab = 'geral', timer = 0, quiet = 0, chosen = null;
+const TABS = { geral: 'Geral', contas: 'Contas', eventos: 'Eventos', bonus: 'Bônus', lojas: 'Lojas dos NPCs', kit: 'Kit inicial', ajustes: 'Ajustes', registro: 'Registro' }; let tab = 'geral', timer = 0, quiet = 0, chosen = null;
 const say = (t, bad = false) => { const r = $('recado'); r.textContent = t; r.className = bad ? 'erro' : ''; clearTimeout(quiet); quiet = setTimeout(() => { r.textContent = ''; }, 5000); };
 async function api(name, body = {}) {
   const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('O servidor não respondeu.'); }), o = await r.json(); if (r.status === 401 && name !== 'login') enter(false); if (!r.ok) throw new Error(o.error); return o;
@@ -50,11 +51,12 @@ const copied = c => { $('copia').textContent = `${c ? 'Última cópia: ' + c.rep
 async function show(t) {
   tab = t; for (const b of document.querySelector('nav').children) b.ariaCurrent = b.dataset.tab === t ? 'page' : null; for (const k in TABS) $(k).hidden = k !== t; const s = await summary(); if (t === 'contas') await search();
   if (t === 'bonus') { document.querySelector('#horarios [name=on]').checked = s.bonus.on; $('faixas').replaceChildren(...s.bonus.l.map(band)); }
-  if (t === 'kit') await kit(-1);
+  if (t === 'lojas') await counters.show(); if (t === 'kit') await kit(-1);
   if (t === 'ajustes') { const f = $('opcoes').elements; f.signup.checked = s.set.signup; f.closed.checked = s.set.closed; f.message.value = s.set.message; copied(s.copy); } if (t === 'registro') { const l = await api('logs'); $('log-admin').textContent = l.admin.join('\n') || 'Nada ainda.'; $('log-loja').textContent = l.shop.join('\n') || 'Nada ainda.'; }
 }
 function enter(on) { $('login').hidden = on; $('painel').hidden = !on; clearInterval(timer); if (on) { timer = setInterval(() => { if (!document.hidden && (tab === 'geral' || tab === 'eventos' || tab === 'bonus') && !$('pergunta').open) summary().catch(() => {}); }, 5000); show('geral').catch(x => say(x.message, true)); } else document.querySelector('#login input').focus(); }
 
+const counters = shops({ api, say, act, ask, el, button, num, root: $('lojas') });
 document.querySelector('nav').append(...Object.entries(TABS).map(([k, t]) => { const b = button(t, () => show(k)); b.dataset.tab = k; return b; }));
 document.querySelector('#login form').onsubmit = act(async e => { const i = e.target.querySelector('input'); try { await api('login', { password: i.value }); } finally { i.value = ''; } enter(true); });
 $('sair').onclick = act(async () => { await api('logout'); enter(false); }); $('busca').onsubmit = act(search);
