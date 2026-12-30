@@ -367,6 +367,7 @@ void Blow(const uint8_t* d) {
 void Spell(const uint8_t* d) {
     auto it = actors.find(rd<uint32_t>(d + 1)); if (it == actors.end() || it->second.kind < 0) return; Actor& a = it->second; const int n = rd<uint16_t>(d + 5), speed = rd<uint16_t>(d + 13); if (a.state == Actor::DEAD) return;
     const uint32_t to = rd<uint32_t>(d + 7); auto t = actors.find(to); const float x = t != actors.end() ? t->second.x : Center(d[11]), y = t != actors.end() ? t->second.y : Center(d[12]), dx = x - a.x, dy = y - a.y;
+    if (n == 59) { const float at[3] = {x, y, world::terrain.HeightAt(x, y)}; magic::Cast(n, to, to, at, 0); return; } // efeito do combo: nasce no alvo e não mexe em quem bate
     Halt(a); if (std::hypot(dx, dy) > 30) a.angle = std::atan2(dy, dx) * 57.2957795f + 90; a.turn = a.angle; const magic::Motion m = magic::MotionOf(n); const Model& model = ModelOf(a);
     if (m.action >= 0 && m.action < (int)model.actions.size() && model.actions[m.action].keys > 1) { a.mount.off = 3; Begin(a, m.action); a.state = Actor::SWING; a.rate = m.keys + m.more * speed; a.queued = -1; a.asked = false; } else Swing(a, speed);
     a.blade = m.blade; const float mark[3] = {Center(d[11]), Center(d[12]), world::terrain.HeightAt(Center(d[11]), Center(d[12]))}; magic::Cast(n, it->first, to, mark, a.state == Actor::SWING ? a.rate : 0);

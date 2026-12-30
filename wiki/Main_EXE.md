@@ -996,3 +996,13 @@ Papai Noel (NPC 465) no mapa 62: modelo 2662, `Npc/npcsanta`, escala 1,7, lido d
 | `0x011757C8`–`0x0117581A` | `SetPlayerDie`: 108 (homem), 110 (mulher), 455 (Dark Lord); `0x01175834` soma o 697 no Fenrir |
 | `0x011756FC` | mapa de Chaos Castle (`0x0071BFB0`: 18 a 23, 53 e 97): sons 94 e 95 no lugar do grito |
 | `0x008F432F` | é mulher: classes 2, 5, 7, 8, 9, 12 e 14 |
+
+### Magias 47 e 59, velocidade na ficha e textos das magias (Observado: disassembly e emulação de `unpacked_main.exe`)
+
+| Endereço / arquivo | O que é |
+|---|---|
+| `0x00E15C13` | gesto por magia: 49 → ação 245, 62 → 244, 76; a 47 (Impale) não aparece e usa o golpe comum da lança (121 a 125) |
+| `0x00894102` | ficha: classes 0, 5 e 8 mostram a velocidade de magia, as outras a física; o texto 4286 leva também o limite da classe |
+| magia 59 | combo: cria o modelo `Skill/combo`, 60 fitas `Effect/flare01.jpg` no alvo e toca `eCombo.wav` |
+| `Local/skilltooltiptext.bmd` | 592 registros de 808 bytes a partir do byte 4, XOR `FC CF AB`, textos em EUC-KR |
+| `Local/skill.bmd` | 750 registros (0 a 749), arquivo antigo; byte 97 do registro: arma pedida (1 corpo a corpo, 2 espada, 4 lança, 5 arco, 7 punho) |

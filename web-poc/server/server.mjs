@@ -60,6 +60,8 @@ import { loadMissions } from './missions.mjs';
 import { loadBoxes } from './boxes.mjs'; import { JAMES, loadRuud } from './ruud.mjs'; import { loadCash, vipOf } from './cash.mjs'; import { loadBonus } from './bonus.mjs';
 import { loadHunting } from './hunting.mjs'; import { loadHuntPoint } from './huntpoint.mjs'; import { loadBank } from './bank.mjs'; import { loadRebuy } from './rebuy.mjs'; import { loadOffline } from './offline.mjs'; import { loadHelperPlus } from './helperplus.mjs';
 import { findNear, findPath, loadWorld, stepMs } from './world.mjs';
+import * as pace from './pace.mjs';
+import * as combo from './combo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(ROOT, '..');
@@ -341,12 +343,12 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     if (p.spell) { const d = p.spell; p.prey = p.spell = null; return cast(p, d, m, m); }
     const bow = [0, 1].find(k => AMMO[items.defs.get(p.char.items[k]?.id)?.kb]); p.prey = null;
     if (bow !== undefined) { const empty = shoot(p, bow); if (empty) return tell(p, empty); }
-    p.ready = now + s.wait; p.fought = now; if (p.x !== m.x || p.y !== m.y) p.dir = dirOf(Math.sign(m.x - p.x), Math.sign(m.y - p.y));
+    combo.chain(p, 0, now); p.ready = now + pace.wait(s); p.fought = now; if (p.x !== m.x || p.y !== m.y) p.dir = dirOf(Math.sign(m.x - p.x), Math.sign(m.y - p.y));
     if (m.ball || unions.idle(p, m)) { swing(p, m, s.speed); if (!unions.idle(p, m)) soccer.kick(p, m); return; }
     s.gap = d; const r = m.ws ? pvp.strike(p, m, s, able(m)) : combat.strike(p.char, s, buffs.foe(m)); if (!m.ws) r.dmg = high.dealt(p.zone.n, total(p.char), s.up, m.attack, r.dmg); if (r.dmg) scrape(p, m, false); land(p, m, r, s.speed, now);
   }
   // O golpe comum e, se acertou, o elemental. Monstro de padrão 2 só sente o elemental: ObjAttack.cpp:688.
-  function land(p, m, r, speed, now) { const blow = r.dmg; siege.reveal(p); if (!m.ws && m.soul?.pattern === 2) r.dmg = 0; if (m.ws) clash(p, m, r, speed); else wound(p, m, r, speed, now); if (blow > 0) soul.after(p, m, blow); }
+  function land(p, m, r, speed, now) { const blow = r.dmg; siege.reveal(p); if (!m.ws && m.soul?.pattern === 2) r.dmg = 0; if (r.combo && r.dmg > 0) { if (m.ws) pvp.link(p, m, able(p), able(m), r, r.combo); else r.dmg += high.dealt(p.zone.n, total(p.char), able(p).up, m.attack, r.combo); flash(p, 59, m, m, 0); } if (m.ws) clash(p, m, r, speed); else wound(p, m, r, speed, now); if (blow > 0) soul.after(p, m, blow); }
   // O que o golpe ou a magia faz no monstro.
   // as: a invocação que bateu no lugar da pessoa. quiet: dano contínuo ou refletido, que não acorda quem dorme.
   function wound(p, m, r, speed, now = Date.now(), as = null, quiet = false) {
@@ -368,23 +370,23 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
     if (!help && wolf.vigil(p)) return tell(p, 'Quem guarda o altar não ataca.');
     if (!help && world.attr(p.x, p.y) & 1) return tell(p, 'Não se lançam magias de ataque na área segura.');
     const no = art?.check?.(p, t, at, d); if (no) return tell(p, no); const [mana, ag] = burden(p, d);
-    if (p.mp < mana) return tell(p, 'Mana insuficiente.'); if (p.ag < ag) return tell(p, 'AG insuficiente.'); if (d.id === 24 || d.shape.bow) { const empty = shoot(p); if (empty) return tell(p, empty); } p.mp -= mana; tally(p, PASSE.mana, Math.trunc(mana)); p.ag -= ag; const s = able(p, Math.trunc(d.quick ?? 0)); p.ready = now + s.wait; p.wait[d.id] = now + d.delay; if (!help) p.fought = now;
-    if (at.x !== p.x || at.y !== p.y) p.dir = dirOf(Math.sign(at.x - p.x), Math.sign(at.y - p.y)); flash(p, d.id === 40 ? 58 : d.id, t, at, s.speed); if (soul.cast[d.id]) { soul.cast[d.id](p); return vital(p); } if (art?.use) { art.use(p, d, t, at); return vital(p); } vital(p);
+    if (p.mp < mana) return tell(p, 'Mana insuficiente.'); if (p.ag < ag) return tell(p, 'AG insuficiente.'); if (d.id === 24 || d.shape.bow) { const empty = shoot(p); if (empty) return tell(p, empty); } p.mp -= mana; tally(p, PASSE.mana, Math.trunc(mana)); p.ag -= ag; const s = able(p, Math.trunc(d.quick ?? 0)); p.ready = now + pace.wait(s, d.id); p.wait[d.id] = now + d.delay; if (!help) p.fought = now; const link = combo.chain(p, d.id, now);
+    if (at.x !== p.x || at.y !== p.y) p.dir = dirOf(Math.sign(at.x - p.x), Math.sign(at.y - p.y)); flash(p, d.id === 40 ? 58 : d.id, t, at, pace.tempo(s, d.id)); if (soul.cast[d.id]) { soul.cast[d.id](p); return vital(p); } if (art?.use) { art.use(p, d, t, at); return vital(p); } vital(p);
     if (help) { const to = t?.ws ? t : p, [value, secs] = skills.help(d, c, to.char); if (d.id === 26) { to.hp = Math.min(buffs.top(to), to.hp + value); hunting.healed(p, value); } else { const def = d.id === 27; if (buffs.give(to, def ? 2 : 1, secs, def ? { def: value } : { atk: value }, { power: value })) tell(to, `${def ? 'Defesa' : 'Ataque'} +${value} por ${secs} segundos.`); } return vital(to); }
-    if (t) art?.start?.(p, t); blow(p, d, t, at, { s, bonus: arts.streak(p, d) });
+    if (t) art?.start?.(p, t); const bonus = arts.streak(p, d); blow(p, d, t, at, { s, bonus, link });
   }
   const flash = (p, n, t, at, speed) => { const b = msg(19, p.id, Buffer.alloc(10)); b.writeUInt16LE(n, 5); b.writeUInt32LE(t?.id ?? 0, 7); b[11] = at.x; b[12] = at.y; b.writeUInt16LE(speed, 13); for (const o of players.values()) if (o.seen.has(p.id)) o.ws.send(b); };
   // Os golpes de uma magia. extra: dano somado (Nova). center: de onde sai, quando não é da pessoa (campo). quiet: sem mostrar o lançamento.
-  function blow(p, d, t, at, { s = able(p), extra = 0, bonus = 0, center = null, quiet = false } = {}) {
+  function blow(p, d, t, at, { s = able(p), extra = 0, bonus = 0, center = null, quiet = false, link = false } = {}) {
     const { world, mobs } = p.zone, c = p.char, art = arts.get(d.id), shape = d.shape.blow ?? d.shape, wizard = skills.wizard(d, c); if (d.id === 40 && !quiet) flash(p, 40, null, p, s.speed);
     // O dano sai quando o movimento chega ao meio, que é quando o efeito nasce. Quem morreu ou saiu no caminho não recebe.
-    const range = skills.range(d, buffs.grown(p), s).map(([a, b]) => [a + extra, b + extra]), hits = (shape.hits ?? 1) + bonus, last = Math.max(hits, art?.hits ? 4 : 0); for (let n = 1; n <= last; n++) later((shape.delay ?? 300) + (n - 1) * (shape.gap ?? 150), () => {
+    const range = skills.range(d, buffs.grown(p), s).map(([a, b]) => [a + extra, b + extra]), single = link && combo.SINGLE.has(d.id), hits = single ? 1 : (shape.hits ?? 1) + bonus, last = single ? 1 : Math.max(hits, art?.hits ? 4 : 0), more = link ? combo.worth(buffs.grown(p), Math.trunc((tree.sum(c) ?? {}).combo ?? 0)) : 0; for (let n = 1; n <= last; n++) later((shape.delay ?? 300) + (n - 1) * (shape.gap ?? 150), () => {
       if (!players.has(p.id) || p.dead || p.zone.world !== world) return; const foes = mobs.list.filter(m => (m.foe || m.ball) && !m.shut && !m.dead && !m.gone && !(world.attr(m.x, m.y) & 1)), live = t && !t.dead && (!t.ws || players.has(t.id) && !pvp.refuse(p, t)) ? t : null, rival = p.duel?.who.find(o => o !== p); // as de área só pegam a pessoa escolhida ou quem está no duelo: ObjUseSkill.cpp:3182
       if (rival && !pvp.refuse(p, rival)) foes.push(rival);
       if (d.shape.kind === 'one' && !live) return; const me = buffs.grown(p), spell = m => ({ id: d.id, range, magic: wizard, scale: dmg => skills.scale(d, me, m, dmg, n) }), l = art?.aim?.(p, d, live, at, foes) ?? skills.targets(d, center ?? p, live ?? at, live, foes);
       l.forEach((m, i) => { const go = () => {
-        if (m.dead || !players.has(p.id) || p.dead || m.zone !== p.zone || n > (art?.hits?.(m, p) ?? hits)) return; if (unions.idle(p, m)) return; if (m.ball) return soccer.kick(p, m); if (m.ws) { s.gap = Math.hypot(p.x - m.x, p.y - m.y); const r = pvp.strike(p, m, s, able(m), spell(m)); r.kind |= 32; if (r.dmg) scrape(p, m, wizard); land(p, m, r, s.speed); if (r.dmg && !m.dead) art?.hit?.(p, m, r, d); return; }
-        s.gap = Math.hypot(p.x - m.x, p.y - m.y); const r = combat.strike(c, s, buffs.foe(m), spell(m)); r.dmg = high.dealt(p.zone.n, total(c), s.up, m.attack, r.dmg); r.kind |= 32; if (r.dmg) scrape(p, m, wizard); land(p, m, r, s.speed); if (d.id === 214 && r.dmg) { p.hp = Math.min(buffs.top(p), p.hp + skills.drain(c, m)); vital(p); } if (r.dmg && !m.dead) art?.hit?.(p, m, r, d); if (n === 1) arts.extra(p, m, r, d);
+        if (m.dead || !players.has(p.id) || p.dead || m.zone !== p.zone || n > (art?.hits?.(m, p) ?? hits)) return; if (unions.idle(p, m)) return; if (m.ball) return soccer.kick(p, m); if (m.ws) { s.gap = Math.hypot(p.x - m.x, p.y - m.y); const r = pvp.strike(p, m, s, able(m), spell(m)); r.kind |= 32; r.combo = more; if (r.dmg) scrape(p, m, wizard); land(p, m, r, s.speed); if (r.dmg && !m.dead) art?.hit?.(p, m, r, d); return; }
+        s.gap = Math.hypot(p.x - m.x, p.y - m.y); const r = combat.strike(c, s, buffs.foe(m), spell(m)); r.dmg = high.dealt(p.zone.n, total(c), s.up, m.attack, r.dmg); r.kind |= 32; r.combo = more; if (r.dmg) scrape(p, m, wizard); land(p, m, r, s.speed); if (d.id === 214 && r.dmg) { p.hp = Math.min(buffs.top(p), p.hp + skills.drain(c, m)); vital(p); } if (r.dmg && !m.dead) art?.hit?.(p, m, r, d); if (n === 1) arts.extra(p, m, r, d);
       }; if (shape.chain && i) later(shape.chain * i, go); else go(); }); if (n === 1 && l.length && !(live ?? l[0]).ball) { art?.after?.(p, d); arts.burstOf(p, d, live && l.includes(live) ? live : l[0], range); }
     });
   }
@@ -562,7 +564,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   const market = loadMarket(dataDir, { items, players, tell, send: send24, purse, save: () => accounts.save(), mark });
   // Magias que fazem mais do que dano: arts.mjs. barred: motivo para não entrar no mapa pelo chamado do grupo.
   const barred = (o, n) => { if (pvp.stuck(o)) return `${o.name} está fora da lei e não pode vir.`; if (o.zone.n === n) return ''; const w = [...maps.warps.values()].find(w => maps.exit(w.gate)?.map === n), why = w && (maps.fare({ ...o.char, zen: Infinity }, w) || maps.refuse(o.char, maps.exit(w.gate), winged(o))); return why ? `${o.name}: ${why}` : ''; };
-  const arts = loadArts(dataDir, { block: (p, x, y) => bosses.block(p, x, y), spark: (p, m, n) => flash(m, n, m, m, 0), jolt: (p, m, dmg, k) => m.ws ? bleed(m, dmg, { by: p }) : wound(p, m, { kind: 32 | [0, CRITICAL, EXCELLENT][k], dmg, cost: 0 }, 0), skills, buffs, combat, items, players, able, tops, vital, tell, walk, hop, barred, fallen, range: party.range, wound: (p, m, r, speed, as) => wound(p, m, r, speed, Date.now(), as), blow, hit: (m, t, r, hp) => strike(m, t, r, percent(hp, t.max), 0), fetch: (o, p, x, y) => o.zone === p.zone ? hop(o, x, y) : travel(o, { map: p.zone.n, x, y, dir: 1, zone: p.zone }),
+  const arts = loadArts(dataDir, { mounted: p => host.mounted(p), block: (p, x, y) => bosses.block(p, x, y), spark: (p, m, n) => flash(m, n, m, m, 0), jolt: (p, m, dmg, k) => m.ws ? bleed(m, dmg, { by: p }) : wound(p, m, { kind: 32 | [0, CRITICAL, EXCELLENT][k], dmg, cost: 0 }, 0), skills, buffs, combat, items, players, able, tops, vital, tell, walk, hop, barred, fallen, range: party.range, wound: (p, m, r, speed, as) => wound(p, m, r, speed, Date.now(), as), blow, hit: (m, t, r, hp) => strike(m, t, r, percent(hp, t.max), 0), fetch: (o, p, x, y) => o.zone === p.zone ? hop(o, x, y) : travel(o, { map: p.zone.n, x, y, dir: 1, zone: p.zone }),
     born: (z, m) => { m.id = nextId++; m.zone = z; for (const p of z.ground.players()) { if (!p.travel) p.ws.send(text(23, p.id, JSON.stringify(scene(z)))); sight(p, m); } }, gone: (z, m) => { if (!z.mobs.list.includes(m) || m.gone) return; const was = m.dead; m.dead = true; hide(z, m); if (!was) z.mobs.leave(m); else z.mobs.list.splice(z.mobs.list.indexOf(m), 1); } });
   // Espíritos do Dark Lord. O aviso leva quem mandou, o alvo e se o golpe se espalha.
   const ravens = loadRavens(steeds, { players, foes: p => p.zone.mobs.list.filter(m => m.foe && !m.shut && !m.dead && !m.gone && !m.trap && m.soul?.pattern !== 2 && near(p, m) && !(p.zone.world.attr(m.x, m.y) & 1)), rival: (p, t) => !pvp.refuse(p, t), stats: m => m.ws ? { block: able(m).block, defense: able(m).defense } : buffs.foe(m), tell: p => send24(p, { k: 'raven', mode: 0 }), frayed: p => frayed(p),

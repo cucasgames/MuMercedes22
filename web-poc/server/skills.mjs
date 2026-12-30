@@ -16,7 +16,7 @@ const SHAPE = {
   1: one, 2: one, 3: one, 4: one, 7: one, 11: one, 17: one, 240: one, 60: { kind: 'ahead', wide: 1, max: 8 }, 214: { kind: 'one', delay: 700 },
   5: { kind: 'near', r: 1, max: 5, est }, 8: { kind: 'ahead', wide: 1, max: 5, est }, 9: { kind: 'around', max: 5, est }, 10: { kind: 'around', max: 5, est }, 12: { kind: 'ahead', wide: 1, max: 5, est }, 13: { kind: 'near', r: 2, max: 5, est }, 14: { kind: 'around', max: 5, est },
   67: { kind: 'self' }, 68: { kind: 'self' }, 69: { kind: 'self' }, 70: { kind: 'help' }, 71: { kind: 'self' }, 72: { kind: 'self' }, // cerco: siege.mjs
-  19: one, 20: one, 21: one, 22: one, 23: one, 24: { kind: 'ahead', wide: 1.5, max: 3, est }, 41: { kind: 'around', r: 2, max: 8 }, 56: { kind: 'ahead', wide: 2, max: 8 },
+  19: one, 20: one, 21: one, 22: one, 23: one, 47: one, 24: { kind: 'ahead', wide: 1.5, max: 3, est }, 41: { kind: 'around', r: 2, max: 8 }, 56: { kind: 'ahead', wide: 2, max: 8 },
   260: { kind: 'one', hits: 4 }, 261: { kind: 'one', hits: 4 }, 271: one, 274: { kind: 'ahead', wide: 1.5, max: 5, hits: 3, est }, 283: { kind: 'near', r: 1, max: 5 }, 292: { kind: 'ahead', wide: 1, max: 5, est },
   2004: { kind: 'near', r: 2, max: 8, hits: 2 }, 2006: { kind: 'near', r: 2, max: 8, hits: 2 }, 2028: { kind: 'ahead', wide: 1.5, max: 8, hits: 2 }, 2105: { kind: 'near', max: 6 }, 241: { kind: 'ahead', wide: 2, max: 5, hits: 2, est }, 245: { kind: 'near', r: 2, max: 5 }, 2091: { kind: 'ahead', wide: 2, max: 6 },
   62: { kind: 'around', r: 4, delay: 500 }, 76: { kind: 'near', r: 5, max: 6, delay: 300 }, 2098: { kind: 'self' }, 2099: { kind: 'self' }, // emprestadas pelas montarias: 12, 1405A4920 e 1405A4DE0
@@ -55,10 +55,13 @@ const CURSE = new Set([219, 221, 222, 223, 224, 225, 288]), SCRIPT = { 2007: 'Be
 const STAT = { 1: 'str', 2: 'agi', 3: 'ene', 4: 'vit', 5: 'cmd' };
 const STAFF = 12, STAFF2 = 124, GUN = 84;
 
+// A Impale (47) tem script e nível no servidor (Common.lua:143, MagicDamage.cpp:264), mas falta a linha dela no SkillList.xml. Os números vêm do registro 47 do skill.bmd do cliente.
+const IMPALE = `<Skill Index="47" Name="Impale" ReqLevel="28" Damage="15" ManaUsage="8" BPUsage="0" Distance="3" Delay="0" ReqEnergy="0" ReqStrength="0" ReqDexterity="0" ReqCommand="0" ReqVitality="0" Element="6" Type="0" UseType="0" Duration="0" IconNumber="47" ItemSkill="0" ${COLUMN.map((c, i) => `${c}="${i === 1 || i === 3 ? 1 : 0}"`).join(' ')} StatType1="1" StatValue1="35" StatType2="-1" StatValue2="-1" ImprintValue="170"/>`;
+
 export function loadSkills(dataDir, items) {
   let api = {}; const tree = loadTree(dataDir), files = new Map(), read = f => { let t = files.get(f); if (t === undefined) files.set(f, t = fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '')); return t; }, defs = new Map();
   const skillList = read('Skills/SkillList.xml'), sorts = new Map([...skillList.matchAll(/<Skill Index="(\d+)"[^>]*\bImprintValue="(\d+)"/g)].map(m => [+m[1], +m[2]]));
-  for (const m of skillList.matchAll(/<Skill ([^>]*)\/>/g)) {
+  for (const m of (skillList + IMPALE).matchAll(/<Skill ([^>]*)\/>/g)) {
     const a = Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(v => [v[1], /^-?\d+$/.test(v[2]) ? +v[2] : v[2]])), shape = SHAPE[a.Index] ?? FIVE[a.Index]?.(() => 0, a.Distance); if (!shape) continue;
     defs.set(a.Index, { imprint: a.ImprintValue ?? 100, element: a.Element ?? 0, id: a.Index, name: a.Name.replace(/&apos;/g, "'"), icon: a.IconNumber, type: a.Type, use: a.UseType, mastery: 0, keep: a.Duration, damage: a.Damage, mana: a.ManaUsage, ag: a.BPUsage, range: a.Distance, delay: a.Delay, classes: COLUMN.map(c => a[c]), req: { level: a.ReqLevel, ene: a.ReqEnergy, str: a.ReqStrength, agi: a.ReqDexterity, vit: a.ReqVitality, cmd: a.ReqCommand }, weapon: !!a.ItemSkill, more: [[a.StatType1, a.StatValue1], [a.StatType2, a.StatValue2]].filter(([t, v]) => t > 0 && v > 0).map(([t, v]) => [STAT[t], v]), shape });
   }

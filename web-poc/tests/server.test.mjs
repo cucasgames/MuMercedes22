@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { compare } from '../tools/conferir-itens.mjs';
-import { start } from '../server/server.mjs';
+import { start } from '../server/server.mjs'; import * as pace from '../server/pace.mjs';
 import { dirOf } from '../server/mobs.mjs';
 import { refusal } from '../web/rules.js';
 import { findPath, stepMs, stepTime } from '../server/world.mjs';
@@ -125,7 +125,7 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
 
 // Combate: contas do servidor, aproximação, golpe, morte do monstro, experiência, nível, revide, morte e volta do personagem.
 { const K = s.combat, near = (v, a, b) => assert.ok(v >= a && v <= b, v + ' fora de ' + a + '..' + b), knight = { cls: 1, str: 28, agi: 20, vit: 25, ene: 10, cmd: 0, level: 1, life: 110, mana: 20, items: {} };
-  const N = K.stats(knight); assert.deepEqual([N.hands, N.defense, N.rate, N.block, N.speed, N.wait], [[[4, 7]], 3, 42, 6, 1, 794]); const armed = K.stats({ ...knight, items: { 0: { id: 1, lv: 0, dur: 20 } } }), sword = s.items.view({ id: 1, lv: 0 }); assert.deepEqual(armed.hands, [[4 + sword.dmg[0], 7 + sword.dmg[1]]]);
+  const N = K.stats(knight); assert.deepEqual([N.hands, N.defense, N.rate, N.block, N.speed, N.magic], [[[4, 7]], 3, 42, 6, 1, 1]); const armed = K.stats({ ...knight, items: { 0: { id: 1, lv: 0, dur: 20 } } }), sword = s.items.view({ id: 1, lv: 0 }); assert.deepEqual(armed.hands, [[4 + sword.dmg[0], 7 + sword.dmg[1]]]);
   const spider = kinds(3)[0]; assert.deepEqual([spider.max, spider.attack.min, spider.attack.max, spider.attack.defense, spider.regen], [27, 4, 7, 1, 11000]);
   assert.equal(K.reward(1, spider.attack, 1), 15 * 50); assert.equal(K.reward(1, spider.attack, .5), 7 * 50); assert.equal(K.reward(10, spider.attack, 1), 29 * 50); for (let i = 0; i < 200; i++) { const r = K.strike(knight, N, spider.attack); r.kind & 16 ? assert.equal(r.dmg, 0) : near(r.dmg, 3, 6); const q = K.suffer(spider.attack, N); q.kind & 16 ? assert.equal(q.dmg, 0) : near(q.dmg, 1, 4); } // 50: xp do precos.json
   const up = { ...knight, exp: 95 }, exp = l => l < 1 ? 0 : 10 * l * l * (l + 9); assert.equal(K.gain(up, 500, exp), 2); assert.deepEqual([up.level, up.exp, up.points, up.life, up.mana], [3, 595, 10, 114, 21]);
@@ -138,7 +138,7 @@ assert.deepEqual([E.status.life, E.status.mana, E.status.ag, E.status.sd], [110,
   const calm = m => { for (const o of M) if (o !== m && o.foe) o.next = Infinity; }; calm(null); const m = kinds(3).find(m => { const r = findPath(w, m.x, m.y, m.x + 5, m.y); return r?.length === 5 && [0, 1, 2, 3, 4, 5].every(k => !(w.attr(m.x + k, m.y) & 1)); }); assert.ok(m); m.path = []; m.x0 = m.x; m.y0 = m.y;
   c.items = {}; Object.assign(P, { x: m.x + 5, y: m.y, path: [], hp: 110 }); P.seen.add(m.id); hit(m); await until(() => log.some(l => l.t === 14 && l.id === a.id)); assert.ok(Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) === 1, 'bateu de longe');
   const green = { level: c.level, points: c.points, life: c.life, mana: c.mana };
-  m.next = Infinity; let last = 0; while (!m.dead) { hit(m); const n = log.filter(l => l.t === 14 && l.id === a.id).length; await until(() => m.dead || log.filter(l => l.t === 14 && l.id === a.id).length > n); assert.ok(!last || Date.now() - last >= 740, 'golpe adiantado'); last = Date.now(); }
+  m.next = Infinity; let last = 0; while (!m.dead) { hit(m); const n = log.filter(l => l.t === 14 && l.id === a.id).length; await until(() => m.dead || log.filter(l => l.t === 14 && l.id === a.id).length > n); assert.ok(!last || Date.now() - last >= pace.wait(s.combat.stats(c)) - 60, 'golpe adiantado'); last = Date.now(); }
   await until(() => log.some(l => l.t === 15 && l.id === m.id && l.by === a.id)); const blows = log.filter(l => l.t === 14 && l.id === a.id); assert.equal(blows.at(-1).left, 0); assert.ok(blows.reduce((t, l) => t + l.dmg, 0) >= 27);
   await until(() => log.some(l => l.gain)); assert.deepEqual([log.find(l => l.gain).gain, c.exp, c.level], [750, 750, 3]); /* o que sobra conta para os próximos níveis */ { const up = (o, x) => { const c = { cls: 1, exp: 0, points: 0, life: 0, mana: 0, ...o }; return [s.combat.gain(c, x, s.hud.exp), c.level, c.ml ?? 0, c.tree3 ?? 0, c.points]; }; assert.deepEqual(up({ level: 1 }, 99), [0, 1, 0, 0, 0]); assert.deepEqual(up({ level: 1 }, 1e13), [399, 400, 0, 0, 1995]); assert.deepEqual(up({ level: 400, evo: 3 }, s.combat.masterNext(0) + s.combat.masterNext(1)), [2, 400, 2, 2, 0]); assert.deepEqual(up({ level: 400, evo: 3, ml: 398 }, 1e13), [2, 400, 400, 2, 0]); } Object.assign(c, green, { exp: 15 }); s.vital(P); await until(() => !a.pos.has(m.id), 5000); await until(() => a.pos.has(m.id), 14000); assert.deepEqual([m.hp, m.dead, a.pos.get(m.id)], [27, false, [m.x0, m.y0]]);
   // Revide: o monstro persegue e mata; cinco segundos depois o personagem volta à praça com a vida cheia.

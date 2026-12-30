@@ -3,8 +3,8 @@
 const fs = require('fs'), path = require('path'), { Palco, HERO, C, O, models, images, sounds, infoOf, paceOf, pop } = require('./palco.cjs');
 // [classe, caminho de entrada, 1 se depende do alvo, 1 se a direção é do mundo e não de quem lança, ação de zSources/GameServer/AttackSpeedDataTable.h quando o caminho gravado não a escolhe]
 const LIST = { 1: [0, 't', 1], 2: [0, 't', 1, 1], 3: [0, 't', 1], 4: [0, 't', 1], 5: [0, 'a', 1], 7: [0, 't', 1], 8: [0, 'a'], 9: [0, 'a'], 10: [0, 'a'], 11: [0, 't', 1], 12: [0, 'a'], 13: [0, 'a', 1, 1], 14: [0, 'a'], 17: [0, 't', 1], 19: [1, 't', 1], 20: [1, 't', 1], 21: [1, 't', 1], 22: [1, 't', 1], 23: [1, 't', 1], 24: [2, 'ax', 0, 0, 276], 26: [2, 't', 1], 27: [2, 't', 1], 28: [2, 't', 1], 41: [1, 'a'], 56: [3, 'a'], 60: [4, 't', 1],
-  214: [5, 't', 1, 0, 173], 240: [8, 't', 1, 0, 272], 241: [11, 'hl'], 245: [12, 't', 1, 0, 165], 260: [6, 'hf', 1], 261: [6, 'f', 1], 271: [7, 't', 1], 274: [7, 't', 1], 283: [8, 'hl', 1], 292: [9, 'ha', 1], 2004: [10, 'tl', 1, 0, 240], 2006: [10, 'tl', 1, 0, 241], 2028: [13, 'h', 1], 2091: [14, 'hl', 1], 2105: [15, 'hl', 1],
-  6: [0, 't'], 15: [0, 't'], 16: [0, 't'], 18: [1, 'h', 0, 0, 211], 30: [2, 't'], 38: [0, 't', 1], 39: [0, 't', 1], 40: [0, 'a'], 42: [1, 't'], 43: [1, 'hl', 1], 44: [1, 't', 1], 45: [0, 't', 1], 46: [2, 't', 1], 48: [1, 't'],
+  59: [1, 't', 0, 1], 214: [5, 't', 1, 0, 173], 240: [8, 't', 1, 0, 272], 241: [11, 'hl'], 245: [12, 't', 1, 0, 165], 260: [6, 'hf', 1], 261: [6, 'f', 1], 271: [7, 't', 1], 274: [7, 't', 1], 283: [8, 'hl', 1], 292: [9, 'ha', 1], 2004: [10, 'tl', 1, 0, 240], 2006: [10, 'tl', 1, 0, 241], 2028: [13, 'h', 1], 2091: [14, 'hl', 1], 2105: [15, 'hl', 1],
+  6: [0, 't'], 15: [0, 't'], 16: [0, 't'], 18: [1, 'h', 0, 0, 211], 30: [2, 't'], 38: [0, 't', 1], 39: [0, 't', 1], 40: [0, 'a'], 42: [1, 't'], 43: [1, 'hl', 1], 44: [1, 't', 1], 45: [0, 't', 1], 46: [2, 't', 1], 47: [1, 't', 1], 48: [1, 't'],
   49: [1, 't', 1], 51: [2, 't', 1], 52: [2, 't', 1], 55: [3, 't', 1], 57: [3, 't', 1], 58: [0, 't'], 61: [4, 't', 1], 62: [4, 'h', 0, 0, 244], 63: [4, 't'], 64: [4, 't'], 65: [4, 'a', 1], 66: [4, 'h'], 73: [3, 't', 1], 74: [4, 't', 1],
   76: [0, 't', 1], 77: [2, 't'], 78: [4, 't', 1], 215: [5, 'h', 0, 0, 171], 217: [5, 't'], 218: [5, 't'], 219: [5, 't', 1], 221: [5, 't'], 222: [5, 't'], 223: [5, 'hl', 1], 224: [5, 'hl', 1], 225: [5, 'hl', 1], 230: [5, 't'], 232: [1, 't', 1],
   233: [0, 't'], 234: [2, 't'], 235: [2, 'a', 1], 236: [3, 't', 1], 237: [3, 't', 1], 238: [4, 'hl', 1], 242: [11, 'hl', 1], 243: [11, 'hl', 1], 244: [11, 't'], 246: [12, 'hl', 1], 247: [12, 'hl', 1], 262: [6, 't', 1], 263: [6, 'hl', 1], 264: [6, 't', 1],
@@ -48,7 +48,7 @@ function record(skill, dist, opt = {}) {
   const [cls, how] = LIST[skill], p = new Palco({ skill, cls, dist, ...opt }), cap = capture(p), made = cap.made, steps = [];
   p.start(how); const act = LIST[skill][4] ?? (p.act < 0 ? 161 : p.act), [base, more1, more2] = paceOf(act), sp = (base || .29) + (more1 + more2) * REF, keys = infoOf('Player/player')?.keys[act]?.[0] ?? 9; let quiet = 0, hit = 0;
   for (let s = 0; s < MAX && quiet < 12; s++) { const before = made.length; p.step(act, s * sp, keys - 1.01); if (!hit && s > 3 && (made.length > before + 1 || cap.size())) hit = s; p.draw(); const now = cap.take(); steps.push(now); quiet = now.prims.length || now.lights.length || now.sounds.length || s * sp < 7 ? 0 : quiet + 1; }
-  steps.length -= quiet; return { skill, cls, dist, act, speed: sp, hit: hit || 13, steps, made, blurs: cap.blurs, warn: p.warn };
+  steps.length -= quiet; if (skill === 59) steps.forEach((s, i) => { if (i) s.sounds = []; }); /* o som do golpe é de quem bate */ return { skill, cls, dist, act, speed: sp, hit: hit || 13, steps, made, blurs: cap.blurs, warn: p.warn };
 }
 const nameOf = t => models.get(t) ?? images.get(t) ?? '?' + (t >>> 0).toString(16);
 function resume(r) {

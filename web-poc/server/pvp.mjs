@@ -29,8 +29,13 @@ export function loadPvp(dataDir, h) {
     if (roll(100) > chance) return { kind: MISS, dmg: 0, life: 0, sd: 0, cost: 0 };
     const r = h.combat.strike(p.char, a, { block: 0, defense: b.defense + (b.tree?.muun ? b.tree.muun.pvp.def + b.tree.muun.pvp.cut : 0), absorb: 0, person: true, resist: b.tree?.resist }, spell); if (r.kind === MISS) return { ...r, life: 0, sd: 0 }; let dmg = h.combat.shelter(b, r.dmg);
     dmg = dmg * rates[p.char.cls][t.char.cls] / 100 * (maps.get(p.zone.n)?.rate ?? 100) / 100; if (h.castle(p)) dmg = dmg * 50 / 100; if (p.duel) dmg = dmg * inDuel / 100; dmg = int(dmg * (h.scale?.(p, t) ?? 100) / 100);
-    const share = t.sd > 0 ? Math.max(0, Math.min(100, toShield[p.char.cls] - (a.tree?.sdCut ?? 0) + (b.tree?.sdKeep ?? 0))) : 0, sd = Math.min(Math.trunc(t.sd), int(dmg * share / 100)); return { ...r, dmg, sd, life: dmg - sd };
+    const sd = shield(p, t, a, b, dmg, 0); return { ...r, dmg, sd, life: dmg - sd };
   }
+
+  // Quanto do dano vai para o SD. used: o que este mesmo golpe já tirou.
+  const shield = (p, t, a, b, dmg, used) => { const left = Math.trunc(t.sd) - used; return left > 0 ? Math.min(left, int(dmg * Math.max(0, Math.min(100, toShield[p.char.cls] - (a.tree?.sdCut ?? 0) + (b.tree?.sdKeep ?? 0))) / 100)) : 0; };
+  // O combo soma sem passar pela defesa nem pelas taxas de classe (100% no CalcCharacter.ini); só a taxa do mapa vale: ObjAttack.cpp:3180.
+  function link(p, t, a, b, r, n) { n = int(n * (maps.get(p.zone.n)?.rate ?? 100) / 100); const sd = shield(p, t, a, b, n, r.sd); r.dmg += n; r.sd += sd; r.life += n - sd; }
 
   // ---- legítima defesa: quem apanha pode revidar por um minuto sem virar PK.
   function defend(p, t) { // p atacou t
@@ -90,5 +95,5 @@ export function loadPvp(dataDir, h) {
     seats(); for (const { busy: d } of arenas) if (d) { const t = now - d.at; if (d.state === 'count' || d.state === 'end') { const total = d.state === 'count' ? 6 : 10, left = total - int(t / 1000); if (left < 6 && left > 0 && left !== d.said) { d.said = left; for (const o of d.who) h.tell(o, d.state === 'count' ? `O duelo começa em ${left}…` : `Volta à cidade em ${left}…`); } if (t > total * 1000) { if (d.state === 'end') { finish(d); continue; } d.state = 'fight'; for (const o of d.who) { h.wipe(o); h.refill(o); h.tell(o, 'Duelo!'); } board(d); } }
       else if (d.state === 'rest' && t > 5000) { seat(d); for (const o of d.who) h.refill(o); d.state = 'fight'; d.at = now; board(d); } }
   }
-  return { watch, crowd, pk, refuse, strike, defend, calm, killer, atone, pardon, spill, outlaw, fare, stuck, challenge, accept, point, finish, tick, arenas, NAMES, maps, minimum, levels };
+  return { watch, crowd, pk, refuse, strike, link, defend, calm, killer, atone, pardon, spill, outlaw, fare, stuck, challenge, accept, point, finish, tick, arenas, NAMES, maps, minimum, levels };
 }

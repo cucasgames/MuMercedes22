@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dirOf } from './mobs.mjs';
 import { findNear, stepMs } from './world.mjs';
-const int = Math.trunc, FOREVER = -1, far = (a, b) => int(Math.hypot(a.x - b.x, a.y - b.y)), SHIELD = 15, PET = { 30: 26, 31: 32, 32: 21, 33: 20, 34: 10, 35: 150, 36: 151, 432: 597 };
+const int = Math.trunc, FOREVER = -1, far = (a, b) => int(Math.hypot(a.x - b.x, a.y - b.y)), SHIELD = 15, SPEAR = 7, PET = { 30: 26, 31: 32, 32: 21, 33: 20, 34: 10, 35: 150, 36: 151, 432: 597 };
 const STANCE = [324, 325, 326], CHARGE = [365, 366, 367], ROAM = 15; // m_MoveRange das invocações
 export function loadArts(dataDir, h) {
   const { skills, buffs, combat, items, players } = h, read = f => fs.readFileSync(path.join(dataDir, f), 'latin1').replace(/<!--[\s\S]*?-->/g, ''), F = (n, ...v) => combat.formula('Character', n, ...v), roll = n => Math.floor(Math.random() * n), { give, drop, top } = buffs;
@@ -65,6 +65,7 @@ export function loadArts(dataDir, h) {
     233: own((p, d) => { if (d.top) { const [a, b, s] = run(d, p, h.able(p).spell[1], V(p, d.top)); return give(p, 82, s, { magMin: int(a), magMax: int(b) }, { power: 1 }); } const [v, s] = run(d, p); give(p, 82, s, { magMin: int(v) }); }),
     740: group(o => give(o, 246, 1800, { atk: 200, mag: 200, skill: 50 })), // EffectValue1 e 2 do BuffEffectManager.xml
     // ---- Dark Knight
+    47: { check: p => !h.mounted(p) ? 'A Impale só funciona em cima de uma montaria.' : ![0, 1].some(i => arm(p, i)?.kb === SPEAR) ? 'A Impale precisa de uma lança na mão.' : '' }, // texto da magia no skilltooltiptext.bmd do cliente
     18: { check: p => arm(p, 1)?.kb === SHIELD ? '' : 'É preciso usar um escudo.', use: p => { p.block = Date.now() + 4000; } },
     48: { use: (p, d) => { const l = kin(p), [v, s] = run(d, p, sum(p), l.length > 1 ? Math.min(4, l.length - 1) : 0); for (const o of l) { const u = v + V(p, 356), n = l.length > 1 ? Math.min(4, l.length - 1) : 0; give(o, 8, s, { life: Math.min(3000000, int(buffs.life(o) * u / 100)), ...(V(p, 360) && { pool: int(tree.top(o.char).mana * (n + V(p, 360)) / 100) }), ...(V(p, 363) && { gauge: V(p, 363) }) }, { power: int(u) }); } } },
     232: { hit: (p, m) => chill(m) },

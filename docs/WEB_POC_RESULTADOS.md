@@ -552,7 +552,7 @@ O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais
 **Fora desta etapa**
 
 - as árvores de habilidade: os pontos mestre são guardados, mas ainda não há onde gastar (etapa 4);
-- o combo do cavaleiro é liberado, mas ainda não funciona no combate; a magia Circle Shield e a forma Giant ficam só registradas;
+- o combo do cavaleiro passou a funcionar no combate na seção 104; a magia Circle Shield e a forma Giant ficam só registradas;
 - as três cartas da 5ª classe vão para a mochila sem uso;
 - nas salas, os monstros usam só o golpe comum: faltam as magias e o salto de Cent e os bônus de dano de 60 s;
 - o MUUN da Slayer e o efeito visual da evolução.
@@ -2079,5 +2079,35 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - **Tirar repetidos** olha todas as abas e deixa um de cada. Só conta como repetido o item igual em tudo: nível, opção, sorte, magia e quantidade.
 - **Colocar todas as magias** usa a classe escolhida no filtro, pula as que a loja já tem e passa para a próxima aba com espaço.
 - O Orb of Summoning entra uma vez por nível, de 0 a 6: cada nível ensina uma invocação da Elf.
-- O Orb of Impale saiu da busca: a magia dele (47) não existe no `SkillList.xml` do servidor e ninguém aprende.
+- O Orb of Impale saiu da busca por engano meu; voltou na seção 102.
 - Testes em `tests/vendors.test.mjs` e `tests/vendors.mjs`; foto `results/lojas-todas-magias.png`.
+
+## 102. Impale (30/12/2026)
+
+- O dono avisou e estava certo: o Orb of Impale (12:13) ensina a Impale (47) ao Cavaleiro e ao Gladiador Mágico. Ela falta no `SkillList.xml`, mas está no cliente (`skill.bmd` e `skilltooltiptext.bmd`) e no servidor (`Common.lua:143`, `MagicDamage.cpp:264`).
+- Números do `skill.bmd`: nível 28, dano 15, mana 8, alcance 3. Só sai de cima de uma montaria em uso e com lança na mão, como diz a descrição do cliente.
+- O cliente atual não tem gesto nem efeito próprio para ela: usa o golpe comum da lança e o som do acerto.
+- O orbe voltou à busca do editor de lojas e a **Colocar todas as magias**.
+- `skill.bmd` inteiro comparado com o jogo: a Impale era a única magia de lançar que faltava. O arquivo é antigo (para no 749); os números das outras seguem o `SkillList.xml`. Ficam de fora as que só têm texto no cliente, sem código no servidor nem item que as ensine (275, 298, 728, 735, 736, 738, 2033 a 2035).
+- Testes em `tests/arts.test.mjs impale` e `tests/strikes.mjs`; foto `results/impale-golpe.png`.
+
+## 103. Velocidade de ataque e agilidade (30/12/2026)
+
+- A conta antiga era ESTIMADA e chegava ao limite com 112 de velocidade: dali em diante, mais agilidade não mudava nada. Ela também usava a velocidade física nas magias e o mesmo tempo para todo movimento.
+- Agora vale a do servidor (`AttackSpeedData.cpp` e `AttackSpeedDataTable.h`): quadros = teto(tamanho do movimento ÷ (base + velocidade × ganho)), 40 ms cada. `tools/magias/ritmo.mjs` copia as tabelas para `server/attack-speed.json`; `server/pace.mjs` faz a conta.
+- Cada movimento diz se usa a velocidade física ou a de magia. Exemplo, golpe comum do Cavaleiro com espada, antes → agora: velocidade 0, 800 → 1120 ms; 50, 533 → 640; 112, 203 → 440; 200, 200 → 280; 280, 200 → 240.
+- Alguns golpes têm tempo fixo no original: a Rageful Blow leva 1160 ms com qualquer agilidade.
+- As ajudas que dão velocidade sobem a física e a de magia, até o limite da classe. A opção do Dinorant só sobe a de magia (`ObjCalCharacter.cpp:2039`).
+- A janela do personagem mostra a velocidade e o limite da classe (texto 4286); nos magos (classes 0, 5 e 8), a de magia (`0x00894102`).
+- 58 magias usavam um gesto genérico, porque a gravação não pegou o movimento; agora usam o da tabela do servidor.
+- Teste: `tests/pace.test.mjs`.
+
+## 104. Combo do Blade Knight (30/12/2026)
+
+- A missão liberava o combo, mas o golpe extra nunca saía. Agora sai: `server/combo.mjs`, de `ComboAttack.cpp`.
+- Regra: uma magia de abertura (Falling Slash, Lunge, Uppercut, Cyclone, Slash ou Rush) e depois duas diferentes entre Twisting Slash, Anger Strike, Death Stab, Strike of Destruction, Fire Blow, Sword Blow, Blood Storm e as duas da 5ª classe. Cada uma até 3 s depois da anterior. Golpe comum ou outra magia desfaz.
+- Dano somado: Força × 1,5 + Agilidade + Energia (`Common.lua`), mais o Combo Strengthener da árvore. Vale em cada alvo atingido, e não passa pela defesa.
+- Quem libera é a missão da Dark Stone, do Marlon: só Cavaleiro, a partir do nível 220 e depois da missão anterior dele.
+- Entre jogadores, a parte do SD segue a mesma conta do golpe. O corte da defesa perfeita sobre o combo não foi portado.
+- Efeito gravado do cliente (magia 59: modelo `Skill/combo`, 60 fitas e `eCombo.wav`), em cima do alvo.
+- Testes em `tests/arts.test.mjs combo`, `tests/people.test.mjs` e `tests/strikes.mjs`; foto `results/combo-a.png`. Não comparado com o cliente original aberto.

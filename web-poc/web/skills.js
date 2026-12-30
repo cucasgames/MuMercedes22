@@ -99,7 +99,7 @@ export function skills({ cli, S, page, system }) {
     get list() { return list; }, get chosen() { return byId(chosen); }, get spells() { return spells; }, choose, register, toggle, refresh, get open() { return !box.hidden; },
     // Resposta de "enter" e mensagem 20. Magias novas entram nas casas vazias: escolha nossa, para a barra não começar vazia.
     show(l, s) {
-      const old = new Set(list.map(k => k.id)); list = l; loadEffects(cli).then(e => l.forEach(k => k.kind !== 'order' && e.need(k.id))).catch(() => {}); spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
+      const old = new Set(list.map(k => k.id)); list = l; loadEffects(cli).then(e => { l.forEach(k => k.kind !== 'order' && e.need(k.id)); if (l.some(k => [41, 42, 43, 232].includes(k.id))) e.need(59); /* o efeito do combo */ }).catch(() => {}); spells = Array.from({ length: 10 }, (_, i) => byId(s?.[i]) ? s[i] : 0); const blank = !s?.some(Boolean);
       for (const k of list) if (k.kind !== 'order' && !spells.includes(k.id) && (blank || (old.size && !old.has(k.id)))) { const i = spells.indexOf(0); if (i < 0) break; spells[i] = k.id; send(new Uint8Array([15, i, k.id & 255, k.id >> 8])); }
       if (!byId(chosen)) chosen = spells.find(Boolean) ?? list[0]?.id ?? 0; close(); refresh();
     },

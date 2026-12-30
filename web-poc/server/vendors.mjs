@@ -7,7 +7,7 @@ export function loadVendors(dataDir, site, items, starter) {
   const { defs, shops } = items, first = new Map(shops), known = new Set(), where = new Map();
   for (const tabs of first.values()) for (const { it } of tabs.flat()) known.add(it.id + ':' + it.lv).add(it.id);
   for (const [t] of fs.readFileSync(path.join(dataDir, 'ShopList.xml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<Shop [^>]*>/g)) { const a = k => +new RegExp(`\\b${k}="([^"]*)"`).exec(t)?.[1], n = a('NPCIndex'); if (!first.has(n) || a('BattleCore') === 1) continue; if (!where.has(n)) where.set(n, new Set()); where.get(n).add(a('MapNumber')); }
-  const real = d => !items.teaches?.(d.id) || !!items.lesson({ id: d.id, lv: 0 }); // o Orb of Impale ensina a magia 47, que não existe no SkillList.xml: ninguém aprende
+  const real = d => !items.teaches?.(d.id) || !!items.lesson({ id: d.id, lv: 0 }); // livro cuja magia não existe no jogo fica de fora
   const ORB = 12 * 512 + 11; // cada nível do Orb of Summoning, de 0 a 6, ensina uma invocação
   const ammo = d => d.kb === 10 || d.kb === 11, gear = d => d.id >> 9 < 13 && d.part >= 0 && !ammo(d), plain = d => ({ gear: gear(d), art: d.skill > 0 && d.id >> 9 < 12, top: gear(d) ? 15 : ammo(d) ? 3 : d.id === ORB ? 6 : 0, pile: d.stack > 1 ? d.stack : 0 });
   // Um item como o painel desenha. O preço é o que o jogo cobra; null: ainda sem preço na versão web.
