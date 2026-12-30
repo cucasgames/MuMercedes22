@@ -18,4 +18,12 @@ site.set.kit = { ...k.conf(), on: true, zen: 5000 };
 { put(5, Array(20).fill(it(8, 5, { n: 10 }))); const c = born(5); k.dress(c); assert.ok(Object.keys(c.items).length < 40); } // sobra não quebra nada
 for (const [q, cls] of [['dragon', 1], ['legendary', 0]]) { const l = k.find(q, cls); assert.ok(l.length > 0 && l.length <= 40 && l.every(o => o.name.toLowerCase().includes(q) && items.defs.get(o.id).classes[cls] > 0)); } assert.equal(k.find('d', -1).length, 0);
 assert.ok(k.find('sphinx', 0).some(o => o.held) && k.find('sphinx', 0).some(o => !o.held)); // a versão presa e a comum aparecem separadas
+// As armaduras do kit antigo se vendem ao NPC pelo preço normal; as outras presas, não.
+{
+  const c = { ...born(0), zen: 10, items: { 0: { id: id(0, 0), lv: 0, opt: 0, luck: 0, skill: 0, dur: 20 } } }, robe = { id: id(8, 64), lv: 9, opt: 3, luck: 1, skill: 0, dur: items.durability(items.defs.get(id(8, 64)), 9) };
+  c.items[12] = { ...robe }; const v = items.view(robe).sell; assert.ok(v > 0); assert.equal(items.sell(c, 12), ''); assert.deepEqual([c.zen, c.items[12]], [10 + v, undefined]);
+  c.items[3] = { ...robe }; assert.ok(items.sell(c, 3), 'vestido não se vende'); c.items[12] = { ...robe, id: 4163 }; assert.ok(items.sell(c, 12)); assert.equal(c.zen, 10 + v);
+  for (const cls of [0, 1, 2, 3, 4, 5, 6, 7]) { const t = { ...born(cls), level: 400 }; items.equip(t); for (const [p, i] of Object.entries(t.items)) if (+p >= 2 && +p <= 6) assert.ok(items.view(i).sell > 0, items.defs.get(i.id).name); }
+  assert.ok(!items.defs.get(id(8, 64)).keep && !items.defs.get(id(8, 64)).dump && !items.defs.get(id(8, 64)).swap);
+}
 console.log('kit inicial: ok');

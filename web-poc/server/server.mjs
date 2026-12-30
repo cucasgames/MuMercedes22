@@ -698,7 +698,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Quem entra de novo recolhe o próprio personagem que ficou treinando.
   const recall = a => { for (const p of players.values()) if (p.account === a && p.offline && p.ws.readyState !== 1) depart(p); };
 
-  let peak = 0; const vendors = loadVendors(dataDir, site, items, starter);
+  let peak = 0; const vendors = loadVendors(dataDir, site, items, starter, quests); items.breed = it => steeds.guardOf(it.id) && !it.gua ? steeds.endow({ ...it }) : it; // Guardião comprado sorteia as opções, como o criado no treinador
   // Loja mudada no painel: quem está com ela aberta fecha, para não comprar outra coisa no lugar.
   const restock = npc => { for (const p of players.values()) if (p.shop?.type - 256 === npc) { p.shop = null; p.ws.send(text(12, p.id, 'null')); tell(p, 'A loja mudou. Fale com o vendedor de novo.'); } };
   const lobby = { starter, vendors, restock, serve, npc: n => zones.get(0).mobs.nameOf(n), classes: rules.classes, prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'natal') hail(live(k)); if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
@@ -748,7 +748,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
       }
       if (binary && d[0] === 5 && d.length === 5) { const n = p.zone.mobs.list.find(m => m.id === d.readUInt32LE(1)); if (n && isNpc(n.type - 256) && near(p, n)) approach(p, n); return; }
       if (binary && ((d[0] === 6 && d.length === 3) || (d[0] === 7 && d.length === 2))) { // compra: aba e casa; venda: casa da mochila
-        const why = !p.shop || !close(p, p.shop) ? 'Fale com o vendedor primeiro.' : d[0] === 6 ? items.buy(char, p.shop.type - 256, d[1], d[2], v => siege.levy(p, 'shop', v), siege.collect) : p.rebuying ? 'Feche a lista de recompra antes de vender.' : sell(p, d[1]); if (why) tell(p, why); else accounts.save(); return purse(p);
+        const why = !p.shop || !close(p, p.shop) ? 'Fale com o vendedor primeiro.' : d[0] === 6 ? vendors.refuse(char, p.shop.type - 256, d[1], d[2]) || items.buy(char, p.shop.type - 256, d[1], d[2], v => siege.levy(p, 'shop', v), siege.collect) : p.rebuying ? 'Feche a lista de recompra antes de vender.' : sell(p, d[1]); if (why) tell(p, why); else accounts.save(); return purse(p);
       }
       if (binary && d[0] === 10 && d.length === 5) { const l = loots.get(d.readUInt32LE(1)); if (l && near(p, l)) approach(p, l); return; } // pega do chão
       if (binary && d[0] === 11 && d.length === 4) { const why = lose(p, d[1], d[2], d[3]); if (why) tell(p, why); else accounts.save(); return purse(p); } // larga: casa e lugar no mapa

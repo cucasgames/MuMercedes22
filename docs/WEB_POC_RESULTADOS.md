@@ -2026,7 +2026,7 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Aba **Kit inicial** no painel da administração (NOSSO): liga e desliga, zen inicial, uma lista para todas as classes e uma por classe, até 20 itens em cada. Fica em `ajustes.json` e vale na hora, para os próximos personagens.
 - Com o kit ligado, o personagem nasce vestindo o que a classe pode usar; o resto vai para a mochila. O que não cabe não entra.
 - Ficam de fora itens de evento, pentagramas, muuns e núcleos, que precisam de dados próprios.
-- Personagens que já existem ficam com o que têm. As armaduras do kit antigo são versões próprias no `ItemList.xml`, com venda, baú, troca e chão bloqueados pelo original; no painel aparecem como “preso”.
+- Personagens que já existem ficam com o que têm. As armaduras do kit antigo são versões próprias no `ItemList.xml`, com venda, baú, troca e chão bloqueados pelo original; no painel aparecem como “preso”. NOSSO, pedido do dono em 30/12/2026: a venda ao NPC foi liberada para essas 64 peças, pelo preço normal; baú, troca e chão seguem bloqueados.
 - Neste computador, o modo de teste continua dando o conjunto de teste enquanto o kit do painel estiver desligado.
 - Regras em `server/starter.mjs`; teste em `tests/starter.test.mjs`.
 
@@ -2111,3 +2111,13 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Entre jogadores, a parte do SD segue a mesma conta do golpe. O corte da defesa perfeita sobre o combo não foi portado.
 - Efeito gravado do cliente (magia 59: modelo `Skill/combo`, 60 fitas e `eCombo.wav`), em cima do alvo.
 - Testes em `tests/arts.test.mjs combo`, `tests/people.test.mjs` e `tests/strikes.mjs`; foto `results/combo-a.png`. Não comparado com o cliente original aberto.
+
+## 105. Montarias, itens de missão e preço próprio no editor de lojas
+
+- Pedido do dono em 30/12/2026. Os itens de missão não apareciam na busca; as montarias não tinham tipo próprio, e as sem preço no jogo (Dinorant, Fenrir e outras) ficavam de fora.
+- Tipos novos no editor (NOSSO): **Montarias e mascotes**, **Itens de missão**, **Entradas de evento e materiais** e **Poções e joias**.
+- Itens de missão saem do `ClassQuest.xml`: são 10, contando o nível (+0 ou +1), e o painel diz de qual missão é cada um. Só compra quem aceitou a missão e ainda não tem o item, a mesma regra de pegar do chão (GetQuestItem). Aplicar essa regra à compra é NOSSO.
+- **Preço** de cada item (NOSSO): 0 usa o do jogo; item sem preço no jogo pede um. O preço não pode ser menor que o valor de revenda ao NPC, para não dar lucro infinito.
+- Dinorant e Fenrir vêm com a magia deles, como na Chaos Machine. O Guardião sorteia as opções na compra, como ao criar no treinador.
+- Fora do editor: montarias e espíritos divinos (saem do treinador com opções próprias), frutas de atributo (sem uso ainda na versão web) e caixas.
+- Regras em `server/vendors.mjs`; testes `tests/vendors.test.mjs` e `tests/vendors.mjs`. Fotos `lojas-missao` e `lojas-montarias`.

@@ -70,6 +70,7 @@ export function loadItems(dataDir, clientData) {
 
   // ---- conjunto de TESTE: no corpo, o StarterInventory.xml (desligado no servidor de verdade); na mochila, o que há nas lojas de Lorencia.
   const starter = xml('Plugins/StarterInventory.xml'), stock = new Map([...starter.matchAll(/<Item ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); return [a.ID, a]; }));
+  for (const a of stock.values()) { const d = defs.get(id(+a.Cat, +a.Index)); if (d && d.part >= 2 && d.part <= 6) d.noSell = false; } // NOSSO, pedido do dono: as armaduras do kit antigo se vendem ao NPC, pelo preço normal. O original marca SellToNPC=0; baú, troca e chão seguem presos.
   const kits = new Map(starter.split('<Character ').slice(1).map(c => { const h = attrs(c.slice(0, c.indexOf('>'))); return [+h.Class, { zen: n(h.Zen), ruud: n(h.Ruud), wear: attrs(/<Equipment ([^>]*)/.exec(c)?.[1] ?? '') }]; }));
   // Lojas de todos os mapas (o mesmo NPC tem sempre a mesma loja; as do Battle Core ficam de fora): npc -> abas com itens. Cada item vai para a primeira área livre da grade de 8 x 15, na ordem do arquivo (CShop::InsertItem). Aba vazia não aparece.
   const shops = new Map(); for (const m of xml('ShopList.xml').matchAll(/<Shop ([^>]*)\/>/g)) {
@@ -81,7 +82,7 @@ export function loadItems(dataDir, clientData) {
       } if (tab.length) tabs.push(tab);
     } shops.set(+a.NPCIndex, tabs);
   }
-  const shop = npc => shops.get(npc).flat().map(s => s.it), counter = npc => shops.get(npc).map(tab => tab.map(({ place, it }) => ({ ...view(it), place, buy: price(it)?.buy ?? null })));
+  const shop = npc => shops.get(npc).flat().map(s => s.it), counter = npc => shops.get(npc).map(tab => tab.map(({ place, it, cost }) => ({ ...view(it), place, buy: cost ?? price(it)?.buy ?? null }))); // cost: preço próprio, do painel
   const arms = shop(251), potions = shop(253).filter(i => i.id >= id(14, 0) && i.id <= id(14, 8)); // maçã, poções de vida e de mana e antídoto
   function equip(char) { // só no modo de teste, neste computador; no jogo publicado vale o starter.mjs
     const kit = kits.get(char.cls); char.items = {}; char.zen = kit?.zen ?? 0; char.ruud = kit?.ruud ?? 0;
@@ -101,10 +102,10 @@ export function loadItems(dataDir, clientData) {
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);
   // Compra (CGBuyRequestRecv): poções entram na primeira pilha com espaço. Devolve '' ou o motivo da recusa.
   function buy(char, npc, tab, place, levy = () => 0, collect = () => {}) {
-    const s = shops.get(npc)?.[tab]?.find(s => s.place === place); if (!s) return 'Este item não está mais à venda.'; const it = s.it, cost = price(it)?.buy; if (cost === undefined) return 'Este item ainda não pode ser comprado na versão web.';
+    const s = shops.get(npc)?.[tab]?.find(s => s.place === place); if (!s) return 'Este item não está mais à venda.'; const it = s.it, cost = s.cost ?? price(it)?.buy; if (cost === undefined) return 'Este item ainda não pode ser comprado na versão web.';
     const tax = levy(cost); if (char.zen < cost + tax) return 'Zen insuficiente.';
     const pile = PILE.has(it.id) && it.dur === 1 ? Object.entries(char.items).find(([p, o]) => isBag(+p) && o.id === it.id && o.lv === it.lv && o.dur + 1 <= defs.get(it.id).stack) : null;
-    if (pile) pile[1].dur++; else if (put(char, it) < 0) return 'Não há espaço no inventário.'; char.zen -= cost + tax; collect(tax); return '';
+    if (pile) pile[1].dur++; else if (put(char, api.breed?.(it) ?? it) < 0) return 'Não há espaço no inventário.'; char.zen -= cost + tax; collect(tax); return '';
   }
   // Venda (CGSellRequestRecv).
   const KEEP = o => o.id === id(14, 11) || (o.id === id(13, 20) && (o.lv === 1 || o.lv === 2)) || (o.id === id(12, 26) && o.lv >= 1 && o.lv <= 5);

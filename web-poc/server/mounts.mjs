@@ -11,7 +11,7 @@ export const GUARDIAN = 79, HELPER = 8, MAX_PET = 70, CASTLES = new Set([18, 19,
 const ANGEL = id(13, 0), SATAN = id(13, 1), DEMON = id(13, 64), SOUL = id(13, 65), RUDOLPH = id(13, 67), PANDA = id(13, 80), UNICORN = id(13, 106), SKELETON = id(13, 123);
 const WEAR = { [ANGEL]: [3, true], [SATAN]: [2, true], [RUDOLPH]: [3, true], [DEMON]: [3], [UNICORN]: [3], [SKELETON]: [3], [SOUL]: [2], [PANDA]: [2] }; // centésimos do dano que gastam o ajudante; true: a passiva 312/590 divide
 const TOLL = { 263: 4, 269: 4, 262: 4, 265: 100, 260: 2, 261: 2, 264: 2, 270: 2 };                  // vida que o Satan cobra do Rage Fighter por magia; as outras, 3
-const NUMBER = [[471], [483, 484], [75, 76], [83, 84], [93, 94], [51, 52], [53, 54], [55, 56]];      // itens do grupo 12 de cada Guardião
+export const NUMBER = [[471], [483, 484], [75, 76], [83, 84], [93, 94], [51, 52], [53, 54], [55, 56]];      // itens do grupo 12 de cada Guardião
 const SPEED = 5, NEAR = 7;                                                                           // o corvo procura a menos de 5 casas e ajuda o dono a menos de 7
 export const MODES = ['Parado', 'Ataque livre', 'Ataque com o dono', 'Ataque ao alvo'];
 
