@@ -2041,3 +2041,12 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - O painel passou a servir os arquivos públicos do jogo que o desenhista usa (`/client.js`, `/dist/cliente.*`, `/assets/`).
 - Levantamento das lojas originais: só o Grow Lancer e o Crusader acham o primeiro conjunto completo à venda.
 - Regras em `server/vendors.mjs` e tela em `admin/lojas.js`; testes `tests/vendors.test.mjs` e `tests/vendors.mjs`.
+
+## 97. Abas do baú
+
+- Pedido do dono em 30/12/2026: 3 abas para todos e até 10 conforme o VIP. O servidor original tem o recurso desligado (`MultiWarehouse = 0`, `MultiWarehouseCount = 10` no `Common.ini`), com o comando `/ware`.
+- Bronze 4, Silver 6, Gold 8 e Platinum 10: os valores do meio são NOSSOS, em `bau` no `server/vip.json`.
+- Como no original (`DSprotocol.cpp`), cada aba guarda só os itens dela: zen e senha são os mesmos para todas. A expansão do baú vale em todas.
+- Botões de 1 a 10 ao lado da grade (NOSSO, no lugar do comando). Com um item na mão, troca-se de aba e ele é solto lá.
+- Quando o VIP acaba, nada se perde: as abas a mais que têm itens continuam abrindo, mas delas só se tira.
+- Teste: `abas` em `tests/daily.test.mjs` e a parte do baú em `tests/satchel.mjs`.

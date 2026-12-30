@@ -2,5 +2,7 @@
   "nota": "Bônus do VIP na versão web, em %, na ordem Bronze, Silver, Gold e Platinum. Escolhidos pelo dono em 23/12/2026. O VIPSystem.xml do servidor original não foi alterado: lá todos estão em zero. peso: quanto vale um dia de cada um na troca de nível; 4 dias de Bronze viram 1 de Platinum.",
   "xp": [50, 100, 150, 200],
   "drop": [50, 100, 150, 200],
-  "peso": [1, 2, 3, 4]
+  "peso": [1, 2, 3, 4],
+  "nota2": "bau: abas do baú sem VIP e com VIP Bronze, Silver, Gold e Platinum, até 10. Pedido pelo dono em 30/12/2026 (3 para todos, até 10 com VIP); os valores do meio são escolha nossa. O servidor original tem o recurso desligado (MultiWarehouse = 0, até 10 baús).",
+  "bau": [3, 4, 6, 8, 10]
 }
