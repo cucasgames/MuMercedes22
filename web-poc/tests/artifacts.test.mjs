@@ -26,7 +26,7 @@ try {
   // ---- soma: defesa +5 e força +10 no nível 0; com nível, a fórmula do conjunto
   assert.deepEqual(A.sum(c), { def: 5, str: 10 }); const before = combat.stats(c);
   c.arts[0].lv = 7; const f1 = Math.trunc(5 ** 1.05 + 7 * ((5 / 7) ** 4.7) + 7); assert.equal(A.sum(c).def, f1); assert.ok(combat.stats(c).tree.def >= f1);
-  assert.ok(A.tips(c.items[14]).some(([, t]) => /Increase Defense \+5 \[grau 5\]/.test(t)));
+  assert.ok(A.tips(c.items[14]).some(([, t]) => /^Defesa \+5 \[grau 5\]/.test(t.replace(/<[^>]*>/g, ''))), JSON.stringify(A.tips(c.items[14])));
   void before;
   // ---- mover e tirar
   const free = A.SLOTS.find(q => q !== 22 && A.cells(0, q, A.board(c, 0))); assert.equal(A.move(p, 1, free), true); assert.equal(c.arts[0].pos, free);

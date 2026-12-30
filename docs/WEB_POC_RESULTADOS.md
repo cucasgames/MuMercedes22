@@ -2002,3 +2002,7 @@ Tempo no chão: 30 segundos para itens e zen (`"chao"`), os 15 primeiros só par
 ## 91. Duas espadas nas costas
 
 Na cidade, a segunda arma ficava solta ao lado do ombro. No `main.exe` (`0x0108FAC3`), a conta que gira a segunda arma grava por cima da matriz que ainda está lendo, e a posição final depende disso; nós fazíamos o produto comum. Agora a conta é a mesma. As espadas Temple Guard e Imperial (0,128 a 0,141) ganharam as posições próprias de cada mão. Foto: `web-poc/results/duas-espadas.jpg`, com 20 pares. Aljava e besta usam o produto comum e não mudaram.
+
+## 92. Bônus dos artefatos em português
+
+Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no tabuleiro cheio. Só existe um tabuleiro: o `ArtifactSystem.xml` traz apenas o `Map ID="0"` e o cliente só tem os arquivos `Spider_*`. O fragmento (20,95) só sai da Fortaleza Imperial.

@@ -55,7 +55,9 @@ export function loadArtifacts(dataDir, { items, tell, purse, save, send, formula
   const ENHANCE = mixes('EnhancementMix', 'Enhance', 'ReqLevel'), GRADE = mixes('GradeUpgradeMix', 'Upgrade', 'ReqGrade'), GRADE_ON = /<GradeUpgradeMix\s+Enable="1"/.test(sys);
   const SETS = new Map(rows(block(opt, 'OptionBaseValue'), 'OptionSet').map(a => [a.Index, { type: a.OptionType, name: a.Name, formula: a.FormulaID ?? 0,
     values: Array.from({ length: GRADES }, (_, i) => { const v = a['Value' + (i + 1)] ?? 0; return v > 255 || v < 0 ? NONE : v; }), rates: Array.from({ length: GRADES }, (_, i) => parseInt(a['Rate' + (i + 1)] ?? 0, 10) || 0) }]));
-  const NAMES = new Map(rows(block(opt, 'OptionsList'), 'Option').map(a => [a.Type, a.Name]));
+  // Os nomes do ArtifactOption.xml em português, na ordem do Type.
+  const PT = ['', 'Defesa', 'Taxa de defesa bem-sucedida', 'Defesa básica', 'Redução de dano', 'Força', 'Agilidade', 'Vitalidade', 'Energia', 'Comando', 'Vida máxima', 'Mana máxima', 'AG máximo', 'SD máximo', 'Dano excelente', 'Dano crítico', 'Velocidade de ataque', 'Dano de habilidade', 'Defesa elemental', 'Ataque elemental', 'Taxa de defesa elemental', 'Taxa de acerto elemental', 'Ataque e magia máximos', 'Ataque e magia mínimos', 'Ataque e magia', 'Maldição máxima', 'Maldição mínima', 'Maldição', 'Todos os atributos'];
+  const NAMES = new Map(rows(block(opt, 'OptionsList'), 'Option').map(a => [a.Type, PT[a.Type] ?? a.Name]));
   const def = i => items.defs.get(i), is = it => !!it && def(it.id)?.ka === KIND_A, kindOf = it => it && KINDS.get(it.id);
 
   // ---- opções. art: [conjunto 1, valor 1, conjunto 2, valor 2, conjunto 3, valor 3], 255 = sem opção.
