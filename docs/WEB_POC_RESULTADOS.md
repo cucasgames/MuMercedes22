@@ -2050,3 +2050,11 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Botões de 1 a 10 ao lado da grade (NOSSO, no lugar do comando). Com um item na mão, troca-se de aba e ele é solto lá.
 - Quando o VIP acaba, nada se perde: as abas a mais que têm itens continuam abrindo, mas delas só se tira.
 - Teste: `abas` em `tests/daily.test.mjs` e a parte do baú em `tests/satchel.mjs`.
+
+## 98. Textura da Wind Armor
+
+- O peito da Wind Armor saía preto e as outras peças, azuis. O cliente tem dois `upper_09`: o de `Item/texture` é preto e o de `Player` é azul.
+- No executável, elmo, armadura, calça, luva e bota de 0 a 83 buscam a textura em `Player\` (`0x0163BF65` e vizinhos). Se não acham, a carga (`0x0162FC32`) tenta `Item\` e depois `Item\Texture\`. Nós usávamos `Item/texture` para todos.
+- Os 2.841 modelos de vestir foram comparados: entre os itens que existem no servidor, mudam a Wind Armor e o conjunto Storm Jahad (60). A Leather Armor do Crusader também passou a achar `upper_07b`, que só existe em `Player`.
+- A carga das armaduras acima de 83 não foi localizada no executável; elas seguem como estavam.
+- Teste: `tests/wear.mjs`; foto `results/wind.png`.

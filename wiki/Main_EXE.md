@@ -301,7 +301,9 @@ Leitura estática por desmontagem; ids de modelo = id do item (grupo * 512 + ín
 | `0x010888E0`–`0x01088917` | `RenderMesh`: o deslize da textura só vale na malha de luz (argumento `+0x20`) ou na marcada no modelo em `+0x94`; sinal `S` no nome da imagem também marca |
 | `0x0108ABAE` | `RenderBody`: malha cuja imagem tem `_R` vira a própria malha de luz, então desliza |
 | `0x01653C35`–`0x01653CB5` | Tarkan (8): marca `+0x94` = 0 nos objetos 11, 12, 13, 73, 75 e 79 na carga |
-| `0x01637F3F` | carga de modelo de item: malhas em `Data\Item\`, texturas em `Item\texture\` |
+| `0x01637F3F` | carga dos modelos `0x72B` a `0x734` (não vale para todos os itens): malhas em `Data\Item\`, texturas em `Item\texture\` |
+| `0x0162FC32` | `OpenTexture(modelo, pasta, wrap, filtro)`: tenta `Data\<pasta>`, a imagem já carregada com o mesmo nome, `Data\Item\` e `Data\Item\Texture\` |
+| `0x0163BF65`–`0x0163D04F` | texturas dos grupos 7 a 11 (índices 0 a 83, 336 e 337) em `Player\`; modelo = `0xAED + grupo * 512 + índice` |
 | `0x00AAA797`, `0x00AAA816`, `0x00AAA914` | desenho próprio das luvas do Rage Fighter (não portado) |
 
 `itemtooltip.bmd` e `itemtooltiptext.bmd`: registros de 136 e 260 bytes, XOR `FC CF AB` seguido do XOR com `F1` conforme lido; textos em coreano.
