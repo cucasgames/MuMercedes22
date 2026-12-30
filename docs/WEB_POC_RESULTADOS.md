@@ -1997,7 +1997,7 @@ O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante)
 
 Pedido do dono em 29/12/2026. As chances continuam 50 vezes, mas do que cairia fica só um item (`"maximo": 1` em `server/precos.json`), o VIP incluído. A ordem: joias e itens excelentes, de conjunto ou com soquete; depois, a menor chance na lista original daquele monstro. O zen cai junto, sempre que a morte vale experiência; no original, em cerca de 8% das mortes. Bolsas, caixas e prêmios de evento não mudam.
 
-Tempo no chão: 60 segundos para itens e zen (`"chao"`). O original usa 20 e 15 (`ItemDropRateControl.ini`). Com 1000 coisas no chão, sai a mais antiga, zen primeiro; antes, a nova é que não caía.
+Tempo no chão: 30 segundos para itens e zen (`"chao"`), os 15 primeiros só para quem tem direito (`"dono"`). O original usa 20, 15 e 10 (`ItemDropRateControl.ini`). Com 1000 coisas no chão, sai a mais antiga, zen primeiro; antes, a nova é que não caía.
 
 ## 91. Duas espadas nas costas
 

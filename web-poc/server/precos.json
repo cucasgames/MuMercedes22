@@ -11,8 +11,9 @@
   "itens": 50,
   "nota6": "maximo: quantos itens, no máximo, um monstro larga de uma vez. Escolhido pelo dono em 29/12/2026: 1, o mais raro entre os que cairiam, e o zen junto, sempre. No original o zen cai em cerca de 8% das mortes.",
   "maximo": 1,
-  "nota8": "chao: quantos segundos os itens e o zen ficam no chão. No servidor original são 20 para os itens e 15 para o zen. O dono achou pouco em 29/12/2026.",
-  "chao": 60,
+  "nota8": "chao: quantos segundos os itens e o zen ficam no chão. dono: nos primeiros segundos, só quem tem direito pega. Escolhido pelo dono em 29/12/2026: 30 e 15. No servidor original são 20 para os itens, 15 para o zen e 10 para quem tem direito.",
+  "chao": 30,
+  "dono": 15,
   "nota7": "flechas: \"infinitas\" atira sem gastar, com a flecha ou o virote na mão; \"gastam\" volta ao padrão. Escolhido pelo dono em 29/12/2026.",
   "flechas": "infinitas"
 }
