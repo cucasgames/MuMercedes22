@@ -313,12 +313,12 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   function revive(p) {
     if (!players.has(p.id)) return; for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); Object.assign(p, { dead: false, ...full(p) }); cash.wake(p); festive.wake(p); huntpoint.wake(p); const refuge = plus.wake(p); travel(p, refuge !== null ? spot(refuge) : p.duel ? spot(p.duel.a.gates[p.duel.who.indexOf(p)]) : p.zone.event ? haven(p) : soccer.spot(p) ?? siege.home(p) ?? (wolf.home(p) || acheron.home(p) ? spot(wolf.home(p) || acheron.home(p)) : maps.respawn(p.zone.n))); vital(p); p.zone.event?.back?.(p);
   }
-  // Com "flechas": "infinitas" no precos.json, como IsDecreaseArrow desligado em CObjBaseAttack::DecreaseArrow: atira sem gastar e sem exigir munição.
+  // Com "flechas": "infinitas" no precos.json, atira sem gastar, mas a flecha, o virote ou a aljava precisa estar na mão (escolha do dono; no original, com IsDecreaseArrow desligado, nem isso se confere).
   const ENDLESS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'precos.json'), 'utf8')).flechas === 'infinitas';
   // Gasta uma flecha. Devolve o motivo para não atirar, ou ''. Com Infinity Arrow não gasta, e a flecha +1 a +3 pede mais mana.
   function shoot(p, bow = [0, 1].find(k => AMMO[items.defs.get(p.char.items[k]?.id)?.kb])) {
-    const load = bow === undefined ? null : p.char.items[1 - bow]; if (bow !== undefined && ENDLESS) { const cost = 10 + 5 * Math.min(3, load?.lv ?? 0); if (p.buffs[6] && p.mp >= cost) { p.mp -= cost; purse(p); } return ''; } if (items.defs.get(load?.id)?.kb !== AMMO[items.defs.get(p.char.items[bow]?.id)?.kb] || !(load?.dur > 0)) return 'Você está sem munição.';
-    const extra = 10 + 5 * Math.min(3, load.lv); if (p.buffs[6] && p.mp >= extra) { p.mp -= extra; return ''; } if (--load.dur <= 0) { delete p.char.items[1 - bow]; show(p); } purse(p); return '';
+    const load = bow === undefined ? null : p.char.items[1 - bow]; if (bow !== undefined && items.defs.get(load?.id)?.kb === 75) return ''; /* a aljava atira sem munição: DecreaseArrow */ if (items.defs.get(load?.id)?.kb !== AMMO[items.defs.get(p.char.items[bow]?.id)?.kb] || !(load?.dur > 0)) return 'Você está sem munição.';
+    const extra = 10 + 5 * Math.min(3, load.lv); if (p.buffs[6] && p.mp >= extra) { p.mp -= extra; return ''; } if (ENDLESS) return ''; if (--load.dur <= 0) { delete p.char.items[1 - bow]; show(p); } purse(p); return '';
   }
   const AMMO = { 8: 10, 9: 11 }; // arco pede flecha, besta pede virote
   // Anda até o alcance e bate uma vez. Quem repete o pedido é a página, ao fim de cada golpe, como o cliente do jogo.

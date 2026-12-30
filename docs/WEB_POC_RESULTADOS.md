@@ -1990,5 +1990,5 @@ O teste do Labirinto falhava nos dias em que a liga fecha (22 e de 29 em diante)
 - **Julia:** leva ao Mercado de Loren pelo preço da janela de viagem e traz de volta de graça (NOSSO). **Quadro de lojas:** abre a lista de lojas.
 - **Titus:** assistir a duelos, invisível, até dez pessoas por arena (`CNewPVP::JoinChannel`).
 - **Sem conversa em `NpcTalk.cpp`:** guardas (224 fora do castelo, 247 e 249), Messenger of Archangel (233, só na missão), árvore (451) e Spirit Nixie (748). Respondem que não há nada para tratar.
-- **Flechas:** `"flechas": "infinitas"` em `server/precos.json`, o papel do `IsDecreaseArrow = 0` do original: não gastam nem são exigidas.
+- **Flechas:** `"flechas": "infinitas"` em `server/precos.json`, não gastam, mas é preciso ter a flecha, o virote ou a aljava na mão (escolha do dono).
 - Teste: `node tests/npcs.test.mjs 0/3`, `1/3` e `2/3` conversam com todos os NPCs. Não alcançados a pé: Elpis (mapa 39) e uma Lumen (mapa 114); e a loja do mapa 92, que é da Arca Battle.
