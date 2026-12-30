@@ -55,3 +55,11 @@ export function refusal(bag, from, to, who) {
   if (it.id >= id(13, 39) && it.id <= id(13, 42) && (worn(id(13, 10)) || [39, 40, 41, 42].some(i => worn(id(13, i), 0)))) return 'só um';
   return '';
 }
+// Troca com o item da mão (NOSSO: o original recusa a casa ocupada). O item de from vai para to e o único que estava ali vai para a casa de onde o primeiro saiu ou, se não couber, para a primeira livre da mochila.
+// Devolve { at, back }: onde o outro estava e para onde vai; null se não há troca possível.
+export function swap(bag, from, to, who) {
+  const it = bag[from]; if (!it || refusal(bag, from, to, who) !== 'ocupado') return null; let hit = [];
+  if (isBag(to)) { const cell = p => [(p - BAG) % COLS, Math.floor((p - BAG) / COLS)], [x, y] = cell(to); hit = Object.keys(bag).map(Number).filter(p => p !== from && isBag(p) && clash(x, y, it.w, it.h, ...cell(p), bag[p].w, bag[p].h)); } else if (bag[to]) hit = [to];
+  if (hit.length !== 1) return null; const at = hit[0], b = { ...bag }, other = b[at]; delete b[at]; if (refusal(b, from, to, who)) return null; b[to] = it; if (to !== from) delete b[from]; b[-1] = other;
+  if (!refusal(b, -1, from, who)) return { at, back: from }; for (let p = BAG; p < bagEnd(who); p++) if (!refusal(b, -1, p, who)) return { at, back: p }; return null;
+}

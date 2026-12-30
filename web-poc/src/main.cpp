@@ -78,7 +78,7 @@ uint32_t myId = 0, prey = 0; // prey: monstro que o jogador mandou atacar
 EMSCRIPTEN_WEBSOCKET_T sock = 0; bool online = false; std::string lastError;
 float camAz_ = -0.7853982f, camInc_ = 0.7243116f, camDist_ = 1300, look[2] = {-1, -1}, view[7] = {}; // view: olho, ângulos X e Z, campo de visão e opções (1 cobre telas largas, 2 sem capim) de uma cena fixa
 double clock_ = 0;
-float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0;
+float invPV[16], eye[3], lastPV[16]; double statPose = 0, statRtt = -1; int statInst = 0, statSteps = 0, statRejects = 0, closeCode = 0; // closeCode: por que a conexão acabou
 
 const char* VS_MODEL = R"(#version 300 es
 precision highp float; precision highp sampler2D;
@@ -407,7 +407,7 @@ bool OnMessage(int, const EmscriptenWebSocketMessageEvent* e, void*) {
 }
 void Send(int type, uint32_t id) { uint8_t b[5] = {(uint8_t)type}; std::memcpy(b + 1, &id, 4); if (online) emscripten_websocket_send_binary(sock, b, 5); }
 bool OnOpen(int, const EmscriptenWebSocketOpenEvent*, void*) { online = true; return true; }
-bool OnClose(int, const EmscriptenWebSocketCloseEvent*, void*) { online = false; actors.clear(); rests.clear(); loots.clear(); magic::Clear(); magic::Leave(0); myId = prey = 0; return true; }
+bool OnClose(int, const EmscriptenWebSocketCloseEvent* e, void*) { online = false; closeCode = e->code; actors.clear(); rests.clear(); loots.clear(); magic::Clear(); magic::Leave(0); myId = prey = 0; return true; }
 
 GLuint Texture(int w, int h, const void* px, bool mip) {
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -817,7 +817,7 @@ API double poc_stat(int i) {
         case 4: return (double)emscripten_get_heap_size(); case 5: return (double)mallinfo().uordblks; case 6: return (double)gpuBytes;
         case 7: return online; case 8: return statRtt; case 9: return me == actors.end() ? -1 : me->second.x / TILE;
         case 10: return me == actors.end() ? -1 : me->second.y / TILE; case 11: return (double)actors.size();
-        case 12: return statSteps; case 13: return statRejects;
+        case 12: return statSteps; case 13: return statRejects; case 18: return closeCode;
         case 15: return myId; case 17: return me == actors.end() ? 0 : world::terrain.wall[(size_t)(me->second.y / TILE) * 256 + (size_t)(me->second.x / TILE)] & 1; // área segura
         case 16: return me == actors.end() ? 0 : me->second.angle;
         case 14: { int k = 0; for (auto& [id, a] : actors) k += id != SCENE && a.type < 256; return k; } // jogadores à vista

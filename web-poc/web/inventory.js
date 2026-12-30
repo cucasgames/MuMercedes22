@@ -5,7 +5,7 @@ import { isCore, isWing5 } from './wing.js';
 import { font } from './gfx.js';
 import { usable } from './hotkeys.js';
 import { tga } from './images.js';
-import { BAG, BAG_END, bagEnd, band, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal, ROWS, rowsOf, typeOf } from './rules.js';
+import { BAG, BAG_END, bagEnd, band, BODY, COLS, fitsClass, isBag, lacks, mark, NAMES, refusal, ROWS, rowsOf, typeOf, swap } from './rules.js';
 import { question, screen } from './screen.js';
 
 const CELL = 26, GRID = [24.75, 370], PAD = 14, ALIGN_RIGHT = 11, ID = [1, 0, 0, 1, 0, 0];
@@ -48,7 +48,7 @@ export function describe(it, who, classes, price = '') {
 
 // Preço do conserto na dica: no ferreiro, ou pela mochila, que custa mais.
 const fee = (it, own) => it.mend ? `Conserto: ${it.mend[own ? 1 : 0].toLocaleString('en-US')} zen` : it.max > 1 && it.dur >= it.max ? 'Está inteiro' : 'Este item não pode ser consertado';
-export async function inventory({ cli, S, system, artifact, store, stall, use, changed, infuse, inspect, popup }) {
+export async function inventory({ cli, S, system, play, artifact, store, stall, use, changed, infuse, inspect, popup }) {
   const layer = (parent, name, depth) => S.blank(parent, name, depth), dead = n => { n.o.hitTestDisable = true; return n; }, win = layer(S.root, 'janelas', 1000), carry = dead(layer(S.root, 'levado', 1001)), tips = dead(layer(S.root, 'dicas', 1002));
   const rects = new Map(); let ready = 0, wake; const born = new Promise(r => { wake = r; });
   let bag = {}, who = null, classes = [], open = false, held = null, guest = null, lent = new Set(), over = null, size = '', frame = null, home = null, tip = null, goods = null, waiting = null, moved = false, ruud = 0, from = [0, 0], zen = 0;
@@ -87,7 +87,7 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   const painted = new Map();
   function states() {
     if (!open) return; const grid = Array(COLS * rowsOf(who)).fill(VACANT); for (let i = 0; i < grid.length; i++) { const p = holder(i + BAG); if (p >= 0 && p !== held?.from) grid[i] = HELD; }
-    const aim = held && over !== null ? target() : null, ok = aim !== null && !refusal(bag, held.from, aim, who);
+    const aim = held && over !== null ? aimed() : null, ok = aim !== null && (!refusal(bag, held.from, aim, who) || !!trades(aim));
     if (aim !== null && isBag(aim)) for (let y = 0; y < held.it.h; y++) for (let x = 0; x < held.it.w; x++) { const c = (aim - BAG) % COLS + x, r = Math.floor((aim - BAG) / COLS) + y; if (c < COLS && r < band(Math.floor((aim - BAG) / COLS))[1] && r < rowsOf(who)) grid[r * COLS + c] = ok || aim === held.from ? FITS : grid[r * COLS + c] === HELD ? UNDER : BLOCKED; }
     const land = guest && drift(guest.it); if (land !== null && land !== undefined && isBag(land)) { const at = land - BAG, l = []; for (let y = 0; y < guest.it.h; y++) for (let x = 0; x < guest.it.w; x++) l.push(at + y * COLS + x); const clear = l.every(i => i < grid.length && grid[i] === VACANT); for (const i of l) if (i < grid.length) grid[i] = clear ? FITS : grid[i] === HELD ? UNDER : BLOCKED; }
     const text = grid.slice(0, COLS * ROWS).join(); if (painted.get('bag') !== text) { painted.set('bag', text); send(frame.o, 'SetSlotStateAll', 0, text); }
@@ -117,6 +117,10 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   const drift = it => { const at = locate(); return at === null || !isBag(at) ? null : target({ it }, at); };
   function follow(held_ = held) { const held = held_, k = home.world()[0], n = held.icon.node; n.sx = n.sy = k; n.x = S.mouse[0] - held.w * k / 2; n.y = S.mouse[1] - held.h * k / 2; n.fit(); }
   function release() { if (!held) return false; held.icon.node.drop(); held = null; sync(); return true; }
+  // Casa ocupada por um só item: os dois trocam, e o que estava lá vem para a mão. Enquanto isso ele fica guardado numa casa: fechar a mochila não o perde.
+  const trades = to => { const t = held && !waiting ? swap(bag, held.from, to, who) : null; return t && !lent.size ? t : null; };
+  // Casa em que o item da mão cairia; em cima de outro item com que dá para trocar, exatamente o lugar dele.
+  const aimed = () => { const to = target(), p = under(over); return p !== null && p !== held.from && refusal(bag, held.from, to, who) && trades(p) ? p : to; };
   function put(a, b) { // muda na hora; o servidor confirma ou desfaz
     const why = refusal(bag, a, b, who); if (why) { if (WHY[why]) system(WHY[why]); return false; }
     bag[b] = bag[a]; delete bag[a]; waiting = [a, b]; cli.m._poc_item(a, b); return true;
@@ -124,7 +128,7 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
   // Joia em cima de um item, ou pilha em cima de pilha igual: o servidor resolve e manda a mochila de volta.
   const JEWELS = [14 * 512 + 13, 14 * 512 + 14, 14 * 512 + 16];
   function apply() { const a = held?.from, p = over === null ? null : under(over), it = p === null ? null : bag[p]; if (!it || p === a || !isBag(a) || lent.has(p)) return false; if (it.pent && (held.it.ert || held.it.id === 14 * 512 + 316) || isWing5(it) && isCore(held.it)) { release(); infuse(a, p); return true; } if (!JEWELS.includes(held.it.id) && !(held.it.stack > 1 && it.id === held.it.id && it.lv === held.it.lv && isBag(p))) return false; release(); cli.m._poc_item(a, p); return true; }
-  function drop() { if (waiting || apply()) return; const to = over === null ? null : target(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (put(a, to)) release(); }
+  function drop() { if (waiting || apply()) return; const to = over === null ? null : aimed(); if (to === null || waiting) return; if (to === held.from) { release(); return; } const a = held.from; if (trades(to)) { release(); waiting = [a, to]; cli.m._poc_item(a, to); return; } if (put(a, to)) release(); }
   function click(p) { if (mode) { const at = under(p); if (at === null || lent.has(at)) return; return mode === REPAIR ? tellFix(at) : mode === TAKE_APART ? apart(at) : part(at); } if (held) return drop(); const at = under(p); if (at !== null && !waiting && !lent.has(at)) lift_(at); }
   // Modo de conserto: cada clique conserta um item. O ponteiro vira o martelo do cliente.
   let mending = false; const smith = () => !!store()?.smith, tellFix = at => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify({ k: 'fix', ...(at !== undefined && { at }) })), (p, n) => cli.m._poc_send(p, n));
@@ -193,7 +197,9 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
       if (held) { if (bag[held.from]?.id === held.it.id) held.it = bag[held.from]; else release(); } send(frame.o, 'SetZenText', (zen = data.zen).toLocaleString('en-US')); send(frame.o, 'SetRuudText', (ruud = data.ruud ?? ruud).toLocaleString('en-US')); sync(); },
     hide() { toggle(false); bag = {}; who = null; sync(); },
     // Resposta do servidor a uma troca: [recusado, de, para].
-    answer(no, a, b) { if (!waiting) return; waiting = null; if (!no) return; bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },
+    answer(no, a, b, back) {
+      if (no === 2) { const t = swap(bag, a, b, who); waiting = null; if (!t) return; const x = bag[a], y = bag[t.at]; delete bag[a]; delete bag[t.at]; bag[b] = x; bag[back] = y; sync(); play('pGetItem'); if (open && !held) lift_(back); return; } // trocou: o outro vem para a mão
+      if (!waiting) return; waiting = null; if (!no) return play('pGetItem'); bag[a] = bag[b]; delete bag[b]; system('O servidor recusou a troca de lugar.'); release(); sync(); },
     // Fora da janela: larga no chão, na casa sob o ponteiro. O servidor decide e manda a mochila de volta.
     outside(tile) { if (!held) return false; const p = held.from; release(); if (tile >= 0) cli.withBytes(new Uint8Array([11, p, tile & 255, tile >> 8]), (q, n) => cli.m._poc_send(q, n)); return true; },
     tick(now) { if (!open) return; fit(); if (xopen) { ext.fit(); const x = -(S.w - home.world()[4]); if (ext.left !== x) ext.left = x; } const e = held ? null : icons.get(lit); if (e && e.kind >= 0) paint(e, now * .2 % 360); shimmer(e); },

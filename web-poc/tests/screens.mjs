@@ -28,7 +28,7 @@ await withChrome(async open => {
     const at = await p.ev('[cli.m._poc_stat(9), cli.m._poc_stat(10)]'), gpu = await p.ev('cli.m._poc_stat(6)/1048576');
     await p.ev('location.reload();1'); await wait(500); await p.until('window.pronto', 60000); assert.ok(await p.ev(here('.lista'))); // a sessão continua
     await click('Invocadora'); await click('Entrar'); await p.until('cli.m._poc_stat(9) > 0 && document.getElementById("espera").hidden', 60000); assert.deepEqual(await p.ev('[cli.m._poc_stat(9), cli.m._poc_stat(10)]'), at); // mesmo lugar
-    for (const c of s.players.values()) c.ws.terminate(); await p.until(here('.server'), 60000); assert.match(await p.ev(`[...document.querySelectorAll('.aviso')].at(-1).textContent`), /caiu/); // queda volta ao login
+    for (const c of s.players.values()) c.ws.close(1008, "teste"); await p.until(here('.server'), 60000); assert.match(await p.ev(`[...document.querySelectorAll('.aviso')].at(-1).textContent`), /caiu/); // desconectado pela administração volta ao login; a volta automática está em volta.mjs
     await click('Regular'); await fill(0, 'teste'); await fill(1, PASS); await submit(); await p.until(here('.lista'), 60000); await click('Mercedes'); await click('Apagar'); await fill(0, PASS); await submit(); await p.until(here('.lista')); assert.equal(await p.ev(`document.querySelectorAll('.slot:not(:disabled)').length`), 1);
     assert.deepEqual(p.errors, []); console.log(`telas ok: 16 classes, criação, seleção, entrada, retorno e exclusão; GPU estimada ${gpu.toFixed(1)} MB; ausentes: ${await p.ev('cli.info.missing.join()')}`); code = 0;
   } catch (e) { console.log(e, p.errors); await p.shot('erro.tmp.png'); }

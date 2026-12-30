@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openLang } from '../tools/lang.mjs';
 import { loadPrices } from './prices.mjs';
-import { BAG, bagEnd, fitsClass, isBag, lacks, mark, refusal } from '../web/rules.js';
+import { BAG, bagEnd, fitsClass, isBag, lacks, mark, refusal, swap } from '../web/rules.js';
 const CLASSES = ['DarkWizard', 'DarkKnight', 'FairyElf', 'MagicGladiator', 'DarkLord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
 const PLACE = { WeaponRight: 0, WeaponLeft: 1, Helm: 2, Armor: 3, Pants: 4, Gloves: 5, Boots: 6, Wings: 7, Helper: 8, Pendant: 9, RingRight: 10, RingLeft: 11 };
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])), id = (g, i) => g * 512 + i;
@@ -103,6 +103,8 @@ export function loadItems(dataDir, clientData) {
   function put(char, it) { if (api.own?.(it.id)) return api.stash(char, it); const b = seen(char); b[-1] = view(it); for (let p = BAG; p < bagEnd(char); p++) if (!refusal(b, -1, p, char)) { char.items[p] = whole({ ...it }); return p; } return -1; }
   // Devolve '' e muda de lugar, ou o motivo da recusa.
   function move(char, from, to) { const why = refusal(seen(char), from, to, char); if (!why) { char.items[to] = char.items[from]; delete char.items[from]; } return why; }
+  // Casa ocupada: troca com o item que está lá. Devolve a casa em que o outro ficou, ou -1 se nada mudou.
+  function trade(char, from, to) { const t = swap(seen(char), from, to, char); if (!t) return -1; const a = char.items[from], b = char.items[t.at]; delete char.items[from]; delete char.items[t.at]; char.items[to] = a; char.items[t.back] = b; return t.back; }
   const MAX_ZEN = 2000000000, PILE = new Set([...Array.from({ length: 9 }, (_, i) => id(14, i)), ...Array.from({ length: 6 }, (_, i) => id(14, 35 + i)), id(12, 288)]);
   // Compra (CGBuyRequestRecv): poções entram na primeira pilha com espaço. Devolve '' ou o motivo da recusa.
   function buy(char, npc, tab, place, levy = () => 0, collect = () => {}) {
@@ -121,5 +123,5 @@ export function loadItems(dataDir, clientData) {
   const look = char => Array.from({ length: 8 }, (_, p) => [char.items[p]?.id ?? 0xFFFF, mark(char.items[p])]);
   // Comando de teste da PoC: põe o mesmo nível e marca em tudo que está vestido.
   const polish = (char, lv, kind) => { for (let p = 0; p < 8; p++) { const it = char.items[p]; if (it) { it.lv = p === 7 && kind ? it.lv : lv; delete it.exc; delete it.set; delete it.ext; if (kind === 'exc') it.exc = 1; if (kind === 'set') it.set = 5; it.dur = durability(defs.get(it.id), it.lv, it); } } };
-  return Object.assign(api, { defs, icons, base, make, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, whole, heal, move, look, polish, shops, counter, price, buy, sell });
+  return Object.assign(api, { defs, icons, base, make, face, durability, fade, MAX_ZEN, view, power, bag, equip, put, whole, heal, move, trade, look, polish, shops, counter, price, buy, sell });
 }

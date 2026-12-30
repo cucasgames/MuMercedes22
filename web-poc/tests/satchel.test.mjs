@@ -26,6 +26,12 @@ try {
   for (let k = 0; k < 6; k++) items.put(c, it(14, 3, 50)); satchel.bundle(p); assert.deepEqual(Object.values(c.items).map(o => o.dur).sort((a, b) => b - a), [255, 45]);
   for (const k of Object.keys(c.items)) delete c.items[k];
 
+  // ---- trocar com o item da casa ocupada: nunca some nada, e o que não cabe não muda
+  { const was = c.items, all = o => Object.values(o).map(i => i.lv).sort().join(); c.items = { 12: it(7, 1, 1, { lv: 1 }), 30: it(8, 1, 1, { lv: 2 }) }; assert.equal(items.trade(c, 12, 30), 12); assert.deepEqual([c.items[30].lv, c.items[12].lv, Object.keys(c.items).length], [1, 2, 2]); assert.equal(items.trade(c, 12, 50), -1); assert.equal(items.trade(c, 99, 30), -1);
+    c.items = { 12: it(7, 1, 1, { lv: 1 }), 14: it(7, 1, 1, { lv: 2 }), 16: it(7, 1, 1, { lv: 3 }) }; assert.equal(items.trade(c, 12, 15), -1, 'dois itens embaixo'); assert.equal(all(c.items), '1,2,3');
+    c.items = { 12: it(14, 13, 1, { lv: 1 }), 13: it(7, 1, 1, { lv: 2 }) }; const b = items.trade(c, 12, 13); assert.ok(b > 12); assert.equal(all(c.items), '1,2'); // o maior não cabe na casa do menor: vai para a primeira livre
+    c.items = Object.fromEntries(Array.from({ length: 64 }, (_, k) => [12 + k, it(14, 13, 1, { lv: k % 9 })]).filter(([k]) => ![12, 13, 20, 21].includes(k))); c.items[12] = it(7, 1, 1, { lv: 9 }); const n = all(c.items); for (let k = 12; k < 76; k++) for (const q of [14, 22, 40]) items.trade(c, k, q); assert.equal(all(c.items), n, 'mochila cheia');
+    c.items = was; }
   // ---- joias caídas de monstro valiam 0 e sumiam ao juntar
   for (let k = 0; k < 4; k++) c.items[12 + k] = it(14, 13 + k % 2, 0); satchel.bundle(p); assert.deepEqual([count(c, id(14, 13)), count(c, id(14, 14))], [2, 2]); for (const k of Object.keys(c.items)) delete c.items[k];
   items.put(c, it(14, 13, 0)); assert.equal(c.items[12].dur, 1); assert.equal(items.make({ Cat: 14, Index: 13 }).dur, 1); assert.equal(items.make({ Cat: 14, Index: 14, Durability: 5 }).dur, 5); delete c.items[12];
