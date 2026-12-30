@@ -5,9 +5,9 @@ import { total } from '../web/rules.js';
 const int = Math.trunc, id = (g, i) => g * 512 + i, between = (v, a, b) => v >= a && v <= b;
 const attrs = t => Object.fromEntries([...t.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
 
-const { zen: ZEN, itens: TIMES, maximo: MOST, chao: FLOOR, dono: OWNER } = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')); if (!(TIMES >= 1 && TIMES <= 1000 && Number.isInteger(MOST) && MOST >= 1 && MOST <= 50)) throw new Error('precos.json: itens vai de 1 a 1000 e maximo de 1 a 50'); if (!(ZEN >= 1 && ZEN <= 1000)) throw new Error('precos.json: zen vai de 1 a 1000'); // NOSSO: no lugar do ZenDropMultipler
-if (!(FLOOR >= 5 && FLOOR <= 600)) throw new Error('precos.json: chao vai de 5 a 600 segundos'); if (!(OWNER >= 0 && OWNER <= FLOOR)) throw new Error('precos.json: dono vai de 0 até o valor de chao'); export const OWNER_TIME = OWNER * 1000, ZEN_TIME = FLOOR * 1000, ITEM_TIME = FLOOR * 1000; // NOSSO: no original, 15 s para o zen, 20 s para os itens e 10 s só para o dono
-export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n), season = () => false, times = TIMES, most = MOST) { // season: chave do festival no painel
+import { RATES } from './rates.mjs'; // NOSSO: zen, chance e máximo de itens, do precos.json ou do painel
+export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(Math.random() * n), season = () => false, given = null, limit = null) { // given e limit: só nos testes
+  const often = () => given ?? RATES.itens; // season: chave do festival no painel
   const read = f => fs.readFileSync(path.join(dataDir, f), 'utf8').replace(/<!--[\s\S]*?-->/g, ''), rows = f => [...read(f).matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; if (/^\d+;\d+$/.test(a.SocketCount)) { const [lo, hi] = a.SocketCount.split(';'); a.SocketCount = +lo > 0 ? +hi : 0; } return a; }).filter(a => items.defs.has(id(a.Cat, a.Index)));
   const ini = f => { const t = fs.readFileSync(path.join(dataDir, f), 'latin1'); return k => { const m = new RegExp(`^\\s*${k}\\s*=\\s*(-?[\\d.]+)`, 'm').exec(t); if (!m) throw new Error(`Falta em ${f}: ${k}`); return +m[1]; }; };
   const all = rows('Items/Drop/AllMonsterBag.xml'), common = ini('Common.ini');
@@ -32,8 +32,8 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     const d = items.defs.get(id(e.Cat, e.Index)), best = e.Exc === -10 ? masterly(d) : null; if (best) { const it = { id: d.id, lv: grade(e), opt: e.Option === -1 ? roll(TOP) : e.Option > 0 ? e.Option : 0, ...best }; it.dur = e.Durability || items.durability(d, it.lv, it); return items.whole(it); } const lot = /^-3;(\d+)/.exec(e.Exc), marks = e.Exc === -2 || e.Exc === -10 || lot ? gear.excellent(d, roll, lot ? +lot[1] : undefined) : {}, exc = marks.exc || marks.ext, maybe = (v, n) => v === -1 ? (roll(100) < n ? 1 : 0) : v > 0 ? 1 : 0;
     const it = { id: d.id, lv: grade(e), skill: d.skill ? (exc || e.SetItem === 1 ? 1 : maybe(e.Skill ?? 0, 50)) : 0, luck: maybe(e.Luck ?? 0, 50), opt: e.Option === -1 ? roll(TOP) : e.Option === -2 && (exc || d.ka === 2 || d.ka === 4) ? official() : e.Option > 0 ? e.Option : 0 }; Object.assign(it, marks, e.SetItem === 1 && gear.ancient(d, roll), gear.holes(d, roll, e.SocketCount ?? 0), gear.grades(d, roll)); gear.birth?.(it, e); gear.mark?.(it, d, lot ? +lot[1] : e.Exc === -2 || e.Exc === -10 ? undefined : 0); it.dur = e.Durability || items.durability(d, it.lv, it); return items.whole(it);
   }
-  // NOSSO: cada item cai `times` vezes mais. O que falta para isso é sorteado à parte, na mesma lista, tantas vezes quanto a parte dela no sorteio pede: a chance de cada item cresce por igual.
-  const extraOf = share => { const n = share * (times - 1), k = int(n); return k + (roll(1e6) < (n - k) * 1e6 ? 1 : 0); };
+  // NOSSO: cada item cai `often()` vezes mais. O que falta para isso é sorteado à parte, na mesma lista, tantas vezes quanto a parte dela no sorteio pede: a chance de cada item cresce por igual.
+  const extraOf = share => { const n = share * (often() - 1), k = int(n); return k + (roll(1e6) < (n - k) * 1e6 ? 1 : 0); };
   // Entre o que cairia, fica o mais raro: joias e itens excelentes, de conjunto ou com soquete na frente, e depois a menor chance na lista original daquele monstro.
   const GEM = new Set([id(14, 13), id(14, 14), id(14, 16), id(14, 22), id(12, 15)]);
   // MainItemDropControl. p: ficha de quem matou; m: monstro; exp: experiência-base que vale para o zen. Devolve [{ it } ou { zen, far }].
@@ -47,18 +47,18 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
     if (r < a) e = pick(all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); else if (r < b) e = pick(each(at, m, p));
     else if (r === b) { e = pick(festive.filter(e => (typeof lit[e.EventType] !== 'function' || lit[e.EventType]()) && (e.MonsterID === -1 || e.MonsterID === m.type - 256) && fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p) && (e.EventType !== 18 || m.el))); if (e?.EventType === 18) e = { ...e, Index: e.Index + m.el - 1 }; } // EventItemDrop, casa 2180
     else if (r <= b + 12 && suitsOf.has(at)) { const s = suitsOf.get(at); e = s.flag === 1 && !more.castle || s.flag === 2 && !more.arca ? null : pick(s.l.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p))); if (e) return [...out, { it: ancient(e) }]; }
-    else if (r < b + 213 && exp > 1) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
+    else if (r < b + 213 && exp > 1) { const zen = int(int(exp / 2) * RATES.zen); if (zen > 0) { out.push({ zen }); if (roll(10000) < 5) for (let i = 0; i < 4; i++) out.push({ zen, dx: roll(3) - 2, dy: roll(3) - 2 }); } } // de 2181 a 2192: conjuntos; sem lista no mapa, a faixa é do zen
     const R = Math.max(2396, b + 213), odds = new Map(), made = (e, share, make = forge) => { const it = make(e); odds.set(it, share * e.Rate); return it; };
     if (e) out.push({ it: made(e, r < a ? a / R : r < b ? (b - a) / R : 1 / R) });
     for (let n = int(again / 100) + (roll(100) < again % 100 ? 1 : 0); n > 0; n--) { const v = roll(2396), l = v < 180 ? all.filter(e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p)) : v < 2180 ? each(at, m, p) : [], o = pick(l); if (o) out.push({ it: made(o, v < 180 ? a / R : (b - a) / R) }); }
-    if (times > 1) {
-      if (exp > 1 && !out.some(o => o.zen)) { const zen = int(int(exp / 2) * ZEN); if (zen > 0) out.push({ zen }); } // o dinheiro vem sempre, junto com o item: escolha do dono
+    if (given === null || given > 1) {
+      if (exp > 1 && !out.some(o => o.zen)) { const zen = int(int(exp / 2) * RATES.zen); if (zen > 0) out.push({ zen }); } // o dinheiro vem sempre, junto com o item: escolha do dono
       const v = again / 100 / 2396, ok = e => fits(m.level, e.MonsterMinLevel, e.MonsterMaxLevel) && suits(e, p), extra = [], add = (list, share, make = forge) => { if (list.length) for (let n = extraOf(share); n > 0; n--) { const e = pick(list); if (e) extra.push(made(e, share, make)); } };
       const s = suitsOf.get(at); if (s && !(s.flag === 1 && !more.castle || s.flag === 2 && !more.arca)) add(s.l.filter(ok), 12 / R, ancient);
       add(all.filter(ok), a / R + 180 * v); add(each(at, m, p), (b - a) / R + 2000 * v); add(festive.filter(e => (typeof lit[e.EventType] !== 'function' || lit[e.EventType]()) && (e.MonsterID === -1 || e.MonsterID === m.type - 256) && ok(e) && e.EventType !== 18), 1 / R);
       // O que passa do teto não cai. O VIP sorteia mais vezes, então escolhe entre mais itens, com o mesmo teto. Cada um numa casa em volta, para dar para ver.
       const fine = it => GEM.has(it.id) || it.exc || it.ext || it.set || it.sock ? 0 : 1, rest = out.filter(o => !o.it), l = [...out.filter(o => o.it), ...extra.map(it => ({ it, dx: roll(3) - 1, dy: roll(3) - 1 }))];
-      l.sort((x, y) => fine(x.it) - fine(y.it) || (odds.get(x.it) ?? Infinity) - (odds.get(y.it) ?? Infinity)); return [...rest, ...l.slice(0, most)];
+      l.sort((x, y) => fine(x.it) - fine(y.it) || (odds.get(x.it) ?? Infinity) - (odds.get(y.it) ?? Infinity)); return [...rest, ...l.slice(0, limit ?? RATES.maximo)];
     }
     return out;
   }

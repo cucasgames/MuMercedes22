@@ -3,7 +3,7 @@ import { loadPocket } from './minigames.mjs';
 import fs from 'node:fs';
 import { hold } from './pace.mjs';
 import path from 'node:path';
-import { evoOf, fitsClass, serves, total } from '../web/rules.js';
+import { RATES } from './rates.mjs'; import { evoOf, fitsClass, serves, total } from '../web/rules.js';
 import { lua } from './lua.mjs';
 import { masterTable } from './status.mjs';
 const NAMES = ['Wizard', 'Knight', 'ElfWithoutBow', 'Gladiator', 'Lord', 'Summoner', 'RageFighter', 'GrowLancer', 'RuneWizard', 'Slayer', 'GunCrusher', 'LightWizard', 'LemuriaMage', 'IllusionKnight', 'Alchemist', 'Crusader'];
@@ -33,8 +33,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const formulas = /<Exp>([\s\S]*?)<\/Exp>/.exec(read('FormulaData.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], base = [0, 1, 5].map(n => {
     const f = new RegExp(`ID="${n}" Data="([^"]*)"`).exec(formulas)?.[1]; if (!f || /[^\d+\-*/().%d]/.test(f)) throw new Error('Fórmula de experiência não entendida: ' + n); let i = 0; return new Function('a', `return ${f.replace(/%d/g, () => `a[${i++}]`)};`);
   });
-  const XP = JSON.parse(fs.readFileSync(new URL('./precos.json', import.meta.url), 'utf8')).xp; if (!(XP >= 1 && XP <= 1000)) throw new Error('precos.json: xp vai de 1 a 1000'); // NOSSO: multiplica o StaticExp do ExpSystem.xml
-  const rate = XP * +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
+  const usual = +/<StaticExp[^>]*\bNormal="([\d.]+)"/.exec(read('ExpSystem.xml').replace(/<!--[\s\S]*?-->/g, ''))[1], rate = () => RATES.xp * usual /* NOSSO: multiplica o StaticExp do ExpSystem.xml */, maxLevel = +/^\s*MaxNormalLevel\s*=\s*(\d+)/m.exec(read('Common.ini'))[1];
   const pk = read('PlayerKillSystem.xml').replace(/<!--[\s\S]*?-->/g, ''), zenLoss = (n, k) => +new RegExp(`<PK Level="${n}"[^>]*ZenDeductionRateOn${k}Kill="(\\d+)"`).exec(pk)[1], losses = [3, 4, 5, 6].map(n => ({ zen: [zenLoss(n, 'Monster'), zenLoss(n, 'Player')], ranges: [...new RegExp(`<PK Level="${n}">([\\s\\S]*?)</PK>`).exec(pk)[1].matchAll(/Start="(\d+)" End="(\w+)" DeductionRate="(\d+)"/g)].map(m => [+m[1], m[2] === 'MAX' ? Infinity : +m[2], +m[3]]) }));
 
   // Fórmulas numeradas do FormulaData.xml: bloco, número e valores.
@@ -125,7 +124,7 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   // Experiência de um monstro para quem fez a parte `share` do dano.
   // worth é o valor antes do multiplicador do servidor: é dele que sai o zen.
   function worth(level, m, share) { const L = m.expLevel || m.level * 4; let e = int(level <= m.level ? base[0]([level, level, L, level]) : base[1]([L, level, L, level])); if (e <= 0) e = int(base[2]([level, L])); return int(e * share); }
-  const reward = (level, m, share) => int(worth(level, m, share) * rate);
+  const reward = (level, m, share) => int(worth(level, m, share) * rate());
   // Nível mestre (MasterSkillSystem.cpp): só com a 3ª classe e o nível comum no máximo. A experiência é de cada nível e volta a zero.
   // Até o mestre 400 o ponto vai para a árvore da 3ª classe; da 4ª classe em diante, para a da 4ª, até o mestre 1200.
   const common = k => +new RegExp('^\\s*' + k + '\\s*=\\s*(\\d+)', 'm').exec(read('Common.ini'))[1], MASTER = { third: common('MaxMasterLevelFor3rdClass'), top: common('MaxMasterLevel'), points: common('MaxMasterLevelFor4thClassPoint'), low: common('MonsterMinLevelFor3rdClassMLExp'), high: common('MonsterMinLevelFor4thClassMLExp') }, masterNext = masterTable(dataDir);
@@ -164,5 +163,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const shelter = (s, dmg) => { const t = s.tree ?? {}, cut = v => { if (v && dmg > 1) dmg = int(dmg * (100 - v) / 100); }; dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0); if (dmg <= 0) return 0; cut(t.petCut); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); cut(t.dinoCut); if (!(s.life < 1)) cut(t.horseCut); cut(t.fenCut); return dmg; };
   // Escudo e arma que seguram o golpe: ObjAttack.cpp:3575. spell: o golpe foi magia que não é de mãos.
   function ward(s, dmg, spell) { const t = s.tree, lucky = v => v > 0 && v * 100 > roll(10000); if (dmg <= 0 || !t) return dmg; if (s.shield && lucky(t.protect)) { if ((dmg -= 10 * s.shield) <= 0) return 0; } if (s.armedBlock && !spell && lucky(t.stopWeapon) || s.shield && lucky(t.stopShield)) return 0; return dmg; }
-  return loaded = { cap: maxLevel + MASTER.top, loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, rate, raise, lower, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
+  return loaded = { cap: maxLevel + MASTER.top, loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, limits, MASTER, get rate() { return rate(); }, raise, lower, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }

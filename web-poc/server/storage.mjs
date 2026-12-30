@@ -2,12 +2,11 @@
 // Troca: CGTradeRequestSend em diante (protocol.cpp:7787) e gObjTradeOkButton (user.cpp:17695).
 import { BAG, clash, isBag, refusal, total } from '../web/rules.js';
 import fs from 'node:fs';
-import { vipOf } from './cash.mjs';
+import { vipOf } from './cash.mjs'; import { PLANS, TABS, TIERS } from './plans.mjs';
 import { SMITHS } from './upkeep.mjs';
 // Abas do baú (MultiWarehouse do servidor original): cada uma guarda os itens dela; o zen, a senha e a expansão são os mesmos para todas. A primeira é items; as outras, more[1] a more[9].
-const MOST = 10, SPACES = JSON.parse(fs.readFileSync(new URL('./vip.json', import.meta.url), 'utf8')).bau, TIER = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'];
-if (SPACES?.length !== 5 || SPACES.some((n, i) => !Number.isInteger(n) || n < 1 || n > MOST || n < (SPACES[i - 1] ?? 1))) throw new Error('vip.json: bau são 5 números de 1 a 10, sem diminuir');
-export const spaces = (a, now) => SPACES[vipOf(a, now)?.type ?? 0];
+const MOST = TABS;
+export const spaces = (a, now) => { const v = vipOf(a, now); return v ? PLANS.l[v.type - 1].bau : PLANS.free; };
 export const KEEPER = 240, VAULT = 120, TRADE = 32, MAX_VAULT_ZEN = 1000000000, MAX_TRADE_ZEN = 1000000000, REACH = 2, TRADE_LEVEL = 6; // a segunda página do baú (casas 120 a 239) pede a expansão
 const COLS = 8, id = (g, i) => g * 512 + i, whole = n => Number.isInteger(n), sealed = it => it.id === id(14, 11) && it.lv === 13 || it.id === id(12, 26) && it.lv >= 1 && it.lv <= 5 || it.id === id(13, 39);
 
@@ -38,7 +37,7 @@ export function loadStorage({ items, players, tell, send, purse, save, dress, as
   function vault(p, d) {
     if (d.k === 'vbye') return shut(p, false); if (!p.vault || !near(p, p.vault)) return shut(p); const v = chest(p), c = p.char, done = why => { tidy(v); if (why) tell(p, why); else save(); refresh(p); purse(p); };
     const here = p.tab ?? 0, from = whole(d.tab) && d.tab >= 0 && d.tab < MOST ? d.tab : here, extra = 'Esta aba passou do seu limite: dela só se tira.'; // sem o VIP, o que ficou nas abas a mais não se perde
-    if (d.k === 'vtab') { const n = d.n; if (!whole(n) || n < 0 || n >= MOST) return; if (n >= spaces(p.account) && !Object.keys(shelf(v, n)).length) { tell(p, `A aba ${n + 1} é para VIP ${TIER[SPACES.findIndex(k => k > n)] ?? ''} ou maior.`.replace('Platinum ou maior', 'Platinum')); return refresh(p); } p.tab = n; return refresh(p); }
+    if (d.k === 'vtab') { const n = d.n; if (!whole(n) || n < 0 || n >= MOST) return; if (n >= spaces(p.account) && !Object.keys(shelf(v, n)).length) { tell(p, `A aba ${n + 1} é para VIP ${TIERS[PLANS.l.findIndex(k => k.bau > n) + 1] ?? ''} ou maior.`.replace('Platinum ou maior', 'Platinum')); return refresh(p); } p.tab = n; return refresh(p); }
     if (d.k === 'vin') { const it = c.items[d.from]; if (!it || !isBag(d.from) && d.from > 11) return done('Não há item neste lugar.'); if (barred(it)) return done('Este item não pode ser guardado no baú.'); if (!whole(d.at) || d.at >= room(v) || crosses(d.at, it) || !free(shelf(v, here), d.at, it, room(v) / COLS)) return done('Não há espaço neste lugar.'); if (here >= spaces(p.account)) return done(extra); real(v, here)[d.at] = it; delete c.items[d.from]; if (d.from < 12) dress(p, d.from); return done(); }
     if (d.k === 'vmove') { const it = shelf(v, from)[d.at]; if (it && from === here && here < spaces(p.account) && whole(d.to) && d.to < room(v) && !crosses(d.to, it)) { const back = swap(real(v, here), d.at, d.to, room(v) / COLS); if (back >= 0) { p.hand = back; done(); return; } } if (!it || !whole(d.to) || d.to >= room(v) || crosses(d.to, it) || !free(shelf(v, here), d.to, it, room(v) / COLS, from === here ? d.at : -1)) return done('Não há espaço neste lugar.'); if (here >= spaces(p.account)) return done(extra); delete shelf(v, from)[d.at]; real(v, here)[d.to] = it; return done(); }
     if (d.k === 'vout') {

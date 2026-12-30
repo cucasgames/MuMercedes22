@@ -43,6 +43,7 @@ export function loadVendors(dataDir, site, items, starter, quests) {
   const pack = tabs => tabs.map(l => l.map(({ place, it, cost }) => [place, it.id, it.lv, it.opt, it.luck, it.skill, it.dur, ...(cost ? [cost] : [])])), put = (npc, tabs) => shops.set(npc, tabs.filter(l => l.length)); // aba vazia não aparece no jogo
   const saved = () => site.set.shops ?? {}; for (const [n, l] of Object.entries(saved())) { const t = check(+n, l); if (typeof t === 'string') console.error(`Loja do NPC ${n} no ajustes.json: ${t} Vale a original.`); else put(+n, t); }
   return {
+    traits: plain, isKind: (k, d) => Object.hasOwn(KIND, k) && (!d || KIND[k](d.id >> 9, d, items, tasks)),
     ids: () => [...first.keys()], maps: n => [...where.get(n) ?? []], changed: n => Object.hasOwn(saved(), n), count: n => shops.get(n)?.flat().length ?? 0,
     tabs: n => shops.get(n).map(l => l.map(({ place, it, cost }) => ({ place, ...face(it, cost) }))), check, face,
     set(npc, tabs) { put(npc, tabs); site.save({ shops: { ...saved(), [npc]: pack(tabs) } }); }, reset(npc) { const { [npc]: _, ...rest } = saved(); shops.set(npc, first.get(npc)); site.save({ shops: rest }); },

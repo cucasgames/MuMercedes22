@@ -2224,3 +2224,24 @@ NOSSO: o número vale para todos. No arquivo ele cresce de 100 a 300 por faixa e
 **Fora.** Reset automático (desligado no arquivo) e as missões `/huntquest`, que pedem 75 resets.
 
 Testes: `tests/resets.test.mjs`, `tests/admin.test.mjs` e `tests/panel.mjs`; foto `painel-reset`.
+
+## 113. Painel da administração: edição de personagem, VIP, taxas e página nova (NOSSO)
+
+Pedido do dono em 30/12/2026.
+
+**Edição de personagem.** Em "Contas e personagens", botão "Editar" ao lado de cada personagem (também na lista de quem está jogando). Código: `server/editor.mjs` e `admin/pessoa.js`.
+
+- **Números:** nível, nível master, pontos livres, atributos, zen, Ruud e resets, dentro dos limites do servidor. Vida e mana são refeitas pela classe. O nível master dá os pontos de árvore dele e não baixa se eles já foram gastos.
+- **Itens:** corpo, mochila e as dez abas do baú, com os desenhos do jogo. Procura-se o item, escolhem-se nível, opção, sorte, magia, quantidade, opções excelentes ou conjunto antigo, e ele vai por botão ou arrastado. Também muda, move e tira. "Conjunto inteiro" põe as cinco peças iguais.
+- **Outros:** ensinar todas as magias da evolução atual, concluir a missão da próxima classe (só com a pessoa jogando), levar para Lorencia e zerar as árvores.
+- **Na hora:** cada mudança é gravada e aparece para quem está jogando. É recusada enquanto a pessoa tem loja, baú, troca ou janela parecida aberta. Se o item mudou de lugar desde que a tela abriu, a mudança também é recusada. Tudo vai para o registro; ao tirar, o registro guarda o item inteiro.
+- **Classe e requisitos:** o corpo só aceita item da classe, mas não confere nível nem atributos; no jogo, item vestido funciona mesmo sem eles.
+- **Não se cria aqui:** pentagramas, errtels, brincos, muuns, artefatos, cartas e núcleos de asa, porque nascem com dados próprios. Eles aparecem, mudam de lugar e saem. As opções de encaixe, de harmonia e do Refúgio também não se editam; o item que já as tem não as perde.
+
+**VIP.** O bônus vinha de `server/vip.json` e o preço e o prazo, da loja original (`CashShop`). Continuam sendo o ponto de partida; o que for salvo no painel fica em `ajustes.json` (`vip`) e vale por cima. Mudam-se, por plano, experiência, itens, abas do baú, preço, dias, valor do dia na troca e se está à venda, além das abas de quem não é VIP. Bônus e abas valem na hora, também para quem já é VIP. O bilhete já comprado guarda o prazo que tinha. O painel também dá, troca e tira o VIP de uma conta. Código: `server/plans.mjs` e `server/cash.mjs`.
+
+**Taxas.** As de `server/precos.json` (experiência, zen, itens, máximo por monstro, missões, magias, tempo no chão e flechas) agora se mudam no painel, sem reiniciar. Salvas, ficam em `ajustes.json` (`rates`) e valem por cima do arquivo: mudar o `precos.json` depois não tem efeito enquanto elas existirem. Código: `server/rates.mjs`.
+
+**Página.** Menu ao lado em três grupos (Servidor, Pessoas e Jogo), que vira uma faixa no celular. As funções que já existiam ficaram.
+
+Testes: `tests/editor.test.mjs`, `tests/admin.mjs` e `tests/vendors.mjs`; fotos `admin-personagem`, `admin-vip`, `admin-taxas` e `admin-celular-itens`.
