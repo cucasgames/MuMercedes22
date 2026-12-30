@@ -2058,3 +2058,9 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Os 2.841 modelos de vestir foram comparados: entre os itens que existem no servidor, mudam a Wind Armor e o conjunto Storm Jahad (60). A Leather Armor do Crusader também passou a achar `upper_07b`, que só existe em `Player`.
 - A carga das armaduras acima de 83 não foi localizada no executável; elas seguem como estavam.
 - Teste: `tests/wear.mjs`; foto `results/wind.png`.
+
+## 99. Rosto sob o elmo
+
+- Com Bronze, Pad, Vine, Silk, Wind e Spirit Helm, entre outros, o personagem ficava sem cabeça: esses modelos só têm o capacete.
+- O cliente desenha a cabeça da classe por baixo de 17 elmos (`0x011766A0`): 0, 2, 10 a 13, 63, 65, 68, 70, 87 a 89, 186, 187, 335 e 377. A lista está em `FACE`, em `web/outfit.js`.
+- Conferido por foto nos 14 que existem no servidor e na Elf evoluída (`results/elmos-rosto.png`); não comparado com o cliente original aberto. Teste em `tests/wear.mjs`.
