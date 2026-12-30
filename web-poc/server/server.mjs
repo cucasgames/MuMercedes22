@@ -66,8 +66,8 @@ import * as combo from './combo.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(ROOT, '..');
 const BASELINE = process.env.POC_BASELINE && path.resolve(process.env.POC_BASELINE); // pasta "motor" da versão anterior, só leitura
-const SERVED = new Set(['.ozj', '.ozt', '.ozd', '.ozg', '.ozp', '.ozb', '.bmd', '.map', '.att', '.obj', '.wav', '.mp3']); // da pasta do cliente só saem estes: lá também há scripts, chave e programas
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const SERVED = new Set(['.ozj', '.ozt', '.ozd', '.ozg', '.ozp', '.ozb', '.bmd', '.map', '.att', '.obj', '.wav', '.mp3', '.ogg']); // da pasta do cliente só saem estes: lá também há scripts, chave e programas
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 const MSGS_PER_SECOND = 20;
 const TALK = 5; // distância da conversa com o NPC, em casas para cada lado
 const THROW = 3; // até onde se larga um item, em casas: escolha nossa, o servidor original não confere
