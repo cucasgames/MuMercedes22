@@ -31,7 +31,8 @@ export function describe(it, who, classes, price = '') {
   if (it.stack > 0) out.push(line(`Quantidade: ${it.dur}`)); else if (it.max > 1) out.push(line(`Durabilidade: [${it.dur}/${it.max}]`));
   const miss = lacks(it, who); if (it.req.level) out.push(line(`Nível mínimo: ${it.req.level}`, miss.level ? RED : WHITE)); if (miss.level) out.push(line(`(faltam ${miss.level})`, RED));
   for (const k in NEED) if (it.req[k]) { out.push(line(`${NEED[k]}: ${it.req[k]}`, miss[k] ? RED : WHITE)); if (miss[k]) out.push(line(`(faltam ${miss[k]})`, RED)); }
-  if (it.part >= 0 && it.classes.some(c => !c)) { out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${c > 1 && c <= 5 ? NAMES[i][c - 1] : classes[i]}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
+  if (it.classes.some(c => !c) && (it.part >= 0 || it.classes.some(c => c))) { // também pergaminhos, orbes e livros, que não se vestem
+    out.push(gap); it.classes.forEach((c, i) => { if (c) out.push(line(`Pode ser usado por ${c > 1 && c <= 5 ? NAMES[i][c - 1] : classes[i]}`, i === who.cls && !fitsClass(it, who) ? RED : WHITE)); }); if (!it.classes[who.cls]) out.push(line('Sua classe não pode usar', RED)); }
   if (it.luck || it.opt) out.push(gap);
   if (it.tips?.length) { out.push(gap); for (const [k, t] of it.tips) out.push(line(t, TIP[k])); }
   if (it.luck) out.push(line('Sorte (Jewel of Soul: +25% de chance)', BLUE), line('Sorte (dano crítico: +5%)', BLUE));
@@ -167,7 +168,7 @@ export async function inventory({ cli, S, system, artifact, store, stall, use, c
     if (on === open || (on && !who)) return; if (!on) { setMode(0); extend(false); unpart(); light(null); release(); over = null; } open = on; win.o._visible = on; send(frame.o, 'SetVisible', on); painted.clear(); if (on) { size = ''; fit(); } sync(); S.move(...S.mouse);
   }
   return {
-    external, start, toggle, release, extend, get mode() { return mode; }, get extOpen() { return xopen; }, get open() { return open; }, get held() { return held; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = nodeOf(p).world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
+    external, start, toggle, release, extend, get mode() { return mode; }, get extOpen() { return xopen; }, get open() { return open; }, get held() { return held; }, get lit() { return open && !held && !mode && lit !== null && bag[lit] ? lit : null; }, get pointed() { return open && !held && lit !== null && isBag(lit) && bag[lit] ? lit : null; }, get bag() { return bag; }, rect: p => { const r = rect(p), m = nodeOf(p).world(); return [(m[4] + (r[0] + r[2] / 2) * m[0]) * S.fit, (m[5] + (r[1] + r[3] / 2) * m[3]) * S.fit]; },
     // Usados pela janela da loja.
     mend, tellFix, get mending() { return mending; }, get total() { return Object.values(bag).reduce((t, it) => t + (it.mend?.[smith() ? 0 : 1] ?? 0), 0); },
     // Casa da mochila em que um item vindo de fora cairia, ou nulo fora dela.

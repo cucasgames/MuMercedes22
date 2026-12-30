@@ -74,8 +74,9 @@ export function touch({ cli, canvas, hud, active, walk, tap, at }) {
     if (e.pointerType !== 'touch') return; e.stopImmediatePropagation(); if (!fingers.delete(e.pointerId)) return; if (!one) return; const o = one, S = stage(), now = performance.now(); drop(); if (e.type === 'pointercancel' || !active()) { if (o.mode === 'drag') S.up(...at(e)); if (o.mode === 'walk') tap('end'); return; }
     if (o.mode === 'walk') tap('end'); else if (o.mode === 'drag') S.up(...at(e));
     else if (!o.hud) { if (!hud().bag.held || !hud().bag.outside(m._poc_tile(o.x / innerWidth, o.y / innerHeight))) { tap('start', o.x, o.y); tap('end'); } }
-    else if (now - o.t < HOLD || hud().bag.held) { // toque: clique. Dois toques na mochila: botão direito, que veste, usa ou guarda. Dedo parado: só mostra a descrição.
-      S.down(...at(e)); S.up(...at(e)); if (hud().bag.open && last && now - last.t < TWICE && Math.hypot(last.x - o.x, last.y - o.y) < 20) { if (hud().bag.held) hud().bag.release(); S.down(...at(e), 1); S.up(...at(e), 1); last = null; } else last = { t: now, x: o.x, y: o.y };
+    else if (hud().bag.lit !== null && !(last && now - last.t < TWICE && Math.hypot(last.x - o.x, last.y - o.y) < 20)) { last = { t: now, x: o.x, y: o.y }; return; } // um toque num item: a descrição fica na tela até o próximo toque. Para mudar de lugar, arrasta.
+    else if (now - o.t < HOLD || hud().bag.held) { // toque: clique. Dois toques na mochila: botão direito, que veste, usa ou guarda.
+      const item = hud().bag.lit !== null; if (!item) { S.down(...at(e)); S.up(...at(e)); } if (hud().bag.open && last && now - last.t < TWICE && Math.hypot(last.x - o.x, last.y - o.y) < 20) { if (hud().bag.held) hud().bag.release(); S.move(...at(e)); S.down(...at(e), 1); S.up(...at(e), 1); last = null; } else last = { t: now, x: o.x, y: o.y };
     }
     if (!hud().bag.held && !S.focus) S.move(-1, -1);
   }; for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, lift, true);

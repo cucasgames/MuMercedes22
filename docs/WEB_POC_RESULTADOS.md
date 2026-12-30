@@ -2006,3 +2006,8 @@ Na cidade, a segunda arma ficava solta ao lado do ombro. No `main.exe` (`0x0108F
 ## 92. Bônus dos artefatos em português
 
 Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no tabuleiro cheio. Só existe um tabuleiro: o `ArtifactSystem.xml` traz apenas o `Map ID="0"` e o cliente só tem os arquivos `Spider_*`. O fragmento (20,95) só sai da Fortaleza Imperial.
+
+## 93. Descrição dos itens: classe e toque
+
+- As classes que podem usar o item só apareciam nos itens de vestir. Agora aparecem também em pergaminhos, orbes e livros.
+- No toque, um toque num item da mochila mostra a descrição, que fica até o próximo toque. Antes ele já pegava o item e a descrição sumia. Dois toques vestem, usam ou guardam; para mudar de lugar, arrasta.
