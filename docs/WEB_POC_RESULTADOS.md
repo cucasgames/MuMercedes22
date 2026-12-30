@@ -2140,3 +2140,10 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Cores e forças que pulsam usam a média de oito instantes.
 - `node tools/shine.mjs desenho` refaz só estas regras (precisa de `dist/names.cjs`, feito pelo `build.sh`).
 - Teste: `tests/loose.mjs`; fotos `itens-soltos`, `vestido-406`, `vestido-428` e `natal`. Não comparado lado a lado com o cliente original aberto.
+
+## 107. Bless of Light (30/12/2026)
+
+- Dá mais experiência por 30 minutos: Low +50%, Middle +100%, Greater +200% (`ItemOptionManager.xml`, efeito 88). Vale em qualquer nível. Os `[Bound]` são iguais, mas presos ao personagem.
+- Não tinha efeito na versão web; agora tem. Soma com os selos de experiência, como no original (`BuffEffectSlot.cpp:1352`).
+- Um troca o outro e o tempo não acumula. Acaba ao morrer ou sair do jogo (`BlessOfLightBuffMode = 0` do `Common.ini`).
+- Teste: `tests/cash.test.mjs`.

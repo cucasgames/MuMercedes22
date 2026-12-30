@@ -27,6 +27,9 @@ try {
   // ---- selos: um do mesmo tipo troca o outro; experiência, itens e "sem experiência"
   assert.equal(S.light(p, id(13, 43), 60), ''); assert.equal(S.sum(c).expMore, 50); assert.equal(S.light(p, id(13, 44), 60), ''); assert.equal(S.sum(c).expMore, 150); assert.equal(S.sum(c).dropMore, 150); assert.match(S.light(p, id(13, 94), 60), /mestre/);
   assert.equal(S.light(p, id(13, 45), 60), ''); assert.equal(S.sum(c).expNone, 1); c.seals = {}; S.wake(p); assert.equal(S.sum(c), null); assert.deepEqual(Object.keys(p.buffs), []);
+  // ---- Bless of Light: experiência por 30 minutos, não acumula tempo, troca com o de outro grau e acaba ao morrer e ao sair
+  for (const [i, v] of [[263, 50], [264, 100], [224, 200], [373, 50], [372, 100], [371, 200]]) { c.items[60] = { id: id(14, i), lv: 0, dur: 2, opt: 0 }; assert.equal(S.drink(p, 60), ''); assert.equal(c.items[60].dur, 1); assert.equal(S.sum(c).expMore, v); assert.equal(s.blessed(p, 1000) / 1000, 1 + v / 100); assert.deepEqual(Object.keys(c.seals), [String(id(14, i))]); assert.equal(S.drink(p, 60), ''); assert.equal(c.items[60], undefined); assert.ok(Math.abs(c.seals[id(14, i)] - Date.now() - 18e5) < 5000); }
+  assert.ok(s.items.view({ id: id(14, 224), lv: 0, dur: 1, opt: 0 }).tips?.some(t => /200% de experiência/.test(t[1])) ?? S.tips({ id: id(14, 224) }).some(t => /200% de experiência/.test(t[1]))); S.fell(p); assert.deepEqual(c.seals, {}); assert.deepEqual(Object.keys(p.buffs), []); S.light(p, id(14, 224), 60); S.greet(p); assert.deepEqual(c.seals, {}); delete c.fell;
   // Vencimento do selo.
   S.light(p, id(14, 76), 1); const life = s.buffs.top(p); c.seals[id(14, 76)] = Date.now() - 1; S.expire(p); assert.equal(s.buffs.top(p), life - 200); assert.deepEqual(c.seals, {});
   // ---- itens com prazo: anel, asa pequena e ajudante; vencidos perdem o efeito; não se vendem nem se consertam
