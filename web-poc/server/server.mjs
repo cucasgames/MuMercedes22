@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { openAdmin } from './admin.mjs';
+import { loadStarter } from './starter.mjs';
 import { loadSite } from './site.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,7 +100,8 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   const scene = z => { const l = z.mobs.list, kinds = [...new Set([...l.map(m => m.type - 256), ...z.event?.kinds ?? [...events.goldKinds(z.n), ...invasions.kinds(z.n), ...raids.kinds(z.n), ...bosses.kinds(z.n), ...wolf.kinds(z.n), ...acheron.kinds(z.n), ...lab.kinds(z.n), ...evo.kinds(z), ...siege.kinds(z.n)]])]; return { map: z.n, names: { ...z.mobs.names, ...Object.fromEntries(kinds.map(n => [n, z.mobs.nameOf(n)])), ...Object.fromEntries(rovers.map(r => [r.npc, r.name])) }, npcs: kinds.filter(isNpc), kinds, marks: hud.marks(z.n, n => l.find(m => m.type === 256 + n)) }; };
   const local = site.knows;
   const inWorld = a => [...players.values()].some(p => p.account === a) || [...tickets.values()].some(t => t.account === a && t.until > Date.now());
-  const outfit = a => { const bare = a.chars.filter(c => !c.items); bare.forEach(c => items.equip(c, !site.trial)); if (bare.length) accounts.save(); }; // conjunto de teste, uma vez por personagem
+  const starter = loadStarter(site, items);
+  const outfit = a => { const bare = a.chars.filter(c => !c.items); bare.forEach(c => site.trial && !starter.conf().on ? items.equip(c) : starter.dress(c)); if (bare.length) accounts.save(); }; // uma vez por personagem
   const list = a => (outfit(a), { account: a.name, slots: 10, characters: a.chars, allowed: accounts.allowed(a), classes: rules.classes });
 
   // Conta uma tentativa; true quando passou do limite no prazo.
@@ -689,7 +691,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Quem entra de novo recolhe o próprio personagem que ficou treinando.
   const recall = a => { for (const p of players.values()) if (p.account === a && p.offline && p.ws.readyState !== 1) depart(p); };
 
-  let peak = 0; const lobby = { prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'natal') hail(live(k)); if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
+  let peak = 0; const lobby = { starter, classes: rules.classes, prune, used: (c, n) => tree.used(c, n).length, switches, switched: k => { if (k === 'natal') hail(live(k)); if (k === 'minigames') for (const p of players.values()) minis.enter(p); }, scramble: () => scramble, bonus, accounts, players, site, cash, events, invasions, zones, maps, items, tell, all: t => everyone(t), peak: () => peak, dir: path.dirname(accountsFile), kick: a => { for (const [k, s] of sessions) if (s.account === a) sessions.delete(k); for (const [k, t] of tickets) if (t.account === a) tickets.delete(k); recall(a); for (const p of players.values()) if (p.account === a) p.ws.close(1008, 'desconectado'); } };
   const admin = adminPort === null ? null : openAdmin(lobby, adminPort);
   wss.on('connection', (ws, req) => {
     // O bilhete vale uma vez, por 30 segundos, e já diz a conta e o personagem.

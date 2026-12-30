@@ -2019,3 +2019,13 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 - Nomes de monstros, itens, mapas e NPCs seguem em inglês, como no resto do jogo.
 - Títulos longos foram encurtados para caber na lista ao lado da tela.
 - As falas citam os prêmios em 1x e horários de eventos do texto original, que podem não bater com os do servidor (os prêmios estão em 50x). O que vale é o quadro Condição e Prêmio.
+
+## 95. Kit inicial desligado, com configuração no painel
+
+- Escolha do dono em 30/12/2026. O personagem novo começa sem itens e sem zen, como no servidor original: `StarterInventory.xml` tem `Enable="0"` e o `DefaultClassType` traz a mochila vazia.
+- Aba **Kit inicial** no painel da administração (NOSSO): liga e desliga, zen inicial, uma lista para todas as classes e uma por classe, até 20 itens em cada. Fica em `ajustes.json` e vale na hora, para os próximos personagens.
+- Com o kit ligado, o personagem nasce vestindo o que a classe pode usar; o resto vai para a mochila. O que não cabe não entra.
+- Ficam de fora itens de evento, pentagramas, muuns e núcleos, que precisam de dados próprios.
+- Personagens que já existem ficam com o que têm. As armaduras do kit antigo são versões próprias no `ItemList.xml`, com venda, baú, troca e chão bloqueados pelo original; no painel aparecem como “preso”.
+- Neste computador, o modo de teste continua dando o conjunto de teste enquanto o kit do painel estiver desligado.
+- Regras em `server/starter.mjs`; teste em `tests/starter.test.mjs`.

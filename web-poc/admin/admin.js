@@ -1,6 +1,6 @@
 // Página de administração. Tudo que vem do servidor entra como texto, nunca como HTML.
 const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, num = n => n.toLocaleString('pt-BR'), when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const TABS = { geral: 'Geral', contas: 'Contas', eventos: 'Eventos', bonus: 'Bônus', ajustes: 'Ajustes', registro: 'Registro' }; let tab = 'geral', timer = 0, quiet = 0, chosen = null;
+const TABS = { geral: 'Geral', contas: 'Contas', eventos: 'Eventos', bonus: 'Bônus', kit: 'Kit inicial', ajustes: 'Ajustes', registro: 'Registro' }; let tab = 'geral', timer = 0, quiet = 0, chosen = null;
 const say = (t, bad = false) => { const r = $('recado'); r.textContent = t; r.className = bad ? 'erro' : ''; clearTimeout(quiet); quiet = setTimeout(() => { r.textContent = ''; }, 5000); };
 async function api(name, body = {}) {
   const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('O servidor não respondeu.'); }), o = await r.json(); if (r.status === 401 && name !== 'login') enter(false); if (!r.ok) throw new Error(o.error); return o;
@@ -36,10 +36,21 @@ function band(o) {
   const field = (t, name, props) => el('label', {}, t, el('input', { name, required: true, ...props })), f = el('fieldset', {}, el('div', { className: 'dias' }, ...DAYS.map((t, d) => el('label', { className: 'marca' }, el('input', { type: 'checkbox', value: d, checked: o.days.includes(d) }), t))), field('Das', 'from', { type: 'time', value: o.from }), field('Até', 'to', { type: 'time', value: o.to }), field('XP a mais (%)', 'xp', { type: 'number', min: 0, max: 1000, step: 1, value: o.xp }), field('Itens a mais (%)', 'drop', { type: 'number', min: 0, max: 1000, step: 1, value: o.drop }), button('Remover', () => f.remove(), 'perigo')); return f;
 }
 const bands = () => [...$('faixas').children].map(f => { const v = n => f.querySelector(`[name=${n}]`).value; return { days: [...f.querySelectorAll('.dias input:checked')].map(i => +i.value), from: v('from'), to: v('to'), xp: +v('xp'), drop: +v('drop') }; });
+// Kit do personagem novo: ligado ou não, o zen e uma lista de itens por classe.
+let found = [], wait = 0, dirty = false; const kitLabel = o => `${o.name} (${o.code})${o.held ? ' preso' : ''}`;
+function kitRow(o) {
+  const box = (name, on, use) => el('input', { type: 'checkbox', name, checked: !!on, disabled: !use, ariaLabel: `${o.name}: ${name}` }), n = (name, value, max, use) => el('input', { type: 'number', name, min: name === 'n' ? 1 : 0, max, value, disabled: !use, required: true, ariaLabel: `${o.name}: ${name}` });
+  const opt = el('select', { name: 'opt', disabled: !o.gear, ariaLabel: `${o.name}: opção` }, ...Array.from({ length: 8 }, (_, i) => el('option', { value: i, textContent: i ? '+' + i * 4 : 'sem' }))); opt.value = o.opt; const r = cells(kitLabel(o), n('lv', o.lv, 15, o.gear), opt, box('luck', o.luck, o.gear), box('skill', o.skill, o.art), n('n', o.n, o.pile > 1 ? 255 : 10, true), button('Remover', () => { r.remove(); dirty = true; }, 'perigo')); r.dataset.id = o.id; return r;
+}
+const kitItems = () => [...$('kit-lista').tBodies[0].rows].filter(r => r.dataset.id).map(r => { const f = k => r.querySelector(`[name=${k}]`); return { id: +r.dataset.id, lv: +f('lv').value, opt: +f('opt').value, luck: f('luck').checked, skill: f('skill').checked, n: +f('n').value }; });
+async function kit(cls) {
+  const k = await api('kit', { cls }), f = $('kit-geral').elements; f.on.checked = k.on; f.zen.value = k.zen; $('kit-classe').replaceChildren(...[{ id: -1, name: 'Todas as classes', n: k.any }, ...k.classes].map(c => el('option', { value: c.id, textContent: `${c.name}${c.n ? ` (${c.n})` : ''}` }))); $('kit-classe').value = cls; $('kit-classe').dataset.now = cls; rows('kit-lista', k.l.map(kitRow), 'Nenhum item nesta lista.'); $('kit-busca').value = ''; found = []; dirty = false;
+}
 const copied = c => { $('copia').textContent = `${c ? 'Última cópia: ' + c.replace('T', ' às ').replace(/(\d\d)(\d\d)\d\d$/, '$1:$2') + ' (horário UTC).' : 'Ainda não há cópia.'} Uma é feita por dia, e ficam as 14 mais novas, na pasta de dados.`; };
 async function show(t) {
   tab = t; for (const b of document.querySelector('nav').children) b.ariaCurrent = b.dataset.tab === t ? 'page' : null; for (const k in TABS) $(k).hidden = k !== t; const s = await summary(); if (t === 'contas') await search();
   if (t === 'bonus') { document.querySelector('#horarios [name=on]').checked = s.bonus.on; $('faixas').replaceChildren(...s.bonus.l.map(band)); }
+  if (t === 'kit') await kit(-1);
   if (t === 'ajustes') { const f = $('opcoes').elements; f.signup.checked = s.set.signup; f.closed.checked = s.set.closed; f.message.value = s.set.message; copied(s.copy); } if (t === 'registro') { const l = await api('logs'); $('log-admin').textContent = l.admin.join('\n') || 'Nada ainda.'; $('log-loja').textContent = l.shop.join('\n') || 'Nada ainda.'; }
 }
 function enter(on) { $('login').hidden = on; $('painel').hidden = !on; clearInterval(timer); if (on) { timer = setInterval(() => { if (!document.hidden && (tab === 'geral' || tab === 'eventos' || tab === 'bonus') && !$('pergunta').open) summary().catch(() => {}); }, 5000); show('geral').catch(x => say(x.message, true)); } else document.querySelector('#login input').focus(); }
@@ -52,6 +63,13 @@ $('nova').onsubmit = act(async e => { const f = e.target.elements; await api('cr
 $('opcoes').onsubmit = act(async e => { const f = e.target.elements; await api('settings', { signup: f.signup.checked, closed: f.closed.checked, message: f.message.value }); say('Ajustes salvos.'); });
 $('mais').onclick = () => $('faixas').append(band({ days: [0, 1, 2, 3, 4, 5, 6], from: '02:00', to: '04:00', xp: 100, drop: 0 }));
 $('horarios').onsubmit = act(async e => { const r = await api('bonus', { on: e.target.elements.on.checked, l: bands() }); say(r.on ? 'Bônus salvo e ligado.' : 'Bônus salvo, desligado.'); await summary(); });
+$('kit-geral').onsubmit = act(async e => { const f = e.target.elements, r = await api('kitset', { on: f.on.checked, zen: +f.zen.value }); say(r.on ? 'Kit inicial ligado.' : 'Kit inicial desligado.'); });
+$('kit-classe').onchange = act(async e => { const s = e.currentTarget ?? $('kit-classe'), to = +s.value; if (dirty && !await ask('Trocar de lista sem salvar?', 'As mudanças desta lista se perdem.')) { s.value = s.dataset.now; return; } await kit(to); });
+$('kit-lista').oninput = () => { dirty = true; };
+$('kit-busca').oninput = () => { clearTimeout(wait); const q = $('kit-busca').value; if (found.some(o => kitLabel(o) === q)) return; wait = setTimeout(act(async () => { found = (await api('kitfind', { q, cls: +$('kit-classe').value })).l; $('kit-nomes').replaceChildren(...found.map(o => el('option', { value: kitLabel(o) }))); }), 250); };
+$('kit-busca').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('kit-mais').click(); } };
+$('kit-mais').onclick = act(async () => { const q = $('kit-busca').value.trim(); if (!found.some(o => kitLabel(o) === q)) found = (await api('kitfind', { q: q.replace(/ \(\d+,\d+\).*$/, ''), cls: +$('kit-classe').value })).l; const o = found.find(o => kitLabel(o) === q) ?? (found.length === 1 ? found[0] : null); if (!o) throw new Error(found.length ? 'Escolha um item da lista que aparece ao digitar.' : 'Nenhum item com esse nome para esta classe.'); const b = $('kit-lista').tBodies[0]; if (!b.rows[0]?.dataset.id) b.replaceChildren(); b.append(kitRow({ ...o, lv: 0, opt: 0, luck: 0, skill: 0, n: 1 })); $('kit-busca').value = ''; dirty = true; });
+$('kit-itens').onsubmit = act(async () => { const cls = +$('kit-classe').value, r = await api('kititems', { cls, l: kitItems() }); await kit(cls); say(r.n ? 'Itens do kit salvos.' : 'Lista salva, vazia.'); });
 $('copiar').onclick = act(async () => { copied((await api('copy')).name); say('Cópia feita.'); }); $('esvaziar').onclick = act(async () => { if (await ask('Desconectar todos?', 'Todos saem agora. Para ninguém voltar, ligue antes a manutenção.')) { const r = await api('empty'); say(`${r.n} desconectado${r.n === 1 ? '' : 's'}.`); } });
 $('segredo').onsubmit = act(async e => { const f = e.target.elements; await api('secret', { old: f.old.value, password: f.password.value }); e.target.reset(); enter(false); say('Senha trocada. Entre de novo.'); });
 api('summary').then(() => enter(true), () => enter(false));
