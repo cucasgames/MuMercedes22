@@ -25,12 +25,16 @@ function pane({ cli, chat, sheet, W, H, close: X, paint, place = () => {}, wheel
 export function panel({ cli, system: chat, bank, name }) {
   const send = o => cli.withBytes(new TextEncoder().encode('\x15' + JSON.stringify(o)), (p, n) => cli.m._poc_send(p, n)), say = t => cli.withBytes(new TextEncoder().encode('\x03' + t), (p, n) => cli.m._poc_send(p, n));
 
-  // ---- painel de comandos. NOSSO: a moldura é mais curta que a original, porque há menos botões (reset, treino offline, loja offline e prêmio diário estão desligados no servidor).
-  const BUTTON = [[653, 76], [653, 113]], LIT = [[780, 76], [780, 113]]; let sure = false;
+  // ---- painel de comandos. NOSSO: a moldura é mais curta que a original, porque há menos botões (treino offline, loja offline e prêmio diário estão desligados no servidor).
+  const BUTTON = [[653, 76], [653, 113]], LIT = [[780, 76], [780, 113]]; let sure = false, reset = null, redo = false;
   const main = pane({ cli, chat, sheet: 'CommandWindowFrame', W: 325, H: 385, close: { uv: [[1000, 0], [1000, 20]], s: 20, x: 270, y: 45 }, paint(w) {
     w.cut(653, 0, 325, 78, 0, 0, 325, 73); w.cut(327, 0, 323, 180, 0, 73); w.cut(1, 250, 323, 132, 0, 253); w.text('Comandos', 25, 41, 272, 28, { size: 14, bold: true });
     if (sure) { w.text('Apagar tudo o que está na mochila?', 20, 130, 283, 24); w.text('Os itens não voltam.', 20, 154, 283, 24, { color: '#f99' }); w.button(BUTTON, 123, 33, 95, 196, () => { sure = false; send({ k: 'clearbag' }); w.close(); }, 'Sim, apagar', { color: '#f0e6cc' }); w.button(LIT, 123, 33, 95, 234, () => { sure = false; w.dirty(); }, 'Não', { color: '#f0e6cc' }); return; }
-    [['Limpar a mochila', () => { sure = true; w.dirty(); }], ['Próximos eventos', () => { say('/eventinfo'); w.close(); }], ['Distribuir pontos', () => { w.close(); stats.show(); send({ k: 'stats' }); }], ['Ranking', () => { w.close(); tops.show(); pick(tab, lv[TABS[tab].t]); }], ['Banco de itens', () => { w.close(); bank().toggle(); }]].forEach(([t, run], i) => w.button(BUTTON, 123, 33, 95, 100 + i * 42, run, t, { color: '#f0e6cc', bold: true }));
+    if (redo && reset?.on) {
+      [`Fazer o reset nº ${reset.n + 1}?`, `Você volta ao nível 1 e paga ${reset.cost.toLocaleString('pt-BR')} de zen.`, `Ganha ${num(reset.points)} pontos e prêmios.`, 'Ficam: atributos, classe, magias e nível master.', 'Tire antes os equipamentos do corpo.'].forEach((t, i) => w.text(t, 20, 88 + i * 23, 283, 23, { size: 12, bold: !i, color: i === 1 ? '#f99' : '#fff' }));
+      w.button(BUTTON, 123, 33, 95, 216, () => { redo = false; send({ k: 'reset', go: true }); w.close(); }, 'Sim, resetar', { color: '#f0e6cc' }); w.button(LIT, 123, 33, 95, 254, () => { redo = false; w.dirty(); }, 'Não', { color: '#f0e6cc' }); return;
+    }
+    [['Limpar a mochila', () => { sure = true; w.dirty(); }], ['Próximos eventos', () => { say('/eventinfo'); w.close(); }], ['Distribuir pontos', () => { w.close(); stats.show(); send({ k: 'stats' }); }], ['Ranking', () => { w.close(); tops.show(); pick(tab, lv[TABS[tab].t]); }], ['Banco de itens', () => { w.close(); bank().toggle(); }], ...(reset?.on ? [['Resetar', () => send({ k: 'reset' })]] : [])].forEach(([t, run], i) => w.button(BUTTON, 123, 33, 95, 100 + i * 42, run, t, { color: '#f0e6cc', bold: true }));
   } });
 
   // ---- distribuir pontos
@@ -66,7 +70,7 @@ export function panel({ cli, system: chat, bank, name }) {
 
   const all = [main, stats, tops];
   return {
-    main, stats, tops, fields, list, get data() { return { mine, top, tab }; }, pick, toggle() { sure = false; if (all.slice(1).some(w => w.close())) return; main.toggle(); }, tick() { for (const w of all) w.tick(); }, close: () => all.some(w => w.close()), hide() { for (const w of all) w.hide(); mine = top = null; }, external: () => false,
-    packet(d) { if (d.k === 'stats') { mine = d; stats.dirty(); return true; } if (d.k === 'top') { if (d.t === TABS[tab].t && d.lv === (lv[d.t] ?? 0)) { top = d; tops.dirty(); } return true; } return false; },
+    main, stats, tops, fields, list, get data() { return { mine, top, tab, reset, redo }; }, pick, toggle() { sure = redo = false; if (all.slice(1).some(w => w.close())) return; main.toggle(); }, tick() { for (const w of all) w.tick(); }, close: () => all.some(w => w.close()), hide() { for (const w of all) w.hide(); mine = top = reset = null; redo = false; }, external: () => false,
+    packet(d) { if (d.k === 'reset') { reset = d; redo = !!d.ask; sure = false; if (d.ask && !main.open) main.show(); main.dirty(); return true; } if (d.k === 'stats') { mine = d; stats.dirty(); return true; } if (d.k === 'top') { if (d.t === TABS[tab].t && d.lv === (lv[d.t] ?? 0)) { top = d; tops.dirty(); } return true; } return false; },
   };
 }

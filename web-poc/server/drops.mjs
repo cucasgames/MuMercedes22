@@ -21,7 +21,7 @@ export function loadDrops(dataDir, items, gear, map = 0, roll = n => Math.floor(
   const suitsOf = new Map([...read('Items/Drop/SetItemMonsterBag.xml').matchAll(/<Map Number="(\d+)" DropFlag="(\d+)">([\s\S]*?)<\/Map>/g)].map(([, n, f, b]) => [+n, { flag: +f, l: [...b.matchAll(/<DropItem ([^>]*)\/>/g)].map(m => { const a = attrs(m[1]); for (const k in a) if (/^-?\d+$/.test(a[k])) a[k] = +a[k]; return a; }).filter(a => items.defs.has(id(a.Cat, a.Index))) }]));
   const TOP = common('Is28Option') ? 8 : 5;
 
-  const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(total(p), e.PlayerMinLevel, e.PlayerMaxLevel) && fits(0, e.PlayerMinReset, e.PlayerMaxReset); // não há reset
+  const fits = (v, a, b) => (a < 0 || v >= a) && (b < 0 || v <= b), suits = (e, p) => fits(total(p), e.PlayerMinLevel, e.PlayerMaxLevel) && fits(p.resets ?? 0, e.PlayerMinReset, e.PlayerMaxReset);
   const pick = list => { let n = 1 + roll(1000000); for (const e of list) if ((n -= e.Rate) <= 0) return e; return null; };
   // Armas de maestria (Exc -10): um dos jogos de opções do arquivo, com a sorte, a magia e o bônus dele (DrawMasteryExcOption).
   const fixed = new Map(); for (const [, t] of read('Items/Mastery/MasteryWeaponExcellentOption.xml').matchAll(/<Item ([^>]*)\/>/g)) { const a = attrs(t), i = id(+a.Cat, +a.Index); (fixed.get(i) ?? fixed.set(i, []).get(i)).push({ ka: +a.KindA, rate: +a.Rate, luck: +a.LuckRate, skill: +a.SkillRate, more: +a.BonusOption, l: a.ExcOption.split(';').map(Number).filter(n => n >= 0) }); }

@@ -533,7 +533,7 @@ As 16 classes vão da 1ª à 5ª evolução, com corpo, pele, cabelo e nome pró
 | Contagem | quem mais feriu o monstro, ou o grupo a até 25 casas | `QuestInfo.cpp` |
 | Passagens | Barracas de Balgass (3.000.000 de zen) e Refúgio, com o grupo por perto | `NpcTalk.cpp` |
 | Salas de Cent e Eunice | entrada, luta, tempo, fim e saída, para até 5 pessoas | `4thQuestArea.xml`, `5thQuestArea.xml`, `ClassQuestZone.cpp` |
-| Nível mestre | da 3ª classe em diante; monstros de nível 95 (3ª) ou 160 (4ª) para cima; total máximo 1800, sem reset | `MasterSkillSystem.cpp`, `Common.ini` |
+| Nível mestre | da 3ª classe em diante; monstros de nível 95 (3ª) ou 160 (4ª) para cima; total máximo 1800; reset desligado (seção 112) | `MasterSkillSystem.cpp`, `Common.ini` |
 | Corpos | 2ª, 3ª e 4ª de cada classe; a 5ª repete a 4ª, como no cliente | `main.exe` `0x0163AC05` a `0x0163BE25` |
 
 O nível que vale para itens, viagem, eventos e magias passou a ser o comum mais o mestre. A guilda continua usando só o comum, como no servidor.
@@ -1317,7 +1317,7 @@ Fontes: `HuntPointSystem.cpp` e `Plugins/HuntPointSystem.xml`.
 
 **Do jeito do servidor original, e estranho:**
 - O limite diário é 5.000 sem VIP, 10.000 no Bronze, 15.000 no Silver e **1.000 no Gold e no Platinum**. Parece erro de digitação de `MaxDayMonsterPerVip`, mas foi mantido.
-- `/huntquest` pede resets, e o servidor não tem reset: a missão é inalcançável.
+- `/huntquest` pede 75 resets e não foi feita (seção 112).
 - Os bônus "Dano" e "Redução de dano" multiplicam um valor que é sempre zero. A janela avisa.
 
 **NOSSO:** a janela dos pontos (no cliente é só uma dica) e a tecla H.
@@ -2201,3 +2201,19 @@ Os 28 nomes do `ArtifactOption.xml` aparecem traduzidos na dica, na lista e no t
 **Joias.** Bless (100%), Soul (50%; 75% em item com sorte) e Life (50%) trazem a chance escrita na dica. Com a joia na mão em cima de um item, aparece a chance naquele item, o resultado e o que acontece se falhar (pedido `odds`, que não gasta nada). O texto é NOSSO; as regras são as de `polish`.
 
 **Magia recusada.** O aviso "Sua classe não pode aprender" não dizia o motivo. Agora diz a classe pedida e que falta a missão de evolução, ou de quais classes a magia é. `tests/aprender.test.mjs` confere que toda classe na 5ª evolução aprende todas as magias dela.
+
+## 112. Reset de personagem, desligado e com chave no painel
+
+**Origem.** Regras de `ResetSystem.xml`, `VIPSystem.xml` e `CResetSystem` (`ResetSystem.cpp`), sem alterar os arquivos. No servidor original o sistema também está desligado (`Enable="0"`). Aqui a chave é "Reset de personagem", na lista de eventos do painel da administração, e nasce desligada; ligar ou desligar vale na hora. Código: `server/resets.mjs`.
+
+**O que pede.** Nível 400; zen (5 milhões vezes o número do reset, no máximo 200 milhões); nenhum item no corpo; não estar em evento, guerra, área de chefe ou Kalima; um minuto sem ser atacado por outra pessoa. Limites: 10 por dia e 100 no total.
+
+**O que muda.** Volta ao nível 1, sem experiência, no lugar inicial da classe; sai do grupo e perde os efeitos ativos. Ficam atributos, pontos livres, classe, magias, itens guardados e nível master. O master só volta a subir quando o personagem chega de novo ao nível 400. Vida e mana são refeitas: classe + nível + master + pontos postos em Vitalidade e Energia.
+
+**O que dá.** Pontos: valor da faixa (100 a 300) vezes o número do reset; com VIP, mais 200 por reset. WCoin, Goblin Points, zen, Ruud, contribuição no Gens e uma bolsa de item (`ResetSystem_Regular`), que vai para o baú de Gremory. No fim de cada faixa (10, 20, 30… 100) há um prêmio maior (`ResetSystem_Milestone`).
+
+**NOSSO.** O comando `/reset` e o botão no painel F1 mostram o custo e perguntam antes; no original o comando reseta na hora. Com o baú de Gremory cheio, o item vai para a mochila ou para o chão.
+
+**Fora.** Reset automático (desligado no arquivo) e as missões `/huntquest`, que pedem 75 resets.
+
+Testes: `tests/resets.test.mjs`, `tests/admin.test.mjs` e `tests/panel.mjs`; foto `painel-reset`.

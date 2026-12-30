@@ -1,5 +1,5 @@
 // Pontos de caça: HuntPointSystem.cpp e Plugins/HuntPointSystem.xml. Abates em oito mapas dão pontos, que viram bônus; a cada 12 horas cada mapa puxa para um bônus.
-// As 16 missões de item (/huntquest) pedem 75 resets e este servidor não tem reset: ficam fora do alcance de todos.
+// As 16 missões de item (/huntquest) pedem 75 resets e não foram feitas: o reset nasce desligado (resets.mjs).
 import fs from 'node:fs'; import path from 'node:path';
 const BASE = 200000, POWER = .6, HOUR = 3600000, WEEK = 7 * 24 * HOUR, OUTLAW = 6, NORMAL = 3, VEIL = 18, int = Math.trunc;
 const NAMES = ['Defesa', 'Mana', 'Vida', 'Recuperação de vida', 'Dano', 'Magia', 'Dano crítico', 'Dano excelente', 'Dano elemental', 'Defesa elemental', 'Redução de dano', 'Reflexão de dano', 'SD máximo', 'Ignorar defesa', 'Dano triplo', 'Dano duplo'];
@@ -10,7 +10,7 @@ const attrs = s => Object.fromEntries([...s.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)].
 // h: tell, send, all(texto), settle(p) refaz os números, players, vip(p), guild(p), kin(a,b), travel, resee, veil(p, segundos), unveil(p), wipe(p, lista), free(mapa,x,y), save
 export function loadHuntPoint(dataDir, h) {
   const xml = fs.readFileSync(path.join(dataDir, 'Plugins/HuntPointSystem.xml'), 'latin1').replace(/<!--[\s\S]*?-->/g, ''), G = attrs(/<General ([\s\S]*?)\/>/.exec(xml)[1]), W = attrs(/<Battle [^>]*>\s*<General ([\s\S]*?)\/>/.exec(xml)[1]), num = v => String(v).split(',').map(Number);
-  const on = /<HuntPointSystem[^>]*Enabled="1"/.test(xml), fightOn = /<Battle[^>]*Enabled="1"/.test(xml), list = [...xml.matchAll(/<Buff (Id=[^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ id: +a.Id, name: NAMES[+a.Id] ?? a.Name, on: a.Enabled === '1', up: a.AllowUp === '1', div: +a.HuntDiv, max: +a.Max, pct: a.IsPercent === '1', least: +a.MinWorkPercent, level: +a.MinLevel, ml: +a.MinMasterLevel, resets: +a.MinReset + +a.MinMasterReset })), buffs = new Map(list.map(b => [b.id, b])), live = list.filter(b => b.on);
+  const on = /<HuntPointSystem[^>]*Enabled="1"/.test(xml), fightOn = /<Battle[^>]*Enabled="1"/.test(xml), list = [...xml.matchAll(/<Buff (Id=[^>]*)\/>/g)].map(m => attrs(m[1])).map(a => ({ id: +a.Id, name: NAMES[+a.Id] ?? a.Name, on: a.Enabled === '1', up: a.AllowUp === '1', div: +a.HuntDiv, max: +a.Max, pct: a.IsPercent === '1', least: +a.MinWorkPercent, level: +a.MinLevel, ml: +a.MinMasterLevel, resets: +a.MinMasterReset > 0 ? Infinity : +a.MinReset })), buffs = new Map(list.map(b => [b.id, b])), live = list.filter(b => b.on);
   const g = { slow: +G.MonsterDivInactive, fast: +G.MonsterDivActive, raffle: +G.BuffRaffleDiv, bit: +G.BuffPercentSubAdd, after: G.BuffRaffleAfterMaxMonster === '1', first: +G.StarterhuntPoint, day: num(G.MaxDayMonsterPerVip), week: +G.WeekMonsterCount, cut: +G.WeekTransformPercent, maps: num(G.HuntPointMaps), every: +G.AttMapTime * HOUR, weekly: G.ResetWeekly === '1' };
   const w = { on: fightOn, chat: W.CommandSwitch === '1', level: +W.MinLevel, ml: +W.MinMasterLevel, hunts: +W.MinHunts, veil: +W.InvisibleTime, pk: +W.RemovePkTime, time: +W.RemoveTime, death: +W.DeathHuntPercent, exit: +W.ExitHuntPercent, get: +W.ReceiveInactivePercent, more: +W.BuffPercent, same: W.AllowSameGuildBattle === '1', cancel: num(W.CancelBuffList), areas: [...xml.matchAll(/<Area Id="\d+" Map="(\d+)" X1="(\d+)" X2="(\d+)" Y1="(\d+)" Y2="(\d+)"/g)].map(m => m.slice(1).map(Number)).map(([map, x0, x1, y0, y1]) => ({ map, x0, x1, y0, y1 })) };
   const time = () => h.now?.() ?? Date.now(), roll = h.roll ?? (n => Math.floor(Math.random() * n)), pulls = new Map(); let turn = 0;
@@ -25,7 +25,7 @@ export function loadHuntPoint(dataDir, h) {
     if (o.w !== m) { if (g.weekly) for (let n = Math.min(520, Math.round((m - o.w) / WEEK)); n > 0; n--) { if (o.week < g.week) { const v = int(o.pt * g.cut / 100); o.pt -= v; o.off += v; } o.week = 0; } o.w = m; } return o;
   }
   function share() { const n = live.length, each = Math.floor(100 / n * 10) / 10; let rest = Math.round((100 - n * each) * 10); return Object.fromEntries(live.map(b => [b.id, Math.round((each + (rest-- > 0 ? .1 : 0)) * 10) / 10])); }
-  const fits = (c, b) => c.level >= b.level && (c.ml ?? 0) >= b.ml && !b.resets;
+  const fits = (c, b) => c.level >= b.level && (c.ml ?? 0) >= b.ml && (c.resets ?? 0) >= b.resets;
   const worth = (o, b) => { const p = o.pct[b.id] ?? 0; return b.div ? Math.min(b.max, Math.floor(Math.pow((o.show ?? o.pt) * p / 100 / BASE, POWER) * BASE * .5 / b.div)) : 0; };
   const cache = new WeakMap();
   // O que os pontos somam ao personagem: vai junto com os bônus dos itens. Devolve o mesmo objeto enquanto nada muda.
@@ -93,7 +93,7 @@ export function loadHuntPoint(dataDir, h) {
   // Comandos do jogo: /hunt [nome], /huntquest e /huntbattle.
   function say(p, t) {
     const m = /^\/(hunt|huntquest|huntbattle)(?:\s+(\S+))?$/.exec(t); if (!m) return false; if (!on) { h.tell(p, 'Os pontos de caça estão desligados.'); return true; } if (m[1] === 'huntbattle') { command(p); return true; }
-    if (m[1] === 'huntquest') { h.tell(p, 'As missões de item dos pontos de caça pedem resets, e este servidor não tem reset.'); return true; }
+    if (m[1] === 'huntquest') { h.tell(p, 'As missões de item dos pontos de caça pedem 75 resets e ainda não existem neste servidor.'); return true; }
     if (m[2]) { const o = [...h.players.values()].find(o => o.name.toLowerCase() === m[2].toLowerCase()); if (o) { h.tell(p, `>>> ${o.name} <<<`); h.tell(p, says(o)); return true; } h.tell(p, 'O personagem está fora do jogo ou não existe.'); }
     h.tell(p, says(p)); card(p); h.send(p, { k: 'huntpt', open: true }); return true;
   }

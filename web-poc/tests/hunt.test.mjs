@@ -36,7 +36,7 @@ try {
   assert.equal(strong.ignore, calm.ignore); o.pct[2] = 1.9; assert.equal(s.tops(p).life, bare.life, 'menos de 2% não vale');
   // Semana fraca: 5% viram inativos; dia novo zera os abates.
   o.pt = 1000; o.off = 0; o.week = 10; o.w -= 7 * 864e5; o.d = 'x'; HP.state(c); assert.deepEqual([o.pt, o.off, o.week, o.mon], [950, 50, 0, 0]); o.week = 5000; o.w -= 7 * 864e5; HP.state(c); assert.equal(o.pt, 950);
-  h.say('/hunt'); await until(() => h.said(/Pontos de caça: 950 \| inativos: 50/), '/hunt'); await until(() => h.json('huntpt').some(o => o.open), 'janela dos pontos'); h.say('/huntquest'); await until(() => h.said(/pedem resets/), '/huntquest');
+  h.say('/hunt'); await until(() => h.said(/Pontos de caça: 950 \| inativos: 50/), '/hunt'); await until(() => h.json('huntpt').some(o => o.open), 'janela dos pontos'); h.say('/huntquest'); await until(() => h.said(/pedem 75 resets/), '/huntquest');
   // Batalha: contagem, invisível, golpe, morte.
   const v = HP.state(g.c); v.pt = 1000; o.pt = 1000; o.off = 0; for (const q of [p, g.p]) q.char.pk = { level: 3, count: 0, time: 0 }; h.say('/huntbattle'); await until(() => p.zone.n === 6 && !p.travel, 'arena', 9000); await until(() => p.buffs[18], 'invisível'); assert.ok(p.hunting.time > 50); HP.join(g.p, 0); await until(() => g.p.zone.n === 6 && !g.p.travel, 'arena 2'); assert.match(s.pvp.refuse(p, g.p), /invisível/); assert.equal(HP.duel(p, g.p), null);
   p.hunting.time = g.p.hunting.time = 50; assert.equal(s.pvp.refuse(p, g.p), ''); HP.struck(p, g.p); assert.equal(p.char.pk.level, 6); s.perish(g.p, p); assert.deepEqual([v.pt, p.hunting.won, p.hunting.kills, o.show], [970, 21, 1, 1020]); await until(() => !g.p.hunting, 'morreu e saiu', 12000); assert.equal(g.c.pk.level, 3);
