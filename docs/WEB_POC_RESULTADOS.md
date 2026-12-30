@@ -2245,3 +2245,15 @@ Pedido do dono em 30/12/2026.
 **Página.** Menu ao lado em três grupos (Servidor, Pessoas e Jogo), que vira uma faixa no celular. As funções que já existiam ficaram.
 
 Testes: `tests/editor.test.mjs`, `tests/admin.mjs` e `tests/vendors.mjs`; fotos `admin-personagem`, `admin-vip`, `admin-taxas` e `admin-celular-itens`.
+
+## 114. Menu do sistema na tecla Esc
+
+O Esc só fechava janelas; sem nenhuma aberta, não fazia nada útil. Agora abre a tela original `winSystemMenu`, com Sair do jogo, Escolher servidor, Trocar personagem e Fechar. Com uma janela aberta, continua fechando a janela primeiro. O botão Sistema do menu de baixo e o do menu do celular abrem a mesma tela. O botão Opções existe na tela, mas o próprio original o esconde dentro do jogo (`SceneChange` com a cena 6); as opções seguem na tecla O.
+
+**Saída.** Como no original (`CGClientCloseMsg` e `gObjCloseSet`), quem conta é o servidor: 6 segundos (`CloseGameDelayTime`, que o `Common.ini` não traz e o código lê com esse padrão). A saída é recusada até um minuto depois do ataque de outra pessoa e com troca, baú ou outra janela de item aberta. O personagem sai do mundo ao fim da conta e o treino offline não o segura.
+
+- **Trocar personagem:** volta à lista sem pedir a senha.
+- **Escolher servidor:** encerra a sessão e mostra os servidores.
+- **Sair do jogo (NOSSO):** a página não pode fechar a si mesma; encerra a sessão, volta ao início e avisa que já pode ser fechada.
+
+A volta automática (seção 110) não age nessas saídas: a conexão fecha com os códigos 4000 a 4002. Os textos em português são nossos. Código: `web/system.js` e `quit` em `server/server.mjs`. Teste: `tests/sistema.mjs`; fotos `menu-sistema`, `menu-sistema-contagem` e `menu-sistema-personagens`.

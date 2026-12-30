@@ -678,7 +678,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
 
   const festive = loadFestive(dataDir, { items, drops, live, tell, send: send24, room: (c, w, h) => boxes.room(c, w, h), ask, travel, spot, buffs, toss: (p, o) => toss(p.zone, p.x, p.y, o, p.char), purse, save: () => accounts.save(), refresh: (p, k) => { if (k) p[k] = Math.max(p[k], full(p)[k] ?? 0); redress(p); } });
   // ---- recordes e pontos de caça, banco de itens, recompra, treino offline e Helper Plus
-  const buddy = n => Object.values(accounts.data).flatMap(a => a.chars).find(c => c.name.toLowerCase() === n.toLowerCase()), tier = p => vipOf(p.account)?.type ?? 0, occupied = p => !!(p.trade || p.vault || p.shop || p.box || p.stall || p.duel || p.pitch || p.quest || p.mixing || mining.busy(p));
+  const buddy = n => Object.values(accounts.data).flatMap(a => a.chars).find(c => c.name.toLowerCase() === n.toLowerCase()), tier = p => vipOf(p.account)?.type ?? 0, occupied = p => !!(p.quit || p.trade || p.vault || p.shop || p.box || p.stall || p.duel || p.pitch || p.quest || p.mixing || mining.busy(p));
   const hunting = loadHunting(dataDir, { send: send24, tell, save: () => accounts.save(), total, find: buddy, label: n => maps.about(n).name, home: p => lab.home(p.zone.n) ? 115 : p.zone.n >= INSTANCE ? 121 : p.zone.n });
   const huntpoint = loadHuntPoint(dataDir, { tell, send: send24, all: t => everyone(t), players, vip: tier, guild: p => guilds.of(p), kin: (a, b) => unions.kin(a, b), travel: (p, to) => travel(p, to), busy: occupied, pk: p => pvp.pk(p), mark: p => mark(p), save: () => accounts.save(), free: (n, x, y) => !(maps.world(n).attr(x, y) & 0x1D), veil: (p, s) => buffs.give(p, 18, s), unveil: p => siege.reveal(p), wipe: (p, n) => buffs.drop(p, n), settle: p => { buffs.settle(p); const t = tops(p); p.hp = Math.min(p.hp, t.life); p.mp = Math.min(p.mp, t.mana); p.sd = Math.min(p.sd, t.sd); vital(p); } });
   const bank = loadBank(dataDir, { items, tell, send: send24, purse, save: () => accounts.save(), coins: a => cash.coins(a), busy: occupied });
@@ -703,6 +703,12 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
   // Tira a pessoa do mundo: a página fechou, ou o treino offline acabou.
   function depart(p) {
     if (!players.has(p.id)) return; const { char } = p; clearTimeout(p.timer); clearTimeout(p.cool); p.left = true; if (p.hunting) huntpoint.leave(p, 'end'); hunting.stop(p); plus.leave(p); mining.settle(p); marriage.leave(p); storage.leave(p); events.tormented.gone(p); events.cups.gone(p); if (p.zone.event) { const r = p.zone.event; events.leave(p); r.away?.(p, null); } if (p.asked) reply(p, false); if (p.waiting) { const o = p.waiting; o.asked = null; p.waiting = null; send24(o, { k: 'asked' }); } if (p.duel) pvp.finish(p.duel, p); unions.left(p); party.leave(p); char.hp = p.dead ? 0 : p.hp; char.mp = p.mp; char.shield = p.sd; players.delete(p.id); friends.leave(p); market.shut(p, false); char.map = p.zone.n; char.x = p.x; char.y = p.y; accounts.save(); for (const o of players.values()) if (o.seen.delete(p.id)) o.ws.send(msg(4, p.id)); const g = guilds.of(p); if (g) guilds.refresh(g);
+  }
+  // Saída pelo menu do Esc (CGClientCloseMsg e gObjCloseSet): 0 sai do jogo, 1 volta aos personagens, 2 aos servidores. Leva 6 segundos (CloseGameDelayTime) e é recusada com uma janela aberta ou até um minuto depois de um ataque de outra pessoa.
+  const LEAVE = 6;
+  function quit(p, n) {
+    if (![0, 1, 2].includes(n) || p.quit || p.offline || !players.has(p.id)) return; if (Date.now() - (p.struck ?? 0) < 60000) return tell(p, 'Espere um minuto sem ser atacado por outra pessoa para sair.'); if (occupied(p)) return tell(p, 'Feche antes a loja, o baú, a troca ou a janela que está aberta.');
+    let left = LEAVE; const step = () => { if (!players.has(p.id)) return clearInterval(p.quit); if (left) return tell(p, `${['Saindo do jogo', 'Voltando aos personagens', 'Voltando aos servidores'][n]} em ${left--} segundo${left ? 's' : ''}.`); clearInterval(p.quit); const { ws } = p; depart(p); ws.close(4000 + n, 'saiu pelo menu'); }; p.quit = setInterval(step, 1000); step();
   }
   // Quem entra de novo recolhe o próprio personagem que ficou treinando.
   const recall = a => { for (const p of players.values()) if (p.account === a && p.offline && p.ws.readyState !== 1) depart(p); };
@@ -741,7 +747,7 @@ export function start({ port = 8090, adminPort = null, env = {}, dataDir = path.
         if (chatter(p, t)) return; if (t) for (const o of players.values()) if (o.seen.has(p.id) && !stranger(p, o)) o.ws.send(text(7, p.id, t)); return;
       }
       if (binary && d[0] === 18 && d.length === 1) { if (p.travel) { arrived(p); vital(p); } return; } // a página carregou o mapa novo
-      if (binary && d[0] === 21 && d.length > 2) { let o; try { o = JSON.parse(d.toString('utf8', 1)); } catch { o = null; } if (!o || typeof o !== 'object') return ws.close(1003, 'mensagem invalida'); return p.travel ? undefined : social(p, o); }
+      if (binary && d[0] === 21 && d.length > 2) { let o; try { o = JSON.parse(d.toString('utf8', 1)); } catch { o = null; } if (!o || typeof o !== 'object') return ws.close(1003, 'mensagem invalida'); if (o.k === 'quit') return quit(p, o.n); return p.travel ? undefined : social(p, o); }
       if (binary) tail.acted(p, d[0]);
       if (binary && p.travel && d[0] !== 13 && d[0] !== 15 && d[0] !== 16) return; // no meio da viagem não se faz nada
       if (binary && d[0] === 19 && d.length === 3) { if (!p.dead) ride(p, d.readUInt16LE(1)); return; } // janela de mover

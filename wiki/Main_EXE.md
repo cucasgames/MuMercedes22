@@ -593,6 +593,10 @@ Grupos: 0 Goblin, 2 itens 380, 3 castelo, 4 corvo e cavalo, 5 a 7 harmonia, 8 ca
 | `0x009A9500`–`0x009AA799` | textos da `Trade` |
 | `0x008C9A00`–`0x008CB8FF` | `FriendMenu` e `AddLetterList` |
 | `0x009DF82F`–`0x009DF9D8` | `InitText` da `winOption`: textos 2343, 389, 1840, 386, 387, 919, 3832, 3833, 1002, 4472, 4884, 5424 e 5425 |
+| `0x009F6E00`–`0x009F7022` | comandos da `winSystemMenu`: `onLoad`, `SceneChange`, `onUnload`, `onClose`, `onExit`, `onServerSelectClick`, `onCharSelectClick`, `onOptionClick` |
+| `0x009F7292`, `0x009F7485`, `0x009F7448`, `0x009F74AE` | `onExit`, `onCharSelectClick`, `onServerSelectClick` (chamam `0x006E3DBF` com 0, 1 e 2: sair, personagens, servidores) e `onOptionClick` |
+| `0x009F74D1`–`0x009F7601` | `InitText` da `winSystemMenu`: textos 3450, 381, 382, 383, 385 e 1002 |
+| `0x009F7602` | mostra ou esconde a `winSystemMenu` conforme a cena (3 e 5) |
 | `0x009DFC71`–`0x009DFDEA` | `setDatas` da `winOption`: `isAutoAttack`, `isWhisperSound`, `isSlideHelp`, `isPlayerInfo`, `isMonsterInfo`, `isMusicPlay`, `isSwitchMode`, `switchModeTime`, `effectLimit`, `volum`, `isMute` |
 
 IDs que as telas anunciam em `UIInit`: `g_mcMyFriend`, `g_mcFriendWindow`, `g_mcPersonalShop`, `g_mcPersonalShopProductList`, `g_mcPersonalShopRegister`, `g_mcPersonalShopPurchase`, `g_mcPersonalShopCaution`, `g_mcGremoryCase`. A `winOption` não anuncia: é uma `KeyWindow`, registrada pelo `winMan`.
