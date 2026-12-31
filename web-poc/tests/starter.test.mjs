@@ -1,23 +1,26 @@
-// Kit do personagem novo: desligado começa sem nada; ligado, veste o que a classe usa e guarda o resto.
-import assert from 'node:assert/strict'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { loadItems } from '../server/items.mjs'; import { loadStarter } from '../server/starter.mjs';
-const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), items = loadItems(path.join(R, 'MuServer/Data'), path.join(R, 'MuClient/Data')), site = { set: {} }, k = loadStarter(site, items), id = (g, i) => g * 512 + i;
-const born = cls => ({ cls, level: 1, str: 18, agi: 18, vit: 15, ene: 30, cmd: 0 }), it = (g, i, more = {}) => ({ id: id(g, i), lv: 0, opt: 0, luck: false, skill: false, n: 1, ...more });
-{ const c = born(0); k.dress(c); assert.deepEqual([c.items, c.zen, c.ruud], [{}, 0, 0]); }
-const put = (cls, l) => { const r = k.check(l); assert.ok(Array.isArray(r), String(r)); site.set.kit = { ...k.conf(), lists: { ...k.conf().lists, [cls]: r } }; };
-// Recusas: item de fora da lista, números errados, lista grande demais.
-for (const l of [[it(13, 510)], [{ id: 'x' }], [it(0, 0, { lv: 16 })], [it(0, 0, { opt: 8 })], [it(0, 0, { n: 0 })], [it(0, 0, { n: 11 })], [it(0, 0, { lv: 1.5 })], Array(21).fill(it(0, 0)), null]) assert.equal(typeof k.check(l), 'string');
-assert.equal(k.check([it(14, 3, { lv: 9, luck: true, n: 200 })])[0].lv, 0); // poção não tem nível nem sorte
-put(1, [it(0, 0), it(0, 0), it(8, 5, { lv: 9, luck: true, opt: 2 }), it(7, 5), it(8, 5)]); put(-1, [it(14, 3, { n: 200 })]);
-{ const c = born(1); k.dress(c); assert.deepEqual(c.items, {}); } // com lista pronta, mas desligado
-site.set.kit = { ...k.conf(), on: true, zen: 5000 };
+// Kit do personagem novo: desligado começa sem nada; ligado, nasce como o modelo da classe, montado pelo editor.
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../server/server.mjs'; import { loadStarter } from '../server/starter.mjs';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-kit-')), s = await start({ port: 0, adminPort: 0, accountsFile: path.join(dir, 'contas.json') }), { items, starter: k, editor: E, site } = s, id = (g, i) => g * 512 + i, rules = s.accounts.rules, saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'ajustes.json'), 'utf8')).kit;
+const born = cls => { const { str, agi, vit, ene, cmd, life, mana } = rules.classes[cls]; return { name: 'Novo', cls, level: 1, str, agi, vit, ene, cmd, life, mana }; }, want = (i, more = {}) => ({ id: i, lv: 0, opt: 0, luck: 0, skill: 0, dur: 0, exc: [], set: 0, ...more }), no = (f, r) => assert.throws(f, e => e.said && r.test(e.message)), DK = { kit: 1 };
+{ const c = born(1); k.dress(c); assert.deepEqual([c.items, c.zen, c.ruud, c.level], [{}, 0, 0, 1]); }
+// Classe errada, baú, evoluir e levar: nada disso existe num modelo.
+for (const c of [-1, 16, '1', null, 1.5]) no(() => E.view({ kit: c }), /Classe/); no(() => E.give({ ...DK, where: 0, o: want(id(0, 1)) }), /baú/); no(() => E.evolve(DK), /primeira classe/); no(() => E.rescue(DK), /já nasce/);
+let v = E.view(DK); assert.deepEqual([v.kit, v.on, v.values.level, v.items.length, v.chest.length, v.online], [1, false, 1, 0, 0, false]); no(() => E.values({ ...DK, values: v.values }), /Nada mudou/); no(() => E.values({ ...DK, values: { ...v.values, level: 401 } }), /Nível/); no(() => E.values({ ...DK, values: { ...v.values, ml: 1 } }), /master/); assert.equal(site.set.kit, undefined, 'recusa não grava');
+[v] = E.values({ ...DK, values: { ...v.values, level: 50, str: 200, points: 30, zen: 5000 } }); [v] = E.give({ ...DK, where: 'p', place: 3, o: want(id(8, 1), { lv: 9, opt: 2, luck: 1, exc: [0] }) }); [v] = E.give({ ...DK, where: 'p', o: want(id(14, 13), { dur: 20 }) }); no(() => E.give({ ...DK, where: 'p', place: 3, o: want(id(8, 1)) }), /ocupado/); no(() => E.give({ ...DK, where: 'p', place: 3, o: want(id(8, 3)) }), /ocupado|não usa/);
+assert.deepEqual([v.kit, v.values.level, v.items.length], [1, 50, 2]); { const c = born(1); k.dress(c); assert.deepEqual([c.items, c.level], [{}, 1], 'montado, mas desligado'); }
+k.turn(true); assert.equal(saved().on, true);
 {
-  const c = born(1); k.dress(c); assert.equal(c.zen, 5000); assert.equal(c.items[0].id, id(0, 0)); assert.equal(c.items[1].id, id(0, 0), 'espada também na outra mão'); assert.deepEqual([c.items[3].id, c.items[3].lv, c.items[3].opt, c.items[3].luck], [id(8, 5), 9, 2, 1]); assert.equal(c.items[2].id, id(7, 5));
-  const bag = Object.entries(c.items).filter(([p]) => +p >= 12).map(([, i]) => i); assert.equal(bag.filter(i => i.id === id(8, 5)).length, 1, 'a segunda armadura vai para a mochila'); const pot = bag.filter(i => i.id === id(14, 3)), stack = items.defs.get(id(14, 3)).stack; assert.equal(pot.reduce((n, i) => n + i.dur, 0), 200); assert.ok(pot.every(i => i.dur <= stack));
+  const c = born(1); k.dress(c); assert.deepEqual([c.name, c.level, c.str, c.points, c.zen, c.items[3].lv, c.items[3].opt, c.items[3].luck, c.items[12].dur], ['Novo', 50, 200, 30, 5000, 9, 2, 1, 20]); const g = s.combat.growth[1], b = rules.classes[1]; assert.equal(c.life, b.life + 49 * g.life + (c.vit - b.vit) * g.perVit); assert.ok(c.exp > 0);
+  c.items[3].lv = 0; c.items[12].dur = 1; const d = born(1); k.dress(d); assert.deepEqual([d.items[3].lv, d.items[12].dur], [9, 20], 'cada um recebe a sua cópia');
+  const old = { ...born(1), level: 80, str: 300 }; k.dress(old); assert.deepEqual([old.level, old.str, old.items[3].lv], [80, 300, 9], 'quem já tem nível não muda de números'); const o = born(0); k.dress(o); assert.deepEqual([o.items, o.level], [{}, 1], 'o kit de uma classe não vai para a outra');
 }
-{ const c = born(0); k.dress(c); assert.ok(Object.values(c.items).length > 0 && Object.values(c.items).every(i => i.id === id(14, 3)), 'a lista de uma classe não vai para a outra'); }
-{ put(5, Array(20).fill(it(8, 5, { n: 10 }))); const c = born(5); k.dress(c); assert.ok(Object.keys(c.items).length < 40); } // sobra não quebra nada
-for (const [q, cls] of [['dragon', 1], ['legendary', 0]]) { const l = k.find(q, cls); assert.ok(l.length > 0 && l.length <= 40 && l.every(o => o.name.toLowerCase().includes(q) && items.defs.get(o.id).classes[cls] > 0)); } assert.equal(k.find('d', -1).length, 0);
-assert.ok(k.find('sphinx', 0).some(o => o.held) && k.find('sphinx', 0).some(o => !o.held)); // a versão presa e a comum aparecem separadas
+// Um item para todas as classes; repetir não duplica.
+{ const bless = v.items.find(o => o.id === id(14, 13)), b = { ...DK, place: bless.place, sig: bless.sig }; let [r, said] = E.share(b); assert.match(said, /Bless/); assert.deepEqual([r.had, r.full, r.items.length], [0, [], 2]); for (const c of rules.classes) assert.equal(Object.values(k.model(c.id).items).filter(i => i.id === id(14, 13)).length, 1, c.name); [r] = E.share(b); assert.equal(r.had, rules.classes.length - 1); assert.equal(Object.keys(k.model(0).items).length, 1); no(() => E.share({ ...b, sig: 'velho' }), /mudou de lugar/); }
+// Magias da primeira classe, guardadas depois de reiniciar.
+assert.match(E.teach({ kit: 0 })[1], /magias/); { const again = loadStarter({ set: { kit: saved() } }, items, rules.classes), c = born(0); again.dress(c); assert.ok(c.skills.length > 5); assert.deepEqual(again.model(1).items, k.model(1).items); }
+[v] = E.drop({ ...DK, where: 'p', place: 3, sig: E.view(DK).items.find(o => o.place === 3).sig }); assert.equal(v.items.length, 1); [v] = E.blank(DK); assert.deepEqual([v.values.level, v.items.length], [1, 0]); assert.equal(E.kits().l.find(c => c.id === 0).n, 1);
+// Pelo caminho de verdade: a conta cria o personagem e ele já nasce com o kit.
+{ E.values({ kit: 1, values: { ...v.values, level: 10 } }); await s.accounts.add('nova1', 'senha-de-teste'); const base = `http://127.0.0.1:${s.port}/api/`, call = async (n, b, cookie = '') => { const r = await fetch(base + n, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(b) }); return { cookie: r.headers.get('set-cookie')?.split(';')[0], ...await r.json() }; }, { cookie } = await call('login', { account: 'nova1', password: 'senha-de-teste', server: 0 }); const r = await call('create', { name: 'Estreia', cls: 1 }, cookie); assert.equal(r.characters[0].level, 10); assert.equal((await call('create', { name: 'Maguinho', cls: 0 }, cookie)).characters[1].items[12].id, id(14, 13)); }
 // As armaduras do kit antigo se vendem ao NPC pelo preço normal; as outras presas, não.
 {
   const c = { ...born(0), zen: 10, items: { 0: { id: id(0, 0), lv: 0, opt: 0, luck: 0, skill: 0, dur: 20 } } }, robe = { id: id(8, 64), lv: 9, opt: 3, luck: 1, skill: 0, dur: items.durability(items.defs.get(id(8, 64)), 9) };
@@ -26,4 +29,4 @@ assert.ok(k.find('sphinx', 0).some(o => o.held) && k.find('sphinx', 0).some(o =>
   for (const cls of [0, 1, 2, 3, 4, 5, 6, 7]) { const t = { ...born(cls), level: 400 }; items.equip(t); for (const [p, i] of Object.entries(t.items)) if (+p >= 2 && +p <= 6) assert.ok(items.view(i).sell > 0, items.defs.get(i.id).name); }
   assert.ok(!items.defs.get(id(8, 64)).keep && !items.defs.get(id(8, 64)).dump && !items.defs.get(id(8, 64)).swap);
 }
-console.log('kit inicial: ok');
+await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); console.log('kit inicial: ok'); process.exit(0);

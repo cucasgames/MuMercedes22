@@ -2257,3 +2257,15 @@ O Esc só fechava janelas; sem nenhuma aberta, não fazia nada útil. Agora abre
 - **Sair do jogo (NOSSO):** a página não pode fechar a si mesma; encerra a sessão, volta ao início e avisa que já pode ser fechada.
 
 A volta automática (seção 110) não age nessas saídas: a conexão fecha com os códigos 4000 a 4002. Os textos em português são nossos. Código: `web/system.js` e `quit` em `server/server.mjs`. Teste: `tests/sistema.mjs`; fotos `menu-sistema`, `menu-sistema-contagem` e `menu-sistema-personagens`.
+
+## 115. Kit inicial editado como um personagem (NOSSO)
+
+O kit inicial era uma lista de itens por classe. Agora cada classe tem um personagem modelo, montado na mesma tela do editor de personagem (seção 113): nível, pontos livres, atributos, zen, ruud, resets, magias, corpo e mochila. Com o kit ligado, quem cria um personagem recebe uma cópia do modelo da classe. Desligado, nasce sem itens e sem zen, como no servidor original. Quem já foi criado não muda.
+
+- Cada mudança no modelo é salva na hora, em `ajustes.json` (`kit`: `on` e `models`). A lista antiga por classe e a de "todas as classes" deixaram de existir; nenhuma tinha sido usada.
+- **Pôr em todas as classes** copia um item do modelo para a mochila das outras; a classe que já tem um igual não recebe outro.
+- **Limpar este kit** volta a classe ao começo.
+- O modelo não tem baú, porque o baú é da conta, e fica na primeira evolução da classe; por isso o nível master não se muda.
+- Subir o nível no modelo não dá os pontos dele: eles são escritos em Pontos livres.
+
+Código: `server/starter.mjs`, `server/editor.mjs` e `admin/pessoa.js`. Testes: `tests/starter.test.mjs`, `tests/admin.mjs` e `tests/vendors.test.mjs`; foto `admin-kit`.
