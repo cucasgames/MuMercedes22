@@ -2269,3 +2269,14 @@ O kit inicial era uma lista de itens por classe. Agora cada classe tem um person
 - Subir o nível no modelo não dá os pontos dele: eles são escritos em Pontos livres.
 
 Código: `server/starter.mjs`, `server/editor.mjs` e `admin/pessoa.js`. Testes: `tests/starter.test.mjs`, `tests/admin.mjs` e `tests/vendors.test.mjs`; foto `admin-kit`.
+
+## 116. Experiência que parava de subir
+
+Um Soul Master ficou preso no nível 249. A experiência dele estava gravada como vazia (um valor que não é número), e nada somado a ela fazia o nível subir.
+
+- **Causa:** o `SkillList.xml` chama a magia 233 de "Expansion of Wizardry" e o script original se chama `ExpansionOfWizardry`. O nosso carregador diferenciava maiúsculas, não achava o script e a ajuda somava um valor inválido ao dano mágico. Cada golpe matava o monstro na hora e estragava a experiência.
+- **Mesmo erro na 232 (Strike of Destruction)**, do Dark Knight e do Crusader: sem o script, faltava o aumento de dano pelos atributos (fórmula 65 e 60 de `Character`, no `FormulaData.xml`).
+- **Party Healing (426)**, sem a melhoria da árvore, também ficava sem script. O original usa `PartyHealingStrengthener` para as duas (`MLS_SkillPartyHealing`).
+- **Proteção (NOSSO):** dano ou experiência que não seja número é recusado e anotado no registro do servidor. Ao entrar, quem tem a experiência vazia ou menor que a do próprio nível volta ao começo desse nível.
+
+Testes: `tests/exp.test.mjs`; `tests/arts.test.mjs` agora confere, em todas as magias de todas as classes, se algum número ficou inválido.

@@ -72,7 +72,7 @@ export function loadSkills(dataDir, items) {
   const env = { Stats: { Get: (p, n) => [p.str, p.agi, p.vit, p.ene, p.cmd][n] ?? 0 }, Formula: { GetValue: formula }, Buff: { CheckUsed: (p, n) => p.buffs?.[n] ? true : false } };
   // Script de cada magia para cada classe. Falta de script é erro na carga, para não haver magia com conta inventada.
   for (const d of defs.values()) d.classes.forEach((ok, cls) => {
-    if (!ok) return; const src = read(`Scripts/Skills/${FILE[cls]}.lua`), name = SCRIPT[d.id] ?? d.name.replace(/[^A-Za-z0-9]/g, ''), found = [...src.matchAll(new RegExp(`^function (${name}(?:_\\w+)?)\\(`, 'gm'))].map(m => m[1])[0];
+    if (!ok) return; const src = read(`Scripts/Skills/${FILE[cls]}.lua`), name = SCRIPT[d.id] ?? d.name.replace(/[^A-Za-z0-9]/g, ''), found = [...src.matchAll(new RegExp(`^function (${name}(?:_\\w+)?)\\(`, FIVE[d.id] ? 'gm' : 'gmi'))].map(m => m[1])[0]; // sem olhar maiúsculas: "Expansion of Wizardry" do SkillList.xml é ExpansionOfWizardry no script
     if (!found && FIVE[d.id]) { const f = [...src.matchAll(/^function (\w+)\(/gm)].map(m => m[1]).find(v => v.toLowerCase() === d.name.replace(/[^A-Za-z0-9]/g, '').toLowerCase()); if (!f) throw new Error('Falta o script da magia ' + d.name); const helpers = [...src.matchAll(/^local function (\w+)\(/gm)].map(m => m[1]); power.set(d.id * 100 + cls, lua(consts + '\n' + src.replace(/^local function/gm, 'function'), [f, ...helpers], env)[f]); return; }
     if (found) { const helpers = [...src.matchAll(/^local function (\w+)\(/gm)].map(m => m[1]); power.set(d.id * 100 + cls, lua(consts + '\n' + src.replace(/^local function/gm, 'function'), [found, ...helpers], env)[found]); }
   });

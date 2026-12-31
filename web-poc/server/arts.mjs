@@ -139,7 +139,7 @@ export function loadArts(dataDir, h) {
   const rush = (p, d, t = d) => { if (far(p, t) <= 1.5) return; const s = clean(p.zone, t.x, t.y, 1); if (s && !h.block?.(p, ...s)) h.hop(p, ...s); }; // quem corre até o alvo: no original a posição vem do cliente (C1:D4)
   Object.assign(T, {
     425: own((p, d, t) => { const o = t?.ws ? t : p, bad = Object.keys(o.buffs).find(n => o.buffs[n].bad || SMALL.includes(+n)); if (bad && roll(100) + 1 <= buffs.setting('CureSuccessRate')) drop(o, +bad); }),
-    426: { use: (p, d) => { const v = int(run(d, p)[0] * (100 + V(p, 429)) / 100 + own4(d)) + (sum0(p.char).partyHeal ?? 0); for (const o of kin(p)) heal(p, o, v); } },
+    426: { use: (p, d) => { const v = int((run(d, p)[0] ?? skills.run(429, sum(p))[0]) * /* a simples usa o script da melhorada: MLS_SkillPartyHealing */ (100 + V(p, 429)) / 100 + own4(d)) + (sum0(p.char).partyHeal ?? 0); for (const o of kin(p)) heal(p, o, v); } },
     430: own((p, d, t) => { const o = t?.ws ? t : p; drop(o, 142); give(o, 142, d.keep, { all: int(run(d, p, sum(o))[0] + V(p, 433) + own4(d)) + (sum0(p.char).moreBless ?? 0) }); }),
     461: { hit: (p, m) => { if (roll(100) <= int(sum(p).ene / 200) + 5) give(m, 144, 7, {}, { hold: !m.ws }); } },
     565: own((p, d) => give(p, V(p, 567) ? 167 : 166, d.keep || 60)),

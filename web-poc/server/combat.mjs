@@ -144,6 +144,8 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
     while (c.level < maxLevel && c.exp >= next(c.level)) { c.level++; c.points = (c.points ?? 0) + points[c.cls] + (c.plus ? 1 : 0); grow(); }
     if (c.level >= maxLevel) c.exp = next(maxLevel - 1); return up;
   }
+  // Experiência estragada ou abaixo do que o próprio nível pede: volta ao começo do nível.
+  function right(c, next) { const low = c.level > 1 && c.level < maxLevel ? next(c.level - 1) : 0; if (c.exp === undefined ? !low : c.exp !== null && c.exp >= low) return false; c.exp = low; return true; }
   // Morrer, a partir do nível 11: parte da experiência do nível, maior para quem é fora da lei, e do zen (só se foi um monstro que matou).
   function lose(c, next, level = 3, player = false) {
     const lost = { exp: 0, zen: 0 }, { ranges, zen } = losses[Math.max(3, Math.min(6, level)) - 3], r = ranges.find(([a, b]) => total(c) >= a && total(c) <= b), k = isMaster(c) ? 'mexp' : 'exp'; if (!r) return lost; const low = k === 'mexp' ? 0 : next(c.level - 1), high = k === 'mexp' ? masterNext(c.ml ?? 0) : next(c.level), had = c[k] ?? 0;
@@ -163,5 +165,5 @@ export function loadCombat(dataDir, items, sqlFile, roll = n => Math.floor(Math.
   const shelter = (s, dmg) => { const t = s.tree ?? {}, cut = v => { if (v && dmg > 1) dmg = int(dmg * (100 - v) / 100); }; dmg = dmg - int(dmg * (s.minus ?? 0) / 100) - (s.less ?? 0); if (dmg <= 0) return 0; cut(t.petCut); if (s.wing) dmg = int(dmg * (100 - W.Wings_CalcAbsorb(s.wing.id, s.wing.lv, s.wing.kb, s.wingAbsorb ?? 0)) / 100); cut(t.dinoCut); if (!(s.life < 1)) cut(t.horseCut); cut(t.fenCut); return dmg; };
   // Escudo e arma que seguram o golpe: ObjAttack.cpp:3575. spell: o golpe foi magia que não é de mãos.
   function ward(s, dmg, spell) { const t = s.tree, lucky = v => v > 0 && v * 100 > roll(10000); if (dmg <= 0 || !t) return dmg; if (s.shield && lucky(t.protect)) { if ((dmg -= 10 * s.shield) <= 0) return 0; } if (s.armedBlock && !spell && lucky(t.stopWeapon) || s.shield && lucky(t.stopShield)) return 0; return dmg; }
-  return loaded = { cap: maxLevel + MASTER.top, loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, limits, MASTER, get rate() { return rate(); }, raise, lower, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
+  return loaded = { right, cap: maxLevel + MASTER.top, loft: s => s.wing ? W.Wings_CalcIncAttack(s.wing.id, s.wing.lv, s.wing.kb) : 0, tree, gear, mounts, muuns, ward, shelter, limits, MASTER, get rate() { return rate(); }, raise, lower, formula, stats, strike, beast, suffer, reward, worth, gain, lose, heal, maxLevel, isMaster, isGrand, worthy, masterNext, growth, perLevel: points };
 }
