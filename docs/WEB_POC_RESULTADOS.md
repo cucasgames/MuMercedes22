@@ -2280,3 +2280,14 @@ Um Soul Master ficou preso no nível 249. A experiência dele estava gravada com
 - **Proteção (NOSSO):** dano ou experiência que não seja número é recusado e anotado no registro do servidor. Ao entrar, quem tem a experiência vazia ou menor que a do próprio nível volta ao começo desse nível.
 
 Testes: `tests/exp.test.mjs`; `tests/arts.test.mjs` agora confere, em todas as magias de todas as classes, se algum número ficou inválido.
+
+## 117. Tela do celular com mais espaço (NOSSO)
+
+A foto do celular do dono (890x304 com a barra do navegador) mostrou a conversa debaixo do direcional, o Menu no centro do topo, por cima dos buffs, e as poções por cima da lista de missões.
+
+- **Tela cheia:** o primeiro toque no jogo abre em tela cheia, e a altura vai de cerca de 304 para 412 pontos nesse aparelho (ESTIMADO pela foto). Como o HUD acompanha a altura, tudo cresce cerca de um terço. Quem sai não é puxado de volta; um botão ao lado do Menu reabre. O iPhone não permite: segue valendo Adicionar à Tela de Início.
+- **Conversa** acima do direcional, que ficou mais transparente quando parado.
+- **Menu** ao lado do aviso de eventos, longe dos buffs.
+- **Botões** de toque acompanham a altura da tela, de 85% a 110%.
+
+Código: `web/touch.js`. Teste: `tests/phone.mjs`, que confere em 890x304, 890x412, 1180x820 e 844x390 se as peças se cobrem. Só no Chrome do computador com toque emulado; em aparelho de verdade falta conferir.

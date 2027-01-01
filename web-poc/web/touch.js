@@ -1,13 +1,15 @@
 // Controles de celular e tablet. Tudo aqui é NOSSO: o cliente original só conhece mouse e teclado.
 // Direcional à esquerda; atacar, magias, poções e pegar à direita; menu com as janelas; a câmera e o tamanho das janelas ficam fixos.
+// Os botões acompanham a altura da tela (--k) e o Menu fica ao lado do aviso de eventos (--f é a escala do HUD): no centro do topo ele cobria os buffs.
+import { CLIP, get } from './avm1.js';
 const HOLD = 450, SLOP = 10, TWICE = 320;
 const CSS = `
  #toque{position:fixed;inset:0;pointer-events:none;z-index:2;font:12px system-ui,sans-serif;color:#eee;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none} #toque [hidden]{display:none!important}
- #toque .lado{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));pointer-events:none} #toque .e{left:max(10px,env(safe-area-inset-left))} #toque .d{right:max(10px,env(safe-area-inset-right));width:220px;height:180px}
+ #toque .lado{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));pointer-events:none} #toque .e{left:max(10px,env(safe-area-inset-left));transform:scale(var(--k,1));transform-origin:0 100%} #toque .d{right:max(10px,env(safe-area-inset-right));width:220px;height:180px;transform:scale(var(--k,1));transform-origin:100% 100%}
  #toque button,#toque .pau{pointer-events:auto;touch-action:none;position:absolute;border:1px solid #b08a3c;border-radius:50%;background:#0d0b09b8;color:#e8d9b0;font:inherit;padding:0;display:grid;place-items:center;overflow:hidden} #toque button:active,#toque .ativa{background:#5a3a12d8}
- #toque .pau{position:relative;width:118px;height:118px;background:#0d0b0966} #toque .pau i{width:46px;height:46px;border-radius:50%;background:#c69d00aa;pointer-events:none}
+ #toque .pau{position:relative;width:118px;height:118px;background:#0d0b0940;border-color:#b08a3c88} #toque .pau i{width:46px;height:46px;border-radius:50%;background:#c69d0066;pointer-events:none} #toque .pau.usa i{background:#c69d00cc}
  #toque .bater{width:72px;height:72px;right:0;bottom:0;font-weight:600} #toque .m{width:46px;height:46px} #toque .m canvas{width:30px;height:36px;pointer-events:none} #toque .p{width:38px;height:38px;font-size:11px} #toque .p canvas{pointer-events:none}
- #toque .topo{position:absolute;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px} #toque .topo button{position:static;border-radius:6px;height:34px;padding:0 12px}
+ #toque .topo{position:absolute;top:calc(env(safe-area-inset-top) + 38px*var(--f,1));left:calc(env(safe-area-inset-left) + 124px*var(--f,1));display:flex;gap:8px} #toque .topo button{position:static;border-radius:6px;height:34px;padding:0 12px} #toque .topo svg{width:18px;height:18px;display:block;pointer-events:none}
  #toque .t-menu,#toque .t-lista,#toque .vire{pointer-events:auto;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(560px,94vw);max-height:88vh;overflow:auto;padding:12px;background:#0d0b09f2;border:1px solid #6b5426;border-radius:6px}
  #toque .t-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px} #toque .t-menu button,#toque .vire button{position:static;border-radius:5px;min-height:42px;font-size:13px;padding:4px 6px} #toque .t-menu,#toque .t-lista{touch-action:pan-y} #toque .t-menu button{touch-action:pan-y}
  #toque .t-lista{display:flex;flex-wrap:wrap;gap:8px} #toque .t-lista p{width:100%;margin:0 0 4px} #toque .t-lista button{position:static;border-radius:5px;width:88px;min-height:74px;font-size:11px;touch-action:pan-y} #toque .t-lista canvas{width:32px;height:38px;pointer-events:none}
@@ -22,9 +24,9 @@ export function touch({ cli, canvas, hud, active, walk, tap, at }) {
 
   // ---- direcional: anda para um ponto da tela na direção do dedo; o ritmo é o do botão segurado do mouse
   const stick = make('div', 'pau', '', left), knob = make('i', '', '', stick); let way = null, march = 0; stick.setAttribute('aria-label', 'Andar');
-  const step = () => { if (!way || !active()) return halt(); const r = Math.min(innerWidth, innerHeight) * .32; walk(innerWidth / 2 + way[0] * r, innerHeight / 2 + way[1] * r); }, halt = () => { way = null; clearInterval(march); march = 0; knob.style.transform = ''; };
+  const step = () => { if (!way || !active()) return halt(); const r = Math.min(innerWidth, innerHeight) * .32; walk(innerWidth / 2 + way[0] * r, innerHeight / 2 + way[1] * r); }, halt = () => { way = null; clearInterval(march); march = 0; knob.style.transform = ''; stick.classList.remove('usa'); };
   const steer = e => { const b = stick.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / (b.width / 2), y = (e.clientY - b.top - b.height / 2) / (b.height / 2); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; way = d < .25 ? null : [x / Math.min(d, 1), y / Math.min(d, 1)]; };
-  stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); steer(e); clearInterval(march); march = setInterval(() => { if (way) step(); }, 240); step2(); }; const step2 = () => { if (way) step(); };
+  stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); stick.classList.add('usa'); steer(e); clearInterval(march); march = setInterval(() => { if (way) step(); }, 240); step2(); }; const step2 = () => { if (way) step(); };
   stick.onpointermove = e => { if (march) steer(e); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, halt);
 
   // ---- alvo: quem já está sendo atacado, ou o monstro vivo mais perto
@@ -53,7 +55,10 @@ export function touch({ cli, canvas, hud, active, walk, tap, at }) {
 
   // ---- menu
   const menu = make('div', 't-menu', '', root); menu.hidden = true; const open = make('button', '', 'Menu', top); open.onclick = () => { menu.hidden = !menu.hidden; list.hidden = true; };
-  async function full() { try { if (document.fullscreenElement) return void await document.exitFullscreen(); if (!document.documentElement.requestFullscreen) return say('Este navegador não abre em tela cheia. No iPhone, use Compartilhar e Adicionar à Tela de Início.'); await document.documentElement.requestFullscreen(); await screen.orientation?.lock?.('landscape'); } catch { /* sem trava de orientação o jogo continua */ } }
+  // Tela cheia: a barra do navegador come quase um quarto da altura com o aparelho deitado. O primeiro toque no jogo já abre; quem sai não é puxado de volta, e o botão ao lado do Menu reabre.
+  const can = !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false, wide = make('button', '', '', top); wide.setAttribute('aria-label', 'Tela cheia'); wide.innerHTML = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5"/></svg>'; wide.onclick = () => full(); let offered = false;
+  addEventListener('pointerup', e => { if (e.pointerType !== 'touch' || offered || !can || !active() || wide.contains(e.target)) return; offered = true; if (!document.fullscreenElement) full(); }, true);
+  async function full() { offered = true; try { if (document.fullscreenElement) return void await document.exitFullscreen(); if (!document.documentElement.requestFullscreen) return say('Este navegador não abre em tela cheia. No iPhone, use Compartilhar e Adicionar à Tela de Início.'); await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* sem trava de orientação o jogo continua */ } }
   for (const [t, k] of KEYS) make('button', '', t, menu).onclick = () => { menu.hidden = true; if (!active()) return; const H = hud(); if (k === 'full') full(); else if (k === 'ride') H.mount(); else if (k === 'names') H.drops.toggle(); else if (typeof k === 'number') { H.hotkey(k); H.S.press(k, true, k === 13 ? 13 : 0); H.S.press(k, false); } else H.open(k); };
   make('button', '', 'Fechar', menu).onclick = () => { menu.hidden = true; };
   const rotate = make('div', 'vire', 'Vire o aparelho de lado para jogar com letras maiores.', root), ok = make('button', '', 'Continuar assim', rotate); let upright = false; ok.onclick = () => { upright = true; };
@@ -81,6 +86,12 @@ export function touch({ cli, canvas, hud, active, walk, tap, at }) {
     if (!hud().bag.held && !S.focus) S.move(-1, -1);
   }; for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, lift, true);
 
+  // ---- a conversa sobe para cima do direcional; a tela dela só mexe na própria posição, por isso quem anda é a moldura
+  function lay(S) {
+    const k = Math.max(.85, Math.min(1.1, innerHeight / 390, innerWidth / 700)); root.style.setProperty('--k', k); root.style.setProperty('--f', S.fit); wide.hidden = !can || !!document.fullscreenElement;
+    const chat = hud().mc.chat, view = get(chat, '_view')?.[CLIP], hold = chat?.[CLIP]?.parent, b = view?.bounds(view.world(), null); if (!b || left.hidden) return; const s = stick.getBoundingClientRect(), y = Math.min(0, Math.round((s.top - 4) / S.fit - (b[3] - hold.y))), x = Math.max(0, Math.round((s.left - 10) / S.fit)); if (hold.y === y && hold.x === x) return; hold.x = x; hold.y = y; hold.fit();
+  }
+
   // ---- a cada quarto de segundo: o que mostrar
   const solid = (S, x, y) => !!S.pick(S.root, [1, 0, 0, 1, 0, 0], ...at({ clientX: x, clientY: y })), covered = (S, box) => { const b = box.getBoundingClientRect(); return [[.2, .2], [.8, .2], [.5, .5], [.2, .8], [.8, .8]].filter(([x, y]) => solid(S, b.left + b.width * x, b.top + b.height * y)).length; };
   function icons() {
@@ -89,7 +100,7 @@ export function touch({ cli, canvas, hud, active, walk, tap, at }) {
   }
   setInterval(() => {
     const on = active(), S = on && stage(); root.hidden = !on; if (!on) { halt(); clearInterval(busy); fingers.clear(); drop(); return; } rotate.hidden = upright || innerHeight <= innerWidth || innerWidth > 600;
-    const typing = !document.getElementById('escrita').hidden, modal = [...document.querySelectorAll('.painel,#banco,#loja,#senha')].some(e => !e.hidden && e.offsetWidth); left.hidden = typing || modal || (!march && covered(S, stick) > 2); if (left.hidden) halt(); right.hidden = typing || modal || covered(S, right) > 1; if (right.hidden) clearInterval(busy); if (!right.hidden) icons();
+    const typing = !document.getElementById('escrita').hidden, modal = [...document.querySelectorAll('.painel,#banco,#loja,#senha')].some(e => !e.hidden && e.offsetWidth); left.hidden = typing || modal || (!march && covered(S, stick) > 2); if (left.hidden) halt(); lay(S); right.hidden = typing || modal || covered(S, right) > 1; if (right.hidden) clearInterval(busy); if (!right.hidden) icons();
   }, 250);
-  return { foe, cast, fingers };
+  return { foe, cast, fingers, again: () => { offered = false; } };
 }
